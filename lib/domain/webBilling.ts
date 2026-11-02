@@ -4,6 +4,8 @@ import { billingCadenceSchema } from './billing';
 /** Shared web (Cashfree) checkout contract. INR needs the customer's State for GST place of supply. */
 export const webCurrencySchema = z.enum(['USD', 'INR']);
 export type WebCurrencyCode = z.infer<typeof webCurrencySchema>;
+/** The currency web checkout charges for a request country (Cloudflare's code): rupees in India, dollars elsewhere. */
+export const webCurrencyForCountry = (country: string | null): WebCurrencyCode => country === 'IN' ? 'INR' : 'USD';
 /** Web list prices in minor units (INR includes GST for Indian consumers). The single owner:
  * server checkout (webCatalog) and the public pricing page both read it. */
 export const WEB_PRICES: Record<WebCurrencyCode, { monthly: number; annual: number }> = {

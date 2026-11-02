@@ -7,7 +7,7 @@ import { abandonCheckoutRow, createCheckoutRow, getOpenWebSubscription, OpenWebS
 import { getVerifiedAccountEmail } from '~~/server/utils/auth';
 import { configuredWebOrigin } from '~~/server/utils/mutationOrigin';
 import { isPurchasableAccess } from '~~/lib/domain/billing';
-import { normalizePhone, type WebCheckoutRequest, type WebOffersResponse } from '~~/lib/domain/webBilling';
+import { normalizePhone, webCurrencyForCountry, type WebCheckoutRequest, type WebOffersResponse } from '~~/lib/domain/webBilling';
 import { WEB_CATALOG_VERSION, WEB_CHECKOUT_TTL_MS, WEB_PRICES } from './webCatalog';
 import { cancelMandate, CashfreeError, createCheckout } from './providers/cashfree';
 
@@ -21,7 +21,7 @@ export function webOffers(event: H3Event): WebOffersResponse {
   const country = requestCountry(event);
   return {
     enabled: getPurchaseChannelStatus(config).web.enabled,
-    suggestedCurrency: country === 'IN' ? 'INR' : 'USD',
+    suggestedCurrency: webCurrencyForCountry(country),
     suggestedCountry: country,
     offers: (Object.keys(WEB_PRICES) as WebCurrency[]).flatMap(currency =>
       (['annual', 'monthly'] as const).map(cadence => ({ cadence, currency, amountMinor: WEB_PRICES[currency][cadence] }))),

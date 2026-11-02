@@ -28,6 +28,7 @@ Minimal map for what search alone gets wrong. For anything else use `rg`, `codeb
 - Account data: export `server/utils/accountExportJobs.ts`, deletion `accountDeletionJobs.ts`; ownership inventory `docs/account-data-ownership.json` (test-enforced).
 - Notifications: `server/utils/reminderScheduler.ts`, `server/utils/fcm.ts`, `lib/domain/reminders.ts`; native wiring `app/plugins/capacitor-native.client.ts`.
 - Mobile packaging: `scripts/mobile.mjs` (bundled preview/production builds), version `release/mobile.json`; native auth storage `app/plugins/native-auth-storage.client.ts`.
+- Public site (landing, pricing, legal): shell `app/layouts/landing.vue` (nav, compact footer); `.marketing` tokens and primitives in `app/assets/css/main.css`; legal pages through `app/components/legal/LegalDocument.vue`; checkout currency for pricing `useVisitorCurrency` ↔ `webCurrencyForCountry`. Promises users rely on: `docs/H_guarantees.md`.
 - Email: `server/utils/email/` (templates, transport over the `EMAIL` binding, outbox drain); auth email arrives via the Supabase Send Email Hook at `server/api/internal/email/supabase-hook.post.ts`.
 - Scheduled work: `server/plugins/scheduled-work.ts` → `server/utils/scheduledWork.ts`; domain repositories own claims and retries.
 - Backups: `scripts/d1-backup.mjs` (D1 export/restore), `.github/workflows/d1-backup.yml` and `supabase-auth-backup.yml`; deletion ledger outside D1 `server/utils/accountDeletionLedger.ts` (KV).

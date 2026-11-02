@@ -1,6 +1,6 @@
 <!--
   Invariants:
-  Auth is always light: pins color-scheme light and remaps Nuxt UI tokens; on native it forces a light status-bar style on mount and restores it on unmount.
+  Auth is always dark (owner, 2026-11-02), on the public site's palette: pins color-scheme dark (dark form controls and iOS keyboard) and remaps Nuxt UI tokens; pages also force colorMode 'dark'. On native it sets light status-bar content on mount and restores the app theme's on unmount. The brand is Logo + BrandWordmark (light ink), never BrandLockup.
   Outfit throughout, low color load, one clear primary action, shared semantic action/error/success styling on every auth route.
   Phone: one-step tighter type than tablet/desktop, but inputs stay 16px (smaller triggers iOS focus zoom); logo/title block starts near the top safe area.
   Elsewhere: full-viewport splash is AuthSplash (one loading screen for web and native: launch, session check, login → app); password requirements stay quiet until a failed Create account, then remain until valid (login.vue).
@@ -26,7 +26,7 @@ const native = useNativeCapabilities()
 
 onMounted(async () => {
   if (!isCapacitorNativeRuntime()) return
-  await native.setStatusBarStyleForSurface('light')
+  await native.setStatusBarStyleForSurface('dark')
 })
 
 onBeforeUnmount(() => {
@@ -56,7 +56,10 @@ onBeforeUnmount(() => {
       <div class="mb-6 text-center [@media(max-height:680px)]:mb-4">
         <h1 v-if="props.showBrand" class="flex justify-center">
           <span class="sr-only">All My Days</span>
-          <BrandLockup class="h-10 sm:h-11" />
+          <span class="inline-flex items-center gap-2.5 text-[var(--auth-text)]" aria-hidden="true">
+            <Logo class="h-10 sm:h-11" />
+            <BrandWordmark class="h-[22px] sm:h-6" />
+          </span>
         </h1>
         <slot name="leading" />
         <h1 v-if="!props.showBrand" class="auth-shell-title font-display text-2xl font-bold leading-[1.12] tracking-[-0.03em] text-[var(--auth-text)] sm:text-[clamp(1.65rem,7vw,2rem)]">{{ props.title }}</h1>
@@ -69,8 +72,11 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
+/* A faint accent glow at the top, as behind the public site's hero; fixed so it stays put while forms scroll. */
 .auth-surface {
-  color-scheme: light;
+  color-scheme: dark;
+  background-image: radial-gradient(70% 45% at 50% -8%, rgb(59 130 246 / 0.16), transparent 70%);
+  background-attachment: fixed;
   --login-auth-divider: var(--auth-border);
   --ui-bg: var(--auth-canvas);
   --ui-bg-muted: var(--auth-surface-muted);
@@ -78,7 +84,7 @@ onBeforeUnmount(() => {
   --ui-border: var(--auth-border);
   --ui-text: var(--auth-text);
   --ui-text-muted: var(--auth-text-muted);
-  --ui-text-toned: var(--color-slate-700);
+  --ui-text-toned: var(--auth-text-muted);
   --ui-text-highlighted: var(--auth-text);
   --ui-card-bg: var(--auth-surface);
   --ui-card-border: var(--auth-border);

@@ -1,10 +1,8 @@
 <script setup lang="ts">
 import { TRIAL_DURATION_DAYS } from '~~/lib/domain/billing'
-import { LEGAL_COMPANY } from '~/utils/legal'
-import { LEGAL_DOCUMENTS } from '~/utils/legalDocuments'
 
 // Dark only (owner, 2026-10-29): forcing the mode keeps html class, scrollbars and Nuxt UI parts dark too.
-definePageMeta({ layout: false, ssr: true, colorMode: 'dark' })
+definePageMeta({ layout: 'landing', ssr: true, colorMode: 'dark' })
 
 const nativeUser = useSupabaseUser()
 const nativeSession = useSupabaseSession()
@@ -24,7 +22,7 @@ const TRIAL_DAYS = TRIAL_DURATION_DAYS
 const trialNote = `${TRIAL_DAYS} days of Pro free. No card needed.`
 const heroDescription = [
   'Memories, photos, journal and habits, together and private,',
-  "with your life's best moments on one beautiful timeline."
+  'on one beautiful timeline of your life.'
 ]
 const siteDescription = heroDescription.join(' ')
 
@@ -32,32 +30,26 @@ useHead({
   title: 'All My Days — Your private life archive',
   meta: [
     { name: 'description', content: siteDescription },
-    { property: 'og:title', content: 'All My Days — Keep your days. See your story.' },
+    { property: 'og:title', content: 'All My Days — 4,000 weeks in a life. Keep your best moments.' },
     { property: 'og:description', content: siteDescription },
     { property: 'og:type', content: 'website' }
   ]
 })
 
-const isScrolled = ref(false)
 // SSR content stays visible; reveal effects hide off-screen sections only once the observer is live.
 const revealReady = ref(false)
 const pageEl = ref<HTMLElement | null>(null)
 
 let revealObserver: IntersectionObserver | null = null
 
+// Phones get a crop of the same capture (the first memory and the spine), so its text stays readable at their width.
 const heroPreview = {
-  src: '/landing/hero-app-preview.png',
-  alt: 'My Story timeline in All My Days, with a graduation, a university phase and a trip',
+  src: '/landing/hero-app-preview.webp',
+  alt: 'My Story timeline in All My Days, opening on a graduation memory',
   width: 1097,
-  height: 946
+  height: 946,
+  phone: { src: '/landing/hero-app-preview-phone.webp', width: 540, height: 600, media: '(max-width: 520px)' }
 } as const
-
-const navLinks = [
-  { label: 'Timeline', to: '#timeline' },
-  { label: 'How it starts', to: '#start' },
-  { label: 'Privacy', to: '#privacy' },
-  { label: 'Pricing', to: '/pricing' }
-]
 
 // Hero backdrop: a life in weeks, as a faint dot grid (one dot per 20px cell, centred on the page). Lit days are
 // placed pseudo-randomly from a fixed seed, so SSR and hydration match: horizontal runs, vertical runs and single
@@ -203,10 +195,6 @@ const privacyPledges = [
   { icon: 'i-solar-hand-stars-line-duotone', title: 'AI only if you choose.', desc: 'AI features are opt-in and process only what they need.' }
 ]
 
-const handleScroll = () => {
-  isScrolled.value = window.scrollY > 12
-}
-
 const setupRevealObserver = () => {
   if (!pageEl.value || !('IntersectionObserver' in window)) return
 
@@ -227,33 +215,14 @@ const setupRevealObserver = () => {
 
 onMounted(() => {
   routeNativeLaunch()
-  handleScroll()
-  window.addEventListener('scroll', handleScroll, { passive: true })
   setupRevealObserver()
 })
 
-onBeforeUnmount(() => {
-  window.removeEventListener('scroll', handleScroll)
-  revealObserver?.disconnect()
-})
+onBeforeUnmount(() => revealObserver?.disconnect())
 </script>
 
 <template>
   <div ref="pageEl" class="landing-page" :class="{ 'reveal-ready': revealReady }">
-    <nav class="nav" :class="{ scrolled: isScrolled }" aria-label="Primary">
-      <NuxtLink to="/" class="brand" aria-label="All My Days home">
-        <Logo class="brand-mark" />
-        <BrandWordmark class="brand-word" />
-      </NuxtLink>
-      <div class="nav-links">
-        <NuxtLink v-for="link in navLinks" :key="link.to" :to="link.to">{{ link.label }}</NuxtLink>
-      </div>
-      <div class="nav-actions">
-        <NuxtLink to="/login" class="nav-signin">Sign in</NuxtLink>
-        <NuxtLink to="/login?tab=signup" class="btn-solid btn-small">Start free trial</NuxtLink>
-      </div>
-    </nav>
-
     <main>
       <!-- Poster: promise first, then the product itself. -->
       <section class="hero tone-a">
@@ -261,9 +230,9 @@ onBeforeUnmount(() => {
           <i v-for="day in heroDays" :key="day.key" :class="day.toneClass" :style="day.style" />
         </div>
         <div class="hero-copy">
-          <h1 class="hero-title reveal">Keep your days.<br><span class="accent">See your story.</span></h1>
+          <h1 class="hero-title reveal"><span>4,000 weeks in a life.</span> <span class="accent">Keep your best moments.</span></h1>
           <p class="hero-sub reveal d1">
-            <span v-for="line in heroDescription" :key="line">{{ line }} </span>
+            <span v-for="line in heroDescription" :key="line">{{ `${line} ` }}</span>
           </p>
           <div class="hero-actions reveal d2">
             <NuxtLink to="/login?tab=signup" class="btn-solid">Start your free trial</NuxtLink>
@@ -278,7 +247,10 @@ onBeforeUnmount(() => {
           </div>
         </div>
         <figure class="hero-visual reveal d2">
-          <img :src="heroPreview.src" :alt="heroPreview.alt" :width="heroPreview.width" :height="heroPreview.height" fetchpriority="high">
+          <picture>
+            <source :media="heroPreview.phone.media" :srcset="heroPreview.phone.src" :width="heroPreview.phone.width" :height="heroPreview.phone.height">
+            <img :src="heroPreview.src" :alt="heroPreview.alt" :width="heroPreview.width" :height="heroPreview.height" fetchpriority="high">
+          </picture>
         </figure>
       </section>
 
@@ -440,205 +412,12 @@ onBeforeUnmount(() => {
       </section>
     </main>
 
-    <footer class="footer tone-b">
-      <div class="wrap footer-inner">
-        <NuxtLink to="/" class="brand" aria-label="All My Days home">
-          <Logo class="brand-mark" />
-          <BrandWordmark class="brand-word" />
-        </NuxtLink>
-        <nav class="footer-nav" aria-label="Footer">
-          <NuxtLink to="#start">How it starts</NuxtLink>
-          <NuxtLink v-for="doc in LEGAL_DOCUMENTS" :key="doc.id" :to="doc.to">{{ doc.label }}</NuxtLink>
-          <a :href="`mailto:${LEGAL_COMPANY.email}`">Contact</a>
-        </nav>
-        <p class="fine">© 2026 All My Days · Private by default.</p>
-      </div>
-    </footer>
   </div>
 </template>
 
 <style scoped>
-/* Invariants: dark only (page colorMode); two faces (Outfit display, Source Sans 3 text), except the section II
-   fragments, which borrow other apps' system and serif faces on purpose; the brand name is
-   always Logo + BrandWordmark (outlined Varela Round), never live text; sections alternate tone-a / tone-b;
-   one accent (blue) for actions, and its softer tone for the second phrase of titles; content is readable before any script runs (reveal is progressive). */
-:global(html) {
-  scroll-behavior: smooth;
-}
-
-.landing-page,
-.landing-page *,
-.landing-page *::before,
-.landing-page *::after {
-  box-sizing: border-box;
-}
-
-.landing-page {
-  --lp-bg: #0a0a0c;
-  --lp-bg-2: #111114;
-  --lp-surface: #17171b;
-  --lp-line: rgba(255, 255, 255, 0.07);
-  --lp-line-2: rgba(255, 255, 255, 0.12);
-  --lp-t1: #f2f0eb;
-  --lp-t2: #9a978f;
-  --lp-t3: #5d5b56;
-  --lp-primary: #3b82f6;
-  --lp-primary-b: #60a5fa;
-  --lp-accent-text: #7ea6f8;
-  --lp-amber: #e6a23c;
-  --lp-rose: #e05c7a;
-  --lp-teal: #3dbfa8;
-  --lp-max: 1120px;
-  --lp-ease: cubic-bezier(0.16, 1, 0.3, 1);
-  --lp-display: 'Outfit', var(--font-display, system-ui), sans-serif;
-  --lp-text: 'Source Sans 3', var(--font-sans, system-ui), sans-serif;
-  --lp-gutter: clamp(20px, 5vw, 48px);
-  position: relative;
-  min-height: 100vh;
-  overflow-x: hidden;
-  background: var(--lp-bg);
-  color: var(--lp-t1);
-  font-family: var(--lp-text);
-  font-size: 17px;
-  line-height: 1.6;
-  -webkit-font-smoothing: antialiased;
-}
-
-.landing-page a {
-  color: inherit;
-  text-decoration: none;
-}
-
-.landing-page :focus-visible {
-  outline: 2px solid color-mix(in srgb, var(--lp-primary) 70%, white);
-  outline-offset: 4px;
-  border-radius: 6px;
-}
-
-.tone-a { background: var(--lp-bg); }
-.tone-b { background: var(--lp-bg-2); }
-.tone-blue { --tone: var(--lp-primary); }
-.tone-amber { --tone: var(--lp-amber); }
-.tone-rose { --tone: var(--lp-rose); }
-.tone-teal { --tone: var(--lp-teal); }
-
-.wrap {
-  width: 100%;
-  max-width: var(--lp-max);
-  margin: 0 auto;
-}
-
-/* Brand */
-.brand {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  color: var(--lp-t1);
-}
-
-.brand-mark {
-  height: 30px;
-}
-
-.brand-word {
-  height: 18px;
-}
-
-/* Navigation */
-.nav {
-  position: fixed;
-  inset: 0 0 auto;
-  z-index: 400;
-  display: flex;
-  height: 74px;
-  align-items: center;
-  justify-content: space-between;
-  gap: 24px;
-  padding: 0 calc(var(--lp-gutter) / 2);
-  border-bottom: 1px solid transparent;
-  transition: background 0.3s, border-color 0.3s;
-}
-
-.nav.scrolled {
-  border-bottom-color: var(--lp-line);
-  background: rgba(10, 10, 12, 0.78);
-  backdrop-filter: blur(18px) saturate(1.4);
-  -webkit-backdrop-filter: blur(18px) saturate(1.4);
-}
-
-.nav-links {
-  display: flex;
-  gap: 30px;
-  font-family: var(--lp-display);
-  font-size: 14px;
-  color: var(--lp-t2);
-}
-
-.nav-links a:hover,
-.nav-signin:hover,
-.footer-nav a:hover {
-  color: var(--lp-t1);
-}
-
-.nav-actions {
-  display: flex;
-  align-items: center;
-  gap: 18px;
-}
-
-.nav-signin {
-  color: var(--lp-t2);
-  font-family: var(--lp-display);
-  font-size: 14px;
-}
-
-/* Actions: one solid accent, one quiet text action. */
-.btn-solid,
-.btn-quiet {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 999px;
-  font-family: var(--lp-display);
-  font-size: 16px;
-  font-weight: 500;
-  white-space: nowrap;
-  transition: background 0.2s, color 0.2s;
-}
-
-.btn-solid {
-  padding: 13px 28px;
-  background: var(--lp-primary);
-  color: #fff;
-}
-
-.btn-solid:hover {
-  background: var(--lp-primary-b);
-}
-
-.btn-small {
-  padding: 8px 16px;
-  font-size: 14px;
-}
-
-.btn-quiet {
-  padding: 13px 18px;
-  color: var(--lp-primary-b);
-}
-
-.btn-quiet:hover {
-  color: var(--lp-t1);
-}
-
-.accent {
-  color: var(--lp-accent-text);
-}
-
-.fine {
-  color: var(--lp-t2);
-  font-size: 14px;
-}
-
+/* Invariants: the public-site rules in main.css (.marketing) apply; the section II fragments alone borrow other
+   apps' system and serif faces, on purpose. */
 /* Hero */
 .hero {
   position: relative;
@@ -700,15 +479,23 @@ onBeforeUnmount(() => {
 }
 
 .hero-copy {
-  width: min(100%, 680px);
+  width: min(100%, 860px);
+  container-type: inline-size;
 }
 
+/* Each sentence holds one line (owner, 2026-11-01): the type scales with the copy column so the longer sentence
+   (about 10.45em) fits, up to the 79px desktop size. */
 .hero-title {
   font-family: var(--lp-display);
-  font-size: clamp(40px, 6.4vw, 79px);
+  font-size: min(79px, 100cqi / 10.7);
   font-weight: 500;
   letter-spacing: -0.035em;
   line-height: 1.02;
+}
+
+.hero-title span {
+  display: block;
+  white-space: nowrap;
 }
 
 .hero-sub {
@@ -748,6 +535,10 @@ onBeforeUnmount(() => {
   pointer-events: none;
 }
 
+.hero-visual picture {
+  display: block;
+}
+
 .hero-visual img {
   display: block;
   width: 100%;
@@ -766,78 +557,12 @@ onBeforeUnmount(() => {
   font-size: 13px;
 }
 
-/* Chapters: a documentary rhythm of numeral, title, short lede, then the product. */
-.chapter-section {
-  padding: clamp(96px, 13vw, 168px) var(--lp-gutter);
-}
-
-.chapter {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 14px;
-  margin-bottom: 22px;
-  color: var(--lp-t2);
-  font-family: var(--lp-display);
-  font-size: 13px;
-  letter-spacing: 0.22em;
-  text-transform: uppercase;
-}
-
-.chapter span {
-  display: inline-flex;
-  align-items: center;
-  gap: 14px;
-  color: var(--lp-t1);
-  letter-spacing: 0.12em;
-}
-
-.chapter span::after {
-  content: '';
-  width: 36px;
-  height: 1px;
-  background: var(--lp-line-2);
-}
-
-.title {
-  font-family: var(--lp-display);
-  font-size: clamp(32px, 4.6vw, 58px);
-  font-weight: 500;
-  letter-spacing: -0.03em;
-  line-height: 1.06;
-  text-align: center;
-  text-wrap: balance;
-}
-
-.lede {
-  max-width: 46ch;
-  margin: 22px auto 0;
-  color: var(--lp-t2);
-  font-size: clamp(17px, 1.4vw, 19px);
-  line-height: 1.6;
-  text-align: center;
-  text-wrap: pretty;
-}
-
 .lede-home {
   max-width: 70ch;
 }
 
 .lede-home span {
   display: block;
-}
-
-.title-xl,
-.closing-title {
-  font-size: clamp(38px, 5.6vw, 72px);
-  letter-spacing: -0.035em;
-  line-height: 1.04;
-}
-
-.title-left,
-.lede-left {
-  margin-left: 0;
-  text-align: left;
 }
 
 /* Product frames: placeholders until the demo-account captures land. */
@@ -1383,125 +1108,6 @@ onBeforeUnmount(() => {
   line-height: 1.55;
 }
 
-/* Questions: a list, not cards. */
-.faq {
-  max-width: 820px;
-}
-
-.faq-list {
-  margin-top: 40px;
-  border-top: 1px solid var(--lp-line);
-}
-
-.faq-list details {
-  border-bottom: 1px solid var(--lp-line);
-}
-
-.faq-list summary {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 22px 0;
-  color: var(--lp-t1);
-  font-family: var(--lp-display);
-  font-size: 18px;
-  font-weight: 500;
-  cursor: pointer;
-  list-style: none;
-}
-
-.faq-list summary::-webkit-details-marker {
-  display: none;
-}
-
-.faq-list summary::after {
-  content: '+';
-  color: var(--lp-t2);
-  font-size: 22px;
-  font-weight: 300;
-  line-height: 1;
-}
-
-.faq-list details[open] summary::after {
-  content: '−';
-}
-
-.faq-list p {
-  max-width: 62ch;
-  padding-bottom: 22px;
-  color: var(--lp-t2);
-}
-
-/* Closing */
-.closing {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 18px;
-  padding: clamp(120px, 16vw, 200px) var(--lp-gutter);
-  text-align: center;
-}
-
-.closing-title {
-  font-family: var(--lp-display);
-  font-weight: 500;
-}
-
-.closing-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 8px;
-  margin-top: 12px;
-}
-
-/* Footer */
-.footer {
-  padding: 40px var(--lp-gutter);
-  border-top: 1px solid var(--lp-line);
-}
-
-.footer-inner {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 20px 32px;
-}
-
-.footer-nav {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 22px;
-  color: var(--lp-t2);
-  font-size: 14px;
-}
-
-/* Progressive reveal: hidden only after the observer is live, never for reduced motion. */
-.reveal {
-  transition: opacity 0.9s var(--lp-ease), transform 0.9s var(--lp-ease);
-}
-
-.d1 { transition-delay: 0.08s; }
-.d2 { transition-delay: 0.16s; }
-
-@media (prefers-reduced-motion: no-preference) {
-  .reveal-ready .reveal:not(.in) {
-    opacity: 0;
-    transform: translateY(16px);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .landing-page *,
-  .landing-page *::before,
-  .landing-page *::after {
-    scroll-behavior: auto !important;
-    transition-duration: 0.001ms !important;
-  }
-}
-
 @media (max-width: 900px) {
   .gather,
   .scene {
@@ -1546,10 +1152,6 @@ onBeforeUnmount(() => {
 }
 
 @media (max-width: 720px) {
-  .nav-links {
-    display: none;
-  }
-
   .pledges li,
   .pledges li:first-child {
     grid-template-columns: 30px minmax(0, 1fr);
@@ -1562,16 +1164,13 @@ onBeforeUnmount(() => {
 }
 
 @media (max-width: 520px) {
-  .nav {
-    height: 67px;
+  /* The subtext's two set lines would each wrap here, so it flows as one balanced paragraph instead. */
+  .hero-sub {
+    text-wrap: balance;
   }
 
-  .nav-actions {
-    gap: 12px;
-  }
-
-  .brand-word {
-    display: none;
+  .hero-sub span {
+    display: inline;
   }
 
   .scatter {
