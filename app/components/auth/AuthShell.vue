@@ -1,6 +1,6 @@
 <!--
   Invariants:
-  Auth is always dark (owner, 2026-11-02), on the public site's palette: pins color-scheme dark (dark form controls and iOS keyboard) and remaps Nuxt UI tokens; pages also force colorMode 'dark'. On native it sets light status-bar content on mount and restores the app theme's on unmount. The brand is Logo + BrandWordmark (light ink), never BrandLockup.
+  Auth is always dark (owner, 2026-11-02), on the public site's palette: pins color-scheme dark (dark form controls) and, on iOS, the dark keyboard (restored to default on unmount) and remaps Nuxt UI tokens; pages also force colorMode 'dark'. On native it sets light status-bar content on mount and restores the app theme's on unmount. The brand is Logo + BrandWordmark (light ink), never BrandLockup.
   Outfit throughout, low color load, one clear primary action, shared semantic action/error/success styling on every auth route.
   Phone: one-step tighter type than tablet/desktop, but inputs stay 16px (smaller triggers iOS focus zoom); logo/title block starts near the top safe area.
   Elsewhere: full-viewport splash is AuthSplash (one loading screen for web and native: launch, session check, login → app); password requirements stay quiet until a failed Create account, then remain until valid (login.vue).
@@ -27,11 +27,13 @@ const native = useNativeCapabilities()
 onMounted(async () => {
   if (!isCapacitorNativeRuntime()) return
   await native.setStatusBarStyleForSurface('dark')
+  await native.setKeyboardStyle('dark')
 })
 
 onBeforeUnmount(() => {
   if (!isCapacitorNativeRuntime()) return
   void native.configureStatusBar()
+  void native.setKeyboardStyle('default')
 })
 </script>
 
