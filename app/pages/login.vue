@@ -13,7 +13,8 @@ type AuthFormSubmitEvent = { data?: Record<string, unknown> };
 definePageMeta({
   layout: false,
   middleware: 'guest',
-  colorMode: 'dark'
+  colorMode: 'dark',
+  viewTransition: true
 });
 
 const supabase = useSupabaseClient();
@@ -700,14 +701,12 @@ const signInFields = computed(() => [
     name: 'email',
     type: 'text' as const,
     label: 'Email',
-    placeholder: 'Enter your email',
     defaultValue: authDraftEmail.value || undefined,
   },
   {
     name: 'password',
     type: 'password' as const,
     label: 'Password',
-    placeholder: 'Enter your password',
   },
 ]);
 
@@ -716,19 +715,18 @@ const signUpFields = [
     name: 'email',
     type: 'text' as const,
     label: 'Email',
-    placeholder: 'Enter your email',
   },
   {
     name: 'password',
     type: 'password' as const,
     label: 'Password',
-    placeholder: 'Create a password',
+    // The only auth placeholder: the creation rule, where a new password is typed.
+    placeholder: '8+ characters, upper, lower and a number',
   },
   {
     name: 'confirmPassword',
     type: 'password' as const,
     label: 'Confirm Password',
-    placeholder: 'Confirm your password',
   },
 ];
 
@@ -769,6 +767,9 @@ watch(activeTab, () => {
     :title="activeTab === 0 ? 'Welcome back' : 'Create your account'"
   >
     <AuthCard body-class="space-y-4">
+      <!-- The pricing page's period toggle (bordered track, 15px Outfit) at the auth 10px radius, segments flush with
+           the track; the selected segment matches the primary action below it (solid action blue, white label). Its pb-2 plus the card's
+           16px rhythm gives 24px to the first provider, the same as the providers' gap to the "or" rule. -->
       <UTabs
         v-model="activeTab"
         :items="tabs"
@@ -777,10 +778,10 @@ watch(activeTab, () => {
         variant="pill"
         class="auth-login-tabs w-full"
         :ui="{
-          root: 'flex w-full flex-col',
-          list: 'relative flex w-full gap-0 !rounded-[10px] bg-[var(--auth-surface-muted)] p-[3px] shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--auth-border)_68%,transparent)]',
+          root: 'flex w-full flex-col pb-2',
+          list: 'relative flex w-full gap-0 overflow-hidden !rounded-[10px] border border-[var(--auth-border)] bg-[var(--auth-surface-muted)] p-0 shadow-none',
           indicator: 'hidden',
-          trigger: 'min-h-10 flex-1 !rounded-[10px] border border-transparent px-3 py-2 text-[13px] font-semibold text-[var(--auth-text-muted)] bg-transparent data-[state=active]:border-[var(--auth-primary)] data-[state=active]:bg-[var(--auth-primary-soft)] data-[state=active]:text-[var(--auth-primary)] data-[state=active]:shadow-none before:!bg-transparent sm:text-sm'
+          trigger: 'min-h-11 flex-1 !rounded-[9px] border-0 bg-transparent px-5 py-[9px] font-display text-[15px] font-semibold text-[var(--auth-text-muted)] transition-colors hover:text-[var(--auth-text)] data-[state=active]:bg-[var(--auth-action)] data-[state=active]:text-[var(--auth-primary-text)] data-[state=active]:shadow-none before:!bg-transparent'
         }"
       />
 
