@@ -43,6 +43,7 @@ import {
 import { sendFcmMessage, type FcmFailureKind, type FcmMessage } from '~~/server/utils/fcm';
 import { reminderPreviewUrl } from '~~/server/utils/reminderMediaPreview';
 import { getBillingConfig } from '~~/server/utils/billingConfig';
+import { accountIsArchived } from '~~/server/utils/entitlements';
 import { reserveReminderSubmission, recoverUnknownReminderSubmissions } from '~~/server/db/repositories/reminderDelivery';
 import { futureReturnReminderState, scheduledReturnReminderStage, nextReactivationStage,
   reactivationDueUtc, RETURN_REMINDER_TIME, reactivationOccurrenceKey, type ReactivationStage } from '~~/lib/domain/retention';
@@ -198,6 +199,10 @@ async function evaluateHabitGroup(schedules: ScheduleRow[], now: Date): Promise<
   }
   for (const group of groups.values()) {
     const primary = group[0]!;
+    if (await accountIsArchived(primary.userId, now)) {
+      for (const schedule of group) results.set(schedule.id, { eligible: false, code: 'pro_required' });
+      continue;
+    }
     const date = localDateKey(now, primary.timezone);
     const allowed = await accountDeliveryEnabled(primary.userId);
     const options = { weekStartsOn: (await fetchUserPreferences(primary.userId)).prefs.weekStartsOn };
@@ -292,6 +297,8 @@ async function evaluateSchedule(schedule: ScheduleRow, now: Date, expectedResurf
     && isTimeInQuietHours(`${String(localNow.hour).padStart(2, '0')}:${String(localNow.minute).padStart(2, '0')}`)) {
     return { eligible: false, code: 'quiet_hours' };
   }
+  // T0051 archive: don't invite journaling or habit logging the account can't save.
+  if (current.kind !== 'resurfacing' && await accountIsArchived(current.userId, now)) return { eligible: false, code: 'pro_required' };
   const date = localDateKey(now, current.timezone);
   if (current.kind === 'checkin') return await checkinEligible(current.userId, date, now);
   if (current.kind === 'habit') return (await evaluateHabitGroup([current], now))[0]!;

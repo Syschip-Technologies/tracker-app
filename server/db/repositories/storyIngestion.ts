@@ -38,7 +38,7 @@ import { listEvents, listPhases } from './story';
 import { invalidateAppDataCache } from './appData';
 import { invalidateHomeResurfacingCache } from './home';
 import { captureServerAnalyticsEvent, syncAnalyticsUserProperties } from '~~/server/utils/analytics';
-import { assertQuotaAvailable, mapQuotaError } from '~~/server/utils/entitlements';
+import { assertQuotaAvailable, assertContentWriteAccess, mapQuotaError } from '~~/server/utils/entitlements';
 import { recordAnalyticsStoryThreshold } from './analyticsMeasurement';
 
 type Clock = { now: () => Date };
@@ -438,6 +438,8 @@ export async function claimStoryIngestionAttempt(args: {
   sourceKind: StoryIngestionSourceKind; contentDigest: string; leaseExpiresAt: string; clock?: Clock;
   userDailyLimit: number; globalDailyLimit: number;
 }) {
+  // T0051: refuse before any AI spend in the archive; the draft stays.
+  await assertContentWriteAccess(args.userId);
   const clock = args.clock ?? systemClock;
   const now = clock.now().toISOString();
   const existing = await getDb().select().from(storyIngestionAttempts)

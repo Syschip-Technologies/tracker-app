@@ -1,4 +1,5 @@
 import { and, eq } from 'drizzle-orm';
+import { assertContentWriteAccess } from '~~/server/utils/entitlements';
 import { createError } from 'h3';
 import { getDb } from '../client';
 import { userPreferences as userPreferencesTable } from '../schema';
@@ -103,6 +104,32 @@ export async function fetchLegacyReminderPreference(userId: string): Promise<{
   };
 }
 
+/** True when `next` is `previous` with nothing added or changed: equal apart from position (`sortOrder`,
+ * which removals renumber) and nested lists that only lost entries (a status series losing an option). */
+function isRemovalOnly(next: unknown, previous: unknown): boolean {
+  if (Array.isArray(next) && Array.isArray(previous)) {
+    return next.every(item => previous.some(old => isRemovalOnly(item, old)));
+  }
+  if (next && previous && typeof next === 'object' && typeof previous === 'object') {
+    const nextRecord = next as Record<string, unknown>;
+    const previousRecord = previous as Record<string, unknown>;
+    const keys = new Set([...Object.keys(nextRecord), ...Object.keys(previousRecord)]);
+    keys.delete('sortOrder');
+    return [...keys].every(key => isRemovalOnly(nextRecord[key], previousRecord[key]));
+  }
+  return next === previous;
+}
+
+const CONTENT_DEFINITION_KEYS = ['journalTags', 'journalStatusSeries', 'storyCategories'] as const;
+
+function addsOrEditsContentDefinitions(existing: UserPreferences, merged: UserPreferences, patch: Record<string, unknown>) {
+  return CONTENT_DEFINITION_KEYS.some((key) => {
+    if (!Object.hasOwn(patch, key)) return false;
+    const previous = (existing[key] ?? []) as unknown[];
+    return ((merged[key] ?? []) as unknown[]).some(item => !previous.some(old => isRemovalOnly(item, old)));
+  });
+}
+
 export async function upsertUserPreferences(
   userId: string,
   patch: unknown
@@ -127,12 +154,13 @@ export async function upsertUserPreferences(
     if (!hasPatch) return { prefs: existingPrefs, updatedAt: row?.updatedAt ?? null };
 
     const mergedCandidate = userPreferencesSchema.parse({ ...existingPrefs, ...parsedPatch });
-    // Life Setup markers and example dismissals are irreversible per account (example keys merge individually).
+    // Life Setup markers, the trial notice and example dismissals are irreversible per account (example keys merge individually).
     const merged = userPreferencesSchema.parse({
       ...mergedCandidate,
       lifeSetupDismissed: existingPrefs.lifeSetupDismissed || mergedCandidate.lifeSetupDismissed,
       lifeSetupFirstRunOffered: existingPrefs.lifeSetupFirstRunOffered || mergedCandidate.lifeSetupFirstRunOffered,
       lifeSetupNextStepShown: existingPrefs.lifeSetupNextStepShown || mergedCandidate.lifeSetupNextStepShown,
+      trialNoticeDismissed: existingPrefs.trialNoticeDismissed || mergedCandidate.trialNoticeDismissed,
       examplesDismissed: Object.fromEntries(
         Object.keys(existingPrefs.examplesDismissed).map((key) => [
           key,
@@ -141,6 +169,9 @@ export async function upsertUserPreferences(
         ])
       )
     });
+    // T0051 archive: tag, status and Story category definitions are content; adding or editing one needs
+    // write access, while removing or reordering (and every other setting) stays available.
+    if (addsOrEditsContentDefinitions(existingPrefs, merged, parsedPatch)) await assertContentWriteAccess(userId);
     const updatedAt = nowIso();
     // Only the patched keys change on an existing row; everything else stays exactly as stored.
     const prefs = row

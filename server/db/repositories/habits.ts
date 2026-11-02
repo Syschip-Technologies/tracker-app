@@ -5,7 +5,7 @@ import { getDb, executeD1Batch } from '../client';
 import { habits, habitConfigVersions, habitEntries } from '../schema';
 import { D1_IN_LIST_CHUNK, selectInChunks, unwrapFirstRow } from '../utils';
 import { invalidateAppDataCache } from './appData';
-import { assertQuotaAvailable, mapQuotaError } from '~~/server/utils/entitlements';
+import { assertQuotaAvailable, mapQuotaError, assertContentWriteAccess } from '~~/server/utils/entitlements';
 import {
   habitCreateSchema,
   habitUpdateSchema,
@@ -247,6 +247,7 @@ export async function getHabit(userId: string, habitId: string) {
 }
 
 export async function createHabit(userId: string, payload: HabitCreateInput) {
+  await assertContentWriteAccess(userId);
   const parsed = habitCreateSchema.parse(payload);
   // A replayed create (lost response, same client id) returns the habit it made
   // instead of a misleading duplicate-title conflict.
@@ -307,6 +308,7 @@ export async function createHabit(userId: string, payload: HabitCreateInput) {
 }
 
 export async function reorderHabits(userId: string, orderedIds: string[]) {
+  await assertContentWriteAccess(userId);
   const db = getDb();
   const now = nowIso();
   const unique = Array.from(new Set((orderedIds || []).map(String).filter(Boolean)));
@@ -352,6 +354,8 @@ export async function updateHabit(userId: string, habitId: string, patch: HabitU
   if (Object.keys(parsed).length === 0) {
     return await getHabit(userId, habitId);
   }
+  // Archiving stays available in the T0051 archive; restoring passes the quota check (which guards too).
+  if (parsed.archivedAt === undefined) await assertContentWriteAccess(userId);
   if (parsed.archivedAt !== undefined) {
     if (Object.keys(parsed).some((key) => key !== 'archivedAt' && key !== 'lifecycleDate')) {
       throw createError({ statusCode: 400, statusMessage: 'Archive state must be changed separately' });
@@ -434,6 +438,7 @@ export async function updateHabit(userId: string, habitId: string, patch: HabitU
 }
 
 export async function createHabitConfigVersion(userId: string, habitId: string, payload: HabitConfigInput) {
+  await assertContentWriteAccess(userId);
   const parsed = habitConfigInputSchema.parse(payload);
   const db = getDb();
   const habitRow = (await db
@@ -706,6 +711,7 @@ export async function upsertHabitEntryForDateWithOutcome(
   entryDate: string,
   payload: HabitEntryInput
 ) {
+  await assertContentWriteAccess(userId);
   const parsed = habitEntryInputSchema.parse({ ...payload, entryDate });
   const previous = await getHabitEntryForDate(userId, habitId, entryDate);
   const now = nowIso();
@@ -751,6 +757,7 @@ export async function createHabitEntry(userId: string, habitId: string, payload:
 }
 
 export async function createHabitEntryWithOutcome(userId: string, habitId: string, payload: HabitEntryInput) {
+  await assertContentWriteAccess(userId);
   const parsed = habitEntryInputSchema.parse(payload);
   return await upsertHabitEntryForDateWithOutcome(userId, habitId, parsed.entryDate, parsed);
 }
@@ -770,6 +777,7 @@ export async function updateHabitEntryWithOutcome(
   entryId: string,
   patch: Partial<HabitEntryInput>
 ) {
+  await assertContentWriteAccess(userId);
   const parsed = habitEntryUpdateSchema.parse(patch ?? {});
   const previous = await getHabitEntry(userId, habitId, entryId);
   if (Object.keys(parsed).length === 0) {

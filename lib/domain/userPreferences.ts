@@ -227,6 +227,9 @@ const userPreferencesShape = z.object({
   // Set when the one-time first-run Life Setup step or the post-setup next-step card is actually shown (T0049).
   lifeSetupFirstRunOffered: z.boolean().default(false),
   lifeSetupNextStepShown: z.boolean().default(false),
+  // T0051: the mobile Today "days left" row was closed; sticky per account. The web header reminder and the
+  // trial-ended notices ignore it (both persistent).
+  trialNoticeDismissed: z.boolean().default(false),
   examplesFirstLoadedDate: dateKeySchema.nullable().default(null)
 });
 

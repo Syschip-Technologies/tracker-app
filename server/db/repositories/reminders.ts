@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { assertContentWriteAccess } from '~~/server/utils/entitlements';
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import { createError } from 'h3';
 import { executeD1Batch, getDb } from '../client';
@@ -423,6 +424,7 @@ export async function getReminderSchedule(userId: string, id: string): Promise<R
 }
 
 export async function createReminderSchedule(userId: string, input: CreateScheduleInput): Promise<ReminderSchedule> {
+  if (input.enabled === true) await assertContentWriteAccess(userId);
   await ensureReminderAccountSettings(userId);
   const db = getDb();
   const days = normalizedDays(input.daysOfWeek);
@@ -474,6 +476,8 @@ export async function updateReminderSchedule(
 ): Promise<ReminderSchedule> {
   const existing = await getReminderSchedule(userId, id);
   if (!existing) throw createError({ statusCode: 404, statusMessage: 'Schedule not found' });
+  // T0051 archive: turning a reminder off always works; turning one on or changing a live one doesn't.
+  if (patch.enabled === true || (patch.enabled !== false && existing.enabled)) await assertContentWriteAccess(userId);
   if (patch.expectedRevision !== undefined && patch.expectedRevision !== existing.revision) {
     throw createError({ statusCode: 409, data: { code: 'reminder_revision_conflict' },
       statusMessage: 'This reminder changed elsewhere. Reload it before saving again.' });

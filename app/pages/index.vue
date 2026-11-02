@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { TRIAL_DURATION_DAYS } from '~~/lib/domain/billing'
+
 // Dark only (owner, 2026-10-29): forcing the mode keeps html class, scrollbars and Nuxt UI parts dark too.
 definePageMeta({ layout: 'landing', ssr: true, colorMode: 'dark' })
 
@@ -16,8 +18,7 @@ const routeNativeLaunch = () => {
 
 watch([nativeAuthReady, nativeUser, nativeSession], routeNativeLaunch, { immediate: true })
 
-// Matches TRIAL_DURATION_DAYS (T0051, lib/domain/billing.ts); import it once T0051 reaches this branch.
-const TRIAL_DAYS = 7
+const TRIAL_DAYS = TRIAL_DURATION_DAYS
 const trialNote = `${TRIAL_DAYS} days of Pro free. No card needed.`
 const heroDescription = [
   'Memories, photos, journal and habits, together and private,',

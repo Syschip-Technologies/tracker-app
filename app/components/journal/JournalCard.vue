@@ -1,7 +1,7 @@
 <!--
   Invariants:
   The live today-dated first-use example is built client-side in pages/app/journal.vue outside day data, so it is never persisted or counted in month totals; this card only renders it.
-  Example hover is dedicated to its guide (16rem; callers pass 'end' alignment for right-edge columns, otherwise 'center') and must not hide the preview content.
+  Example hover reveals the media like any card and shows its guide below (16rem; callers pass 'end' alignment for right-edge columns, otherwise 'center'); the guide's top gap is padding, not margin, so the pointer stays in the card's hover group on the way to the guide's buttons (owner, 2026-11-01).
   Status accents come from journalUi / lib/domain/journal resolvers; never flatten them to a palette color.
 -->
 <script setup lang="ts">
@@ -268,21 +268,19 @@ const handleClick = () => {
       <img
         :src="cardMediaSrc!"
         alt=""
-        class="absolute inset-0 block h-full w-full max-w-none object-cover opacity-[0.5] transition-opacity duration-300 ease-out dark:opacity-[0.4]"
-        :class="props.example ? '' : 'group-hover:opacity-100'"
+        class="absolute inset-0 block h-full w-full max-w-none object-cover opacity-[0.5] transition-opacity duration-300 ease-out dark:opacity-[0.4] group-hover:opacity-100"
         :loading="cardMediaLoading"
         :decoding="cardMediaDecoding"
       >
       <div
-        class="absolute -inset-px bg-gradient-to-b from-white/66 via-white/58 to-white/74 transition-opacity duration-300 ease-out dark:from-black/46 dark:via-black/38 dark:to-black/56"
-        :class="props.example ? '' : 'group-hover:opacity-0'"
+        class="absolute -inset-px bg-gradient-to-b from-white/66 via-white/58 to-white/74 transition-opacity duration-300 ease-out dark:from-black/46 dark:via-black/38 dark:to-black/56 group-hover:opacity-0"
       />
     </div>
 
     <div
       :class="[
         'relative z-[1] transition-opacity duration-200 ease-out',
-        hasMediaPreview && !props.example ? 'group-hover:opacity-0' : ''
+        hasMediaPreview ? 'group-hover:opacity-0' : ''
       ]"
     >
     <!-- Card header -->
@@ -309,7 +307,7 @@ const handleClick = () => {
 
     <div
       v-if="props.example"
-      class="pointer-events-none absolute top-full z-40 mt-2 box-border w-[min(16rem,calc(100vw-2rem))] opacity-0 transition-opacity duration-200 ease-out group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100"
+      class="pointer-events-none absolute top-full z-40 box-border pt-2 w-[min(16rem,calc(100vw-2rem))] opacity-0 transition-opacity duration-200 ease-out group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100"
       :class="props.exampleGuideAlign === 'end' ? 'right-0' : props.exampleGuideAlign === 'center' ? 'left-1/2 -translate-x-1/2' : 'left-0'"
       @click.stop
     >

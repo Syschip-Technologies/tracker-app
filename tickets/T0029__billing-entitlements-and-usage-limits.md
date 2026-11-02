@@ -101,6 +101,8 @@ Baseline gaps requiring actual implementation: no billing SDK/entitlement servic
 
 ### 3. Product and Quota Policy: Final Decisions
 
+> **Superseded in part (2026-10-27):** the permanent Free plan is replaced by a 7-day free trial and a read-only archive afterwards. See [T0051](T0051__seven-day-free-trial.md). The Pro column and the quota invariants still apply.
+
 One versioned, validated configuration owns plan limits. Persist its enforcement projection in D1 so atomic guards use the same policy as application helpers. No entitlement/limit fields in user-editable preferences. Changes to policy must not require editing components or duplicating constants in SQL migrations.
 
 | Capability | Free | Pro, including active trial |

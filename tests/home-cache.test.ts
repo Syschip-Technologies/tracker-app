@@ -24,7 +24,7 @@ function harness() {
     () => ({ fetchApi: () => new Promise((resolve, reject) => calls.push({ resolve, reject })) }),
     () => user
   )
-  return { store: exports.useHomeData(), user, calls }
+  return { store: exports.useHomeData(), user, calls, state }
 }
 
 test('Home deduplicates the same date and reuses a fresh payload', async () => {
@@ -73,4 +73,35 @@ test('Home keeps usable content when a silent refresh fails', async () => {
   assert.equal(store.payload.value.forDate, '2026-09-12')
   assert.equal(store.ready.value, true)
   assert.equal(store.loading.value, false)
+})
+
+test('Home keeps a same-day local patch over an older response, but a new day replaces a patched yesterday', async () => {
+  const { store, calls } = harness()
+  store.setPayload({ forDate: '2026-09-12', journal: { summary: 'old' } })
+  const sameDay = store.refresh({ force: true, forDate: '2026-09-12' })
+  await new Promise(resolve => setTimeout(resolve, 2))
+  store.patchJournal({ summary: 'typed' })
+  calls[0]!.resolve({ forDate: '2026-09-12', journal: { summary: 'old' } })
+  await sameDay
+  assert.equal(store.payload.value.journal.summary, 'typed')
+
+  const nextDay = store.refresh({ force: true, forDate: '2026-09-13' })
+  await new Promise(resolve => setTimeout(resolve, 2))
+  store.patchJournal({ summary: 'late save for yesterday' })
+  calls[1]!.resolve({ forDate: '2026-09-13', journal: { summary: '' } })
+  await nextDay
+  assert.equal(store.payload.value.forDate, '2026-09-13')
+})
+
+test('Home treats a payload fetched before a successful write as stale', async () => {
+  const { store, calls, state } = harness()
+  const loaded = store.refresh({ forDate: '2026-09-12' })
+  calls[0]!.resolve({ forDate: '2026-09-12' })
+  await loaded
+  await store.refresh({ forDate: '2026-09-12' })
+  assert.equal(calls.length, 1)
+  // useAppApi stamps this after any successful write.
+  state.get('api.lastWriteAt')!.value = Date.now() + 1
+  void store.refresh({ forDate: '2026-09-12' })
+  assert.equal(calls.length, 2)
 })

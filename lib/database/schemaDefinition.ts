@@ -627,6 +627,22 @@ export const expectedSchema = {
       PRIMARY KEY (environment, user_id)
     )`
   },
+  // T0051: the account's one free trial per billing environment. Dates are written once and never
+  // moved; reminder/ended stamps make the scheduled notices idempotent. Deleted with the account.
+  account_trials: {
+    columns: ['user_id', 'environment', 'starts_at', 'ends_at', 'source', 'reminder_sent_at', 'ended_recorded_at', 'created_at'],
+    createSql: `CREATE TABLE account_trials (
+      user_id TEXT NOT NULL,
+      environment TEXT NOT NULL,
+      starts_at TEXT NOT NULL,
+      ends_at TEXT NOT NULL CHECK (ends_at > starts_at),
+      source TEXT NOT NULL CHECK (source IN ('signup', 'release')),
+      reminder_sent_at TEXT,
+      ended_recorded_at TEXT,
+      created_at TEXT NOT NULL,
+      PRIMARY KEY (user_id, environment)
+    )`
+  },
   billing_analytics_outbox: {
     columns: ['id', 'user_id', 'environment', 'event_name', 'dedupe_key', 'properties_json', 'status', 'attempts', 'next_attempt_at', 'lease_token', 'lease_expires_at', 'delivered_at', 'diagnostic_code', 'occurred_at', 'created_at', 'updated_at'],
     createSql: `CREATE TABLE billing_analytics_outbox (
@@ -1148,7 +1164,7 @@ const accountProducerInsertGuardTables = [
   'home_resurfacing_daily_cache', 'home_resurfacing_history', 'home_resurfacing_seen', 'home_resurfacing_suppressions',
   'billing_analytics_outbox', 'retention_activity_state', 'retention_activity_intents',
   'retention_source_exposures', 'analytics_consent', 'account_analytics_measurement', 'apple_sign_in_credentials',
-  'billing_sandbox_approvals'
+  'billing_sandbox_approvals', 'account_trials'
 ] as const;
 
 const accountProducerInsertGuards = accountProducerInsertGuardTables.map((table) => (
@@ -1170,6 +1186,21 @@ const accountProducerUpdateGuards = accountProducerUpdateGuardTables.map((table)
    WHEN EXISTS (SELECT 1 FROM account_lifecycle WHERE user_id=NEW.user_id AND state!='active')
    BEGIN SELECT RAISE(ABORT, 'account_inactive'); END`
 ));
+
+/** T0051: the plan whose limits a quota trigger applies to the account in NEW.user_id: verified paid Pro,
+ * else the archive (zero limits) once the account's trial in the active billing environment has ended,
+ * else the trial. An account with no trial row yet counts as in its trial: the app starts the row on the
+ * first status read or guarded write, and a worker still on pre-trial code (which never writes rows)
+ * keeps working during a deploy (0059). */
+export const EFFECTIVE_ACCESS_PLAN_SQL = `(CASE
+        WHEN EXISTS (SELECT 1 FROM billing_access_projection p WHERE p.user_id = NEW.user_id AND p.plan = 'pro'
+          AND p.valid_until > strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+          AND p.environment = (SELECT environment FROM billing_runtime_state WHERE id = 1)
+          AND p.policy_version = (SELECT policy_version FROM billing_runtime_state WHERE id = 1)) THEN 'pro'
+        WHEN EXISTS (SELECT 1 FROM account_trials t WHERE t.user_id = NEW.user_id
+          AND t.environment = (SELECT environment FROM billing_runtime_state WHERE id = 1)
+          AND t.ends_at <= strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) THEN 'archive'
+        ELSE 'trial' END)`;
 
 export const expectedTriggersAndIndexes: string[] = [
   `CREATE UNIQUE INDEX IF NOT EXISTS idx_web_subscriptions_provider_ref ON billing_web_subscriptions(environment, provider, provider_ref) WHERE provider_ref IS NOT NULL`,
@@ -1388,6 +1419,7 @@ export const expectedTriggersAndIndexes: string[] = [
   `CREATE INDEX IF NOT EXISTS idx_billing_inbox_app_user ON billing_webhook_inbox(environment, app_user_id)`,
   `CREATE UNIQUE INDEX IF NOT EXISTS idx_billing_analytics_dedupe ON billing_analytics_outbox(environment, dedupe_key)`,
   `CREATE INDEX IF NOT EXISTS idx_billing_analytics_due ON billing_analytics_outbox(status, next_attempt_at, created_at)`,
+  `CREATE INDEX IF NOT EXISTS idx_account_trials_ends ON account_trials(environment, ends_at)`,
   `CREATE INDEX IF NOT EXISTS idx_billing_analytics_environment_due ON billing_analytics_outbox(environment, status, next_attempt_at, created_at)`,
   `CREATE INDEX IF NOT EXISTS idx_billing_analytics_cleanup ON billing_analytics_outbox(status, updated_at)`,
   `CREATE UNIQUE INDEX IF NOT EXISTS idx_media_storage_pathname ON media_storage_objects(pathname)`,
@@ -1560,13 +1592,7 @@ export const expectedTriggersAndIndexes: string[] = [
       WHERE user_id = NEW.user_id AND archived_at IS NULL
     ) >= COALESCE((
       SELECT max_active_habits FROM billing_plan_limits
-      WHERE plan = COALESCE((
-        SELECT CASE WHEN plan = 'pro' AND valid_until > strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
-          AND environment = (SELECT environment FROM billing_runtime_state WHERE id = 1)
-          AND policy_version = (SELECT policy_version FROM billing_runtime_state WHERE id = 1)
-          THEN 'pro' ELSE 'free' END
-        FROM billing_access_projection WHERE user_id = NEW.user_id
-      ), 'free')
+      WHERE plan = ${EFFECTIVE_ACCESS_PLAN_SQL}
     ), 0)
   BEGIN
     SELECT RAISE(ABORT, 'quota_exceeded:active_habits');
@@ -1581,13 +1607,7 @@ export const expectedTriggersAndIndexes: string[] = [
       WHERE user_id = NEW.user_id AND archived_at IS NULL AND id != NEW.id
     ) >= COALESCE((
       SELECT max_active_habits FROM billing_plan_limits
-      WHERE plan = COALESCE((
-        SELECT CASE WHEN plan = 'pro' AND valid_until > strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
-          AND environment = (SELECT environment FROM billing_runtime_state WHERE id = 1)
-          AND policy_version = (SELECT policy_version FROM billing_runtime_state WHERE id = 1)
-          THEN 'pro' ELSE 'free' END
-        FROM billing_access_projection WHERE user_id = NEW.user_id
-      ), 'free')
+      WHERE plan = ${EFFECTIVE_ACCESS_PLAN_SQL}
     ), 0)
   BEGIN
     SELECT RAISE(ABORT, 'quota_exceeded:active_habits');
@@ -1601,13 +1621,7 @@ export const expectedTriggersAndIndexes: string[] = [
       (SELECT COUNT(*) FROM story_phases WHERE user_id = NEW.user_id)
     ) >= COALESCE((
       SELECT max_story_items FROM billing_plan_limits
-      WHERE plan = COALESCE((
-        SELECT CASE WHEN plan = 'pro' AND valid_until > strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
-          AND environment = (SELECT environment FROM billing_runtime_state WHERE id = 1)
-          AND policy_version = (SELECT policy_version FROM billing_runtime_state WHERE id = 1)
-          THEN 'pro' ELSE 'free' END
-        FROM billing_access_projection WHERE user_id = NEW.user_id
-      ), 'free')
+      WHERE plan = ${EFFECTIVE_ACCESS_PLAN_SQL}
     ), 0)
   BEGIN
     SELECT RAISE(ABORT, 'quota_exceeded:story_items');
@@ -1621,13 +1635,7 @@ export const expectedTriggersAndIndexes: string[] = [
       (SELECT COUNT(*) FROM story_phases WHERE user_id = NEW.user_id)
     ) >= COALESCE((
       SELECT max_story_items FROM billing_plan_limits
-      WHERE plan = COALESCE((
-        SELECT CASE WHEN plan = 'pro' AND valid_until > strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
-          AND environment = (SELECT environment FROM billing_runtime_state WHERE id = 1)
-          AND policy_version = (SELECT policy_version FROM billing_runtime_state WHERE id = 1)
-          THEN 'pro' ELSE 'free' END
-        FROM billing_access_projection WHERE user_id = NEW.user_id
-      ), 'free')
+      WHERE plan = ${EFFECTIVE_ACCESS_PLAN_SQL}
     ), 0)
   BEGIN
     SELECT RAISE(ABORT, 'quota_exceeded:story_items');
@@ -1641,11 +1649,7 @@ export const expectedTriggersAndIndexes: string[] = [
   WHEN COALESCE((SELECT quota_enforcement_enabled FROM billing_runtime_state WHERE id = 1), 0) = 1
     AND ((SELECT COALESCE(SUM(byte_size), 0) FROM media_storage_objects WHERE user_id = NEW.user_id AND status IN ('stored', 'pending_delete', 'cleanup_pending')) +
       (SELECT COALESCE(SUM(expected_bytes), 0) FROM media_upload_reservations WHERE user_id = NEW.user_id AND status IN ('active', 'cleanup_pending')) + NEW.expected_bytes) >
-      COALESCE((SELECT max_storage_bytes FROM billing_plan_limits WHERE plan = COALESCE((SELECT CASE WHEN plan = 'pro'
-        AND valid_until > strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
-        AND environment = (SELECT environment FROM billing_runtime_state WHERE id = 1)
-        AND policy_version = (SELECT policy_version FROM billing_runtime_state WHERE id = 1)
-        THEN 'pro' ELSE 'free' END FROM billing_access_projection WHERE user_id = NEW.user_id), 'free')), 0)
+      COALESCE((SELECT max_storage_bytes FROM billing_plan_limits WHERE plan = ${EFFECTIVE_ACCESS_PLAN_SQL}), 0)
   BEGIN SELECT RAISE(ABORT, 'quota_exceeded:storage_bytes'); END`,
 
   `CREATE TRIGGER IF NOT EXISTS media_reservation_quota_complete BEFORE UPDATE OF status ON media_upload_reservations
@@ -1653,11 +1657,7 @@ export const expectedTriggersAndIndexes: string[] = [
     AND COALESCE((SELECT quota_enforcement_enabled FROM billing_runtime_state WHERE id = 1), 0) = 1
     AND ((SELECT COALESCE(SUM(byte_size), 0) FROM media_storage_objects WHERE user_id = NEW.user_id AND status IN ('stored', 'pending_delete', 'cleanup_pending')) +
       (SELECT COALESCE(SUM(expected_bytes), 0) FROM media_upload_reservations WHERE user_id = NEW.user_id AND id != NEW.id AND status IN ('active', 'cleanup_pending'))) >
-      COALESCE((SELECT max_storage_bytes FROM billing_plan_limits WHERE plan = COALESCE((SELECT CASE WHEN plan = 'pro'
-        AND valid_until > strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
-        AND environment = (SELECT environment FROM billing_runtime_state WHERE id = 1)
-        AND policy_version = (SELECT policy_version FROM billing_runtime_state WHERE id = 1)
-        THEN 'pro' ELSE 'free' END FROM billing_access_projection WHERE user_id = NEW.user_id), 'free')), 0)
+      COALESCE((SELECT max_storage_bytes FROM billing_plan_limits WHERE plan = ${EFFECTIVE_ACCESS_PLAN_SQL}), 0)
   BEGIN SELECT RAISE(ABORT, 'quota_exceeded:storage_bytes'); END`,
 
   `CREATE TRIGGER IF NOT EXISTS push_device_tokens_single_owner_insert
@@ -1786,6 +1786,7 @@ export const dropStatements = [
   'DROP TABLE IF EXISTS push_device_tokens',
   'DROP TABLE IF EXISTS media_upload_reservations',
   'DROP TABLE IF EXISTS media_storage_objects',
+  'DROP TABLE IF EXISTS account_trials',
   'DROP TABLE IF EXISTS billing_sandbox_approvals',
   'DROP TABLE IF EXISTS billing_analytics_outbox',
   'DROP TABLE IF EXISTS billing_acquisition_offers',

@@ -1,6 +1,6 @@
 import type { Ref } from 'vue';
 import { z } from 'zod';
-import { habitEntrySchema, habitSchema } from '~~/lib/domain/habits';
+import { habitSchema, type habitEntrySchema } from '~~/lib/domain/habits';
 import { buildHabitEntryPreloadRequests } from '~/utils/habitEntryPreload';
 import { fetchHabitEntriesInBatches } from '~/utils/habitEntriesFetch';
 

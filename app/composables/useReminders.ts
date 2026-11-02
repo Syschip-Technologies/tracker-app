@@ -19,6 +19,10 @@ export function useReminders() {
   const ownerGeneration = useState<number>('reminders_owner_generation', () => 0);
   const schedulesLoaded = useState<boolean>('reminders_schedules_loaded', () => false);
   const mutationGeneration = useState<number>('reminders_mutation_generation', () => 0);
+  // On/off values shown before the server confirms, by schedule id (plus photo previews): reads keep showing them
+  // until the write settles, and each control stays locked meanwhile.
+  const pendingEnabled = useState<Record<string, boolean>>('reminders_pending_enabled', () => ({}));
+  const photoPreviewsPending = useState<boolean>('reminders_photo_previews_pending', () => false);
 
   const currentUserId = () => {
     const current = user.value as { id?: string; sub?: string } | null;
@@ -27,6 +31,8 @@ export function useReminders() {
 
   function resetReminderState() {
     ownerGeneration.value += 1;
+    pendingEnabled.value = {};
+    photoPreviewsPending.value = false;
     schedules.value = [];
     settings.value = null;
     schedulesLoaded.value = false;
@@ -80,9 +86,11 @@ export function useReminders() {
         throw new Error('Reminder settings changed while loading. Reload reminders.');
       }
       settings.value = res.settings;
-      schedules.value = res.schedules;
+      schedules.value = res.schedules.map((schedule) => schedule.id in pendingEnabled.value
+        ? { ...schedule, enabled: pendingEnabled.value[schedule.id]! }
+        : schedule);
       schedulesLoaded.value = true;
-      return res.schedules;
+      return schedules.value;
     } catch (err: any) {
       if (isCurrent()) error.value = err?.data?.message || err?.message || 'Failed to fetch schedules';
       throw err;
@@ -223,9 +231,59 @@ export function useReminders() {
     }
   }
 
+  const withoutPending = (id: string) => {
+    const { [id]: _settled, ...rest } = pendingEnabled.value;
+    pendingEnabled.value = rest;
+  };
+
+  /** Optimistic on/off: the switch moves at once and is locked until the server answers. On failure the schedule is
+   * re-read rather than reverted, because the update can commit before a later step of the request fails. Every
+   * follow-up (unlock, re-read, revert) is skipped once the account changed, so it never touches the next account. */
+  async function setScheduleEnabled(id: string, enabled: boolean) {
+    const current = schedules.value.find((schedule) => schedule.id === id);
+    if (!current || id in pendingEnabled.value) return;
+    const isCurrent = responseGuard();
+    pendingEnabled.value = { ...pendingEnabled.value, [id]: enabled };
+    schedules.value = schedules.value.map((schedule) => schedule.id === id ? { ...schedule, enabled } : schedule);
+    try {
+      await updateSchedule(id, { enabled }, current.revision);
+      if (isCurrent()) withoutPending(id);
+    } catch (err) {
+      if (!isCurrent()) throw err;
+      withoutPending(id);
+      await fetchSchedules().catch(() => {
+        if (isCurrent()) schedules.value = schedules.value.map((schedule) => schedule.id === id ? current : schedule);
+      });
+      throw err;
+    }
+  }
+
+  async function setPhotoPreviewsEnabled(enabled: boolean) {
+    const previous = settings.value;
+    if (!previous || photoPreviewsPending.value) return;
+    const isCurrent = responseGuard();
+    photoPreviewsPending.value = true;
+    settings.value = { ...previous, photoPreviewsEnabled: enabled };
+    try {
+      await updateSettings({ photoPreviewsEnabled: enabled });
+    } catch (err) {
+      if (!isCurrent()) throw err;
+      await fetchSettings().catch(() => {
+        if (isCurrent() && settings.value) settings.value = { ...settings.value, photoPreviewsEnabled: previous.photoPreviewsEnabled };
+      });
+      throw err;
+    } finally {
+      if (isCurrent()) photoPreviewsPending.value = false;
+    }
+  }
+
   return {
     schedules,
     settings,
+    pendingEnabled,
+    photoPreviewsPending,
+    setScheduleEnabled,
+    setPhotoPreviewsEnabled,
     isLoading,
     error,
     fetchSettings,

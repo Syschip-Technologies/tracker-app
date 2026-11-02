@@ -28,6 +28,11 @@ export function useHomeData() {
   if (!(app[inflightKey] instanceof Map)) app[inflightKey] = new Map<string, HomeRequest>();
   const inFlight = app[inflightKey] as Map<string, HomeRequest>;
   const requestRevision = useState<number>('home.requestRevision', () => 0);
+  // The Home payload is a derived view: any successful write anywhere (useAppApi) makes a payload fetched before it
+  // stale, and a response that started before a local patch never overwrites that patch.
+  const lastWriteAt = useState<number>('api.lastWriteAt', () => 0);
+  const localPatchedAt = useState<number>('home.localPatchedAt', () => 0);
+  const localPatchedForDate = useState<string | null>('home.localPatchedForDate', () => null);
   const resetAccount = (account: string) => {
     if (loadedAccount.value === account) return;
     loadedAccount.value = account;
@@ -43,7 +48,7 @@ export function useHomeData() {
 
   const isStale = (now = Date.now()) => {
     const ts = lastFetchedAt.value ?? 0;
-    return now - ts > 30_000;
+    return now - ts > 30_000 || ts < lastWriteAt.value;
   };
 
   const setPayload = (next: HomePayload, options: { fetchedAt?: number } = {}) => {
@@ -68,6 +73,7 @@ export function useHomeData() {
       || (options.forDate != null && payload.value?.forDate !== options.forDate);
     if (!mustFetch) return Promise.resolve();
     const revision = ++requestRevision.value;
+    const startedAt = Date.now();
 
     const silent = !!options.silent || ready.value;
     if (!silent) loading.value = true;
@@ -80,9 +86,11 @@ export function useHomeData() {
         });
         const next = homePayloadSchema.parse(response);
         if (accountKey.value !== account || revision !== requestRevision.value) return;
+        // Only a response for the same day yields to a newer local patch; a new day's payload always replaces yesterday's.
+        if (ready.value && payload.value && startedAt < localPatchedAt.value && next.forDate === localPatchedForDate.value) return;
         payload.value = next;
         ready.value = true;
-        lastFetchedAt.value = Date.now();
+        lastFetchedAt.value = startedAt;
       } catch (err: any) {
         if (accountKey.value === account && revision === requestRevision.value) {
           error.value = err?.message ? String(err.message) : 'Failed to load home';
@@ -108,6 +116,8 @@ export function useHomeData() {
   }) => {
     const current = payload.value;
     if (!current) return;
+    localPatchedAt.value = Date.now();
+    localPatchedForDate.value = current.forDate ?? null;
     const journal = current.journal;
     payload.value = {
       ...current,
@@ -127,6 +137,8 @@ export function useHomeData() {
   const patchHabits = (summary: HomeHabitsSummary) => {
     const current = payload.value;
     if (!current) return;
+    localPatchedAt.value = Date.now();
+    localPatchedForDate.value = current.forDate ?? null;
     payload.value = {
       ...current,
       habits: summary

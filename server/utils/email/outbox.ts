@@ -2,6 +2,7 @@ import { claimDueEmails, finishEmail } from '~~/server/db/repositories/emailOutb
 import { getEmailConfig } from './config';
 import { queuedTemplates } from './templates';
 import { deliverEmail, EmailDeliveryError } from './transport';
+import { trialReminderStillDue } from '../trialNotices';
 
 /** Drains the email outbox from scheduled work. Bounded per tick; leases make overlap safe. */
 export async function processEmailOutbox(limit = 20) {
@@ -12,6 +13,17 @@ export async function processEmailOutbox(limit = 20) {
     if (!render) {
       await finishEmail(row.id, row.leaseToken!, { kind: 'discard', code: 'unknown_template' });
       continue;
+    }
+    if (row.template === 'billing.trial_ending') {
+      const due = await trialReminderStillDue(row.userId, JSON.parse(row.dataJson)).catch(() => null);
+      if (due === null) {
+        await finishEmail(row.id, row.leaseToken!, { kind: 'retry', code: 'eligibility_unavailable' });
+        continue;
+      }
+      if (!due) {
+        await finishEmail(row.id, row.leaseToken!, { kind: 'discard', code: 'no_longer_due' });
+        continue;
+      }
     }
     const from = row.category === 'billing' ? config.fromBilling : config.fromAuth;
     if (!from) {

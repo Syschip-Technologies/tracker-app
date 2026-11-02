@@ -50,6 +50,7 @@ agent_cmd_dev() {
   if [[ "$force" -ne 1 ]] && { dev_server_running "$port" "$base_url" || [[ -n "$(dev_server_pids_for_worktree "$wt_path")" ]]; }; then
     echo "Dev server already running (or starting) for $target at $base_url."
     echo "Use './agent dev $target --force' to launch another anyway."
+    idle_watch dev "$target" "$port" "$dev_log_file" "$wt_path"
     return 0
   fi
 
@@ -80,6 +81,8 @@ pnpm dev --host 0.0.0.0 --port $port 2>&1 $pipe_ts | tee -a \"$dev_log_file\""
     echo "  $cmd"
     return 1
   fi
+  # Stops it after a stretch with no browser connected and no rebuilds; `./agent pw-open` restarts it.
+  idle_watch dev "$target" "$port" "$dev_log_file" "$wt_path"
 }
 
 

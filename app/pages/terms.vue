@@ -9,7 +9,7 @@ const s = {
   acceptableUse: { id: 'acceptable-use', title: 'Acceptable use' },
   aiFeatures: { id: 'ai-features', title: 'Life Setup and AI suggestions' },
   notAdvice: { id: 'not-advice', title: 'Not medical advice or a safety service' },
-  plans: { id: 'plans', title: 'Free and Pro plans' },
+  plans: { id: 'plans', title: 'Free trial and Pro' },
   refunds: { id: 'refunds', title: 'Refunds' },
   withdrawal: { id: 'withdrawal', title: 'EU and UK consumers' },
   changes: { id: 'changes', title: 'Changes to All My Days and to these terms' },
@@ -51,10 +51,10 @@ const sections = Object.values(s)
     </LegalSection>
 
     <LegalSection v-bind="s.plans">
-      <p>The Free plan includes up to 3 active habits, 8 Story items and 250 MB of media. Pro has unlimited habits, Story items and journal entries, and includes 20 GB of storage for photos and video. Reminders are available on both plans.</p>
+      <p>Every new account starts with a free 7-day trial of Pro, with up to 2 GB of media. You don't need to give payment details for the trial, and nothing is charged when it ends; we email you about a day before. Pro has unlimited habits, Story items and journal entries, and includes 20 GB of storage for photos and video.</p>
       <p>Pro is a subscription, billed monthly or yearly. The price, currency, renewal period and any tax are shown before you buy. It renews automatically at the end of each period until you cancel. You can buy Pro on the web, in the App Store or on Google Play, and you manage and cancel it where you bought it: on the web in Settings → Plan and usage, on iOS in your Apple ID subscription settings, and on Android in Google Play subscriptions. Cancelling stops the next renewal; you keep Pro until the end of the period you have paid for.</p>
       <p>Pro starts as soon as the payment is confirmed. The price shown includes taxes that apply to you, such as GST in India. Web payments are processed by Cashfree (cards and UPI); App Store and Google Play purchases are processed by Apple and Google under their terms. If you think a charge is wrong, contact us first; you can also use your bank's or the store's dispute process.</p>
-      <p>If Pro ends, your content stays. You can still view, export and delete everything, but you cannot add more than the Free limits allow. For a yearly web subscription we email you ahead of each renewal. If we change Pro's price, we tell you in advance as the law where you live requires; the new price applies from a later renewal, and you can cancel before then.</p>
+      <p>If your trial ends without a purchase, or Pro ends, your content stays. You can still view, search, export and delete everything, but you cannot add or change content until you buy Pro. For a yearly web subscription we email you 15 to 45 days before each renewal. If we change Pro's price, we tell you by email in advance, as the law where you live requires; the new price applies only from your next renewal after that notice, and you can cancel before then.</p>
     </LegalSection>
 
     <LegalSection v-bind="s.refunds">

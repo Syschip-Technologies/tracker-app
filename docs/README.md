@@ -50,6 +50,8 @@ Read a doc only when its trigger applies. Code, tests and `Invariants:` comments
 | [cloudflare-resource-strategy.md](cloudflare-resource-strategy.md) | Changing crons, CPU limits, bindings, batch sizes or media limits |
 | [legal-launch.md](legal-launch.md) | Legal pages, consent wording, data inventory or store privacy forms |
 | [release-standard.md](release-standard.md) | Changing the release qualification policy itself |
+| [launch-marketing.md](launch-marketing.md) | Preparing or running launch marketing, choosing a channel, or spending on acquisition |
+| [launch-marketing-channels.md](launch-marketing-channels.md) | Running a launch channel (creators, workbook bundle, paid creator test, videos, warm network, listicles), pitching a partner, or deciding whether to build a referral, report, code or demo tool |
 
 ## Historical and compatibility
 
