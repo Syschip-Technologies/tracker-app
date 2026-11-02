@@ -5,23 +5,22 @@ Created: 2026-10-27 23:40
 
 ## Status
 
-_As of 2026-10-28._ **Implemented in root `dev` (not pushed). Migrations 0058 and 0059 are on preview only.** Astra's reviews are fixed and tested.
+_As of 2026-11-02._ **Implemented and on preview (`dev`). The owner's preview test passed (2026-11-02). Migrations 0058 and 0059 are on preview only.** Open only for production steps.
 
-**Owner UI decisions (2026-10-28):**
-- web: the days-left reminder only in the header, as one persistent group ("**Free trial,** 7 days left", solid Get Pro, no close; neutral fill, web card corners); inline where the bar has room, otherwise in a row under the bar;
-- mobile: the same as a Today row with a close X; closing is sticky per account (`trialNoticeDismissed`, mobile only);
-- trial-ended notices stay, without a close button;
-- days left are capped at 7 (a lagging clock showed 8).
+**Owner UI decisions:**
+- web (2026-10-28, 2026-11-02): the header group is the only web trial notice ("**Free trial,** 7 days left" or "Free trial ended", solid Get Pro, no close, no icon); the ended state adds an info tooltip saying saved things are kept; no Today row on web;
+- mobile: a Today row; the days-left row has a close X that sticks per account (`trialNoticeDismissed`), the ended row has none;
+- no "Get Pro to add media" note; days left capped at 7.
 
 **Evidence:**
 - billing 68/68, life-setup 83/83, `gate --dev`;
-- signed-in screens checked with a mocked trial and archive status, web 320–1536 px, mobile 320–390 px (`_ops/artifacts/t0051/`).
+- signed-in screens with mocked status (`_ops/artifacts/t0051/`); the trial-ended flow on a real preview account (owner, 2026-11-02).
 
-**Remaining:**
-- optional: an end-to-end run on a fresh preview account;
-- Cashfree sandbox purchase (T0034).
+**Remaining (release, T0047):**
+- apply 0058 and 0059 in production (each is safe with the old code), then release;
+- Cashfree sandbox purchase (T0034); iOS review note (T0046).
 
-**Production:** apply 0058 and 0059 (each is safe with the old code), then release. Submit the iOS review note (T0046). Known limits and the conversion check: KIM K31.
+Known limits and the conversion check: KIM K31.
 
 ## User Summary
 
@@ -127,7 +126,7 @@ _As of 2026-10-28._ **Implemented in root `dev` (not pushed). Migrations 0058 an
 | A2, A4 | Real-SQL tests with the billing fixture: trial limits incl. 2 GB; archive rejects each listed write (journal upsert, habit log, Story create and edit, media reservation, Life Setup commit, reminder enable) and allows deletes and export | Passed: 'the archive blocks every content write…', 'the archive still deletes…' (journal clear, definitions, former subscriber → 503) |
 | A2 (purchase) | Unit tests of `useBilling` purchase gating for `trial` and `archived`; Cashfree sandbox purchase during the trial where available (T0034) | Partly: `isPurchasableAccess` asserted in billing tests; client purchase-gate tests updated; sandbox purchase not run (T0034) |
 | A6 | Test: the reminder is idempotent and skipped after purchase | Passed: 'trial notices remind once…' plus the delivery re-check in 'the archive still deletes…' |
-| A7 | Visual Playwright loop, web 1536 px (light and dark) and mobile 390 px: pricing, landing hero, trial banner, paywall in trial and archived, plan card, the Life Setup reveal, the archive state; screenshots in `_ops/artifacts/t0051/` | Passed (2026-10-28, mocked trial/archive status on a signed-in account): web Today and header chip in trial and archive, Pro screen in trial (storage reads "546 MB / 2 GB"), web and mobile journal read-only notices, mobile Today row, dismissed state hides the reminders; public pricing, landing and Terms earlier. Life Setup reveal not re-shot |
+| A7 | Visual Playwright loop, web 1536 px (light and dark) and mobile 390 px: pricing, landing hero, trial banner, paywall in trial and archived, plan card, the Life Setup reveal, the archive state; screenshots in `_ops/artifacts/t0051/` | Passed (2026-10-28, mocked trial/archive status on a signed-in account): web Today and header chip in trial and archive, Pro screen in trial (storage reads "546 MB / 2 GB"), web and mobile journal read-only notices, mobile Today row, dismissed state hides the reminders; public pricing, landing and Terms earlier. Life Setup reveal not re-shot. Owner's preview test of the trial and trial-ended flow passed (2026-11-02) |
 | A8 | Inspect the analytics schema and the call sites | Passed by inspection: `lib/domain/analytics.ts` events/props; `accountTrials.ts`, `trialNotices.ts`, `billing.ts` `trialFacts` |
 
 ### Development plan
