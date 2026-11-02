@@ -5,11 +5,11 @@ Created: 2026-10-14 12:40
 
 ## Status
 
-_As of 2026-10-30._
-- **A1 in progress** on `agent/T0023`. The redesigned landing page is on `dev` (PR #84, preview). Strategy: `docs/landing-strategy.md` (trial-led, three demo moments, consent-free counts, one-plan pricing).
-- **Done since (local, not yet landed):** one public-site shell (shared nav, compact footer, tokens in `main.css`) for landing, pricing and legal; pricing rebuilt (one plan plus trial path, visitor's checkout currency); Privacy Policy absorbs Your choices and Service providers (old paths 301 with anchors kept); Terms restyled.
-- **On sync with T0051:** pricing swaps its local trial constants for `TRIAL_DURATION_DAYS`/`PLAN_LIMITS.trial`; Terms `#plans` takes T0051's trial wording into the new markup.
-- **Owner:** create the two demo accounts; land root `dev` (T0051, playbook). Decide whether auth pages follow the dark public site.
+_As of 2026-11-02._
+- **A1 in progress** on `agent/T0023`, synced with T0051 and landing on `dev` (second PR). Strategy: `docs/landing-strategy.md`.
+- **In this landing:** one dark public-site shell for landing, pricing and legal; hero "4,000 weeks in a life. Keep your best moments." with a readable phone crop of the hero capture; pricing rebuilt (one plan plus trial path, deal prices, visitor's currency, feature table) on T0051's constants; Terms and Privacy softened and merged (old paths redirect); auth pages dark; operator storage alerts to support@.
+- **Owner:** pick the demo accounts' inbox and capture date (accounts are not created yet; seeder and fixture are ready); supply or waive the two missing marathon photos; confirm regular prices (₹399/₹2,799 is an assumption); counsel review of the liability cap (K22).
+- **Blocks launch:** the hero capture shows real people and is replaced by a demo-account capture; the four "capture pending" frames wait on the same captures.
 - **Brand inputs:** mark F4, Varela Round wordmark, tagline; assets in `design/brand/`.
 - **Timing:** stage 5 of T0045. Screenshots come from the current iOS TestFlight build (owner, 2026-10-29); recapture only screens the beta changes.
 - **Depends on:** store accounts (T0046; Play waits on D-U-N-S, K21); Cashfree dashboard access (human).
