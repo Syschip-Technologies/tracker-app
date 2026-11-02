@@ -4,7 +4,7 @@ import { Browser } from '@capacitor/browser';
 import type { PluginListenerHandle } from '@capacitor/core';
 import { onBeforeUnmount, onMounted } from 'vue';
 import { z } from 'zod';
-import { authErrorAlertClass, authPrimaryButtonClass, authProviderPrimaryButtonClass } from '~/utils/authUi';
+import { authErrorAlertClass, authPrimaryButtonClass, authProviderButtonClass } from '~/utils/authUi';
 import { isAppleSignInCancel, markAppleOAuthStarted } from '~/utils/appleSignIn';
 import { signupLandingTarget } from '~/utils/firstRunLifeSetup';
 
@@ -12,7 +12,8 @@ type AuthFormSubmitEvent = { data?: Record<string, unknown> };
 
 definePageMeta({
   layout: false,
-  middleware: 'guest'
+  middleware: 'guest',
+  colorMode: 'dark'
 });
 
 const supabase = useSupabaseClient();
@@ -735,11 +736,10 @@ const signUpFields = [
 const providerButton = (provider: OAuthProvider) => ({
   label: `${activeTab.value === 1 ? 'Sign up' : 'Continue'} with ${providerLabel(provider)}`,
   icon: provider === 'apple' ? 'i-simple-icons-apple' : 'i-simple-icons-google',
-  color: 'primary' as const,
+  color: 'neutral' as const,
   variant: 'solid' as const,
   size: 'lg' as const,
-  // Apple's guidelines require its logo to match the button title colour.
-  class: provider === 'apple' ? `${authPrimaryButtonClass} py-3` : authProviderPrimaryButtonClass,
+  class: authProviderButtonClass,
   loading: loading.value && loadingProvider.value === provider,
   loadingIcon: 'i-lucide-circle-dashed',
   onClick: () => handleOAuthSignIn(provider),
@@ -780,7 +780,7 @@ watch(activeTab, () => {
           root: 'flex w-full flex-col',
           list: 'relative flex w-full gap-0 !rounded-[10px] bg-[var(--auth-surface-muted)] p-[3px] shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--auth-border)_68%,transparent)]',
           indicator: 'hidden',
-          trigger: 'min-h-10 flex-1 !rounded-[10px] border border-transparent px-3 py-2 text-[13px] font-semibold text-[var(--auth-text-muted)] bg-transparent data-[state=active]:border-[var(--auth-primary)] data-[state=active]:bg-[var(--auth-primary-soft)] data-[state=active]:text-[var(--auth-primary)] data-[state=active]:shadow-none sm:text-sm'
+          trigger: 'min-h-10 flex-1 !rounded-[10px] border border-transparent px-3 py-2 text-[13px] font-semibold text-[var(--auth-text-muted)] bg-transparent data-[state=active]:border-[var(--auth-primary)] data-[state=active]:bg-[var(--auth-primary-soft)] data-[state=active]:text-[var(--auth-primary)] data-[state=active]:shadow-none before:!bg-transparent sm:text-sm'
         }"
       />
 
@@ -875,7 +875,7 @@ watch(activeTab, () => {
               <div class="space-y-3" aria-live="polite">
                 <div v-if="signUpPassword || showPasswordRequirements">
                   <div class="-mt-1.5 grid grid-cols-4 gap-1" aria-hidden="true">
-                    <span v-for="index in 4" :key="index" class="h-[3px] rounded-full bg-slate-200 transition-colors duration-150 data-[active=true]:bg-[var(--auth-primary)]" :data-active="passwordStrength >= index" />
+                    <span v-for="index in 4" :key="index" class="h-[3px] rounded-full bg-[var(--auth-border)] transition-colors duration-150 data-[active=true]:bg-[var(--auth-primary)]" :data-active="passwordStrength >= index" />
                   </div>
                   <p class="mt-1.5 text-xs text-[var(--auth-text-faint)]">{{ passwordStrengthLabel }}</p>
                 </div>

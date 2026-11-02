@@ -5,6 +5,7 @@ import { authErrorAlertClass, authPrimaryButtonClass, authSuccessToneClass } fro
 
 definePageMeta({
   layout: false,
+  colorMode: 'dark',
   ssr: false
 });
 

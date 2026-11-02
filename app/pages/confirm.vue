@@ -4,7 +4,8 @@ import { signupLandingTarget } from '~/utils/firstRunLifeSetup';
 import { authErrorAlertClass, authErrorToneClass, authLinkButtonClass, authPrimaryButtonClass, authSuccessToneClass } from '~/utils/authUi';
 
 definePageMeta({
-  layout: false
+  layout: false,
+  colorMode: 'dark'
 });
 
 const supabase = useSupabaseClient();

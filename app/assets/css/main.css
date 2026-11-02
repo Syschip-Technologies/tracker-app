@@ -221,24 +221,25 @@ html.is-capacitor-ios :is(input, textarea, select, [role="spinbutton"], [content
   --app-soft-primary-hover-bg: var(--app-primary-surface-hover);
   --app-soft-primary-border: var(--app-primary-surface-border);
   --app-soft-primary-text: var(--app-primary-surface-text);
-  /* Auth primary actions use the app's brand primary tokens */
+  /* Auth is dark (owner, 2026-11-02), on the public site's palette (.marketing --lp-*) and matching the launch
+     splash, so sign-in reads as part of the site; primary actions use the brand blue. */
   --auth-primary: var(--color-blue-500);
-  --auth-primary-hover: color-mix(in srgb, var(--auth-primary) 88%, black 12%);
+  --auth-primary-hover: color-mix(in srgb, var(--auth-primary) 86%, white 14%);
   --auth-primary-text: var(--color-white);
-  --auth-primary-soft: color-mix(in srgb, var(--auth-primary) 15%, white);
-  --auth-canvas: color-mix(in srgb, white 80%, var(--color-slate-100) 20%);
-  --auth-surface: white;
-  --auth-surface-muted: color-mix(in srgb, white 42%, var(--color-slate-100) 58%);
-  --auth-border: color-mix(in srgb, var(--color-slate-300) 72%, white);
-  --auth-text: var(--color-slate-950);
-  --auth-text-muted: var(--color-slate-600);
-  --auth-text-faint: var(--color-slate-500);
-  --auth-placeholder: color-mix(in srgb, var(--auth-text-faint) 76%, var(--auth-surface));
-  --auth-error: var(--color-red-600);
-  --auth-error-soft: color-mix(in srgb, var(--color-red-500) 9%, white);
-  --auth-success: var(--color-emerald-700);
-  --auth-success-soft: color-mix(in srgb, var(--color-emerald-500) 10%, white);
-  --auth-card-shadow: 0 18px 45px -30px rgb(15 23 42 / 0.34), 0 6px 18px -14px rgb(15 23 42 / 0.16);
+  --auth-primary-soft: color-mix(in srgb, var(--auth-primary) 16%, var(--auth-surface));
+  --auth-canvas: #0a0a0c;
+  --auth-surface: #131317;
+  --auth-surface-muted: #1c1c21;
+  --auth-border: rgb(255 255 255 / 0.12);
+  --auth-text: #f2f0eb;
+  --auth-text-muted: #a3a097;
+  --auth-text-faint: #85827b;
+  --auth-placeholder: color-mix(in srgb, var(--auth-text-faint) 80%, var(--auth-surface));
+  --auth-error: var(--color-red-400);
+  --auth-error-soft: color-mix(in srgb, var(--color-red-500) 14%, var(--auth-surface));
+  --auth-success: var(--color-emerald-400);
+  --auth-success-soft: color-mix(in srgb, var(--color-emerald-500) 14%, var(--auth-surface));
+  --auth-card-shadow: 0 40px 90px -50px rgb(0 0 0 / 0.9);
   --app-soft-secondary-bg: color-mix(in srgb, var(--ui-bg) 72%, var(--ui-border) 28%);
   --app-soft-secondary-hover-bg: color-mix(in srgb, var(--ui-bg) 62%, var(--ui-border) 38%);
   --app-soft-secondary-border: color-mix(in srgb, var(--light-palette-300) 42%, white 58%);
