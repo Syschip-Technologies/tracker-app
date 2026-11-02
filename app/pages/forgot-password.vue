@@ -3,7 +3,8 @@ import { z } from 'zod'
 import { authActionButtonBaseClass, authErrorAlertClass, authPrimaryButtonClass, authSuccessToneClass } from '~/utils/authUi'
 
 definePageMeta({
-  layout: false
+  layout: false,
+  colorMode: 'dark'
 })
 
 const supabase = useSupabaseClient()
