@@ -228,29 +228,19 @@
           {
             "key": "j-10",
             "offset": -10,
-            "mood": "challenging",
-            "tags": [
-              "work"
-            ],
-            "summary": "Long day, nothing went right",
-            "body": "The client changed their mind about everything we agreed last week. Came home and sat in the car for a minute before going in. Bruno knew."
-          },
-          {
-            "key": "j-8",
-            "offset": -8,
             "mood": "great",
             "tags": [
-              "family"
+              "friends"
             ],
             "photos": [
               "halloween-2"
             ],
-            "summary": "Halloween at Mom and Dad's",
-            "body": "Witch costume, third year running. Borrowed Mom's cat Midnight for the photo and she was not impressed. Ethan handed out candy and ate about half of it himself."
+            "summary": "Megan's Halloween party",
+            "body": "Witch costume, third year running. Megan's cat Midnight sat on my shoulder for the photo and was not impressed. Joseph went as a ghost, which means a sheet and his sneakers."
           },
           {
-            "key": "j-6",
-            "offset": -6,
+            "key": "j-9",
+            "offset": -9,
             "mood": "great",
             "tags": [
               "family"
@@ -260,6 +250,16 @@
             ],
             "summary": "Sunday dinner, Dad's famous bacon-wrapped everything",
             "body": "Dad finally let me help instead of just watching. He still corrected how I wrapped every single one. Worth it."
+          },
+          {
+            "key": "j-8",
+            "offset": -8,
+            "mood": "challenging",
+            "tags": [
+              "work"
+            ],
+            "summary": "Long day, nothing went right",
+            "body": "The client changed their mind about everything we agreed last week. Came home and sat in the car for a minute before going in. Bruno knew."
           },
           {
             "key": "j-5",
