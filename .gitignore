@@ -83,6 +83,7 @@ playwright/.auth
 /markdowner
 build-state-diff.patch
 database.sql
+.env.temp
 
 # OS noise
 .DS_Store

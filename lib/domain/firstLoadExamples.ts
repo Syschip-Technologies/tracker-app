@@ -88,9 +88,9 @@ export const FIRST_LOAD_EXAMPLE_MEDIA = {
     originalUrl: '/examples/journal-1.jpg',
     thumbUrl: '/examples/journal-1.jpg',
     aspect: 'landscape',
-    width: 1200,
+    width: 1184,
     height: 800,
-    aspectRatio: 1.5
+    aspectRatio: 1184 / 800
   },
   journal2: {
     id: 'example-journal-2',
@@ -99,9 +99,9 @@ export const FIRST_LOAD_EXAMPLE_MEDIA = {
     originalUrl: '/examples/journal-2.jpg',
     thumbUrl: '/examples/journal-2.jpg',
     aspect: 'landscape',
-    width: 1200,
+    width: 1184,
     height: 800,
-    aspectRatio: 1.5
+    aspectRatio: 1184 / 800
   },
   phase1: {
     id: 'example-phase-1',
@@ -134,9 +134,9 @@ export const FIRST_LOAD_EXAMPLE_MEDIA = {
     originalUrl: '/examples/event-1.jpg',
     thumbUrl: '/examples/event-1.jpg',
     aspect: 'portrait',
-    width: 800,
+    width: 784,
     height: 1200,
-    aspectRatio: 800 / 1200
+    aspectRatio: 784 / 1200
   },
   event2: {
     id: 'example-event-2',
@@ -145,9 +145,9 @@ export const FIRST_LOAD_EXAMPLE_MEDIA = {
     originalUrl: '/examples/event-2.jpg',
     thumbUrl: '/examples/event-2.jpg',
     aspect: 'portrait',
-    width: 594,
+    width: 578,
     height: 792,
-    aspectRatio: 594 / 792
+    aspectRatio: 578 / 792
   },
   resurfacing1: {
     id: 'example-resurfacing-1',
@@ -262,10 +262,10 @@ export const FIRST_LOAD_EXAMPLES = {
       media: [FIRST_LOAD_EXAMPLE_MEDIA.phase1, FIRST_LOAD_EXAMPLE_MEDIA.phase2, FIRST_LOAD_EXAMPLE_MEDIA.phase3]
     },
     event: {
-      title: 'Bali trip to remember!',
+      title: 'Florida trip to remember!',
       eventDate: '2023-08-18',
       colorKey: 'cyan',
-      description: 'The girl\'s trip finally left the chat! We had a blast - the nightlife was crazy, the beaches were beautiful and we all drank a little too much. Can\'t wait for the next one!',
+      description: 'The girls\' trip finally made it out of the group chat! Beach all day, fries for dinner twice, and we laughed until our faces hurt. Already planning the next one.',
       media: [FIRST_LOAD_EXAMPLE_MEDIA.event1, FIRST_LOAD_EXAMPLE_MEDIA.event2]
     }
   }),
