@@ -8,7 +8,7 @@ Created: 2026-10-14 12:40
 _As of 2026-11-03._
 - **A1 in progress** on `agent/T0023`, synced with T0051 and landing on `dev` (second PR). Strategy: `docs/landing-strategy.md`.
 - **In this landing:** one dark public-site shell for landing, pricing and legal; hero "4,000 weeks in a life. Keep your best moments." with a readable phone crop of the hero capture; pricing rebuilt (one plan plus trial path, deal prices, visitor's currency, feature table) on T0051's constants; Terms and Privacy softened and merged (old paths redirect); auth pages dark; operator storage alerts to support@.
-- **Demo accounts:** fixture re-cut to Clara (3 phases, 8 memories, two weeks of journal, two habits; cleaned Stocksy photos in `design/landing/photos/`); capture date Sunday 2026-11-08 (movable until seeding, which happens the evening before). Accounts use + addresses; the owner confirms the two signup emails.
+- **Demo accounts:** fixture re-cut to Clara (3 phases, 8 memories, two weeks of journal, two habits; cleaned Stocksy photos in `design/landing/photos/`); capture date 2026-11-03 (owner asked for 11-02, already past; Home uses the real date, so captures must happen on 3 Nov US Eastern time). Accounts `rohit85.mm+demo-archive@` and `redacted@example.invalid` created on preview 2026-11-03, credentials in `_ops/demo/accounts.json`; seeding follows the owner's email confirmation.
 - **Owner:** confirm the demo signup emails; confirm regular prices (₹399/₹2,799 is an assumption); counsel review of the liability cap (K22).
 - **Blocks launch:** the hero capture shows real people and is replaced by a demo-account capture; the four "capture pending" frames wait on the same captures.
 - **Brand inputs:** mark F4, Varela Round wordmark, tagline; assets in `design/brand/`.
