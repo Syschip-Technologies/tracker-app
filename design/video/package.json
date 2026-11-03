@@ -1,0 +1,22 @@
+{
+  "name": "allmydays-launch-film",
+  "private": true,
+  "description": "Launch film and store preview compositions (T0044). Isolated from the app: own npm lockfile, not linted or typechecked by the app gate.",
+  "type": "module",
+  "scripts": {
+    "studio": "remotion studio src/index.ts",
+    "render": "node render.mjs",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@remotion/cli": "4.0.537",
+    "react": "19.1.1",
+    "react-dom": "19.1.1",
+    "remotion": "4.0.537",
+    "zod": "4.5.4"
+  },
+  "devDependencies": {
+    "@types/react": "19.1.13",
+    "typescript": "5.9.3"
+  }
+}
