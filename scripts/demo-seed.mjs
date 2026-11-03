@@ -158,7 +158,8 @@ const fixtureSchema = z.object({
           description: z.string().max(2000).nullable().optional(), photo: slotSchema.optional()
         }).strict()),
         events: z.array(z.object({
-          key: z.string().min(1), title: z.string().trim().min(1).max(120), date: storyDateSchema,
+          // '@1y': exactly one year before the capture date, so a trip can match the 1-year journal anniversary
+          key: z.string().min(1), title: z.string().trim().min(1).max(120), date: z.union([storyDateSchema, z.literal('@1y')]),
           categoryId: z.string().min(1).max(48).nullable(), colorKey: z.string().min(1).max(32).optional(),
           description: z.string().max(2000).nullable().optional(), photo: slotSchema.optional()
         }).strict())
@@ -233,8 +234,9 @@ function buildPlan(fixture, accountName, captureDate, opts) {
     if (overlapping > 3) errors.push(`${phase.key}: more than 3 phases overlap at ${phase.body.startDate}`);
   }
 
+  const yearBack = anniversaryInYear(captureDate, partsOf(captureDate)[0] - 1);
   for (const event of account.story.events) {
-    const date = storyDate(event.date, 'start');
+    const date = storyDate(event.date === '@1y' ? yearBack : event.date, 'start');
     if (date.date > captureDate) errors.push(`Event ${event.key}: date is after the capture date`);
     if (event.categoryId && !categoryIds.has(event.categoryId)) errors.push(`Event ${event.key}: unknown category ${event.categoryId}`);
     plan.events.push({
@@ -254,7 +256,6 @@ function buildPlan(fixture, accountName, captureDate, opts) {
   // lookbacks would compete, so ordinary entries are moved off those dates.
   const fireworks = account.journal.anniversaries.find((item) => item.lookback === '1y');
   const year = partsOf(captureDate)[0];
-  const yearBack = anniversaryInYear(captureDate, year - 1);
   const halfYearBack = addMonths(captureDate, -6);
   if (anniversaryInYear(yearBack, year) !== captureDate) errors.push(`Capture date ${captureDate} cannot host an exact 1-year anniversary (leap day); pick another date`);
   if (addMonths(halfYearBack, 6) !== captureDate) errors.push(`Capture date ${captureDate} cannot host an exact 6-month anniversary (month-end clamp); pick another date`);
