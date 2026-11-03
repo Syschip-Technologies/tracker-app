@@ -188,59 +188,6 @@
           {
             "key": "j-14",
             "offset": -14,
-            "mood": "okay",
-            "tags": [
-              "work"
-            ],
-            "summary": "First week leading the new project",
-            "body": "Lots of meetings and not much actual work yet. But the team is great, and I left on time for once."
-          },
-          {
-            "key": "j-13",
-            "offset": -13,
-            "mood": "great",
-            "tags": [
-              "running"
-            ],
-            "summary": "Fall run along the river trail",
-            "body": "Leaves everywhere and nobody else out. Did my usual loop and kept going for another mile because it was too pretty to stop."
-          },
-          {
-            "key": "j-12",
-            "offset": -12,
-            "mood": "okay",
-            "tags": [
-              "home"
-            ],
-            "summary": "Rainy night, soup and a movie",
-            "body": "Joseph made his chicken noodle soup and we finally watched the movie Megan keeps telling us about. It was fine. The soup was better."
-          },
-          {
-            "key": "j-11",
-            "offset": -11,
-            "mood": "great",
-            "tags": [
-              "friends"
-            ],
-            "summary": "Coffee with Megan",
-            "body": "We sat in the window seat for two hours. She's thinking about moving back closer to home, which I'm trying very hard not to get too excited about."
-          },
-          {
-            "key": "j-10",
-            "offset": -10,
-            "mood": "great",
-            "tags": [
-              "friends"
-            ],
-            "photos": [
-              "halloween-2"
-            ],
-            "summary": "Megan's Halloween party",
-            "body": "Witch costume, third year running. Megan's cat Midnight sat on my shoulder for the photo and was not impressed. Joseph went as a ghost, which means a sheet and his sneakers."
-          },
-          {
-            "key": "j-9",
-            "offset": -9,
             "mood": "great",
             "tags": [
               "family"
@@ -252,8 +199,38 @@
             "body": "Dad finally let me help instead of just watching. He still corrected how I wrapped every single one. Worth it."
           },
           {
-            "key": "j-8",
-            "offset": -8,
+            "key": "j-13",
+            "offset": -13,
+            "mood": "okay",
+            "tags": [
+              "work"
+            ],
+            "summary": "Kickoff for the new project",
+            "body": "Lots of meetings and not much actual work yet. But the team is great, and I left on time for once."
+          },
+          {
+            "key": "j-12",
+            "offset": -12,
+            "mood": "great",
+            "tags": [
+              "running"
+            ],
+            "summary": "Fall run along the river trail",
+            "body": "Leaves everywhere and nobody else out. Did my usual loop and kept going for another mile because it was too pretty to stop."
+          },
+          {
+            "key": "j-11",
+            "offset": -11,
+            "mood": "okay",
+            "tags": [
+              "home"
+            ],
+            "summary": "Rainy night, soup and a movie",
+            "body": "Joseph made his chicken noodle soup and we finally watched the movie Megan keeps telling us about. It was fine. The soup was better."
+          },
+          {
+            "key": "j-10",
+            "offset": -10,
             "mood": "challenging",
             "tags": [
               "work"
@@ -262,8 +239,31 @@
             "body": "The client changed their mind about everything we agreed last week. Came home and sat in the car for a minute before going in. Bruno knew."
           },
           {
-            "key": "j-5",
-            "offset": -5,
+            "key": "j-9",
+            "offset": -9,
+            "mood": "great",
+            "tags": [
+              "friends"
+            ],
+            "summary": "Coffee with Megan",
+            "body": "We sat in the window seat for two hours. She's thinking about moving back closer to home, which I'm trying very hard not to get too excited about."
+          },
+          {
+            "key": "j-8",
+            "offset": -8,
+            "mood": "great",
+            "tags": [
+              "friends"
+            ],
+            "photos": [
+              "halloween-2"
+            ],
+            "summary": "Megan's Halloween party",
+            "body": "Witch costume, third year running. Megan's cat Midnight sat on my shoulder for the photo and was not impressed. Joseph went as a ghost, which means a sheet and his sneakers."
+          },
+          {
+            "key": "j-6",
+            "offset": -6,
             "mood": "okay",
             "tags": [
               "dogs"
