@@ -47,6 +47,14 @@ Findings that drive it (verify again before signing):
 - Reddit sentiment (PullPush, 2025+): PayGlocal 60 comments/29 authors (two authors 38%, some promotion); Cashfree 257/202 with copied text across accounts (discounted); Razorpay 613/407. Mention counts, not merchant base rates.
 - All three contracts allow settlement withholding and post-termination retention (120–180 days).
 
+PayGlocal docs check (2026-11-03; MID approved for integration, owner): from the public docs repo `PayGlocal-Technologies/payglocal-dev-docs` (last commit 2026-10-27):
+- Recurring (standing instructions, SI) is **international cards only**, on hosted PayCollect and on PayDirect; UPI, net banking and domestic cards can't register SI. Indian cards can pay one-off on PayCollect.
+- SI: `FIXED` or `VARIABLE`, `numberOfPayments` up to `"N"` (unlimited), `startDate` = first later debit. Auto debit (PayGlocal schedules `FIXED` debits) is a MID setting and disables `ONDEMAND`; on-demand (we raise `/si/sale`) matches the existing `ProviderGateway.charge`/`retryCharge` scheduler. Retries/dunning for auto debit and card updater are undocumented.
+- Mandate status `POST /si/status`, cancel `PUT /si/status` (final), refund `POST /payments/{gid}/refund` (full/partial), transaction status `GET /payments/{gid}/status` (the documented source of truth).
+- The browser callback is an RS256 JWT (`x-gl-token`, verify with the PUBCERT); the documented webhook is plain JSON with no signature, so treat it as a hint and confirm via status (the `webSync` pattern).
+- Requests: JWE (RSA-OAEP-256, A128CBC-HS256) body plus a JWS (RS256) `x-gl-token-external` header. The public `payglocal-js-client` is ~50 lines over `jose` (WebCrypto, Worker-compatible); the Node SDK the docs describe is in a private repo.
+- The approval email cites a "travel business" payload: confirm the MID's business category is digital subscriptions.
+
 Written questions sent by the owner are kept with the reply in this section once answered.
 
 ## Objective
