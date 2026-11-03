@@ -6,15 +6,14 @@ Created: 2026-10-14 12:40
 ## Status
 
 _As of 2026-11-03._
-- **A1 in progress** on `agent/T0023`, synced with T0051 and landing on `dev` (second PR). Strategy: `docs/landing-strategy.md`.
-- **In this landing:** one dark public-site shell for landing, pricing and legal; hero "4,000 weeks in a life. Keep your best moments." with a readable phone crop of the hero capture; pricing rebuilt (one plan plus trial path, deal prices, visitor's currency, feature table) on T0051's constants; Terms and Privacy softened and merged (old paths redirect); auth pages dark; operator storage alerts to support@.
-- **Demo accounts:** fixture re-cut to Clara (3 phases, 8 memories, two weeks of journal, two habits; cleaned Stocksy photos in `design/landing/photos/`); capture date Sunday 2026-11-08 (Home uses the real date, so captures happen on that day, US Eastern; seed the evening before). Accounts `rohit85.mm+demo-archive@` and `redacted@example.invalid` created and confirmed on preview 2026-11-03, credentials in `_ops/demo/accounts.json`.
-- **Owner:** confirm the demo signup emails; confirm regular prices (₹399/₹2,799 is an assumption); counsel review of the liability cap (K22).
-- **Blocks launch:** the hero capture shows real people and is replaced by a demo-account capture; the four "capture pending" frames wait on the same captures.
-- **Brand inputs:** mark F4, Varela Round wordmark, tagline; assets in `design/brand/`.
-- **Timing:** stage 5 of T0045. Screenshots come from the current iOS TestFlight build (owner, 2026-10-29); recapture only screens the beta changes.
-- **Depends on:** store accounts (T0046; Play waits on D-U-N-S, K21); Cashfree dashboard access (human).
-- **Decisions needed:** the copy deck at Checkpoint 1 (subhead, section copy, FAQ, description meta); the counter migration and privacy-policy line (measurement); store screenshot set and framing (A3).
+- **A1 in progress** on `agent/T0023` (second PR to `dev`). Strategy: `docs/landing-strategy.md`.
+- **Done in this landing:** dark public-site shell (landing, pricing, legal); new hero; pricing rebuilt on T0051's constants; Terms and Privacy merged; dark auth pages; signup links work on any device.
+- **Demo:** Clara fixture (`design/landing/`), cleaned Stocksy photos; accounts `rohit85.mm+demo-archive@` and `redacted@example.invalid` confirmed on preview (credentials in `_ops/demo/accounts.json`). Capture day Sunday 2026-11-08, US Eastern; seed the evening before.
+- **Capture plan (owner + Astra, 2026-11-03):** one owner iPhone session on Nov 8 (about 30 min); agents cut a ~28 s promo video (App Store preview and landing timeline clip), the stills and four store screenshots; desktop stills by Playwright. Android decided later.
+- **Blocks launch:** the hero and four "capture pending" frames wait on those captures.
+- **Owner:** confirm regular prices (₹399/₹2,799 assumed); counsel review of the liability cap (K22).
+- **Depends on:** T0046 store accounts (Play waits on D-U-N-S, K21); Cashfree dashboard access.
+- **Decisions needed:** copy deck (Checkpoint 1); counter migration and privacy-policy line; store screenshot framing (A3).
 
 ## User Summary
 
@@ -67,6 +66,7 @@ _As of 2026-11-03._
   - **Phones (pending until the apps are in the stores):** on phone widths the primary CTA becomes the platform's store badge, with web signup as a quieter "or continue on the web" link; minimal change (store URLs in one constant, platform picked after mount). Until then the hero says the apps are coming soon.
   - **Photos:** agents source licensed images (no identifiable people) with a provenance manifest; the owner supplies stock images only for gaps the agent lists.
   - **Measurement:** consent-free aggregate counts from existing server requests (no browser beacon, no cookies), chosen over a landing consent banner (reasoning in `docs/landing-strategy.md`); PostHog stays consent-gated. The migration and privacy-policy reconciliation need owner approval.
+- Settled (owner, 2026-11-03; Astra consulted): the capture plan keeps owner time to one iPhone session. The session records four sequences (timeline scroll and one memory opened; Life Setup on the empty account, input to review to timeline; a journal day; the anniversary card), anniversary first, with a native screenshot at each stop. Agents cut from it: one promo video of about 28 s (timeline 0–5 s, Life Setup 5–15 s with edited waits disclosed, journal, rediscovery; no habits; never implying the short input built the mature archive), exported as the App Store preview (15–30 s, Apple's dimensions) and as a compressed landing clip for the timeline section; later the playbook's creator walkthrough and hook cuts from the raw sequences. Landing: hero desktop web still with the iPhone crop on phones; Begin, journal and rediscover as iPhone stills (frames adapt to portrait UI, never cropping it). Four store screenshots: timeline, Life Setup review, journal, rediscovery. "Save to My Story" is shown only if T0050 is in the capture build. Android/Play capture is decided when the Play listing unblocks (K21); it needs a fresh seed. Astra advised a separate Life Setup clip in Begin; not taken, since the promo video on the same page already shows it.
 - Settled (developer, 2026-10-29): two fictional demo accounts on preview, both on paid Pro through the development override (no trial chrome in captures): an empty one for recording Life Setup, an established archive. The seeder replays a fixture through normal APIs (dry-run by default, preview by default, manifest of created IDs). The internal TestFlight build uses preview, so capture needs no production step; a production App Review account (T0046) is a later, separately approved replay.
 - Dependency: T0050 (save a journal moment to My Story) is not required; the "Save to My Story" moment appears on the page only once it ships.
 - **Checkpoints (human):**
