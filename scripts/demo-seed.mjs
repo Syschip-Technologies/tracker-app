@@ -636,6 +636,11 @@ async function main() {
   const manifestPath = join(ops, `manifest-${opts.login}.json`);
   const existingManifest = existsSync(manifestPath) ? JSON.parse(await readFile(manifestPath, 'utf8')) : null;
 
+  // A login keeps the profile it was first seeded with: replaying another profile would report success while the
+  // account still holds the first one's content (an archive is no first-run account).
+  if (existingManifest?.account && existingManifest.account !== opts.account) {
+    fail(`Manifest ${manifestPath} holds the "${existingManifest.account}" profile; --login ${opts.login} cannot take --account ${opts.account}. Use a fresh login.`);
+  }
   if (opts.captureDate && existingManifest?.captureDate && opts.captureDate !== existingManifest.captureDate) {
     fail(`The manifest was seeded for capture date ${existingManifest.captureDate}. Journal and habit dates are relative to it, so a different --capture-date would add a second copy. Use a fresh demo account for a new capture date.`);
   }
