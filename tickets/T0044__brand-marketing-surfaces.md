@@ -78,7 +78,7 @@ _As of 2026-11-02 (evening)._
 
 Real people, from one model-released paid stock set the owner buys and clears. The events adapt to what the set contains; nothing below is a hard requirement.
 
-**Chosen set (owner, 2026-11-02):** `design/landing/photos/persona1/` (root checkout), one Stocksy family series of the woman in the in-app example cards ("Joseph ❤️ Clara"), so the persona is **Clara**, US (Florida), and the demo archive continues the examples' story. The files there are watermarked comps up to 1200 px; the chosen frames are replaced by licensed full-resolution downloads before seeding. The hospital photo is left out of marketing.
+**Chosen set (owner, 2026-11-02):** `design/landing/photos/persona1/` (root checkout), one Stocksy family series of the woman in the in-app example cards ("Joseph ❤️ Clara"), so the persona is **Clara**, US (Florida), and the demo archive continues the examples' story. The files there are watermarked comps up to 1200 px. Stocksy could not supply the originals and licensed the owner to remove the watermark (owner, 2026-11-02), so cleaned versions (16 px credit strip trimmed) are in `persona1-clean/`, with the method in `persona1-clean/method/dewm3.py`; the eight in-app example images in `public/examples/` were replaced with cleaned versions on 2026-11-03. Prefer licensed full-resolution files if Stocksy later supplies them, especially for anything shown above about 1200 px. The hospital photo is left out of marketing.
 
 - **Persona:** one person in their mid-to-late twenties; the life spans school to now in **3 phases** (for example studies, first job and city, life together now).
 - **Archive size:** **9–12 Story items**, readable in two screens of the timeline:
