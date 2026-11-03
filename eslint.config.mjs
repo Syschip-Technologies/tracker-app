@@ -41,6 +41,7 @@ export default createConfigForNuxt(
       'node_modules/**',
       'LLM/**',
       'design/mockups/**',
+      'design/video/**',
     ],
   },
   {
