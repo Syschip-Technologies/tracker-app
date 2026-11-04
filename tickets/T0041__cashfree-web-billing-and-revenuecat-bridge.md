@@ -59,6 +59,14 @@ PayGlocal docs check (2026-11-03; MID approved for integration, owner): from the
 
 Written questions sent by the owner are kept with the reply in this section once answered.
 
+PayGlocal questions (owner, 2026-11-03): (1) is SI on Indian-issued cards enabled on our MID; (2) if so, who sends the 24-hour pre-debit notice, and is a bank-side revocation pushed to us; (3) enable on-demand USD card SI, and which Node SDK; (4) MID category and payload for subscriptions. Reply (2026-11-04), mostly a general integration guide:
+- Not answered: 1, 2 and 3. The SDK link is again bare `https://github.com/`, and the webhook link is the docs root.
+- 4, partly: a "SaaS" PayCollect sample (USD, `billingData` with name, address and email); the category isn't confirmed.
+- New: **UPI AutoPay** through PayCollect (`siAllowedPaymentMethods: ["UPI"]`, `VARIABLE`, `maxAmount`, `frequency: ONDEMAND`, start and end dates as `YYYYMMDD`). The mandate goes PENDING → ACTIVE, or INACTIVE or CANCELLED (customer or merchant), and its `mandateId` comes from Get Status. It isn't said whether our MID has it; the owner was earlier told UPI "will take time".
+- The endpoints differ from the public docs. The sale is `POST /gl/v1/inreach/si/sale` (`merchantTxnId`, `merchantUniqueId`, `mandateId`, amount, and `invoiceData` with buyer name and address); it returns `SENT_FOR_CAPTURE`, and the final state comes from Get Status by GID or `merchantUniqueId`. Revoke is `POST /gl/v1/inreach/si/update` with `action: REVOKE`; the public docs use `PUT /si/status`. It isn't said whether these apply to card SI.
+- Stated requirements: use their SDK, not hand-built JWS/JWE; `Content-Type: text/plain`; the webhook is "required for reliable status updates". It is still unsigned, so it stays a hint confirmed by the status API.
+- Still unknown for UPI `ONDEMAND`: whether `/si/sale` sends the NPCI pre-debit notice and waits 24 hours, or we must notify first; and whether a mandate revoked in the customer's UPI app is pushed by webhook.
+
 ## Objective
 
 Sell Pro on the web through Cashfree subscriptions in USD and INR. Feed every verified Cashfree state into RevenueCat so that one RevenueCat entitlement (`pro`) gives access on web, iOS and Android. Keep Cashfree knowledge behind a narrow provider adapter, and keep an AMD-owned ledger that records what happened financially, so that a future second web provider can run alongside Cashfree ("drain migration"). Billing must heal itself: no event may be lost, and missed webhooks must be recovered by polling.
