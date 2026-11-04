@@ -6,7 +6,8 @@ Passwords for every demo account are in `_ops/demo/accounts.json` on the dev mac
 
 ## Phone setup (both sessions)
 
-- TestFlight build made from `dev` at or after merge 8683872c (PR #90, 3 Nov). Tell the agent the version and build number.
+- Your current TestFlight build (any from late October on; it runs on the preview backend). Tell the agent its version
+  and build number. PR #90 changed only the example cards on empty screens, which no shot shows, so no new build is needed.
 - Settings: Dark mode on; Display Zoom Standard; Text Size default; Bold Text off; Language English (US is fine).
 - A Focus (Do Not Disturb) on, Wi-Fi on, battery above 50 %, Low Power Mode off (it can drop the frame rate).
 - Control Centre › long-press Screen Recording › Microphone **off**. Life Setup still hears you through its own microphone.
@@ -14,7 +15,7 @@ Passwords for every demo account are in `_ops/demo/accounts.json` on the dev mac
 - Transfer originals only: USB cable to the Windows PC, File Explorer › Apple iPhone › Internal Storage › DCIM, copy the
   files into `C:\Users\rohit\allmydays-capture\`. No WhatsApp, Telegram or email (they recompress).
 
-## A. Native test (this week, about 10 minutes, account `rehearsal-empty`)
+## A. Native test first (about 10 minutes, account `rehearsal-empty`)
 
 1. Start a screen recording, open the app, sign in with `rohit85.mm+demo-rehearsal-empty@gmail.com`.
 2. Tap **Start my story**. Birth date **17 April 2000**.
@@ -23,14 +24,15 @@ Passwords for every demo account are in `_ops/demo/accounts.json` on the dev mac
 5. Stop the recording; copy it to the folder above and tell the agent.
 
 The agent checks the resolution and frame rate, that the app heard you while the screen was recording, and how the
-draft reads. If anything fails, we fix it before Sunday.
+draft reads (a few minutes). Start B once it says go.
 
-## B. Capture day: Sunday 8 November
+## B. Capture day: today, Wednesday 4 November
 
-The app's "today" for the demo accounts is New York time, so record between **10:30 IST Sun 8 Nov and 10:29 IST
-Mon 9 Nov** (best: Sunday afternoon IST). The agent seeds the final archive account on Saturday 7 November
-(between 10:30 IST Sat and 10:29 IST Sun) — say "seed the demo accounts". **Don't open either demo account before
-recording.**
+The app's "today" for the demo accounts is New York time, so everything must be recorded **before 10:29 IST Thu
+5 Nov** (best: this evening IST). Both accounts are already seeded for today and checked: archive Home shows the
+**1 year ago** Florida card (4 Nov 2025) and Sat 31 Oct is the Halloween party. After 10:29 IST tomorrow the card
+changes and the archive needs a fresh account, so don't split the session across that time. Use the demo accounts
+only on the phone until the session is done.
 
 Hold every screen still for 2–3 seconds before and after each move; slow, deliberate scrolls. One recording per shot.
 
