@@ -26,7 +26,10 @@ const R = 'footage/rehearsal-archive/web';
 
 export const SHOTS = {
   phoneStory: { final: 'footage/archive/iphone/story.mov', standIn: `${R}/phone-story-scroll.mp4`, kind: 'video' },
-  phoneLifeSetup: { final: 'footage/beginning/iphone/life-setup.mov', standIn: null, kind: 'video' },
+  // Film: browser phone shell (owner, 2026-11-04), typed via design/video/capture/life-setup-capture.mjs and cut to
+  // ~9 s (typing x5, the draft wait cut, review scroll x2.5). The App Store cut needs a native recording instead.
+  phoneLifeSetup: { final: 'footage/beginning/web/life-setup-cut.mp4', standIn: null, kind: 'video' },
+  appStoreLifeSetup: { final: 'footage/rehearsal-empty/iphone/life-setup.mov', standIn: 'footage/beginning/web/life-setup-cut.mp4', kind: 'video' },
   phoneJournal: { final: 'footage/archive/iphone/journal.mov', standIn: `${R}/phone-journal.png`, kind: 'video' },
   phoneHome: { final: 'footage/archive/iphone/anniversary.mov', standIn: `${R}/phone-home.png`, kind: 'video' },
   desktopStory: { final: 'footage/archive/web/desktop-story-scroll.mp4', standIn: `${R}/desktop-story-scroll.mp4`, kind: 'video' },

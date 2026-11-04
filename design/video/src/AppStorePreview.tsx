@@ -10,7 +10,7 @@ import { color, font, sec } from './theme';
 export const PREVIEW_FRAMES = sec(27);
 const BEATS: { role: keyof ShotMap; at: [number, number]; caption: string; scroll?: [number, number] }[] = [
   { role: 'phoneStory', at: [0, sec(5)], caption: 'Your life, in chapters', scroll: [0, 0.3] },
-  { role: 'phoneLifeSetup', at: [sec(5), sec(15)], caption: 'Start with a few memories' },
+  { role: 'appStoreLifeSetup', at: [sec(5), sec(15)], caption: 'Start with a few memories' },
   { role: 'phoneJournal', at: [sec(15), sec(21)], caption: 'Keep today' },
   { role: 'phoneHome', at: [sec(21), sec(27)], caption: 'Rediscover what mattered' }
 ];
@@ -24,7 +24,7 @@ export const AppStorePreview = ({ shots, music }: { shots: ShotMap; music: strin
         <Sequence key={beat.role} from={beat.at[0]} durationInFrames={beat.at[1] - beat.at[0]}>
           <Cut length={beat.at[1] - beat.at[0]}>
             <Media shot={shots[beat.role]} boxWidth={width} boxHeight={height} scroll={beat.scroll} />
-            <Caption text={beat.caption} note={beat.role === 'phoneLifeSetup' ? copy.disclosures.waits : undefined} />
+            <Caption text={beat.caption} note={beat.role === 'appStoreLifeSetup' ? copy.disclosures.waits : undefined} />
           </Cut>
         </Sequence>
       ))}

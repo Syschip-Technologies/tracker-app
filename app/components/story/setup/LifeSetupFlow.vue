@@ -839,7 +839,7 @@ watch(sourceKind, async (kind) => {
         <div class="space-y-3" :class="props.mobile ? 'pt-4' : 'pt-5'">
           <div class="space-y-1.5">
             <h3 class="font-semibold text-highlighted" :class="props.mobile ? 'text-lg' : 'text-xl'">A few moments that shaped you</h3>
-            <p class="text-muted" :class="props.mobile ? 'text-[13px] leading-5' : 'text-sm leading-6'">A move, a school, a first job, a person who mattered. Start with a few; approximate dates work fine, and you can change details later.</p>
+            <p class="text-muted" :class="props.mobile ? 'text-[13px] leading-5' : 'text-sm leading-6'">A move, a school, a first job, a person who mattered. Say the month and year when you can, and whether a chapter is still going. You can fill in gaps in review.</p>
           </div>
 
           <div v-if="!props.mobile" class="mx-auto flex h-11 w-fit max-w-full items-center gap-1 rounded-full border border-default/70 bg-default/90 p-1" role="radiogroup" aria-label="How to share">
