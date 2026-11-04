@@ -2,34 +2,43 @@ import type { ReactNode } from 'react';
 import { AbsoluteFill, Audio, interpolate, Sequence, staticFile, useCurrentFrame, useVideoConfig } from 'remotion';
 import { Media } from './components/Media';
 import { copy } from './copy';
-import type { ShotMap } from './shots';
+import { type ShotMap, usesStandIn } from './shots';
 import { color, font, sec } from './theme';
 
 // App Store app preview (886x1920, 27 s): iPhone screen recordings only, full screen, with cuts, fades and short
 // explanatory captions. No device frame, zoom, rebuilt UI or desktop footage (App Review guideline 2.3.4).
-export const PREVIEW_FRAMES = sec(27);
-const BEATS: { role: keyof ShotMap; at: [number, number]; caption: string; scroll?: [number, number] }[] = [
-  { role: 'phoneStory', at: [0, sec(5)], caption: 'Your life, in chapters', scroll: [0, 0.3] },
-  { role: 'appStoreLifeSetup', at: [sec(5), sec(15)], caption: 'Start with a few memories' },
-  { role: 'phoneJournal', at: [sec(15), sec(21)], caption: 'Keep today' },
-  { role: 'phoneHome', at: [sec(21), sec(27)], caption: 'Rediscover what mattered' }
+// Beats in order with their lengths; an omitted optional shot (no native Life Setup recording) drops its beat and the
+// preview shortens (17 s without it, inside Apple's 15-30 s).
+const BEATS: { role: keyof ShotMap; length: number; caption: string; scroll?: [number, number] }[] = [
+  { role: 'phoneStory', length: sec(5), caption: 'Your life, in chapters', scroll: [0, 0.3] },
+  { role: 'appStoreLifeSetup', length: sec(10), caption: 'Start with a few memories' },
+  { role: 'phoneJournal', length: sec(6), caption: 'Keep today' },
+  { role: 'phoneHome', length: sec(6), caption: 'Rediscover what mattered' }
 ];
+const beatsFor = (shots: ShotMap) => BEATS.filter((beat) => !shots[beat.role]?.omitted);
+export const previewFrames = (shots: ShotMap) => beatsFor(shots).reduce((sum, beat) => sum + beat.length, 0);
 
 export const AppStorePreview = ({ shots, music }: { shots: ShotMap; music: string | null }) => {
-  const { width, height } = useVideoConfig();
-  const rehearsal = BEATS.some((b) => shots[b.role].standIn);
+  const { width, height, durationInFrames } = useVideoConfig();
+  const beats = beatsFor(shots);
+  const rehearsal = usesStandIn(shots, 'appStore');
+  let at = 0;
   return (
     <AbsoluteFill style={{ background: color.bg }}>
-      {BEATS.map((beat) => (
-        <Sequence key={beat.role} from={beat.at[0]} durationInFrames={beat.at[1] - beat.at[0]}>
-          <Cut length={beat.at[1] - beat.at[0]}>
-            <Media shot={shots[beat.role]} boxWidth={width} boxHeight={height} scroll={beat.scroll} />
-            <Caption text={beat.caption} note={beat.role === 'appStoreLifeSetup' ? copy.disclosures.waits : undefined} />
-          </Cut>
-        </Sequence>
-      ))}
+      {beats.map((beat) => {
+        const from = at;
+        at += beat.length;
+        return (
+          <Sequence key={beat.role} from={from} durationInFrames={beat.length}>
+            <Cut length={beat.length}>
+              <Media shot={shots[beat.role]} boxWidth={width} boxHeight={height} scroll={beat.scroll} />
+              <Caption text={beat.caption} note={beat.role === 'appStoreLifeSetup' ? copy.disclosures.waits : undefined} />
+            </Cut>
+          </Sequence>
+        );
+      })}
       {rehearsal ? <div style={{ position: 'absolute', top: 24, right: 24, fontFamily: font.display, fontSize: 18, letterSpacing: '0.14em', color: '#e6a23c' }}>REHEARSAL</div> : null}
-      {music ? <Audio src={staticFile(music)} volume={(f) => interpolate(f, [PREVIEW_FRAMES - 30, PREVIEW_FRAMES], [1, 0], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' })} /> : null}
+      {music ? <Audio src={staticFile(music)} volume={(f) => interpolate(f, [durationInFrames - 30, durationInFrames], [1, 0], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' })} /> : null}
     </AbsoluteFill>
   );
 };
