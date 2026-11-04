@@ -15,16 +15,11 @@ Passwords for every demo account are in `_ops/demo/accounts.json` on the dev mac
 - Transfer originals only: USB cable to the Windows PC, File Explorer › Apple iPhone › Internal Storage › DCIM, copy the
   files into `C:\Users\rohit\allmydays-capture\`. No WhatsApp, Telegram or email (they recompress).
 
-## A. Native test first (about 10 minutes, account `rehearsal-empty`)
+## A. Native test: done (4 Nov)
 
-1. Start a screen recording, open the app, sign in with `redacted@example.invalid`.
-2. Tap **Start my story**. Birth date **17 April 2000**.
-3. Tap the microphone (allow access), read the Life Setup script below at a natural pace, stop.
-4. Let it process (keep recording through the wait), scroll slowly through the review, tap **Save all**, wait 3 s on My Story.
-5. Stop the recording; copy it to the folder above and tell the agent.
-
-The agent checks the resolution and frame rate, that the app heard you while the screen was recording, and how the
-draft reads (a few minutes). Start B once it says go.
+It showed that a year-only or season-only date ("2014 to 2018", "the fall of 2018") leaves a phase undated and
+unticked, so the script below now says every month. Life Setup for the film was then captured by the agent in the
+browser phone shell on the `beginning` account (owner, 4 Nov): 3 dated phases and 6 memories, nothing to fix.
 
 ## B. Capture day: today, Wednesday 4 November
 
@@ -34,30 +29,34 @@ The app's "today" for the demo accounts is New York time, so everything must be 
 changes and the archive needs a fresh account, so don't split the session across that time. Use the demo accounts
 only on the phone until the session is done.
 
-Hold every screen still for 2–3 seconds before and after each move; slow, deliberate scrolls. One recording per shot.
+Sign in before you start each recording. Hold every screen still for 2–3 seconds before and after each move; slow, deliberate scrolls. One recording per shot.
 
 | # | Account | Record | Screenshots |
 |---|---|---|---|
-| 1 | archive | Sign in. Home opens with the **1 year ago** Florida card: hold 3 s, tap the card, hold 3 s, back. | Home with the card |
+| 1 | archive | Sign in, then start recording on Home with the **1 year ago** Florida card: hold 3 s, tap the card, hold 3 s, back. | Home with the card |
 | 2 | archive | **My Story**: hold 2 s at the top, scroll slowly through 4–5 cards (about 6 s), tap **Moving in together**, hold 3 s, close. | Story top; the open memory |
 | 3 | archive | **Journal** › **Sat 31 Oct** (Megan's Halloween party): Summary 2 s, **Media** 3 s, **Journal** 2 s. | Each tab |
 | 4 | archive | Sign out. | — |
-| 5 | beginning | Sign in with `+demo-beginning`. Hold 2 s on the welcome screen, **Start my story**, birth date 17 April 2000, microphone, read the script, stop. Keep recording through processing. Scroll the review slowly, hold 3 s, **Save all**, hold 3 s on My Story. | Review list; resulting My Story |
+| 5 (optional, App Store cut only) | rehearsal-empty | Apple's preview must be a native recording. Sign in with `+demo-rehearsal-empty` before recording; welcome screen 2 s, **Start my story**, birth date 17 April 2000, **Write**, paste or type the script, **Create draft**, keep recording through the wait, scroll the review slowly, **Add**, hold 3 s on My Story. Skip it and the App Store cut drops that beat. | Review list |
 
-Shot 5 can't be repeated on the same account (it is the first run). If it goes wrong, stop and tell the agent: it
-creates a spare empty account (one confirmation click).
+Shot 5 runs once per empty Story; if it goes wrong, tell the agent, who empties the account again.
 
 After each shot, check the recording plays and is complete. Copy everything to the folder and tell the agent; it
 checks each file before you put the phone down.
 
-## Life Setup script (Clara, about 60 seconds)
+## Life Setup script (Clara, about 45 seconds)
 
-Read naturally; small slips are fine.
+Read naturally; small slips are fine. Say every month: the app leaves a year-only or season-only date blank
+("2014 to 2018", "the fall of 2018"), and a phase without dates arrives unticked in the review.
 
-> I grew up with my little brother Ethan. In high school, from 2014 to 2018, I was a cheerleader, and I loved it.
-> I started college in the fall of 2018 and graduated in May 2022. That February, on Valentine's Day, Joseph and I
-> started dating. In September 2023 I was maid of honour at my best friend Megan's wedding. In June 2025 Joseph and I
+> From August 2014 to May 2018 I was a cheerleader in high school, and I loved it. I started college in August 2018
+> and graduated in May 2022. That February, on Valentine's Day, Joseph and I started dating, and we're still
+> together. In September 2023 I was maid of honour at my best friend Megan's wedding. In June 2025 Joseph and I
 > moved into our own place with our dogs, Bruno and Luna. Last November the girls and I finally took our Florida
 > trip. And this September I was promoted to project lead.
+
+Expected review (checked through the same extraction on 4 Nov): three dated phases (High school cheerleader,
+College, Dating Joseph, ongoing) and four memories, all ticked, nothing to fix. If any item shows a yellow warning,
+stop recording and tell the agent before tapping Add.
 
 If speaking fails, type the same text instead (the film says "speak or type").
