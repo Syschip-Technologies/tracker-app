@@ -5,7 +5,7 @@ import { Browser, Phone, PHONE_ASPECT } from './components/Devices';
 import { Headline } from './components/Headline';
 import { Media } from './components/Media';
 import { copy } from './copy';
-import type { ShotMap } from './shots';
+import { type ShotMap, usesStandIn } from './shots';
 import { color, font, sec } from './theme';
 
 export type FilmProps = { shots: ShotMap; music: string | null };
@@ -51,7 +51,7 @@ const Note = ({ children, style }: { children: ReactNode; style: React.CSSProper
 export const LaunchFilm = ({ shots, music }: FilmProps) => {
   const { width, height } = useVideoConfig();
   const tall = height > width;
-  const rehearsal = Object.values(shots).some((s) => s.standIn);
+  const rehearsal = usesStandIn(shots, 'film');
   const pad = tall ? 90 : 140;
   const phoneW = tall ? 470 : 390; // screen width in the scene shots
   const heroPhoneW = tall ? 430 : 330; // smaller, in front of the browser in the timeline reveal

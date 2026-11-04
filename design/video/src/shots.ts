@@ -4,11 +4,14 @@
 export type MediaKind = 'image' | 'video';
 export type Crop = { x: number; y: number; w: number; h: number }; // fractions of the source frame
 
+export type Use = 'film' | 'appStore';
 export type ShotSpec = {
   final: string;
   standIn: string | null;
   kind: MediaKind;
   crop?: Crop;
+  in: Use[]; // compositions that show it: final renders check only these
+  optional?: true; // a final render omits it when its final file is missing (never a stand-in)
 };
 
 export type ResolvedShot = {
@@ -18,6 +21,7 @@ export type ResolvedShot = {
   height: number;
   durationInSeconds?: number;
   standIn: boolean;
+  omitted?: true;
   crop?: Crop;
   label: string;
 };
@@ -25,24 +29,29 @@ export type ResolvedShot = {
 const R = 'footage/rehearsal-archive/web';
 
 export const SHOTS = {
-  phoneStory: { final: 'footage/archive/iphone/story.mov', standIn: `${R}/phone-story-scroll.mp4`, kind: 'video' },
+  phoneStory: { final: 'footage/archive/iphone/story.mov', standIn: `${R}/phone-story-scroll.mp4`, kind: 'video', in: ['film', 'appStore'] },
   // Film: browser phone shell (owner, 2026-11-04), typed via design/video/capture/life-setup-capture.mjs and cut to
   // ~9 s (typing x5, the draft wait cut, review scroll x2.5). The App Store cut needs a native recording instead.
-  phoneLifeSetup: { final: 'footage/beginning/web/life-setup-cut.mp4', standIn: null, kind: 'video' },
-  appStoreLifeSetup: { final: 'footage/rehearsal-empty/iphone/life-setup.mov', standIn: 'footage/beginning/web/life-setup-cut.mp4', kind: 'video' },
-  phoneJournal: { final: 'footage/archive/iphone/journal.mov', standIn: `${R}/phone-journal.png`, kind: 'video' },
-  phoneHome: { final: 'footage/archive/iphone/anniversary.mov', standIn: `${R}/phone-home.png`, kind: 'video' },
-  desktopStory: { final: 'footage/archive/web/desktop-story-scroll.mp4', standIn: `${R}/desktop-story-scroll.mp4`, kind: 'video' },
+  phoneLifeSetup: { final: 'footage/beginning/web/life-setup-cut.mp4', standIn: null, kind: 'video', in: ['film'] },
+  appStoreLifeSetup: { final: 'footage/rehearsal-empty/iphone/life-setup.mov', standIn: 'footage/beginning/web/life-setup-cut.mp4', kind: 'video', in: ['appStore'], optional: true },
+  phoneJournal: { final: 'footage/archive/iphone/journal.mov', standIn: `${R}/phone-journal.png`, kind: 'video', in: ['film', 'appStore'] },
+  phoneHome: { final: 'footage/archive/iphone/anniversary.mov', standIn: `${R}/phone-home.png`, kind: 'video', in: ['film', 'appStore'] },
+  desktopStory: { final: 'footage/archive/web/desktop-story-scroll.mp4', standIn: `${R}/desktop-story-scroll.mp4`, kind: 'video', in: ['film'] },
   anniversaryCard: {
     final: 'footage/archive/web/desktop-home.png',
     standIn: `${R}/desktop-home.png`,
     kind: 'image',
-    crop: { x: 0.467, y: 0.168, w: 0.486, h: 0.77 }
+    crop: { x: 0.467, y: 0.168, w: 0.486, h: 0.77 },
+    in: ['film']
   }
 } satisfies Record<string, ShotSpec>;
 
 export type ShotRole = keyof typeof SHOTS;
 export type ShotMap = Record<ShotRole, ResolvedShot>;
+
+// Whether any shot a composition shows is rehearsal footage (drives its REHEARSAL badge).
+export const usesStandIn = (shots: ShotMap, use: Use) =>
+  (Object.keys(SHOTS) as ShotRole[]).some((role) => (SHOTS[role].in as Use[]).includes(use) && shots[role]?.standIn);
 
 // Studio defaults (no disk access in the browser): every role as a labelled slate.
 export const slateShots = Object.fromEntries(

@@ -2,8 +2,8 @@
 // Life Setup capture for the launch film (T0044; owner, 2026-11-04: the browser phone shell replaces the iPhone
 // recording for this shot in the film; the App Store cut still needs native footage). Types the Clara script into the
 // first-run Life Setup (Write tab) on ?mobileShell=1 at 390 wide @3x, records real frames through Chrome's screencast,
-// checks the draft has no blocking warnings, adds it, then records the resulting My Story.
-// Usage (from the repo root): node design/video/capture/life-setup-capture.mjs --login rehearsal-empty [--commit]
+// checks the structured draft has no issues and every proposal is selected, adds it, then records the resulting My Story.
+// Usage (from the repo root): node design/video/capture/life-setup-capture.mjs --login rehearsal-empty [--commit] [--script <file>]
 //   [--base-url https://preview.allmydays.co] [--out <dir>]
 // Without --commit it stops at the review (nothing is saved; the draft is discarded). The final "beginning" account is
 // one-shot (Life Setup runs once per empty Story): ALLOW_FINAL_ACCOUNT=beginning, and rehearse first.
@@ -11,6 +11,7 @@ process.env.PLAYWRIGHT_BROWSERS_PATH ??= `${process.env.HOME}/.cache/ms-playwrig
 const { chromium } = await import('@playwright/test');
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
+import { parseEnv } from 'node:util';
 import { join } from 'node:path';
 
 const argv = process.argv.slice(2);
@@ -28,7 +29,7 @@ mkdirSync(out, { recursive: true });
 const creds = JSON.parse(readFileSync('/home/myuser/projects/tracker-app/_ops/demo/accounts.json', 'utf8'))[login];
 if (!creds) throw new Error(`No credentials for ${login}`);
 const BIRTH_DATE = '17-04-2000';
-const SCRIPT = readFileSync(new URL('./life-setup-script.txt', import.meta.url), 'utf8').trim().replace(/\s+/g, ' ');
+const SCRIPT = readFileSync(opt('script') ?? new URL('./life-setup-script.txt', import.meta.url), 'utf8').trim().replace(/\s+/g, ' ');
 
 const browser = await chromium.launch();
 const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, colorScheme: 'dark', isMobile: true, hasTouch: true, timezoneId: 'America/New_York', locale: 'en-US' });
@@ -83,6 +84,35 @@ function recorder(name) {
   };
 }
 
+// Any issue on the draft or a proposal, or an unselected proposal, stops the capture before Add (fails closed).
+// Reads the structured draft through the API as the same user, so no warning wording can slip past.
+async function draftProblems() {
+  try {
+    const env = {};
+    for (const file of ['.env', '.env.local']) {
+      try { Object.assign(env, parseEnv(readFileSync(file, 'utf8'))); } catch {}
+    }
+    const auth = await (await fetch(`${env.SUPABASE_URL.replace(/\/+$/, '')}/auth/v1/token?grant_type=password`, {
+      method: 'POST', headers: { apikey: env.SUPABASE_KEY, 'content-type': 'application/json' }, body: JSON.stringify(creds)
+    })).json();
+    const headers = { authorization: `Bearer ${auth.access_token}` };
+    const caps = await (await fetch(`${base}/api/story/ingestions/capabilities`, { headers })).json();
+    if (!caps.activeDraft) return ['no active draft found'];
+    const draft = await (await fetch(`${base}/api/story/ingestions/${caps.activeDraft.id}`, { headers })).json();
+    const items = draft.items ?? [];
+    const problems = [
+      ...(draft.issues ?? []).map((issue) => `draft: ${issue}`),
+      ...items.filter((item) => item.issues?.length).map((item) => `${item.kind} "${item.title}": ${item.issues.join(', ')}`)
+    ];
+    const selected = (await page.getByText(/^\s*\d+\/\d+ selected\s*$/).first().innerText()).match(/(\d+)\/(\d+)/);
+    if (!items.length) problems.push('no proposals');
+    if (!selected || selected[1] !== selected[2] || Number(selected[2]) !== items.length) problems.push(`selection ${selected?.[0]} of ${items.length} proposals`);
+    return problems;
+  } catch (error) {
+    return [`draft check failed: ${error.message}`];
+  }
+}
+
 async function smoothScroll(distance, ms) {
   await page.mouse.move(195, 480);
   const steps = Math.round(ms / 16);
@@ -135,9 +165,9 @@ async function main() {
   const add = page.getByRole('button', { name: /^Add \d+ items?$/ });
   await add.waitFor({ timeout: 120000 });
   await page.waitForTimeout(2500);
-  const warnings = await page.getByText(/Add a date or exclude|Choose whether this phase|conflicts with other|duplicates another|Correct this date/).count();
-  const label = (await add.innerText()).trim();
-  console.log(`review: "${label}", warnings: ${warnings}`);
+  const problems = await draftProblems();
+  const warnings = problems.length;
+  console.log(`review: "${(await add.innerText()).trim()}"${warnings ? `, problems:\n  ${problems.join('\n  ')}` : ', clean'}`);
   await page.screenshot({ path: join(out, 'life-setup-review.png') });
   await smoothScroll(900, 4500);
   await page.waitForTimeout(1200);
@@ -146,7 +176,7 @@ async function main() {
 
   if (!commit || warnings) {
     await setup.stop(0.5);
-    if (warnings) console.log('Warnings in the review: not adding. Fix the script and rehearse again.');
+    if (warnings) console.log('The draft is not clean: not adding. Run again (the extraction varies) or fix the script.');
     // Leave nothing behind: close asks "save for later or discard", then confirms the discard.
     await page.getByRole('button', { name: 'Close story setup' }).click();
     for (let i = 0; i < 2; i++) {

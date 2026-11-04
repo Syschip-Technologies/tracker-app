@@ -2,7 +2,7 @@
 // Renders the launch film compositions with every shot resolved on disk.
 //   node render.mjs [--final] [--stills 30,120] [--only FilmWide,FilmTall,AppStorePreview] [--frames 0-149] [--music footage/music/track.mp3]
 // Review renders use rehearsal stand-ins where a capture-day file is missing and are marked "REHEARSAL".
-// --final refuses any stand-in or slate. Outputs go to <main checkout>/_ops/video/renders/.
+// --final refuses any stand-in or slate in the compositions it renders; an optional shot without its final file is omitted. Outputs go to <main checkout>/_ops/video/renders/.
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -32,12 +32,19 @@ function probe(path) {
   return { width: out.streams[0].width, height: out.streams[0].height, durationInSeconds: Number(out.format.duration) };
 }
 
+const USE = { FilmWide: 'film', FilmTall: 'film', AppStorePreview: 'appStore' };
+const uses = new Set(only.map((id) => USE[id]));
 const problems = [];
 const shots = Object.fromEntries(Object.entries(SHOTS).map(([role, spec]) => {
+  const shown = spec.in.some((use) => uses.has(use));
+  // An optional shot is never replaced in a final render: without its final file the composition drops it.
+  if (final && spec.optional && !existsSync(join(here, 'public', spec.final))) {
+    return [role, { src: null, kind: spec.kind, width: 1170, height: 2532, standIn: false, omitted: true, label: role }];
+  }
   const pick = [[spec.final, false], [spec.standIn, true]].find(([p]) => p && existsSync(join(here, 'public', p)));
-  if (!pick) { problems.push(`${role}: no footage (slate)`); return [role, { src: null, kind: spec.kind, width: 1170, height: 2532, standIn: true, label: role }]; }
+  if (!pick) { if (shown) problems.push(`${role}: no footage (slate)`); return [role, { src: null, kind: spec.kind, width: 1170, height: 2532, standIn: true, label: role }]; }
   const [path, standIn] = pick;
-  if (standIn) problems.push(`${role}: rehearsal stand-in`);
+  if (standIn && shown) problems.push(`${role}: rehearsal stand-in`);
   const kind = /\.(mov|mp4|m4v|webm)$/i.test(path) ? 'video' : 'image';
   return [role, { src: path, kind, ...probe(join(here, 'public', path)), standIn, crop: spec.crop, label: role }];
 }));
