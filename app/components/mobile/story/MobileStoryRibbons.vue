@@ -49,6 +49,30 @@ const connectors = shallowRef<Array<{
 let frame = 0
 let disposed = false
 
+function phaseContextAtY(phaseId: string, y: number) {
+  if (!svg.value) return null
+  const targetY = y / scale
+  const paths = [...svg.value.querySelectorAll<SVGPathElement>('[data-phase-path]')]
+    .filter(path => path.dataset.phasePath === phaseId)
+  let nearest: { x: number, distance: number } | null = null
+  for (const path of paths) {
+    let start = 0
+    let end = path.getTotalLength()
+    // Ribbon centerlines run monotonically down the timeline, including lane transitions.
+    while (end - start > 0.1) {
+      const middle = (start + end) / 2
+      if (path.getPointAtLength(middle).y < targetY) start = middle
+      else end = middle
+    }
+    const point = path.getPointAtLength((start + end) / 2)
+    const distance = Math.abs(point.y - targetY)
+    if (!nearest || distance < nearest.distance) nearest = { x: point.x * scale, distance }
+  }
+  return nearest ? { x: nearest.x, color: color(phaseId) } : null
+}
+
+defineExpose({ phaseContextAtY })
+
 function measureConnectors() {
   frame = 0
   if (disposed || !svg.value) return
