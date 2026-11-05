@@ -1,7 +1,8 @@
 # Launch film: creative plan (T0044, draft for owner approval)
 
-Status: plan only. Build starts after the native Life Setup take arrives and the owner approves the concept, the voice
-and the script. This plan replaces the 2026-11-03 "music only, no voice-over" decision once approved.
+Status (owner, 2026-11-05): concept A, an AI narrator and a ~34 s master are approved; this replaces the 2026-11-03
+"music only, no voice-over" decision. The voice must come from a free or free-credit service. Next: voice auditions,
+then the animatic. The native Life Setup take is optional (section 7).
 
 ## 1. Diagnosis of the current cut
 
@@ -51,13 +52,15 @@ Kept as social cuts, not the master:
 - **Casting brief:** one narrator, early 30s, warm, conversational, slight smile, unhurried (about 150 words a minute),
   close-mic and intimate, no announcer lift at line ends. Audition three voices (two female, one male) on lines 1 and 3,
   and the owner picks by ear.
-- **Tools.**
-  - Final: **ElevenLabs** on a paid plan, which grants a commercial licence. Its timestamps endpoint returns
-    character-level timings that drive the captions, and it supports emotion and pacing direction. Alternatives are
-    OpenAI TTS, Google or Azure TTS (all licensed for commercial use).
-  - Scratch only: edge-tts, already installed and used for Clara. It works for the animatic, but its licence for
-    commercial ads is unclear, so it shouldn't ship.
-  - One month of a starter plan covers the job. Check the current price; owner purchase.
+- **Tools (owner: free or trial credits only).** Licensed for commercial use at no cost:
+  - **Google Cloud Text-to-Speech, Chirp 3 HD voices:** 1M characters free every month (the script is ~500), very
+    natural; needs a Google Cloud project with billing enabled (no charge within the free tier). Gemini-TTS in the
+    same service takes style prompts ("warm, unhurried, slight smile") and is covered by new-account trial credits.
+  - **Kokoro-82M**, open source (Apache 2.0), runs locally, no account; good, less expressive.
+  - Not usable: ElevenLabs' free plan (non-commercial and needs an "elevenlabs.io" credit); its $6 Starter month
+    stays the paid fallback. Gemini's free API tier has style control, but its commercial terms for free-tier
+    output are unclear, so not without reading them first. edge-tts: scratch only.
+  - Captions: Chirp 3 HD has no word timings, so timings come from a forced alignment of the final audio.
 - **Disclosure:** the post text says the narration and Clara's voice are AI-generated. On screen, the small example
   line becomes "Example account, fictional entries and voice".
 - **Sound-off first:** most feed autoplay is muted and the landing page autoplays muted. Every line is also on screen
@@ -104,7 +107,8 @@ feels finished rather than listed.
 | Master 9:16 | 1080×1920; captions and supers kept out of the bottom 20 % and right 15 % (feed UI) | Same |
 | Landing encode | 16:9, muted autoplay with an unmute control, supers instead of captions, ≤4 MB | Voice-over available on unmute |
 | 3 hook cuts, 9:16, 15–20 s | A "a year ago today", B "the ramble", C "the people"; same body and CTA, only the first 3 s differ, so the hooks are a clean test | Voice-over plus captions |
-| App Store preview | 886×1920, 25–28 s, iPhone footage only, captions, music; no voice-over (it autoplays muted, and the settled plain-cut rules stay) | Music |
+| Google Play promo | The 16:9 master on YouTube (unlisted), store end card: no price, trial line or web address (Play's payments rules) | Voice-over, music |
+| App Store preview | A re-edit of the master, not a new production: iPhone screen captures only (no device frame, desktop, photo grid or logo animation), 886×1920, 25–30 s, captions; no price, trial line or web address; the voice-over is optional because previews autoplay muted | Music (voice-over optional) |
 | Creator kit | Clean sequences, no-voice and no-music stems, the script | — |
 
 ## 8. Engagement mechanics
@@ -157,8 +161,6 @@ About 2–3 agent days after the take arrives, plus owner reviews at steps 1–3
 
 ## 12. Owner decisions
 
-1. Concept A as the master, with B and C as social hooks?
-2. Voice-over with a narrator, plus Clara's in-product voice (both AI, disclosed)? Budget for one month of a commercial
-   TTS plan?
-3. Master length about 34 s (up from 30) to let the voice breathe?
-4. App Store preview stays without voice-over?
+1. Settled 2026-11-05: concept A, an AI narrator (free or trial credits), a ~34 s master.
+2. Open: voice pick from the auditions; whether to record the native Life Setup take for the App Store preview (5
+   minutes; without it, that preview drops the Life Setup beat; the master film doesn't need it).
