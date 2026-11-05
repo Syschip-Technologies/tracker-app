@@ -1,10 +1,12 @@
 #!/usr/bin/env node
 // Life Setup capture for the launch film (T0044; owner, 2026-11-04: the browser phone shell replaces the iPhone
 // recording for this shot in the film; the App Store cut still needs native footage). Types the Clara script into the
-// first-run Life Setup (Write tab) on ?mobileShell=1 at 390 wide @3x, records real frames through Chrome's screencast,
+// first-run Life Setup (Write tab), or with --record speaks it (a narration WAV played into Chrome's fake microphone, so
+// the app records and processes real audio), on ?mobileShell=1 at 390 wide @3x, records real frames through Chrome's screencast,
 // checks the structured draft has no issues and every proposal is selected, adds it, then records the resulting My Story.
 // Usage (from the repo root): node design/video/capture/life-setup-capture.mjs --login rehearsal-empty [--commit] [--script <file>]
-//   [--base-url https://preview.allmydays.co] [--out <dir>]
+//   [--record <narration.wav>] [--base-url https://preview.allmydays.co] [--out <dir>]
+// The WAV must be 16-bit PCM; Chrome starts it when the app opens the microphone and plays it once.
 // Without --commit it stops at the review (nothing is saved; the draft is discarded). The final "beginning" account is
 // one-shot (Life Setup runs once per empty Story): ALLOW_FINAL_ACCOUNT=beginning, and rehearse first.
 process.env.PLAYWRIGHT_BROWSERS_PATH ??= `${process.env.HOME}/.cache/ms-playwright`;
@@ -29,10 +31,13 @@ mkdirSync(out, { recursive: true });
 const creds = JSON.parse(readFileSync('/home/myuser/projects/tracker-app/_ops/demo/accounts.json', 'utf8'))[login];
 if (!creds) throw new Error(`No credentials for ${login}`);
 const BIRTH_DATE = '17-04-2000';
+const RECORD = opt('record');
 const SCRIPT = readFileSync(opt('script') ?? new URL('./life-setup-script.txt', import.meta.url), 'utf8').trim().replace(/\s+/g, ' ');
 
-const browser = await chromium.launch();
-const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, colorScheme: 'dark', isMobile: true, hasTouch: true, timezoneId: 'America/New_York', locale: 'en-US' });
+const browser = await chromium.launch(RECORD
+  ? { args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-audio-capture=${RECORD}%noloop`] }
+  : {});
+const context = await browser.newContext({ ...(RECORD ? { permissions: ['microphone'] } : {}), viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, colorScheme: 'dark', isMobile: true, hasTouch: true, timezoneId: 'America/New_York', locale: 'en-US' });
 const page = await context.newPage();
 
 
@@ -152,14 +157,26 @@ async function main() {
     await page.waitForTimeout(800);
     if (!(await page.locator('button:visible', { hasText: BIRTH_DATE }).count())) throw new Error('Birth date did not take');
   }
-  await page.locator('button:visible', { hasText: /^\s*Write\s*$/ }).click();
-  const text = page.locator('textarea:visible').first();
-  await text.waitFor({ timeout: 10000 });
-  await page.waitForTimeout(800);
-  await text.click();
-  await text.pressSequentially(SCRIPT, { delay: 22 });
-  await page.keyboard.press('Escape').catch(() => {});
-  await page.waitForTimeout(1500);
+  if (RECORD) {
+    const seconds = Number(execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', RECORD]).toString());
+    await page.getByRole('radio', { name: 'Record' }).click();
+    await page.waitForTimeout(800);
+    await page.locator('button:visible', { hasText: /^\s*Record\s*$/ }).last().click();
+    await page.locator('button:visible', { hasText: /^\s*Stop\s*$/ }).waitFor({ timeout: 10000 });
+    await page.waitForTimeout(seconds * 1000 + 500);
+    await page.locator('button:visible', { hasText: /^\s*Stop\s*$/ }).click();
+    await page.locator('audio').waitFor({ state: 'attached', timeout: 10000 });
+    await page.waitForTimeout(1500);
+  } else {
+    await page.locator('button:visible', { hasText: /^\s*Write\s*$/ }).click();
+    const text = page.locator('textarea:visible').first();
+    await text.waitFor({ timeout: 10000 });
+    await page.waitForTimeout(800);
+    await text.click();
+    await text.pressSequentially(SCRIPT, { delay: 22 });
+    await page.keyboard.press('Escape').catch(() => {});
+    await page.waitForTimeout(1500);
+  }
   await page.getByRole('button', { name: /Create draft/i }).click();
 
   const add = page.getByRole('button', { name: /^Add \d+ items?$/ });

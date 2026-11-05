@@ -19,7 +19,8 @@ Passwords for every demo account are in `_ops/demo/accounts.json` on the dev mac
 
 It showed that a year-only or season-only date ("2014 to 2018", "the fall of 2018") leaves a phase undated and
 unticked, so the script below now says every month. Life Setup for the film was then captured by the agent in the
-browser phone shell on the `beginning` account (owner, 4 Nov): 3 dated phases and 6 memories, nothing to fix.
+browser phone shell (owner, 4 Nov), and on 5 Nov retaken through Record with a synthetic voice reading the script:
+a clean 9-item draft, nothing to fix.
 
 ## B. Capture day: today, Wednesday 4 November
 
