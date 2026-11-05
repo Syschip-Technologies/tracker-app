@@ -48,6 +48,7 @@ const props = defineProps<{
     title?: string;
     eventDate?: string | null;
     eventDatePrecision?: StoryDatePrecision;
+    eventYearHint?: number | null;
     categoryId?: string | null;
     description?: string | null;
   } | null;
@@ -985,7 +986,7 @@ watch(
                 </div>
 
                 <div>
-                  <StorySetupDateField v-model="eventDateInput" label="Date" label-class="block text-eyebrow uppercase text-muted" required :disabled="isReadonlyExample" :invalid="eventDateInvalid" :max-date="todayKey()" />
+                  <StorySetupDateField v-model="eventDateInput" label="Date" label-class="block text-eyebrow uppercase text-muted" required :disabled="isReadonlyExample" :invalid="eventDateInvalid" :max-date="todayKey()" :hint-year="props.defaultDraft?.eventYearHint" />
                 </div>
 
                 <div class="space-y-2">
