@@ -440,6 +440,7 @@ async function downloadCardImage() {
                 <img
                   :src="displayMediaSrc(item)"
                   :data-resurfacing-media-id="item.mediaId"
+                  :data-aspect="item.aspect"
                   alt=""
                   class="app-image-cover-bleed"
                   :loading="mediaLoading(index)"
@@ -472,6 +473,7 @@ async function downloadCardImage() {
             <img
               :src="displayMediaSrc(primaryMediaItem)"
               :data-resurfacing-media-id="primaryMediaItem.mediaId"
+              :data-aspect="primaryMediaItem.aspect"
               alt=""
               class="app-image-cover-bleed"
               loading="eager"
@@ -683,6 +685,11 @@ async function downloadCardImage() {
 </template>
 
 <style scoped>
+/* Same crop rule as the mobile card: a portrait photo cropped to a wider frame keeps its top quarter of the overflow. */
+.app-image-cover-bleed[data-aspect="portrait"] {
+  object-position: 50% 25%;
+}
+
 .home-resurfacing-card-shell {
   --resurface-accent: var(--home-resurfacing-accent-journal);
   --home-card-accent: var(--resurface-accent);
