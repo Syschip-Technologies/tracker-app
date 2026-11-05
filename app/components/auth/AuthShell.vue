@@ -32,7 +32,7 @@ onBeforeUnmount(() => {
     <main class="mx-auto flex min-h-full w-[min(100%,27rem)] flex-1 flex-col justify-start px-[1.125rem] pb-[max(1.5rem,var(--native-safe-area-bottom))] pt-[clamp(2rem,8vh,5rem)] sm:pt-[clamp(2.5rem,8vh,6rem)] [@media(max-height:680px)]:pt-4">
       <h1 v-if="props.title" class="sr-only">{{ props.title }}</h1>
       <div class="mb-6 flex justify-center [@media(max-height:680px)]:mb-4">
-        <span class="auth-brand inline-flex items-center gap-5 text-[var(--auth-text)]" role="img" aria-label="All My Days">
+        <span class="auth-brand inline-flex items-center justify-center gap-5 text-[var(--auth-text)]" role="img" aria-label="All My Days">
           <Logo class="h-10 sm:h-11" />
           <BrandWordmark class="h-[22px] sm:h-6" />
         </span>
