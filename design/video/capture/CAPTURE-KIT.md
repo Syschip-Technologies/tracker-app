@@ -39,9 +39,9 @@ Sign in before you start each recording. Hold every screen still for 2–3 secon
 | 2 | archive-1105 | **My Story**: hold 2 s at the top, scroll slowly through 4–5 cards (about 6 s), tap **Moving in together**, hold 3 s, close. | Story top; the open memory |
 | 3 | archive-1105 | **Journal** › **Sat 31 Oct** (Megan's Halloween party): Summary 2 s, **Media** 3 s, **Journal** 2 s. | Each tab |
 | 4 | archive-1105 | Sign out. | — |
-| 5 (optional, App Store cut only) | rehearsal-empty | Apple's preview must be a native recording. Sign in with `+demo-rehearsal-empty` before recording; welcome screen 2 s, **Start my story**, birth date 17 April 2000, **Write**, paste or type the script, **Create draft**, keep recording through the wait, scroll the review slowly, **Add**, hold 3 s on My Story. Skip it and the App Store cut drops that beat. | Review list |
+| 5 (optional, App Store cut only) | rehearsal-empty | Apple's preview must be a native recording. Sign in with `+demo-rehearsal-empty` before recording; welcome screen 2 s, **Start my story**, birth date 17 April 2000, **Record**, read the script below, stop, keep recording through the wait, scroll the review slowly, **Add**, hold 3 s on My Story. Skip it and the App Store cut drops that beat. | Review list |
 
-Shot 5 runs once per empty Story; if it goes wrong, tell the agent, who empties the account again.
+Shot 5 runs once per empty Story (checked empty, no open draft, 5 Nov); it has no date dependency; if it goes wrong, tell the agent, who empties the account again.
 
 After each shot, check the recording plays and is complete. Copy everything to the folder and tell the agent; it
 checks each file before you put the phone down.
