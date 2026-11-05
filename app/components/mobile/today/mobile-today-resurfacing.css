@@ -135,6 +135,9 @@
   object-fit: cover;
   object-position: center;
 }
+/* A portrait photo in a landscape frame loses height; people's heads sit high, so keep the top quarter of the
+   overflow instead of cropping both ends equally (a centre crop cuts foreheads). Landscape and square stay centred. */
+.mobile-today-resurfacing-photo-content[data-aspect="portrait"] { object-position: 50% 25%; }
 .mobile-today-resurfacing-photo[data-video="true"]::after {
   content: "";
   position: absolute;
