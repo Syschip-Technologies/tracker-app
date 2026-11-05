@@ -483,7 +483,8 @@ onBeforeUnmount(() => {
                 @focus="warmVideo(item)"
                 @click="openSlideshow(index)"
               >
-                <img :src="mediaSource(item)" alt="" class="mobile-today-resurfacing-photo-content" loading="eager" decoding="async">
+                <img :src="mediaSource(item)" alt="" class="mobile-today-resurfacing-photo-content"
+              :data-aspect="item.aspect" loading="eager" decoding="async">
                 <span v-if="item.mediaKind === 'video'" class="mobile-today-media-play" aria-hidden="true">
                   <UIcon name="i-lucide-play" />
                 </span>
@@ -518,7 +519,8 @@ onBeforeUnmount(() => {
                 @focus="warmVideo(item)"
                 @click="openSlideshow(index)"
               >
-                <img :src="mediaSource(item)" alt="" class="mobile-today-resurfacing-photo-content" loading="eager" decoding="async">
+                <img :src="mediaSource(item)" alt="" class="mobile-today-resurfacing-photo-content"
+              :data-aspect="item.aspect" loading="eager" decoding="async">
                 <span v-if="item.mediaKind === 'video'" class="mobile-today-media-play" aria-hidden="true">
                   <UIcon name="i-lucide-play" />
                 </span>
@@ -550,6 +552,7 @@ onBeforeUnmount(() => {
               :src="mediaSource(item)"
               alt=""
               class="mobile-today-resurfacing-photo-content"
+              :data-aspect="item.aspect"
               loading="eager"
               decoding="async"
             >

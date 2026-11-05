@@ -2,8 +2,8 @@ import { ref, type Ref } from 'vue';
 import { isValidStoryDateValue, type StoryDateInput, type StoryDatePrecision } from '~~/lib/domain/storyDates';
 
 /** State transitions used by the date editor. Kept outside the SFC so its exact interaction contract is testable. */
-export function createStorySetupDateFieldController(model: Ref<StoryDateInput | null>) {
-  const selectedPrecision = ref<StoryDatePrecision>(model.value?.precision ?? 'day');
+export function createStorySetupDateFieldController(model: Ref<StoryDateInput | null>, emptyPrecision: StoryDatePrecision = 'day') {
+  const selectedPrecision = ref<StoryDatePrecision>(model.value?.precision ?? emptyPrecision);
   const localMonth = ref(model.value
     ? model.value.precision === 'month' ? model.value.value : model.value.value.slice(0, 7)
     : '');

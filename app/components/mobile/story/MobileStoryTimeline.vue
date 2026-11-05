@@ -2,7 +2,7 @@
   Invariants:
   One flow-positioned card per memory/phase. All ribbons share one monotonic date map; spacing uses measured card heights with a 10px gap and a 96px cap on empty time (lib/domain/storyMobileRibbons.ts). Decade and Birth markers come from lib/domain/storyMobileTimeline.ts; carets from MobileStoryRibbons.vue.
   When card heights are measured, the first visible row stays in place (scrollBy) and a revision counter discards stale updates.
-  The floating active-phase strip shows at most 3 phases, omits phases whose card is on screen, and sits below the safe-area top.
+  The floating active-phase strip shows at most 3 phases, omits phases whose card is on screen, and sits below the safe-area top. Its markers share the rendered ribbons' width, color and horizontal position at the reading edge.
   Cards: category accents follow Dots/Tint/None; in Dots mode memories show the category dot and phases a phase icon. Density and Life/Year/None header progress (default None) are owned by MobileStoryView; Life Arc by MobileStoryLifeArc.
 -->
 <script setup lang="ts">
@@ -14,6 +14,7 @@ import {
   buildMobileStoryTimelineLayout,
   mobileStoryDateAtY,
   MOBILE_STORY_MEMORY_MARKER_SIZE_PX,
+  MOBILE_STORY_RIBBON_BAND_THICKNESS_PX,
   MOBILE_STORY_RIBBON_COLUMN_WIDTH_PX,
   MOBILE_STORY_SPINE_X,
   type MobileStoryPositionedRow
@@ -44,7 +45,9 @@ const rowAnchorOffsets = shallowRef(new Map<string, number>())
 const rowElements = new Map<string, HTMLElement>()
 const root = ref<HTMLElement | null>(null)
 const contextStrip = ref<HTMLElement | null>(null)
+const ribbons = ref<{ phaseContextAtY: (phaseId: string, y: number) => { x: number, color: string } | null } | null>(null)
 const contextPhases = shallowRef<StoryPhase[]>([])
+const contextPhaseMarkers = shallowRef<Record<string, { left: string, width: string, backgroundColor: string }>>({})
 let observer: ResizeObserver | null = null
 let measurementFrame = 0
 let contextFrame = 0
@@ -163,6 +166,18 @@ function updatePhaseContext() {
     .filter(phase => !phaseCardIsVisible(phase.id, contentTop))
     .sort((left, right) => left.sortOrder - right.sortOrder || left.startDate.localeCompare(right.startDate) || left.title.localeCompare(right.title))
     .slice(0, 3)
+  const contextBorderWidth = contextStrip.value
+    ? Number.parseFloat(getComputedStyle(contextStrip.value).borderLeftWidth) || 0
+    : 0
+  contextPhaseMarkers.value = Object.fromEntries(nextPhases.map((phase) => {
+    const marker = ribbons.value?.phaseContextAtY(phase.id, readingY)
+    return [phase.id, {
+      // Browser zoom can resolve the panel border to a fractional CSS pixel.
+      left: `${(marker?.x ?? MOBILE_STORY_SPINE_X) - MOBILE_STORY_RIBBON_BAND_THICKNESS_PX / 2 - contextBorderWidth}px`,
+      width: `${MOBILE_STORY_RIBBON_BAND_THICKNESS_PX}px`,
+      backgroundColor: marker?.color ?? itemColor(phase)
+    }]
+  }))
   const changed = nextPhases.length !== contextPhases.value.length
     || nextPhases.some((phase, index) => phase.id !== contextPhases.value[index]?.id)
   if (!changed) return
@@ -241,17 +256,24 @@ onBeforeUnmount(() => {
           v-for="phase in contextPhases"
           :key="phase.id"
           type="button"
-          class="flex min-h-10 w-full min-w-0 items-center gap-2.5 border-b border-[color:var(--mobile-ledger-divider)] px-3 py-2 text-left last:border-b-0 active:bg-[color:var(--mobile-press-bg)]"
+          class="flex min-h-11 w-full min-w-0 items-center border-b border-[color:var(--mobile-ledger-divider)] py-2 pr-3 text-left last:border-b-0 active:bg-[color:var(--mobile-press-bg)] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary"
           @click="emit('phase', phase)"
         >
-          <span class="h-5 w-1 shrink-0 rounded-full" :style="{ backgroundColor: itemColor(phase) }" aria-hidden="true" />
-          <span class="min-w-0 flex-1 truncate text-sm font-bold text-[color:var(--mobile-ledger-heading)]">{{ phase.title }}</span>
-          <span v-if="contextPhaseDuration(phase)" class="shrink-0 font-display text-caption font-semibold tabular-nums text-[color:var(--mobile-ledger-muted)]">{{ contextPhaseDuration(phase) }}</span>
+          <span
+            class="relative min-h-7 shrink-0 self-stretch"
+            :style="{ width: `${MOBILE_STORY_RIBBON_COLUMN_WIDTH_PX}px` }"
+            aria-hidden="true"
+          >
+            <span class="absolute inset-y-0 rounded-full" :style="contextPhaseMarkers[phase.id]" />
+          </span>
+          <span class="min-w-0 flex-1 break-words font-display text-[15px] font-extrabold leading-snug text-[color:var(--mobile-ledger-heading)]">{{ phase.title }}</span>
+          <span v-if="contextPhaseDuration(phase)" class="ml-3 shrink-0 font-display text-caption font-semibold tabular-nums text-[color:var(--mobile-ledger-muted)]">{{ contextPhaseDuration(phase) }}</span>
         </button>
       </div>
     </Transition>
 
     <MobileStoryRibbons
+      ref="ribbons"
       :layout="layout"
       :phases="phases"
       :categories="categories"

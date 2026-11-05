@@ -66,6 +66,8 @@ const props = defineProps<{
     startDatePrecision?: StoryDatePrecision;
     endDate?: string | null;
     endDatePrecision?: StoryDatePrecision | null;
+    startYearHint?: number | null;
+    endYearHint?: number | null;
     phaseEndState?: DraftPhaseEndState;
     categoryId?: string | null;
     colorKey?: string;
@@ -1234,7 +1236,7 @@ watch(
 
                   <div class="space-y-4">
                     <div>
-                      <StorySetupDateField v-model="startDateInput" label="Start" label-class="block text-eyebrow uppercase text-muted" required :disabled="isReadonlyExample" :invalid="startDateInvalid" :max-date="todayKey()" />
+                      <StorySetupDateField v-model="startDateInput" label="Start" label-class="block text-eyebrow uppercase text-muted" required :disabled="isReadonlyExample" :invalid="startDateInvalid" :max-date="todayKey()" :hint-year="props.defaultDraft?.startYearHint" />
                     </div>
                     <div>
                       <StorySetupDateField
@@ -1245,6 +1247,7 @@ watch(
                         :disabled="isOngoing || isReadonlyExample"
                         :invalid="!isOngoing && (endDateInvalid || phaseEndStateInvalid)"
                         :max-date="todayKey()"
+                        :hint-year="props.defaultDraft?.endYearHint"
                       >
                         <template #after-label>
                           <div class="mb-2 flex items-center justify-start">

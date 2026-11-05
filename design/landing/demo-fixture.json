@@ -187,7 +187,7 @@
         "entries": [
           {
             "key": "j-14",
-            "offset": -14,
+            "offset": -11,
             "mood": "great",
             "tags": [
               "family"
@@ -200,7 +200,7 @@
           },
           {
             "key": "j-13",
-            "offset": -13,
+            "offset": -10,
             "mood": "okay",
             "tags": [
               "work"
@@ -210,7 +210,7 @@
           },
           {
             "key": "j-12",
-            "offset": -12,
+            "offset": -9,
             "mood": "great",
             "tags": [
               "running"
@@ -220,7 +220,7 @@
           },
           {
             "key": "j-11",
-            "offset": -11,
+            "offset": -8,
             "mood": "okay",
             "tags": [
               "home"
@@ -230,7 +230,7 @@
           },
           {
             "key": "j-10",
-            "offset": -10,
+            "offset": -13,
             "mood": "challenging",
             "tags": [
               "work"
@@ -240,7 +240,7 @@
           },
           {
             "key": "j-9",
-            "offset": -9,
+            "offset": -6,
             "mood": "great",
             "tags": [
               "friends"
@@ -250,7 +250,7 @@
           },
           {
             "key": "j-8",
-            "offset": -8,
+            "offset": -5,
             "mood": "great",
             "tags": [
               "friends"
@@ -263,7 +263,7 @@
           },
           {
             "key": "j-6",
-            "offset": -6,
+            "offset": -12,
             "mood": "okay",
             "tags": [
               "dogs"
@@ -273,7 +273,7 @@
           },
           {
             "key": "j-4",
-            "offset": -4,
+            "offset": -15,
             "mood": "great",
             "tags": [
               "home"
