@@ -36,7 +36,9 @@ export const SHOTS = {
   // footage/beginning/web/life-setup-cut.mp4. The App Store cut needs a native recording instead.
   phoneLifeSetup: { final: 'footage/rehearsal-empty/web-record/life-setup-cut.mp4', standIn: null, kind: 'video', in: ['film'] },
   appStoreLifeSetup: { final: 'footage/rehearsal-empty/iphone/life-setup.mp4', standIn: 'footage/rehearsal-empty/web-record/life-setup-cut.mp4', kind: 'video', in: ['appStore'], optional: true },
-  phoneJournal: { final: 'footage/archive/iphone/journal.mp4', standIn: `${R}/phone-journal.png`, kind: 'video', in: ['film', 'appStore'] },
+  // A 6 s excerpt of journal.mp4 (Summary, Media, Journal; iphone-ingest.sh excerpt 10.6-13.2,16.3-19.7): the beats
+  // play videos from 0 s, where the full take is still on the month list.
+  phoneJournal: { final: 'footage/archive/iphone/journal-cut.mp4', standIn: `${R}/phone-journal.png`, kind: 'video', in: ['film', 'appStore'] },
   phoneHome: { final: 'footage/archive/iphone/anniversary.mp4', standIn: `${R}/phone-home.png`, kind: 'video', in: ['film', 'appStore'] },
   desktopStory: { final: 'footage/archive/web/desktop-story-scroll.mp4', standIn: `${R}/desktop-story-scroll.mp4`, kind: 'video', in: ['film'] },
   anniversaryCard: {
