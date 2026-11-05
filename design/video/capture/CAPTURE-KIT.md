@@ -22,22 +22,23 @@ unticked, so the script below now says every month. Life Setup for the film was 
 browser phone shell (owner, 4 Nov), and on 5 Nov retaken through Record with a synthetic voice reading the script:
 a clean 9-item draft, nothing to fix.
 
-## B. Capture day: today, Wednesday 4 November
+## B. Capture day: today, Thursday 5 November
 
-The app's "today" for the demo accounts is New York time, so everything must be recorded **before 10:29 IST Thu
-5 Nov** (best: this evening IST). Both accounts are already seeded for today and checked: archive Home shows the
-**1 year ago** Florida card (4 Nov 2025) and Sat 31 Oct is the Halloween party. After 10:29 IST tomorrow the card
-changes and the archive needs a fresh account, so don't split the session across that time. Use the demo accounts
-only on the phone until the session is done.
+The 4 Nov window was missed, so the archive moved to a fresh account, **`archive-1105`**
+(`redacted@example.invalid`; password in `accounts.json` under that key). The old `archive` account
+is no longer used. The app's "today" is New York time, so record everything **before 10:29 IST Fri 6 Nov**
+(best: this evening IST). The agent seeds the account once you confirm its email, then checks Home shows the
+**1 year ago** Florida card (5 Nov 2025) and that Sat 31 Oct is the Halloween party. Don't open the account
+before the agent says it's ready, and don't split the session across 10:29 IST tomorrow.
 
 Sign in before you start each recording. Hold every screen still for 2–3 seconds before and after each move; slow, deliberate scrolls. One recording per shot.
 
 | # | Account | Record | Screenshots |
 |---|---|---|---|
-| 1 | archive | Sign in, then start recording on Home with the **1 year ago** Florida card: hold 3 s, tap the card, hold 3 s, back. | Home with the card |
-| 2 | archive | **My Story**: hold 2 s at the top, scroll slowly through 4–5 cards (about 6 s), tap **Moving in together**, hold 3 s, close. | Story top; the open memory |
-| 3 | archive | **Journal** › **Sat 31 Oct** (Megan's Halloween party): Summary 2 s, **Media** 3 s, **Journal** 2 s. | Each tab |
-| 4 | archive | Sign out. | — |
+| 1 | archive-1105 | Sign in, then start recording on Home with the **1 year ago** Florida card: hold 3 s, tap the card, hold 3 s, back. | Home with the card |
+| 2 | archive-1105 | **My Story**: hold 2 s at the top, scroll slowly through 4–5 cards (about 6 s), tap **Moving in together**, hold 3 s, close. | Story top; the open memory |
+| 3 | archive-1105 | **Journal** › **Sat 31 Oct** (Megan's Halloween party): Summary 2 s, **Media** 3 s, **Journal** 2 s. | Each tab |
+| 4 | archive-1105 | Sign out. | — |
 | 5 (optional, App Store cut only) | rehearsal-empty | Apple's preview must be a native recording. Sign in with `+demo-rehearsal-empty` before recording; welcome screen 2 s, **Start my story**, birth date 17 April 2000, **Write**, paste or type the script, **Create draft**, keep recording through the wait, scroll the review slowly, **Add**, hold 3 s on My Story. Skip it and the App Store cut drops that beat. | Review list |
 
 Shot 5 runs once per empty Story; if it goes wrong, tell the agent, who empties the account again.
