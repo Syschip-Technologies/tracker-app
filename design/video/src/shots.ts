@@ -29,15 +29,15 @@ export type ResolvedShot = {
 const R = 'footage/rehearsal-archive/web';
 
 export const SHOTS = {
-  phoneStory: { final: 'footage/archive/iphone/story.mov', standIn: `${R}/phone-story-scroll.mp4`, kind: 'video', in: ['film', 'appStore'] },
+  phoneStory: { final: 'footage/archive/iphone/story.mp4', standIn: `${R}/phone-story-scroll.mp4`, kind: 'video', in: ['film', 'appStore'] },
   // Film: browser phone shell (owner, 2026-11-04), spoken via design/video/capture/life-setup-capture.mjs --record (a
   // synthetic narration into Chrome's fake mic; the app recorded and processed it) and cut to ~8.6 s (recording x16,
   // the draft wait cut, review scroll x2.5). Not added, so the account stays empty. The typed take is kept at
   // footage/beginning/web/life-setup-cut.mp4. The App Store cut needs a native recording instead.
   phoneLifeSetup: { final: 'footage/rehearsal-empty/web-record/life-setup-cut.mp4', standIn: null, kind: 'video', in: ['film'] },
-  appStoreLifeSetup: { final: 'footage/rehearsal-empty/iphone/life-setup.mov', standIn: 'footage/rehearsal-empty/web-record/life-setup-cut.mp4', kind: 'video', in: ['appStore'], optional: true },
-  phoneJournal: { final: 'footage/archive/iphone/journal.mov', standIn: `${R}/phone-journal.png`, kind: 'video', in: ['film', 'appStore'] },
-  phoneHome: { final: 'footage/archive/iphone/anniversary.mov', standIn: `${R}/phone-home.png`, kind: 'video', in: ['film', 'appStore'] },
+  appStoreLifeSetup: { final: 'footage/rehearsal-empty/iphone/life-setup.mp4', standIn: 'footage/rehearsal-empty/web-record/life-setup-cut.mp4', kind: 'video', in: ['appStore'], optional: true },
+  phoneJournal: { final: 'footage/archive/iphone/journal.mp4', standIn: `${R}/phone-journal.png`, kind: 'video', in: ['film', 'appStore'] },
+  phoneHome: { final: 'footage/archive/iphone/anniversary.mp4', standIn: `${R}/phone-home.png`, kind: 'video', in: ['film', 'appStore'] },
   desktopStory: { final: 'footage/archive/web/desktop-story-scroll.mp4', standIn: `${R}/desktop-story-scroll.mp4`, kind: 'video', in: ['film'] },
   anniversaryCard: {
     final: 'footage/archive/web/desktop-home.png',
