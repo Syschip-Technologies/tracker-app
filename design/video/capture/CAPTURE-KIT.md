@@ -43,7 +43,8 @@ Sign in before you start each recording. Hold every screen still for 2–3 secon
 
 Shot 5 runs once per empty Story; it has no date dependency. The welcome screen is offered once per account (the
 browser take on 5 Nov used it up), so before each attempt the agent resets the account (owner approves): Story empty, no
-open draft, first-run flag cleared. Signing in should then land on the welcome, not Today. If it goes wrong, tell the
+open draft, first-run flag cleared. The phone also remembers the answer locally once it has routed this account to
+Today, so delete the app and reinstall it from TestFlight before signing in; it should then land on the welcome. If it goes wrong, tell the
 agent rather than retrying.
 
 After each shot, check the recording plays and is complete. Copy everything to the folder and tell the agent; it
