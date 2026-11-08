@@ -8,8 +8,8 @@ Created: 2026-10-14 12:40
 _As of 2026-11-05._
 - **A1 in progress** on `agent/T0023` (second PR to `dev`). Strategy: `docs/landing-strategy.md`.
 - **Done in this landing:** dark public-site shell (landing, pricing, legal); new hero; pricing rebuilt on T0051's constants; Terms and Privacy merged; dark auth pages; signup links work on any device.
-- **Demo:** Clara fixture (`design/landing/`), cleaned Stocksy photos; accounts `rohit85.mm+demo-archive@` and `redacted@example.invalid` confirmed on preview (credentials in `_ops/demo/accounts.json`). Capture now Thu 2026-11-05 (US Eastern) on a fresh `archive-1105` (Nov 4 missed).
-- **Capture plan (owner + Astra, 2026-11-03):** one owner iPhone session on Nov 5 (by 10:29 IST Nov 6; agent recorded Life Setup by voice); agents make a ~30 s Remotion launch film with music (landing and social), a plain App Store cut, the stills and four store screenshots; no voice-over; music ≤$20, owner picks the track. Android decided later.
+- **Demo:** Clara fixture (`design/landing/`), cleaned Stocksy photos; accounts `rohit85.mm+demo-archive@` and `redacted@example.invalid` confirmed on preview (credentials in `_ops/demo/accounts.json`). iPhone shots 1–3 and 7 stills captured Nov 5 on `archive-1105` and ingested (status bar covered); desktop recaptured the same day.
+- **Film (owner, 2026-11-05):** `design/video/FILM-PLAN.md` approved: "A year ago today", AI narrator from a free service, ~34 s master (replaces "no voice-over"). One master serves web, social and Google Play; the App Store gets a captures-only re-edit. Next: voice auditions, animatic. Music ≤$20, owner picks.
 - **Blocks launch:** the hero and four "capture pending" frames wait on those captures.
 - **Owner:** confirm regular prices (₹399/₹2,799 assumed); counsel review of the liability cap (K22).
 - **Depends on:** T0046 store accounts (Play waits on D-U-N-S, K21); Cashfree dashboard access.
