@@ -167,16 +167,10 @@ export function useAuthFlow() {
     }
   };
 
-  /**
-   * Show success toast
-   */
+  /** Success toast, web only (useConfirmationToast). */
+  const confirmToast = useConfirmationToast();
   const toastSuccess = (title: string, description?: string) => {
-    toast.add({
-      title,
-      description,
-      color: 'success',
-      icon: 'i-lucide-check-circle',
-    });
+    confirmToast({ title, description, icon: 'i-lucide-check-circle' });
   };
 
   /**

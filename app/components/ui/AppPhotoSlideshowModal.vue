@@ -52,8 +52,7 @@ const mediaUrl = useMediaUrl();
 const native = useNativeCapabilities();
 const toast = useToast();
 const downloadBusy = ref(false);
-const downloadComplete = ref(false);
-let downloadCompleteTimer: ReturnType<typeof setTimeout> | null = null;
+const downloadConfirmation = ref<{ show: () => void; hide: () => void } | null>(null);
 
 useFullscreenViewportLock(modalOpen);
 
@@ -186,12 +185,7 @@ async function downloadActiveMedia() {
     const baseName = safeDownloadFileName(item.downloadName, fallback.replace(/\.[^.]+$/, ''));
     const fileName = /\.[a-z0-9]{2,5}$/i.test(baseName) ? baseName : `${baseName}.${extension}`;
     if ((await downloadBlob(response, fileName)).destination === 'cancelled') return;
-    downloadComplete.value = true;
-    if (downloadCompleteTimer) clearTimeout(downloadCompleteTimer);
-    downloadCompleteTimer = setTimeout(() => {
-      downloadComplete.value = false;
-      downloadCompleteTimer = null;
-    }, 1400);
+    downloadConfirmation.value?.show();
   } catch (error) {
     toast.add({ title: 'Download failed', description: error instanceof Error ? error.message : 'Could not download this media.', color: 'error' });
   } finally {
@@ -690,7 +684,6 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
-  if (downloadCompleteTimer) clearTimeout(downloadCompleteTimer);
   if (zoomTransitionTimer) clearTimeout(zoomTransitionTimer);
   cancelChromeTap();
   if (viewportResizeFrame !== null) {
@@ -713,7 +706,7 @@ watch(
   () => {
     resetZoom(false);
     downloadBusy.value = false;
-    downloadComplete.value = false;
+    downloadConfirmation.value?.hide();
     activeVideoControlsVisible.value = true;
     retainActiveVideo();
     mobileChromeVisible.value = true;
@@ -907,18 +900,7 @@ onBeforeUnmount(() => {
       </div>
     </template>
   </UModal>
-  <Teleport to="body">
-    <Transition name="mobile-download-confirmation">
-      <div v-if="downloadComplete" class="mobile-download-confirmation-layer" role="status" aria-live="polite">
-        <div class="mobile-download-confirmation-pill">
-          <span class="mobile-download-confirmation-icon" aria-hidden="true">
-            <UIcon name="i-lucide-check" />
-          </span>
-          <span class="mobile-download-confirmation-label">Download complete</span>
-        </div>
-      </div>
-    </Transition>
-  </Teleport>
+  <MobileDownloadConfirmation ref="downloadConfirmation" />
 </template>
 
 <style scoped>

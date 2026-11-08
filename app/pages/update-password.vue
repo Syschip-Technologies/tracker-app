@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { useToast } from '@nuxt/ui/composables/useToast';
 import { z } from 'zod';
 import { authErrorAlertClass, authPrimaryButtonClass, authSuccessToneClass } from '~/utils/authUi';
 
@@ -12,7 +11,7 @@ definePageMeta({
 
 const supabase = useSupabaseClient();
 const route = useRoute();
-const toast = useToast();
+const confirmToast = useConfirmationToast();
 const goToLogin = () => { void navigateTo('/login'); };
 
 // Use unified auth flow composable
@@ -131,10 +130,9 @@ const handleUpdatePassword = async (event?: any) => {
       success.value = true;
       clearLinkTimeout();
       
-      toast.add({
+      confirmToast({
         title: 'Password updated',
         description: 'Your password has been successfully updated',
-        color: 'success',
         icon: 'i-lucide-check-circle',
       });
 
