@@ -82,44 +82,6 @@
 .mobile-download-preparing-card > span { display: grid; gap: 3px; }
 .mobile-download-preparing-card strong { font-family: var(--font-display); font-size: 14px; font-weight: 700; line-height: 1.15; }
 .mobile-download-preparing-card span span { font-size: 11px; line-height: 1.2; color: var(--mobile-today-sheet-muted); }
-.mobile-download-confirmation-layer {
-  position: fixed;
-  z-index: 120;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  padding: 24px;
-  pointer-events: none;
-}
-.mobile-download-confirmation-pill {
-  min-height: 44px;
-  max-width: min(320px, calc(100vw - 48px));
-  display: inline-flex;
-  align-items: center;
-  gap: 9px;
-  padding: 10px 14px;
-  border: 1px solid color-mix(in srgb, var(--ui-primary) 26%, var(--mobile-today-sheet-border));
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--ui-primary) 7%, var(--mobile-today-sheet-bg));
-  box-shadow: 0 18px 42px -16px rgb(0 0 0 / 0.45), 0 4px 12px rgb(0 0 0 / 0.18);
-  color: var(--mobile-today-sheet-text);
-}
-.mobile-download-confirmation-icon {
-  width: 24px;
-  height: 24px;
-  flex: 0 0 auto;
-  display: grid;
-  place-items: center;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--ui-primary) 18%, transparent);
-  color: var(--ui-primary);
-}
-.mobile-download-confirmation-icon svg { width: 15px; height: 15px; }
-.mobile-download-confirmation-label { font-family: var(--font-display); font-size: 14px; font-weight: 700; line-height: 1.2; }
-.mobile-download-confirmation-enter-active,
-.mobile-download-confirmation-leave-active { transition: opacity 160ms ease, transform 160ms ease; }
-.mobile-download-confirmation-enter-from,
-.mobile-download-confirmation-leave-to { opacity: 0; transform: translateY(5px) scale(0.98); }
 .mobile-download-preparing-enter-active,
 .mobile-download-preparing-leave-active { transition: opacity 160ms ease; }
 .mobile-download-preparing-enter-from,
@@ -165,8 +127,6 @@
 .mobile-resurfacing-card-enter-active, .mobile-resurfacing-card-leave-active { transition: opacity 180ms ease, transform 180ms ease; }
 .mobile-resurfacing-card-enter-from, .mobile-resurfacing-card-leave-to { opacity: 0; transform: scale(0.985); }
 @media (prefers-reduced-motion: reduce) {
-  .mobile-download-confirmation-enter-active,
-  .mobile-download-confirmation-leave-active,
   .mobile-download-preparing-enter-active,
   .mobile-download-preparing-leave-active {
     transition-duration: 0.01ms;

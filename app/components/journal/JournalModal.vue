@@ -79,6 +79,7 @@ const tagPickerOpen = ref(false);
 const addMediaPopoverOpen = ref(false);
 const suppressCloseSave = ref(false);
 const toast = useToast();
+const confirmToast = useConfirmationToast();
 const supabaseUser = useSupabaseUser();
 const { fetchMediaUploadSessionStatus } = useMediaUploadSessionStatus();
 const {
@@ -1761,7 +1762,7 @@ async function runUploadQueue() {
     }
 
     if (completedInRun > 0) {
-      toast.add({ title: `Uploaded ${completedInRun} media item${completedInRun === 1 ? '' : 's'}` });
+      confirmToast({ title: `Uploaded ${completedInRun} media item${completedInRun === 1 ? '' : 's'}`, color: 'primary' });
     }
   } finally {
     uploadQueueRunning.value = false;

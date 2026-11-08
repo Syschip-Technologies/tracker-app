@@ -21,6 +21,7 @@ definePageMeta({
 const route = useRoute();
 const router = useRouter();
 const toast = useToast();
+const confirmToast = useConfirmationToast();
 const { useMobileShell } = useMobileShellRuntime();
 const { capture: captureAnalytics } = useAnalytics();
 const {
@@ -57,11 +58,10 @@ const session = useLifeSetupSession({
       loadStory({ force: true, throwOnError: true }),
       refreshHome({ force: true, silent: true })
     ]);
-    toast.add({
-      title: `${canonicalIds.length} ${canonicalIds.length === 1 ? 'item' : 'items'} added to My Story`,
-      description: storyRefresh.status === 'rejected' ? 'Saved successfully. Refresh if the new items are not visible yet.' : undefined,
-      color: 'success'
-    });
+    const added = `${canonicalIds.length} ${canonicalIds.length === 1 ? 'item' : 'items'} added to My Story`;
+    // Mobile shows the new items instead of a confirmation, but a failed refresh still needs saying.
+    if (storyRefresh.status === 'rejected') toast.add({ title: added, description: 'Saved successfully. Refresh if the new items are not visible yet.', color: 'warning' });
+    else confirmToast({ title: added });
     leaving = true;
     await navigateTo('/app/story', { replace: true });
   }
