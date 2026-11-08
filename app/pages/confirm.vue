@@ -115,7 +115,6 @@ const resolveCodeCallbackSession = async () => {
 };
 
 // Use unified auth flow composable
-const { useMobileShell } = useMobileShellRuntime();
 const { authError, checkUrlErrors, normalizeAuthError, setError, clearError, toastSuccess, toastError, toastInfo } = useAuthFlow();
 
 // Check if this is a password recovery link - redirect immediately to update-password
@@ -155,8 +154,8 @@ const completeSignupVerification = (userId: string | null | undefined) => {
   signupVerificationCompleted = true;
   isVerified.value = true;
   void trackSignupCompleted(userId);
-  // Web: the toast outlives the route change, so the app opens at once. The app goes straight to the welcome page.
-  if (!useMobileShell.value) toastSuccess('Email verified', 'Taking you to All My Days…');
+  // Web: the toast outlives the route change, so the app opens at once (none in the mobile shell).
+  toastSuccess('Email verified', 'Taking you to All My Days…');
   void navigateTo(signupLandingTarget(authRedirectTarget.value), { replace: true });
 };
 

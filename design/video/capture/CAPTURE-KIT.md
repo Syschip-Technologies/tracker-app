@@ -39,13 +39,13 @@ Sign in before you start each recording. Hold every screen still for 2–3 secon
 | 2 | archive-1105 | **My Story**: hold 2 s at the top, scroll slowly through 4–5 cards (about 6 s), tap **Moving in together**, hold 3 s, close. | Story top; the open memory |
 | 3 | archive-1105 | **Journal** › **Sat 31 Oct** (Megan's Halloween party): Summary 2 s, **Media** 3 s, **Journal** 2 s. | Each tab |
 | 4 | archive-1105 | Sign out. | — |
-| 5 (optional, App Store cut only) | rehearsal-empty | Apple's preview must be a native recording. Sign in with `+demo-rehearsal-empty` before recording; welcome screen 2 s, **Start my story**, birth date 17 April 2000, **Record**, read the script below, stop, keep recording through the wait, scroll the review slowly, **Add**, hold 3 s on My Story. Skip it and the App Store cut drops that beat. | Review list |
+| 5 (optional, App Store cut only) | rehearsal | Apple's preview must be a native recording. Sign in with `redacted@example.invalid` (password in `accounts.json` under `rehearsal`) before recording; welcome screen 2 s, **Start my story**, birth date 17 April 2000, **Record**, read the script below, stop, keep recording through the wait, scroll the review slowly, **Add**, hold 3 s on My Story. Skip it and the App Store cut drops that beat. | Review list |
 
-Shot 5 runs once per empty Story; it has no date dependency. The welcome screen is offered once per account (the
-browser take on 5 Nov used it up), so before each attempt the agent resets the account (owner approves): Story empty, no
-open draft, first-run flag cleared. The phone also remembers the answer locally once it has routed this account to
-Today, so delete the app and reinstall it from TestFlight before signing in; it should then land on the welcome. If it goes wrong, tell the
-agent rather than retrying.
+Shot 5 runs once per empty Story; it has no date dependency. Use the `rehearsal` account (created 8 Nov, Pro,
+Story empty, welcome re-armed after the confirmation link used it); it is new to the phone, so no reinstall is needed.
+The welcome is offered once per account (opening it anywhere, even the confirmation link in a browser, uses it up), so
+before any retry the agent resets the account (owner approves) and the TestFlight app is reinstalled (the phone also
+remembers the answer locally). If it lands on Today or goes wrong, tell the agent rather than retrying.
 
 After each shot, check the recording plays and is complete. Copy everything to the folder and tell the agent; it
 checks each file before you put the phone down.

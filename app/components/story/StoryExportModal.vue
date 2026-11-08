@@ -14,6 +14,7 @@ const props = defineProps<{
 }>()
 
 const toast = useToast()
+const confirmToast = useConfirmationToast()
 const colorMode = useColorMode()
 const coverIndex = ref(0)
 const coverMode = ref<StoryExportCoverMode>('fill')
@@ -71,7 +72,7 @@ async function download() {
   downloading.value = true
   try {
     await downloadBlob(await prepare(), fileName.value)
-    toast.add({ title: 'Download complete', icon: 'i-lucide-check', color: 'success' })
+    confirmToast({ title: 'Download complete', icon: 'i-lucide-check' })
     open.value = false
   } catch (error) {
     toast.add({ title: 'Download failed', description: error instanceof Error ? error.message : 'Please try again.', color: 'error' })
