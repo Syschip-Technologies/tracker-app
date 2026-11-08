@@ -77,6 +77,7 @@ Mobile (`app/components/mobile/...`; preview any route with `?mobileShell=1`):
 - Habits: `habits/MobileHabitRow.vue`, `MobileHabitDetail.vue`, `MobileHabitCreateFlow.vue`, `MobileHabitsManager.vue`
 - Story: `story/MobileStoryTimeline.vue`, `MobileStoryDetail.vue`, `MobileStoryEditor.vue`
 - States: `MobileEmptyState.vue`, `MobileErrorState.vue`, `MobileConfirmDialog.vue`
+- Feedback: no success toasts in the mobile shell (owner): confirmations go through `useConfirmationToast` (web only); downloads show `MobileDownloadConfirmation.vue`; errors and warnings still toast
 - Settings: `settings/MobileSettingsControlRow.vue`, `MobileSettingsField.vue`; toasts centered in the mobile shell
 
 Public site (dark only, `.marketing` tokens in `main.css`): shell `layouts/landing.vue`; legal `legal/LegalDocument.vue`, `LegalSection.vue`; landing composition stays scoped in `pages/index.vue`, pricing in `pages/pricing.vue`.

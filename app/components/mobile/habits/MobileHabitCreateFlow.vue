@@ -537,10 +537,8 @@ async function saveHabit() {
         ? await habitsApi.updateHabitFromModal(existing.id, buildHabit(), { applyScope: applyScopeValue, original: existing })
         : await habitsApi.createFromModal(buildHabit())
     })
-    if (isEditMode.value && habit) {
-      toast.add({ title: 'Habit updated', color: 'success' })
-    } else {
-      const createdTitle = title.value.trim()
+    // No confirmation toast (mobile): the sheet closes onto the habit itself.
+    if (!isEditMode.value || !habit) {
       let detailNavigationFailed = false
       mobileHabitDetailRequest.open(created.id)
       habitsManager.close()
@@ -554,9 +552,7 @@ async function saveHabit() {
           detailNavigationFailed = true
         }
       }
-      toast.add(detailNavigationFailed
-        ? { title: 'Habit created', description: 'Open Habits to view it.', color: 'warning' }
-        : { title: 'Habit created', description: `${createdTitle} is ready to track.`, color: 'success' })
+      if (detailNavigationFailed) toast.add({ title: 'Habit created', description: 'Open Habits to view it.', color: 'warning' })
       await nextTick()
       await new Promise<void>(resolve => requestAnimationFrame(() => resolve()))
     }

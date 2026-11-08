@@ -39,7 +39,7 @@ const slideshowIndex = ref(0)
 const exportingCard = ref(false)
 const sharing = ref(false)
 const neverResurfaceConfirmOpen = ref(false)
-const downloadConfirmation = ref(false)
+const downloadConfirmation = ref<{ show: () => void } | null>(null)
 const journalQuoteElement = ref<HTMLElement | null>(null)
 const displayedJournalQuote = ref('')
 const toast = useToast()
@@ -49,7 +49,6 @@ const authUserId = computed(() => {
   return current?.id || current?.sub || ''
 })
 let exportFontEmbedCss: string | null = null
-let downloadConfirmationTimer: ReturnType<typeof setTimeout> | null = null
 let journalQuoteResizeObserver: ResizeObserver | null = null
 let journalQuoteMeasureFrame: number | null = null
 const MOBILE_JOURNAL_QUOTE_LINE_LIMIT = 5
@@ -198,14 +197,7 @@ const openSlideshow = (index: number) => {
   markResurfacingSeen()
 }
 
-const showDownloadConfirmation = () => {
-  if (downloadConfirmationTimer) clearTimeout(downloadConfirmationTimer)
-  downloadConfirmation.value = true
-  downloadConfirmationTimer = setTimeout(() => {
-    downloadConfirmation.value = false
-    downloadConfirmationTimer = null
-  }, 1400)
-}
+const showDownloadConfirmation = () => downloadConfirmation.value?.show()
 
 const renderBrandedCardImage = async () => {
   if (!import.meta.client) throw new Error('Card export is only available in the app.')
@@ -349,8 +341,6 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
-  if (downloadConfirmationTimer) clearTimeout(downloadConfirmationTimer)
-  downloadConfirmationTimer = null
   journalQuoteResizeObserver?.disconnect()
   journalQuoteResizeObserver = null
   if (journalQuoteMeasureFrame !== null) cancelAnimationFrame(journalQuoteMeasureFrame)
@@ -586,18 +576,7 @@ onBeforeUnmount(() => {
     </Transition>
   </div>
 
-  <Teleport to="body">
-    <Transition name="mobile-download-confirmation">
-      <div v-if="downloadConfirmation" class="mobile-download-confirmation-layer" role="status" aria-live="polite">
-        <div class="mobile-download-confirmation-pill">
-          <span class="mobile-download-confirmation-icon" aria-hidden="true">
-            <UIcon name="i-lucide-check" />
-          </span>
-          <span class="mobile-download-confirmation-label">Download complete</span>
-        </div>
-      </div>
-    </Transition>
-  </Teleport>
+  <MobileDownloadConfirmation ref="downloadConfirmation" />
 
   <AppPhotoSlideshowModal
     v-model:open="slideshowOpen"

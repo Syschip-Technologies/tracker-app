@@ -246,7 +246,7 @@ const pushPermissionReady = ref(false)
 const pushEnabling = ref(false)
 const pushSetupFailed = ref(false)
 const pushMessage = ref<string | null>(null)
-const toast = useToast()
+const confirmToast = useConfirmationToast()
 const pushAccountId = computed(() => {
   const current = user.value as { id?: string; sub?: string } | null
   return current?.id || current?.sub || null
@@ -308,7 +308,7 @@ const registerPush = async () => {
     pushPermission.value = 'granted'
     // Account consent advances schedule revisions; refresh before the next edit.
     void reminders.fetchSchedules().catch(() => undefined)
-    toast.add({ title: 'Notifications enabled', color: 'success' })
+    confirmToast({ title: 'Notifications enabled' })
     void haptics.success()
   } catch {
     if (pushDisposed || accountId !== pushAccountId.value) return
