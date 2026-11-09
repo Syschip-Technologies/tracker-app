@@ -46,8 +46,8 @@ const layoutFor = (width: number, height: number): Layout => {
   // Tall: captions above a large phone (owner, 2026-11-09: a bigger UI inset reads better on a phone screen). Captions
   // stay clear of the right 15 % that feed apps cover; only the phone's own tab bar reaches the bottom overlay zone.
   if (tall) {
-    const phoneW = 600;
-    return { tall, width, height, copy: { position: 'absolute', left: 90, right: 170, top: 190 }, captionSize: 72, phoneW, phone: { left: (width - phoneW * (1 + 2 * BEZEL)) / 2, top: 545 } };
+    const phoneW = 540;
+    return { tall, width, height, copy: { position: 'absolute', left: 90, right: 170, top: 190 }, captionSize: 72, phoneW, phone: { left: (width - phoneW * (1 + 2 * BEZEL)) / 2, top: 580 } };
   }
   // As large as the frame allows (owner, 2026-11-09): the phone nearly fills the height.
   const phoneW = 430;
@@ -82,9 +82,9 @@ export const YearAgoFilm = ({ shots, music, musicCues = null, vo, variant, cut =
   };
   const at = (line: string, id: SceneId) => tl.cues[line].from - scene(id).from;
   const opening = hookLine[cut];
-  const narration = cut === 'master' ? 'begin' : 'beginShort';
   const marks = Object.values(tl.scenes).map((s) => s.from);
-  const nl = vo[narration];
+  // Life Setup's lines in order (filmTimeline.ts): narrator lead-in, Clara, then the narrator again.
+  const beginLines = (cut === 'master' ? ['beginLead', 'clara', 'beginSay', 'beginShortRest'] : ['beginShortLead', 'clara', 'beginShortRest']).map((id) => ({ id, at: at(id, 'begin') }));
   const phoneFrom = scene('begin').from;
   const phoneTo = scene('rediscover').from + scene('rediscover').frames + half;
 
@@ -104,7 +104,7 @@ export const YearAgoFilm = ({ shots, music, musicCues = null, vo, variant, cut =
         </Fade>
       </Sequence>
 
-      {S('begin', () => <Begin L={L} vo={vo} narration={nl} claraAt={at('clara', 'begin')} beginAt={at(narration, 'begin')} />)}
+      {S('begin', () => <Begin L={L} vo={vo} lines={beginLines} />)}
       {S('story', () => <div style={L.copy}><Caption line={vo.story} at={at('story', 'story')} split={4} size={L.captionSize} maxWidth={L.tall ? undefined : 620} /></div>)}
       {S('today', () => <div style={L.copy}><Caption line={vo.today} at={at('today', 'today')} second="next" size={L.captionSize} maxWidth={L.tall ? undefined : 640} /></div>)}
       {S('rediscover', () => <Rediscover L={L} vo={vo} shots={shots} at={at('rediscover', 'rediscover')} />)}
@@ -226,19 +226,24 @@ const StoryScreen = ({ shots, W, H, length }: { shots: ShotMap; W: number; H: nu
   );
 };
 
-// 3. Life Setup: Clara speaks (her words and waveform beside the recording screen), then the narrator explains while
-// the draft is reviewed, one sentence at a time.
-const Begin = ({ L, vo, narration, claraAt, beginAt }: { L: Layout; vo: VoMap; narration: VoLine; claraAt: number; beginAt: number }) => {
+// 3. Life Setup: the narrator's lead-in, Clara's recording (her words and waveform beside the recording screen), then
+// the narrator again. Each takes the caption space in turn, cross-fading as the next one starts.
+const Begin = ({ L, vo, lines }: { L: Layout; vo: VoMap; lines: { id: string; at: number }[] }) => {
   const frame = useCurrentFrame();
-  const claraOut = interpolate(frame, [beginAt - 4, beginAt + 6], [1, 0], clamp);
+  const shown = (k: number) => {
+    const next = lines[k + 1]?.at;
+    const into = interpolate(frame, [lines[k].at - 8, lines[k].at], [0, 1], clamp);
+    return k === 0 ? (next === undefined ? 1 : interpolate(frame, [next - 8, next], [1, 0], clamp)) : Math.min(into, next === undefined ? 1 : interpolate(frame, [next - 8, next], [1, 0], clamp));
+  };
   return (
     <AbsoluteFill>
-      <div style={{ ...L.copy, opacity: claraOut }}>
-        <ClaraVoice line={vo.clara} at={claraAt} width={L.tall ? 700 : 640} label={copy.film.claraLabel} />
-      </div>
-      <div style={{ ...L.copy, opacity: 1 - claraOut }}>
-        <Caption line={narration} at={beginAt} second="next" size={L.captionSize} maxWidth={L.tall ? undefined : 700} />
-      </div>
+      {lines.map((l, k) => (
+        <div key={l.id} style={{ ...L.copy, opacity: shown(k) }}>
+          {l.id === 'clara'
+            ? <ClaraVoice line={vo.clara} at={l.at} width={L.tall ? 700 : 640} label={copy.film.claraLabel} />
+            : <Caption line={vo[l.id]} at={l.at} second="next" size={L.captionSize} maxWidth={L.tall ? undefined : 700} />}
+        </div>
+      ))}
     </AbsoluteFill>
   );
 };
