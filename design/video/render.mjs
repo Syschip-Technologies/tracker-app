@@ -1,14 +1,14 @@
 #!/usr/bin/env node
 // Renders the launch film compositions with every shot resolved on disk.
 //   node render.mjs [--final] [--stills 30,120] [--only FilmWide,FilmTall,FilmWideStore,HookA,HookB,HookC,AppStorePreview] [--frames 0-149]
-//                   [--music footage/music/track.mp3 [--music-build <s> --music-lift <s>]] [--landing]
+//                   [--music footage/music/track.mp3 [--music-groove <s>] [--music-lift <s>]] [--landing]
 //   node render.mjs --post <render.mp4> [--landing]   (normalize an existing film render, e.g. after a failed run)
 // Films take the voice-over from <footage>/vo/timings.json (design/video/vo/generate.py); their audio is normalized to
 // -14 LUFS integrated, -1 dBTP after rendering. --landing also encodes FilmWide for the landing page (720p, <=4 MB, poster).
 // Review renders use rehearsal stand-ins where a capture-day file is missing and are marked "REHEARSAL".
 // --final refuses any stand-in or slate in the compositions it renders; an optional shot without its final file is omitted. Outputs go to <main checkout>/_ops/video/renders/.
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const here = new URL('.', import.meta.url).pathname;
@@ -20,10 +20,11 @@ const only = (value('--only') ?? 'FilmWide,FilmTall,FilmWideStore').split(',');
 const landing = flag('--landing');
 const frames = value('--frames');
 const music = value('--music') ?? null;
-// Film music edit points, seconds into the track: its first build and its big lift (YearAgoFilm Mix). `gain` levels the
+// Film music edit points, seconds into the track (YearAgoFilm Mix): `groove`, a section entry that lands on the first cut,
+// and `lift`, the crescendo that peaks as the year-ago card leaves the phone. `gain` levels the
 // track so the section around its lift measures -16.5 LUFS, which sits the music 11-15 dB under the narrator while
 // ducked; tracks are mastered 5-7 dB apart, so without it the balance would depend on the pick.
-const musicCues = value('--music-lift') ? { build: Number(value('--music-build') ?? 0), lift: Number(value('--music-lift')) } : null;
+const musicCues = value('--music-lift') ? { groove: Number(value('--music-groove') ?? 0), lift: Number(value('--music-lift')) } : null;
 if (music && musicCues) {
   const m = spawnSync('ffmpeg', ['-hide_banner', '-nostats', '-ss', String(Math.max(0, musicCues.lift - 4)), '-t', '12', '-i', join(here, 'public', music), '-af', 'ebur128', '-f', 'null', '-'], { encoding: 'utf8' });
   const lufs = Number(/I:\s+(-?[\d.]+) LUFS\s+Threshold/.exec(m.stderr.slice(m.stderr.lastIndexOf('Summary')))?.[1]);
@@ -94,6 +95,7 @@ for (const id of only) {
   const extra = id === 'AppStorePreview' ? ['--codec=h264', '--pixel-format=yuv420p'] : ['--codec=h264', '--crf=18'];
   execFileSync('npx', ['remotion', 'render', 'src/index.ts', id, out, `--props=${propsPath}`, '--concurrency=2', '--log=error', ...extra, ...(frames ? [`--frames=${frames}`] : [])], { cwd: here, stdio: 'inherit' });
   if (USE[id] === 'film') normalizeLoudness(out);
+  copyFileSync(propsPath, out.replace(/\.mp4$/, '.props.json')); // the exact inputs, so feedback maps to a reproducible cut
   console.log(`rendered ${out}`);
   if (landing && id === 'FilmWide') landingEncode(out);
 }

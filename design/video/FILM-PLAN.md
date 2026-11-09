@@ -3,6 +3,10 @@
 Status (2026-11-09): concept A, ~34 s master, narrator Kokoro af_heart (owner, 2026-11-09; Clara is af_bella with a
 phone EQ). Built: `src/YearAgoFilm.tsx` (FilmWide, FilmTall, FilmWideStore), voice from `vo/generate.py`, scenes timed
 from the voice. Hook cuts built. Music: Mixkit "Discover" (section 9); master 33.9 s. App Store preview edits are postponed.
+Revision 2 (owner feedback and Astra, 2026-11-09), FilmWide only until the owner signs it off: no calendar date (the
+viewer's "today" varies), no on-screen disclosures (owner places them elsewhere), music under the whole film, one
+persistent phone, the card lifted out of the phone, and an end card that holds. The storyboard below predates it; the
+code is current.
 
 ## 1. Diagnosis of the current cut
 
@@ -25,8 +29,8 @@ That is also its weakness.
   day (resurfacing).
 - **Tone:** warm, unhurried, a little wry. A friend who kept the receipts, not an announcer. Never saccharine, never
   "unlock your potential".
-- **Mandatories:** trial line ("7 days of Pro free. No card needed."), "Example account with fictional entries",
-  "Waits shortened" when a wait is cut, allmydays.co.
+- **Mandatories:** trial line ("7 days of Pro free. No card needed."), allmydays.co. The example-account and
+  "Waits shortened" disclosures go beside the film (post text, landing caption), not in it (owner, 2026-11-09).
 - **Never** (launch playbook): entries joining the timeline automatically; leading with "AI builds your timeline";
   "anonymous" AI or provider names; competitor comparisons; privacy beyond "we don't sell your data".
 
@@ -125,13 +129,16 @@ feels finished rather than listed.
 ## 9. Sound and mix
 
 - **Music:** "Discover" (Eugenio Mininni, Mixkit Stock Music Free License: commercial and ads, no attribution);
-  provenance and alternatives in `music.json`. Pixabay blocks scripted downloads and FreePD has closed. The track is
-  edited in two sections (`--music-build`, `--music-lift`): its first build lands on My Story, it is spliced under the
-  drop before the year-ago card, and its big lift lands on the card's swell; its level is matched by measurement.
+  provenance and alternatives in `music.json`. Pixabay blocks scripted downloads and FreePD has closed. Its intro and
+  middle are quiet pads, so the film uses it in two sections (`--music-groove`, `--music-lift`): the full arrangement
+  from frame 0, its section entry landing on the first cut; ducked lowest under Clara; a brief drop after the
+  rediscover cut, where it hands over to the track's crescendo, which peaks as the card leaves the phone and carries
+  the end card. Level matched by measurement.
   - Choose it *to the voice-over*: 85–100 BPM, piano, plucks or soft pulse, little melody in the voice's range, with
     a clear lift we can land at 0:15 and a drop before the card.
   - Ducked under the voice by frame-level volume curves in Remotion (deterministic, no sidechain guesswork).
-- **Sound effects:** a handful only (tick, paper flutter, roller, button), from a royalty-free library with provenance kept.
+- **Sound effects:** two only, synthesized by `vo/sfx.py`: a soft breath of air as the card leaves the phone and a muted
+  button pop. Cut sounds were dropped (owner: the scene-change whoosh was too aggressive); the music carries the cuts.
 - **Master:** ffmpeg `loudnorm` to −14 LUFS integrated, −1 dBTP for social; the landing encode the same; creator stems
   unprocessed.
 

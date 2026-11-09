@@ -43,8 +43,8 @@ export const SHOTS = {
   // play videos from 0 s, where the full take is still on the month list.
   phoneJournal: { final: 'footage/archive/iphone/journal-cut.mp4', standIn: `${R}/phone-journal.png`, kind: 'video', in: ['film', 'appStore'] },
   phoneHome: { final: 'footage/archive/iphone/anniversary.mp4', standIn: `${R}/phone-home.png`, kind: 'video', in: ['appStore'] },
-  // Real UI lifted out of the iPhone stills and enlarged beside the phone (crops as fractions of the 1170x2532 frame).
-  liftedEntry: { final: 'footage/archive/iphone/stills/journal-entry.png', standIn: null, kind: 'image', crop: { x: 0, y: 0.29, w: 1, h: 0.17 }, in: ['film'] },
+  // Home with Clara's 1-year card (the phone shows it whole; the card is lifted out of it by its crop, fractions of the
+  // 1170x2532 frame).
   liftedCard: { final: 'footage/archive/iphone/stills/home.png', standIn: null, kind: 'image', crop: { x: 0.02, y: 0.142, w: 0.96, h: 0.512 }, in: ['film'] }
 } satisfies Record<string, ShotSpec>;
 
