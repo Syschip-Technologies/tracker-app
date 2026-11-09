@@ -30,9 +30,14 @@
       ]
     },
     {
-      "id": "begin",
+      "id": "beginLead",
       "who": "narrator",
-      "text": "So start with what you remember. Say it, or type it. Review the draft, and add it to your story."
+      "text": "So start with what you remember."
+    },
+    {
+      "id": "beginSay",
+      "who": "narrator",
+      "text": "Say it, or type it."
     },
     {
       "id": "story",
@@ -65,9 +70,14 @@
       "text": "Thousands of photos of the people you love. Almost none of the story."
     },
     {
-      "id": "beginShort",
+      "id": "beginShortLead",
       "who": "narrator",
-      "text": "Say what you remember. Review the draft, and add it to your story."
+      "text": "Say what you remember."
+    },
+    {
+      "id": "beginShortRest",
+      "who": "narrator",
+      "text": "Review the draft, and add it to your story."
     }
   ]
 }

@@ -10,7 +10,7 @@ export type VoMap = Record<string, VoLine>;
 
 export type SceneId = 'hook' | 'blur' | 'begin' | 'story' | 'today' | 'rediscover' | 'end';
 type LineCue = { id: string; at?: number; afterPrevious?: number }; // seconds from scene start, or from the previous line's end
-type SceneSpec = { id: SceneId; lines: LineCue[]; tail: number };
+type SceneSpec = { id: SceneId; lines: LineCue[]; tail: number; length?: number }; // `length` fixes the scene's duration (footage-led scenes)
 
 // The master, or a 9:16 hook cut: A "a year ago today", B "the ramble", C "the people". The cuts share one body
 // (Life Setup, the year-ago card, the CTA) so only their opening differs and the hooks can be compared fairly.
@@ -24,12 +24,18 @@ export const hookLine: Record<Cut, string> = { master: 'hook', hookA: 'hook', ho
 // into My Story, its main lift as the year-ago card lands, and the end card starts on a bar line and runs exactly to
 // the track's own ending. Re-check with the alignment numbers in FILM-PLAN.md section 9 if a line is re-voiced.
 const LEAD = 0.45;
+const LIFE_SETUP = 20.25;
+const CLARA_AT = 3.0;
+const REVIEW_AT = 11.95;
 const GAP = 1.2;
 const MASTER: SceneSpec[] = [
   { id: 'hook', lines: [{ id: 'hook', at: 0.5 }], tail: GAP },
   { id: 'blur', lines: [{ id: 'blur', at: LEAD }], tail: GAP },
-  // Life Setup footage (web cut then the native add, about 17 s): Clara over the recording, the narrator from the stop.
-  { id: 'begin', lines: [{ id: 'clara', at: LEAD }, { id: 'begin', afterPrevious: 0.2 }], tail: 6.89 },
+  // Life Setup is as long as its footage (YearAgoFilm PhoneTrack: the web cut from the idle Record screen, then the
+  // native add steps; 0.2 + 12.2 + 8.12 - 0.47 s), and its lines sit on that footage (owner, 2026-11-09): the lead-in
+  // before the recording, Clara as Record is tapped (2.9 s), a short pause, "Say it, or type it." over the stop and
+  // Create draft, then "Review the draft, and add it to your story." from the review list with "add" on the Add tap.
+  { id: 'begin', lines: [{ id: 'beginLead', at: LEAD }, { id: 'clara', at: CLARA_AT }, { id: 'beginSay', afterPrevious: 0.8 }, { id: 'beginShortRest', at: REVIEW_AT }], tail: 0, length: LIFE_SETUP },
   { id: 'story', lines: [{ id: 'story', at: LEAD }], tail: 6.44 },
   { id: 'today', lines: [{ id: 'today', at: LEAD }], tail: 7.76 },
   // Home settles on the phone for a beat before the line, so the journal hands over without a rush.
@@ -40,17 +46,16 @@ const MASTER: SceneSpec[] = [
 
 const scenesFor = (cut: Cut, vo: VoMap): SceneSpec[] => {
   if (cut === 'master') return MASTER;
-  // Hook cuts: their own opening, then Life Setup (the same footage, so the same length as the master's), the year-ago
-  // card and the end card, with the master's pauses. The narrator comes in over processing and review, so the end of
-  // Life Setup doesn't run long without a voice.
-  const hook: SceneSpec = cut === 'hookA' ? MASTER[0] : { id: 'hook', lines: [{ id: hookLine[cut], at: 0.5 }], tail: GAP };
-  const [, , begin, , , rediscover, end] = MASTER;
-  const lead = begin.lines[0].at ?? LEAD;
-  // Life Setup runs as long as in the master, since it shows the same footage.
-  const beginLength = lead + vo.clara.duration + (begin.lines[1].afterPrevious ?? 0) + vo.begin.duration + begin.tail;
+  // Hook cuts: their own opening, then Life Setup (the same footage and line placement as the master's, with the short
+  // lead-in), the year-ago card and the end card, with the master's pauses.
+  // Hooks stay inside the playbook's 20-40 s: a slightly shorter pause after B and C's longer openings and a shorter
+  // end-card hold (the music's 4 s fade still fits).
+  const hook: SceneSpec = cut === 'hookA' ? MASTER[0] : { id: 'hook', lines: [{ id: hookLine[cut], at: 0.5 }], tail: 0.9 };
+  const [, , , , , rediscover, masterEnd] = MASTER;
+  const end: SceneSpec = { ...masterEnd, tail: 2.6 };
   return [
     hook,
-    { id: 'begin', lines: [{ id: 'clara', at: LEAD }, { id: 'beginShort', afterPrevious: 2.2 }], tail: beginLength - (LEAD + vo.clara.duration + 2.2 + vo.beginShort.duration) },
+    { id: 'begin', lines: [{ id: 'beginShortLead', at: 0.85 }, { id: 'clara', at: CLARA_AT }, { id: 'beginShortRest', at: REVIEW_AT }], tail: 0, length: LIFE_SETUP },
     rediscover,
     end
   ];
@@ -74,7 +79,7 @@ export function buildTimeline(vo: VoMap, cut: Cut = 'master'): Timeline {
       end = lineStart + line.duration;
       cues[cue.id] = { id: cue.id, from: f(lineStart), frames: f(line.duration) };
     }
-    t = end + scene.tail;
+    t = scene.length !== undefined ? start + scene.length : end + scene.tail;
     scenes[scene.id] = { from: f(start), frames: f(t) - f(start) };
   }
   return { scenes, cues, total: f(t) };

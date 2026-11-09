@@ -14,8 +14,10 @@ and the new timeline), slower dissolves, and a staggered recede-and-rise into th
 line "And the beautiful moments of your life, are never lost.", an end card built on allmydays.co and iOS/Android
 (no trial offer). Revision 7: "Visit allmydays.co", larger brand, Apple/Android glyphs, and no music join at the end
 card. Revision 8 (approved by the owner for the production set): end card parts arrive one by one with the narrator,
-"Available on web, iOS and Android". Production set: FilmWide (61.5 s), FilmTall, FilmWideStore, HookA-C (35.6-38 s)
-and the landing encode, with the phone as large as each frame allows. The storyboard below
+"Available on web, iOS and Android". Production set: FilmWide (64.5 s), FilmTall, FilmWideStore, HookA-C (37.8-39.9 s)
+and the landing encode, with the phone as large as each frame allows (9:16 kept some vertical padding). Life Setup
+opens with the narrator's lead-in over the idle Record screen, then Clara as recording starts, a pause, and the rest
+of the narration placed on the UI (owner). The storyboard below
 predates these; the code is current.
 
 ## 1. Diagnosis of the current cut

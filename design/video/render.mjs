@@ -110,7 +110,7 @@ for (const id of only) {
 
 // Two-pass EBU R128 loudness normalization of the audio; the video stream is copied untouched.
 function normalizeLoudness(path) {
-  const target = 'I=-14:TP=-1:LRA=11';
+  const target = 'I=-14:TP=-1.5:LRA=11'; // TP aims 0.5 dB under the -1 dBTP limit: the AAC re-encode lands a few tenths hot
   // A silent excerpt (e.g. --frames before the first line) has nothing to normalize: no audio stream, or -inf loudness.
   const streams = execFileSync('ffprobe', ['-v', 'error', '-select_streams', 'a', '-show_entries', 'stream=index', '-of', 'csv=p=0', path], { encoding: 'utf8' }).trim();
   if (!streams) { console.log(`no audio, loudness left as is: ${path}`); return; }
