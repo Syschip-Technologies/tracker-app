@@ -19,8 +19,7 @@
       ],
       "lift": 21.69,
       "major": 38.38,
-      "outro": 84.28,
-      "note": "Film map: 38.38 (main lift, C) as the year-ago card lands; ~21.9 on the cut into My Story; the quiet opening repeats two F bars (13.33 back to 9.16) and phrase 2 repeats its C-F half (30.03 back to 21.68) for the longer run-up; on the end card's cut, two bars after the main lift, it joins the closing G (84.28) so the CTA hears G then the final C (I-V-I), the track's own ending. Joins: 4-frame equal-power overlap ending ~67 ms before the downbeat; 3 dB ease-down over two beats before the end join (Astra, 2026-11-09). Render: --music-major 38.38 --music-lift 21.69 --music-outro 84.28 --music-loops 13.33:4.174,30.03:8.347.",
+      "note": "Film map: 38.38 (main lift, C) as the year-ago card lands; ~21.9 on the cut into My Story; the quiet opening repeats two F bars (13.33 back to 9.16) and phrase 2 repeats its C-F half (30.03 back to 21.68) for the longer run-up. No end join (v7, Astra 2026-11-09): joining the closing G (84.28) removed the bass (44% of the outgoing bar's energy below 180 Hz vs 1.5%) and read as a cut, so the take runs on under the end card, held at its ducked level from the year-ago line, and fades over the last 4.17 s (ends on F/Am, no final cadence). Render: --music-major 38.38 --music-lift 21.69 --music-loops 13.33:4.174,30.03:8.347.",
       "loops": "13.33:4.174,30.03:8.347",
       "harmony": "Strict 8-bar cycle in 2-bar chords C F Am G (per-bar chroma); phrase 5 (71.76) is the tone-down, bars 40-41 (84.28) the quiet closing G, bar 42 (88.46) the final C fading out."
     },

@@ -12,7 +12,8 @@ aligned to the cuts, and each product scene's final screen held longer. Revision
 no longer timed to the narrator (Life Setup shows recording, stop, processing, review, add, "Adding to your story"
 and the new timeline), slower dissolves, and a staggered recede-and-rise into the end card. Revision 6: longer timeline and journal holds, the year-ago
 line "And the beautiful moments of your life, are never lost.", an end card built on allmydays.co and iOS/Android
-(no trial offer), and the end-card music join rebuilt as a cadence (master 61.5 s). The storyboard below
+(no trial offer). Revision 7: "Visit allmydays.co", larger brand, Apple/Android glyphs, and no music join at the end
+card (master 61.5 s). The storyboard below
 predates these; the code is current.
 
 ## 1. Diagnosis of the current cut
@@ -138,9 +139,10 @@ feels finished rather than listed.
 - **Music:** the owner's pick, "Upbeat Piano" (atlasaudio; source and licence in `music.json`), after "Discover"
   (too energetic, violin-led) and "Home". It cycles C F Am G in 8-bar phrases; the film keeps that harmony intact. Its
   first lift lands on the cut into My Story and its main lift as the year-ago card lands; whole chord pairs repeat where
-  the film's run-up is longer than the track's. On the end card's cut it joins the track's closing G, so the CTA hears
-  G resolve to the final C and fade (I-V-I) instead of a mid-phrase jump; joins are short equal-power overlaps just
-  ahead of the downbeat, with a 3 dB ease-down before the end join and the narrator entering after it (Astra).
+  the film's run-up is longer than the track's. Under the end card the take simply continues, held at its ducked level from
+  the year-ago line, and fades over the last 4 s. Two earlier versions joined the track's closing bars instead; that
+  dropped its bass and read as a cut however the join was made (Astra measured it). Repeat joins are short equal-power
+  overlaps just ahead of the downbeat.
   Scene tails in `filmTimeline.ts` carry the alignment; re-check `music.json`'s map if a line or footage changes.
   Levels matched by measurement (body -16.5 LUFS before ducking; an opening louder than -25 LUFS is brought down).
   - Choose it *to the voice-over*: 85–100 BPM, piano, plucks or soft pulse, little melody in the voice's range, with
