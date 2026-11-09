@@ -8,12 +8,12 @@ import { Backdrop } from './components/Backdrop';
 import { copy } from './copy';
 import { buildTimeline, type Cut, hookLine, type SceneId, type Timeline, type VoLine, type VoMap } from './filmTimeline';
 import { type ShotMap, usesStandIn } from './shots';
-import { color, font } from './theme';
+import { color, FPS, font } from './theme';
 
 // "A year ago today" (design/video/FILM-PLAN.md): the launch film, 16:9 (landing, YouTube/Play) and 9:16 (social).
 // `variant` "store" (Google Play) drops the CTA button, the trial line and the web address. `cut` picks the master or
 // one of the 9:16 hook cuts (filmTimeline.ts).
-export type YearAgoProps = { shots: ShotMap; music: string | null; vo: VoMap; variant: 'web' | 'store'; cut?: Cut };
+export type YearAgoProps = { shots: ShotMap; music: string | null; musicFrom?: number; vo: VoMap; variant: 'web' | 'store'; cut?: Cut };
 
 export const yearAgoFrames = (vo: VoMap, cut: Cut = 'master') => buildTimeline(vo, cut).total;
 
@@ -38,7 +38,7 @@ const layoutFor = (width: number, height: number): Layout => {
   return { tall, width, height, copy: { position: 'absolute', left: 170, top: 0, bottom: 0, width: 760, display: 'flex', alignItems: 'center' }, captionSize: 76, phoneW, phone: { right: 230, top: (height - phoneW * PHONE_ASPECT) / 2 - 16 } };
 };
 
-export const YearAgoFilm = ({ shots, music, vo, variant, cut = 'master' }: YearAgoProps) => {
+export const YearAgoFilm = ({ shots, music, musicFrom = 0, vo, variant, cut = 'master' }: YearAgoProps) => {
   const { width, height } = useVideoConfig();
   const tl = buildTimeline(vo, cut);
   const L = layoutFor(width, height);
@@ -83,7 +83,7 @@ export const YearAgoFilm = ({ shots, music, vo, variant, cut = 'master' }: YearA
         </Fade>
       </Sequence>
 
-      <Mix tl={tl} music={music} />
+      <Mix tl={tl} music={music} musicFrom={musicFrom} />
       {rehearsal ? <div style={{ position: 'absolute', top: 36, right: 40, padding: '8px 16px', border: `1.5px solid ${color.line2}`, borderRadius: 999, fontFamily: font.display, fontSize: 18, letterSpacing: '0.14em', color: '#e6a23c' }}>REHEARSAL FOOTAGE</div> : null}
     </AbsoluteFill>
   );
@@ -262,7 +262,8 @@ const End = ({ L, vo, at, variant }: SceneProps & { variant: 'web' | 'store' }) 
 
 // Audio: the voice-over lines on their cues, a few quiet effects on the cuts, and music (when given) ducked under the
 // voice, out before the anniversary card and back in on it. Levels are frame curves, so the mix is deterministic.
-const Mix = ({ tl, music }: { tl: Timeline; music: string | null }) => {
+// `musicFrom` (seconds into the track) lines a track's own lift up with the film.
+const Mix = ({ tl, music, musicFrom }: { tl: Timeline; music: string | null; musicFrom: number }) => {
   const begin = tl.scenes.begin!;
   const end = tl.scenes.end!;
   const voice = Object.values(tl.cues);
@@ -291,7 +292,7 @@ const Mix = ({ tl, music }: { tl: Timeline; music: string | null }) => {
       <Sequence from={tl.cues.end.from + 40} durationInFrames={10}>
         <Audio src={staticFile('footage/sfx/pop.wav')} volume={0.3} />
       </Sequence>
-      {music ? <Audio src={staticFile(music)} volume={musicVolume} /> : null}
+      {music ? <Audio src={staticFile(music)} trimBefore={Math.round(musicFrom * FPS)} volume={musicVolume} /> : null}
     </>
   );
 };
