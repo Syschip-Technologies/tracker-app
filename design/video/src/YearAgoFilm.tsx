@@ -1,5 +1,5 @@
 import type { CSSProperties, ReactNode } from 'react';
-import { AbsoluteFill, Audio, Img, interpolate, Sequence, spring, staticFile, useCurrentFrame, useVideoConfig } from 'remotion';
+import { AbsoluteFill, Audio, Easing, Img, interpolate, Sequence, spring, staticFile, useCurrentFrame, useVideoConfig } from 'remotion';
 import { Phone, PHONE_ASPECT } from './components/Devices';
 import { Caption } from './components/Caption';
 import { ClaraVoice, Fade, PhotoDrift, Spine, Waveform } from './components/FilmParts';
@@ -13,18 +13,22 @@ import { color, FPS, font } from './theme';
 // "A year ago today" (design/video/FILM-PLAN.md): the launch film, 16:9 (landing, YouTube/Play) and 9:16 (social).
 // `variant` "store" (Google Play) drops the CTA button, the trial line and the web address. `cut` picks the master or
 // one of the 9:16 hook cuts (filmTimeline.ts).
-export type MusicCues = { lift: number; major: number; outro?: number; gain?: number; introGain?: number };
+export type MusicCues = { lift: number; major: number; outro?: number; loop?: { at: number; seconds: number }; gain?: number; introGain?: number };
 export type YearAgoProps = { shots: ShotMap; music: string | null; musicCues?: MusicCues | null; vo: VoMap; variant: 'web' | 'store'; cut?: Cut };
 
 export const yearAgoFrames = (vo: VoMap, cut: Cut = 'master') => buildTimeline(vo, cut).total;
 
 const clamp = { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' } as const;
-const X = 8; // frames the phone's screen cross-dissolves between product scenes
+const X = 14; // frames the phone's screen cross-dissolves between product scenes
+// The year-ago scene recedes and softens over the frames around its cut while the end card fades up after it, instead
+// of both dipping through the ground.
+const OVER = 18;
 // The year-ago card starts to leave the phone this many frames after the rediscover line starts; the music's lift
 // lands just after, so the visual and musical payoffs coincide.
 const CARD_AFTER_LINE = 26;
 const cardReveal = (tl: Timeline) => tl.cues.rediscover.from + CARD_AFTER_LINE;
-const CARD_GROW = 22;
+const CARD_GROW = 30;
+export const CARD_SETTLE = 28; // frames after the reveal when the card has landed (the music's main lift)
 
 type Layout = {
   tall: boolean;
@@ -57,24 +61,29 @@ export const YearAgoFilm = ({ shots, music, musicCues = null, vo, variant, cut =
   const rehearsal = usesStandIn(shots, 'film');
   const scene = (id: SceneId) => tl.scenes[id]!;
   const has = (id: SceneId) => tl.scenes[id] !== undefined;
-  // Scene layers carry the words; the first opens on a readable frame and the last holds to the end.
-  const S = (id: SceneId, children: () => ReactNode) => (has(id) ? (
-    <Sequence from={scene(id).from} durationInFrames={scene(id).frames} name={id}>
-      <Fade length={scene(id).frames} in={scene(id).from > 0} out={id !== 'end'}>{children()}</Fade>
-    </Sequence>
-  ) : null);
+  // Scene layers carry the words; the first opens on a readable frame and the last holds to the end. The year-ago scene
+  // starts receding before its cut and runs half the overlap past it, by then mostly gone, while the end card fades up
+  // from the cut (OVER): a staggered dissolve, so the two never read at once.
+  const half = OVER / 2;
+  const S = (id: SceneId, children: () => ReactNode) => {
+    if (!has(id)) return null;
+    const from = scene(id).from;
+    const frames = scene(id).frames + (id === 'rediscover' ? half : 0);
+    return (
+      <Sequence from={from} durationInFrames={frames} name={id}>
+        <Fade length={frames} edge={id === 'end' ? OVER : 12} outEdge={id === 'rediscover' ? OVER + 6 : 12} in={from > 0} out={id !== 'end'}>
+          {id === 'rediscover' ? <Recede length={frames}>{children()}</Recede> : children()}
+        </Fade>
+      </Sequence>
+    );
+  };
   const at = (line: string, id: SceneId) => tl.cues[line].from - scene(id).from;
   const opening = hookLine[cut];
   const narration = cut === 'master' ? 'begin' : 'beginShort';
   const marks = Object.values(tl.scenes).map((s) => s.from);
-  // Life Setup plays at the rate that lands its review screen on the narrator's "Review".
   const nl = vo[narration];
-  const reviewWord = Math.max(nl.words.findIndex((w) => /^review/i.test(w.text)), 0);
-  const reviewAt = tl.cues[narration].from - scene('begin').from + Math.round((nl.words[reviewWord]?.start ?? 3) * fps);
-  const REVIEW_IN_CLIP = 6.0; // seconds into life-setup-cut.mp4 where the review list appears
-  const setupRate = Math.min(1.6, Math.max(0.5, (REVIEW_IN_CLIP * fps) / Math.max(reviewAt - 6, 1)));
   const phoneFrom = scene('begin').from;
-  const phoneTo = scene('rediscover').from + scene('rediscover').frames;
+  const phoneTo = scene('rediscover').from + scene('rediscover').frames + half;
 
   return (
     <AbsoluteFill style={{ background: color.bg }}>
@@ -87,8 +96,8 @@ export const YearAgoFilm = ({ shots, music, musicCues = null, vo, variant, cut =
       {S('blur', () => <Drift L={L} line={vo.blur} at={at('blur', 'blur')} split={5} />)}
 
       <Sequence from={phoneFrom} durationInFrames={phoneTo - phoneFrom} name="phone">
-        <Fade length={phoneTo - phoneFrom}>
-          <PhoneTrack L={L} tl={tl} shots={shots} setupRate={setupRate} addAt={reviewAt} />
+        <Fade length={phoneTo - phoneFrom} outEdge={OVER + 6}>
+          <Recede length={phoneTo - phoneFrom}><PhoneTrack L={L} tl={tl} shots={shots} /></Recede>
         </Fade>
       </Sequence>
 
@@ -150,7 +159,9 @@ const Ramble = ({ L, line, at }: { L: Layout; line: VoLine; at: number }) => {
 
 // One phone from Life Setup to the year-ago card: it rises in once and stays put while its screen cross-dissolves from
 // scene to scene, so the product reads as one continuous app rather than four clips.
-const PhoneTrack = ({ L, tl, shots, setupRate, addAt }: { L: Layout; tl: Timeline; shots: ShotMap; setupRate: number; addAt: number }) => {
+// The footage runs at its own (natural) speed, not timed to the narrator (owner, 2026-11-09): Life Setup's web cut, then
+// the native add-to-story steps, then My Story, the journal and Home.
+const PhoneTrack = ({ L, tl, shots }: { L: Layout; tl: Timeline; shots: ShotMap }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const base = tl.scenes.begin!.from;
@@ -167,12 +178,13 @@ const PhoneTrack = ({ L, tl, shots, setupRate, addAt }: { L: Layout; tl: Timelin
   );
   const story = tl.scenes.story;
   const today = tl.scenes.today;
+  const addAt = 6 + Math.round((shots.phoneLifeSetup.durationInSeconds ?? 9.4) * fps) - X;
   // The journal excerpt fills its scene, so its three tabs share the scene's time evenly.
   const journalRate = today ? Math.min(1.3, Math.max(0.8, ((shots.phoneJournalFilm.durationInSeconds ?? 5.6) * fps) / (today.frames + X))) : 1;
   return (
     <div style={{ position: 'absolute', ...L.phone, opacity: p * dim, transform: `translateY(${(1 - p) * 70}px)` }}>
       <Phone width={W}>
-        {layer(6, addAt + X, <Media shot={shots.phoneLifeSetup} boxWidth={W} boxHeight={H} playbackRate={setupRate} />, 'life setup')}
+        {layer(6, addAt + X, <Media shot={shots.phoneLifeSetup} boxWidth={W} boxHeight={H} />, 'life setup')}
         {layer(addAt, story ? rel('story') : rel('rediscover'), <Media shot={shots.phoneSetupAdd} boxWidth={W} boxHeight={H} />, 'add to story')}
         {story ? layer(rel('story') - X, today ? rel('today') : rel('rediscover'), <StoryScreen shots={shots} W={W} H={H} length={story.frames + X} />, 'story') : null}
         {today ? layer(rel('today') - X, rel('rediscover'), <Media shot={shots.phoneJournalFilm} boxWidth={W} boxHeight={H} playbackRate={journalRate} />, 'journal') : null}
@@ -188,9 +200,9 @@ const PhoneTrack = ({ L, tl, shots, setupRate, addAt }: { L: Layout; tl: Timelin
 const OPEN_IN_STORY = 13.6;
 const StoryScreen = ({ shots, W, H, length }: { shots: ShotMap; W: number; H: number; length: number }) => {
   const frame = useCurrentFrame();
-  const detail = 74; // frames the open memory is fully on screen (and held) before the next scene dissolves in
+  const detail = 90; // frames the open memory is fully on screen (and held) before the next scene dissolves in
   const d0 = length - X - detail - 6;
-  const listRate = 1.8;
+  const listRate = Math.min(1.8, Math.max(1, ((OPEN_IN_STORY - 9.0) * FPS) / (d0 + 6))); // scroll from about 9 s in the take
   const listFrom = OPEN_IN_STORY - 0.05 - (listRate * (d0 + 6)) / FPS;
   const tap = d0 - 9;
   const ring = interpolate(frame - tap, [0, 14], [0, 1], clamp);
@@ -230,6 +242,13 @@ const Begin = ({ L, vo, narration, claraAt, beginAt }: { L: Layout; vo: VoMap; n
 
 // 6. Clara's real 1-year card, lifted out of the Home screen on the phone: a copy of the card starts exactly over
 // its pixels, then moves and grows to where it can be read while the phone dims behind it.
+// The last frames before the end card: the scene shrinks a little, drifts up and softens as it fades (OVER).
+const Recede = ({ length, children }: { length: number; children: ReactNode }) => {
+  const frame = useCurrentFrame();
+  const q = interpolate(frame, [length - OVER - 6, length], [0, 1], { ...clamp, easing: Easing.inOut(Easing.cubic) });
+  return <AbsoluteFill style={{ transform: `translateY(${-14 * q}px) scale(${1 - 0.05 * q})`, filter: q > 0 ? `blur(${6 * q}px)` : undefined, transformOrigin: '55% 50%' }}>{children}</AbsoluteFill>;
+};
+
 const Rediscover = ({ L, vo, shots, at }: SceneProps & { shots: ShotMap }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
@@ -291,19 +310,24 @@ const End = ({ L, variant }: { L: Layout; variant: 'web' | 'store' }) => {
 
 // Audio: the voice-over lines on their cues, music under everything, and only two effects (a soft breath as the card
 // leaves the phone, a muted pop on the button). Levels are frame curves, so the mix is deterministic.
-// Music (`musicCues`, seconds into the track) is one continuous take from the first frame to the end card, placed so
-// the track's main lift (`major`) lands as the year-ago card settles; the scene tails (filmTimeline.ts) put its earlier
-// lift (`lift`) on "Your story has begun". At the end card's cut, on a bar line, it crossfades into the track's closing
-// bars (`outro`), so the track's own ending finishes with the film. It sits low under Clara and ducks under every line.
+// Music (`musicCues`, seconds into the track) is one take placed so the track's main lift (`major`) lands as the
+// year-ago card lands; the scene tails (filmTimeline.ts) put its earlier lift (`lift`) on the cut into My Story. When
+// the film is longer than the track's run-up, `loop` repeats bars of its quiet opening (jumping back `seconds`, a whole
+// number of bars, on reaching `at`, a bar line). At the end card's cut, also a bar line, it crossfades into the track's
+// closing bars (`outro`), so the track's own ending finishes with the film. Joins are short crossfades on the beat.
 const Mix = ({ tl, music, cues }: { tl: Timeline; music: string | null; cues: MusicCues | null }) => {
   const voice = Object.values(tl.cues);
   const clara = tl.cues.clara;
   const reveal = cardReveal(tl);
-  const settle = reveal + 15;
+  const settle = reveal + CARD_SETTLE;
   const endCut = tl.scenes.end!.from;
-  const xf = 9; // crossfade frames, centred on the end cut
-  const aTrim = cues ? Math.round(cues.major * FPS) - settle : 0; // track frame at film frame 0
-  const liftAt = cues ? Math.round(cues.lift * FPS) - aTrim : 0;
+  const xf = 9; // crossfade frames, centred on each join
+  const hx = Math.floor(xf / 2);
+  const loopLen = cues?.loop ? Math.round(cues.loop.seconds * FPS) : 0;
+  const trim2 = cues ? Math.round(cues.major * FPS) - settle : 0; // track frame minus film frame, after any loop
+  const trim1 = trim2 + loopLen; // before it
+  const loopAt = cues?.loop ? Math.round(cues.loop.at * FPS) - trim1 : -1; // film frame of the jump back
+  const liftAt = cues ? Math.round(cues.lift * FPS) - (cues.loop && cues.lift < cues.loop.at ? trim1 : trim2) : 0;
   // Ducking eases over 8 frames either side of a line instead of stepping.
   const near = (f: number, c: { from: number; frames: number }) => Math.max(c.from - 4 - f, f - (c.from + c.frames + 4), 0);
   const duck = (f: number) => interpolate(Math.min(...voice.map((c) => near(f, c))), [0, 8], [0.5, 1], clamp);
@@ -314,8 +338,16 @@ const Mix = ({ tl, music, cues }: { tl: Timeline; music: string | null; cues: Mu
     * (clara ? interpolate(near(f, clara), [0, 8], [0.4, 1], clamp) : 1)
     * interpolate(f, [tl.total - 8, tl.total], [1, 0], clamp)
     * duck(f);
-  const outro = music && cues?.outro !== undefined;
-  const half = Math.floor(xf / 2);
+  const outro = cues?.outro !== undefined;
+  // Music pieces: [film from, film to, track frame at film from]; each fades in and out over xf at its joins.
+  const pieces: [number, number, number][] = [];
+  if (music && cues) {
+    const end = outro ? endCut + hx + 1 : tl.total;
+    if (loopAt > 0) {
+      pieces.push([0, loopAt + hx + 1, trim1], [loopAt - hx, end, loopAt - hx + trim2]);
+    } else pieces.push([0, end, trim1]);
+    if (outro) pieces.push([endCut - hx, tl.total, Math.round(cues.outro! * FPS) - hx]);
+  } else if (music) pieces.push([0, tl.total, 0]);
   return (
     <>
       {voice.map((c) => (
@@ -325,16 +357,20 @@ const Mix = ({ tl, music, cues }: { tl: Timeline; music: string | null; cues: Mu
       ))}
       <Sequence from={reveal - 15} durationInFrames={21}><Audio src={staticFile('footage/sfx/air.wav')} volume={0.12} /></Sequence>
       <Sequence from={endCut + 8} durationInFrames={10}><Audio src={staticFile('footage/sfx/pop.wav')} volume={0.2} /></Sequence>
-      {music ? (
-        <Sequence from={Math.max(0, -aTrim)} durationInFrames={outro ? endCut + half + 1 : tl.total} name="music">
-          <Audio src={staticFile(music)} trimBefore={Math.max(0, aTrim)} volume={(f) => { const g = f + Math.max(0, -aTrim); return level(g) * (outro ? interpolate(g, [endCut - half, endCut + half], [1, 0], clamp) : 1); }} />
-        </Sequence>
-      ) : null}
-      {outro ? (
-        <Sequence from={endCut - half} name="music outro">
-          <Audio src={staticFile(music!)} trimBefore={Math.round(cues!.outro! * FPS) - half} volume={(f) => level(endCut - half + f) * interpolate(f, [0, xf - 1], [0, 1], clamp)} />
-        </Sequence>
-      ) : null}
+      {pieces.map(([from, to, track], i) => {
+        // A piece that would start before the track does starts later instead.
+        const start = from + Math.max(0, -track);
+        const first = i === 0;
+        const last = i === pieces.length - 1;
+        return (
+          <Sequence key={i} from={start} durationInFrames={to - start} name={`music ${i + 1}`}>
+            <Audio src={staticFile(music!)} trimBefore={Math.max(0, track)} volume={(f) => {
+              const g = start + f;
+              return level(g) * (first ? 1 : interpolate(g, [from, from + xf - 1], [0, 1], clamp)) * (last ? 1 : interpolate(g, [to - xf, to - 1], [1, 0], clamp));
+            }} />
+          </Sequence>
+        );
+      })}
     </>
   );
 };

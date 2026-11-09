@@ -18,21 +18,21 @@ export type Cut = 'master' | 'hookA' | 'hookB' | 'hookC';
 export const hookLine: Record<Cut, string> = { master: 'hook', hookA: 'hook', hookB: 'hookB', hookC: 'hookC' };
 
 // Storyboard (design/video/FILM-PLAN.md section 5). `at` is the lead before the first line; `tail` holds the picture
-// after the last line. Scenes lead and pause by the same amounts (owner, 2026-11-09: even pauses), and each product
-// scene's final screen holds a further second or more (the open memory, the Journal tab, the new timeline, the card).
-// The begin, rediscover and end tails also place the cuts on the music's bar grid (YearAgoFilm Mix, music.json): the
-// track's lift lands as "Your story has begun" appears, its main lift as the card settles, and the end card starts on a
-// bar line and runs exactly to the track's own ending.
+// after the last line. Scenes lead and pause by the same amounts (owner, 2026-11-09: even pauses). Product scenes run
+// as long as their phone footage needs at natural speed (the footage is not timed to the narrator), and their tails
+// also place the cuts on the music's bar grid (YearAgoFilm Mix, music.json): the track's first lift lands on the cut
+// into My Story, its main lift as the year-ago card lands, and the end card starts on a bar line and runs exactly to
+// the track's own ending. Re-check with the alignment numbers in FILM-PLAN.md section 9 if a line is re-voiced.
 const LEAD = 0.45;
 const GAP = 1.2;
-const HOLD = 1.0;
 const MASTER: SceneSpec[] = [
   { id: 'hook', lines: [{ id: 'hook', at: 0.5 }], tail: GAP },
   { id: 'blur', lines: [{ id: 'blur', at: LEAD }], tail: GAP },
-  { id: 'begin', lines: [{ id: 'clara', at: LEAD }, { id: 'begin', afterPrevious: 0.15 }], tail: 3.43 },
-  { id: 'story', lines: [{ id: 'story', at: LEAD }], tail: GAP + HOLD },
-  { id: 'today', lines: [{ id: 'today', at: LEAD }], tail: GAP + HOLD },
-  { id: 'rediscover', lines: [{ id: 'rediscover', at: 0.9 }], tail: 2.44 },
+  // Life Setup footage (web cut then the native add, about 17 s): Clara over the recording, the narrator from the stop.
+  { id: 'begin', lines: [{ id: 'clara', at: LEAD }, { id: 'begin', afterPrevious: 0.2 }], tail: 6.89 },
+  { id: 'story', lines: [{ id: 'story', at: LEAD }], tail: 3.4 },
+  { id: 'today', lines: [{ id: 'today', at: LEAD }], tail: 3.34 },
+  { id: 'rediscover', lines: [{ id: 'rediscover', at: 0.9 }], tail: 2.87 },
   { id: 'end', lines: [{ id: 'end', at: LEAD }], tail: 2.88 }
 ];
 
