@@ -35,7 +35,10 @@ export const SHOTS = {
   // the draft wait cut, review scroll x2.5). Not added, so the account stays empty. The typed take is kept at
   // footage/beginning/web/life-setup-cut.mp4. The App Store cut needs a native recording instead.
   phoneLifeSetup: { final: 'footage/rehearsal-empty/web-record/life-setup-cut.mp4', standIn: null, kind: 'video', in: ['film'] },
-  appStoreLifeSetup: { final: 'footage/rehearsal-empty/iphone/life-setup.mp4', standIn: 'footage/rehearsal-empty/web-record/life-setup-cut.mp4', kind: 'video', in: ['appStore'], optional: true },
+  // App Store: native take on the `rehearsal` account (owner, 2026-11-08; capture-2, 8 items added), a 10 s excerpt of
+  // life-setup.mp4 (iphone-ingest.sh excerpt 1.0-3.2,39.2-41.2,85.0-86.0,96.7-100.2,117.4-118.7): welcome, recording,
+  // processing, review, My Story. It skips the date picker and the first-run microphone prompt and paused start.
+  appStoreLifeSetup: { final: 'footage/rehearsal-empty/iphone/life-setup-cut.mp4', standIn: 'footage/rehearsal-empty/web-record/life-setup-cut.mp4', kind: 'video', in: ['appStore'], optional: true },
   // A 6 s excerpt of journal.mp4 (Summary, Media, Journal; iphone-ingest.sh excerpt 10.6-13.2,16.3-19.7): the beats
   // play videos from 0 s, where the full take is still on the month list.
   phoneJournal: { final: 'footage/archive/iphone/journal-cut.mp4', standIn: `${R}/phone-journal.png`, kind: 'video', in: ['film', 'appStore'] },
