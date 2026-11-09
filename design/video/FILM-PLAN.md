@@ -13,7 +13,9 @@ no longer timed to the narrator (Life Setup shows recording, stop, processing, r
 and the new timeline), slower dissolves, and a staggered recede-and-rise into the end card. Revision 6: longer timeline and journal holds, the year-ago
 line "And the beautiful moments of your life, are never lost.", an end card built on allmydays.co and iOS/Android
 (no trial offer). Revision 7: "Visit allmydays.co", larger brand, Apple/Android glyphs, and no music join at the end
-card (master 61.5 s). The storyboard below
+card. Revision 8 (approved by the owner for the production set): end card parts arrive one by one with the narrator,
+"Available on web, iOS and Android". Production set: FilmWide (61.5 s), FilmTall, FilmWideStore, HookA-C (35.6-38 s)
+and the landing encode, with the phone as large as each frame allows. The storyboard below
 predates these; the code is current.
 
 ## 1. Diagnosis of the current cut

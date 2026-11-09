@@ -46,11 +46,12 @@ const layoutFor = (width: number, height: number): Layout => {
   // Tall: captions above a large phone (owner, 2026-11-09: a bigger UI inset reads better on a phone screen). Captions
   // stay clear of the right 15 % that feed apps cover; only the phone's own tab bar reaches the bottom overlay zone.
   if (tall) {
-    const phoneW = 560;
-    return { tall, width, height, copy: { position: 'absolute', left: 90, right: 170, top: 200 }, captionSize: 72, phoneW, phone: { left: (width - phoneW * (1 + 2 * BEZEL)) / 2, top: 520 } };
+    const phoneW = 600;
+    return { tall, width, height, copy: { position: 'absolute', left: 90, right: 170, top: 190 }, captionSize: 72, phoneW, phone: { left: (width - phoneW * (1 + 2 * BEZEL)) / 2, top: 545 } };
   }
-  const phoneW = 380;
-  return { tall, width, height, copy: { position: 'absolute', left: 170, top: 0, bottom: 0, width: 760, display: 'flex', alignItems: 'center' }, captionSize: 76, phoneW, phone: { left: width - 230 - phoneW * (1 + 2 * BEZEL), top: (height - phoneW * PHONE_ASPECT) / 2 - 16 } };
+  // As large as the frame allows (owner, 2026-11-09): the phone nearly fills the height.
+  const phoneW = 430;
+  return { tall, width, height, copy: { position: 'absolute', left: 170, top: 0, bottom: 0, width: 760, display: 'flex', alignItems: 'center' }, captionSize: 76, phoneW, phone: { left: width - 210 - phoneW * (1 + 2 * BEZEL), top: (height - phoneW * (PHONE_ASPECT + 2 * BEZEL)) / 2 } };
 };
 const BEZEL = 0.035; // Devices.tsx Phone: bezel as a fraction of the screen width
 // Where the phone's screen sits on the canvas.
@@ -129,7 +130,7 @@ const Hook = ({ L, vo }: { L: Layout; vo: VoMap }) => {
       <Img src={staticFile('photos/beach-friends-1.jpg')} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', objectPosition: '50% 22%', transform: `scale(${zoom})`, filter: `blur(${blur}px) saturate(0.9) brightness(0.5)` }} />
       <AbsoluteFill style={{ background: `radial-gradient(75% 65% at 50% 50%, rgba(10,10,12,0.35), ${color.bg} 98%)` }} />
       <AbsoluteFill style={{ alignItems: 'center', justifyContent: 'center', padding: L.tall ? '0 90px' : '0 200px' }}>
-        <Caption line={vo.hook} at={-60} split={4} size={L.tall ? 104 : 112} align="center" maxWidth={L.tall ? 900 : 1400} />
+        <Caption line={vo.hook} at={-60} split={4} size={L.tall ? 88 : 112} align="center" maxWidth={L.tall ? 900 : 1400} />
       </AbsoluteFill>
     </AbsoluteFill>
   );
@@ -233,7 +234,7 @@ const Begin = ({ L, vo, narration, claraAt, beginAt }: { L: Layout; vo: VoMap; n
   return (
     <AbsoluteFill>
       <div style={{ ...L.copy, opacity: claraOut }}>
-        <ClaraVoice line={vo.clara} at={claraAt} width={L.tall ? 820 : 640} label={copy.film.claraLabel} />
+        <ClaraVoice line={vo.clara} at={claraAt} width={L.tall ? 700 : 640} label={copy.film.claraLabel} />
       </div>
       <div style={{ ...L.copy, opacity: 1 - claraOut }}>
         <Caption line={narration} at={beginAt} second="next" size={L.captionSize} maxWidth={L.tall ? undefined : 700} />
@@ -260,7 +261,7 @@ const Rediscover = ({ L, vo, shots, at }: SceneProps & { shots: ShotMap }) => {
   const aspect = (crop.h * shot.height) / (crop.w * shot.width);
   const from = { left: scr.left + crop.x * scr.width, top: scr.top + crop.y * scr.height, width: crop.w * scr.width };
   const toW = L.tall ? 780 : 520;
-  const to = L.tall ? { left: (L.width - toW) / 2, top: 700, width: toW } : { left: 860, top: (L.height - toW * aspect) / 2, width: toW };
+  const to = L.tall ? { left: (L.width - toW) / 2, top: 720, width: toW } : { left: 840, top: (L.height - toW * aspect) / 2, width: toW };
   const start = at + CARD_AFTER_LINE;
   const p = spring({ frame: frame - start, fps, config: { damping: 200, mass: 1 }, durationInFrames: CARD_GROW });
   const box = { left: from.left + (to.left - from.left) * p, top: from.top + (to.top - from.top) * p, width: from.width + (to.width - from.width) * p };
