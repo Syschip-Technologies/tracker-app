@@ -35,6 +35,7 @@ case $mode in
     # frame per range); timestamps are renumbered from the 30 fps input, so the joins have no gaps.
     expr=$(awk -v spec="$4" 'BEGIN {
       n = split(spec, parts, ","); prev = -1
+      if (n == 0) { print "no ranges given" > "/dev/stderr"; exit 1 }
       for (i = 1; i <= n; i++) {
         if (split(parts[i], r, "-") != 2 || r[1] !~ /^[0-9]+(\.[0-9]+)?$/ || r[2] !~ /^[0-9]+(\.[0-9]+)?$/) { print "bad range: " parts[i] > "/dev/stderr"; exit 1 }
         a = r[1] + 0; b = r[2] + 0
