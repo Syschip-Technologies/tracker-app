@@ -13,7 +13,8 @@ import { color, FPS, font } from './theme';
 // "A year ago today" (design/video/FILM-PLAN.md): the launch film, 16:9 (landing, YouTube/Play) and 9:16 (social).
 // `variant` "store" (Google Play) drops the CTA button, the trial line and the web address. `cut` picks the master or
 // one of the 9:16 hook cuts (filmTimeline.ts).
-export type YearAgoProps = { shots: ShotMap; music: string | null; musicFrom?: number; vo: VoMap; variant: 'web' | 'store'; cut?: Cut };
+export type MusicCues = { build: number; lift: number; gain?: number };
+export type YearAgoProps = { shots: ShotMap; music: string | null; musicCues?: MusicCues | null; vo: VoMap; variant: 'web' | 'store'; cut?: Cut };
 
 export const yearAgoFrames = (vo: VoMap, cut: Cut = 'master') => buildTimeline(vo, cut).total;
 
@@ -38,7 +39,7 @@ const layoutFor = (width: number, height: number): Layout => {
   return { tall, width, height, copy: { position: 'absolute', left: 170, top: 0, bottom: 0, width: 760, display: 'flex', alignItems: 'center' }, captionSize: 76, phoneW, phone: { right: 230, top: (height - phoneW * PHONE_ASPECT) / 2 - 16 } };
 };
 
-export const YearAgoFilm = ({ shots, music, musicFrom = 0, vo, variant, cut = 'master' }: YearAgoProps) => {
+export const YearAgoFilm = ({ shots, music, musicCues = null, vo, variant, cut = 'master' }: YearAgoProps) => {
   const { width, height } = useVideoConfig();
   const tl = buildTimeline(vo, cut);
   const L = layoutFor(width, height);
@@ -83,7 +84,7 @@ export const YearAgoFilm = ({ shots, music, musicFrom = 0, vo, variant, cut = 'm
         </Fade>
       </Sequence>
 
-      <Mix tl={tl} music={music} musicFrom={musicFrom} />
+      <Mix tl={tl} music={music} cues={musicCues} />
       {rehearsal ? <div style={{ position: 'absolute', top: 36, right: 40, padding: '8px 16px', border: `1.5px solid ${color.line2}`, borderRadius: 999, fontFamily: font.display, fontSize: 18, letterSpacing: '0.14em', color: '#e6a23c' }}>REHEARSAL FOOTAGE</div> : null}
     </AbsoluteFill>
   );
@@ -260,21 +261,34 @@ const End = ({ L, vo, at, variant }: SceneProps & { variant: 'web' | 'store' }) 
   );
 };
 
-// Audio: the voice-over lines on their cues, a few quiet effects on the cuts, and music (when given) ducked under the
-// voice, out before the anniversary card and back in on it. Levels are frame curves, so the mix is deterministic.
-// `musicFrom` (seconds into the track) lines a track's own lift up with the film.
-const Mix = ({ tl, music, musicFrom }: { tl: Timeline; music: string | null; musicFrom: number }) => {
-  const begin = tl.scenes.begin!;
-  const end = tl.scenes.end!;
+// Audio: the voice-over lines on their cues, a few quiet effects on the cuts, and music ducked under the voice. Levels
+// are frame curves, so the mix is deterministic. The music is edited in two sections (`musicCues`, seconds into the
+// track): section A enters under the narrator's first line with the track's first build landing on My Story (on the
+// narration in the hook cuts); under the drop before the year-ago card it is spliced to section B, whose big lift lands
+// on the card's swell. Without cues the track simply plays from its start.
+const clamp = { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' } as const;
+const Mix = ({ tl, music, cues }: { tl: Timeline; music: string | null; cues: MusicCues | null }) => {
   const voice = Object.values(tl.cues);
-  const speaking = (f: number) => voice.some((c) => f >= c.from - 4 && f < c.from + c.frames + 4);
   const r = tl.scenes.rediscover!;
-  const musicVolume = (f: number) => {
-    const fadeIn = interpolate(f, [begin.from + 60, begin.from + 120], [0.05, 1], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' });
-    const drop = interpolate(f, [r.from - 6, r.from + 6, tl.cues.rediscover.from + tl.cues.rediscover.frames - 6, tl.cues.rediscover.from + tl.cues.rediscover.frames + 10], [1, 0.15, 0.15, 1.15], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' });
-    const out = interpolate(f, [tl.total - 40, tl.total], [1, 0], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' });
-    return 0.34 * fadeIn * drop * out * (speaking(f) ? 0.45 : 1);
+  const card = tl.cues.rediscover;
+  const swell = card.from + card.frames + 10;
+  const narration = tl.cues.begin ?? tl.cues.beginShort;
+  const entry = narration.from - 10;
+  const splice = 12;
+  // Ducking eases over 8 frames either side of each line instead of stepping.
+  const duck = (f: number) => {
+    const d = Math.min(...voice.map((c) => Math.max(c.from - 4 - f, f - (c.from + c.frames + 4), 0)));
+    return interpolate(d, [0, 8], [0.45, 1], clamp);
   };
+  const level = (f: number) =>
+    0.34 * (cues?.gain ?? 1)
+    * interpolate(f, [entry, entry + 30], [0, 1], clamp)
+    * interpolate(f, [r.from - 6, r.from + 6, swell - 16, swell], [1, 0.15, 0.15, 1.15], clamp)
+    * interpolate(f, [tl.total - 40, tl.total], [1, 0], clamp)
+    * duck(f);
+  const buildAt = tl.scenes.story?.from ?? narration.from;
+  const aFrom = cues ? Math.max(0, Math.round(cues.build * FPS) - (buildAt - entry)) : 0;
+  const bFrom = cues ? Math.round(cues.lift * FPS) - (swell - r.from) : 0;
   const cuts = Object.values(tl.scenes).map((s) => s.from).filter((f) => f > 0);
   return (
     <>
@@ -286,13 +300,22 @@ const Mix = ({ tl, music, musicFrom }: { tl: Timeline; music: string | null; mus
       {cuts.map((f) => (
         <Sequence key={`w${f}`} from={f - 10} durationInFrames={30}><Audio src={staticFile('footage/sfx/whoosh.wav')} volume={0.16} /></Sequence>
       ))}
-      <Sequence from={r.from + Math.max(tl.cues.rediscover.from - r.from - 18, 4)} durationInFrames={10}>
+      <Sequence from={r.from + Math.max(card.from - r.from - 18, 4)} durationInFrames={10}>
         <Audio src={staticFile('footage/sfx/tick.wav')} volume={0.35} />
       </Sequence>
       <Sequence from={tl.cues.end.from + 40} durationInFrames={10}>
         <Audio src={staticFile('footage/sfx/pop.wav')} volume={0.3} />
       </Sequence>
-      {music ? <Audio src={staticFile(music)} trimBefore={Math.round(musicFrom * FPS)} volume={musicVolume} /> : null}
+      {music ? (
+        <Sequence from={entry} durationInFrames={cues ? r.from + splice - entry : tl.total - entry} name="music A">
+          <Audio src={staticFile(music)} trimBefore={aFrom} volume={(f) => level(entry + f) * (cues ? interpolate(entry + f, [r.from, r.from + splice], [1, 0], clamp) : 1)} />
+        </Sequence>
+      ) : null}
+      {music && cues && bFrom >= 0 ? (
+        <Sequence from={r.from} name="music B">
+          <Audio src={staticFile(music)} trimBefore={bFrom} volume={(f) => level(r.from + f) * interpolate(r.from + f, [r.from, r.from + splice], [0, 1], clamp)} />
+        </Sequence>
+      ) : null}
     </>
   );
 };
