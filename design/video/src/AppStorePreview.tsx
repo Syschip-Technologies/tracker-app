@@ -13,6 +13,7 @@ import { StoryScreen, type MusicCues } from './YearAgoFilm';
 // Beats: My Story (scroll, tap, the open memory), Life Setup (the native take through "Your story has begun"), the
 // journal's tabs, and the year-ago card on Home opened to its photo, where the brand line closes it.
 const D = 8; // dissolve frames between beats
+const CLOSE = 96; // the closing frame's length: brand, promise, and the login/subscription disclosure long enough to read
 const BEATS = [
   { id: 'story', length: sec(5), caption: copy.preview.story },
   { id: 'setup', length: Math.round(10.73 * FPS), caption: copy.preview.setup },
@@ -26,7 +27,7 @@ export const AppStorePreview = ({ shots, music, musicCues = null }: { shots: Sho
   const { width, height, durationInFrames } = useVideoConfig();
   const rehearsal = usesStandIn(shots, 'appStore');
   const screen = (id: (typeof BEATS)[number]['id'], length: number) =>
-    id === 'story' ? <StoryScreen shots={shots} W={width} H={height} length={length} detail={48} />
+    id === 'story' ? <StoryScreen shots={shots} W={width} H={height} length={length} detail={48} tap={false} />
     : id === 'setup' ? <Media shot={shots.appStoreLifeSetup} boxWidth={width} boxHeight={height} />
     : id === 'journal' ? <Media shot={shots.phoneJournal} boxWidth={width} boxHeight={height} />
     : <Media shot={shots.phoneHome} boxWidth={width} boxHeight={height} startFrom={0.4} />;
@@ -41,8 +42,8 @@ export const AppStorePreview = ({ shots, music, musicCues = null }: { shots: Sho
         <Sequence key={beat.id} from={Math.max(0, starts[i] - (i ? D : 0))} durationInFrames={beat.length + (i ? D : 0)} name={beat.id}>
           <Dissolve first={i === 0}>
             {screen(beat.id, beat.length + (i ? D : 0))}
-            <Caption text={beat.caption} hide={beat.id === 'rediscover' ? beat.length - 75 : undefined} />
-            {beat.id === 'rediscover' ? <Close at={beat.length - 66} /> : null}
+            <Caption text={beat.caption} hide={beat.id === 'rediscover' ? beat.length - CLOSE - 9 : undefined} />
+            {beat.id === 'rediscover' ? <Close at={beat.length - CLOSE} /> : null}
           </Dissolve>
         </Sequence>
       ))}
@@ -74,7 +75,7 @@ const Caption = ({ text, hide }: { text: string; hide?: number }) => {
   );
 };
 
-// The close, over the opened photo: the brand and the promise, as a text overlay.
+// The close, over the opened photo: the brand, the promise and the required disclosure (login, subscription), as text.
 const Close = ({ at }: { at: number }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
@@ -83,7 +84,7 @@ const Close = ({ at }: { at: number }) => {
   return (
     <AbsoluteFill style={{ justifyContent: 'flex-end', alignItems: 'center' }}>
       <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(to top, rgba(10,10,12,0.95) 30%, rgba(10,10,12,0.35) 60%, transparent 80%)', opacity: p(0) }} />
-      <div style={{ position: 'relative', display: 'flex', flexDirection: 'column', alignItems: 'center', paddingBottom: 230, textAlign: 'center' }}>
+      <div style={{ position: 'relative', display: 'flex', flexDirection: 'column', alignItems: 'center', paddingBottom: 190, textAlign: 'center' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 26, ...rise(0) }}>
           <Img src={staticFile('brand/mark.svg')} style={{ height: 92 }} />
           <div style={{ height: 42, aspectRatio: '5563 / 970', backgroundColor: color.t1, WebkitMaskImage: `url(${staticFile('brand/wordmark.svg')})`, WebkitMaskSize: 'contain', WebkitMaskRepeat: 'no-repeat', maskImage: `url(${staticFile('brand/wordmark.svg')})`, maskSize: 'contain', maskRepeat: 'no-repeat' }} />
@@ -92,6 +93,7 @@ const Close = ({ at }: { at: number }) => {
           <div style={{ color: color.t1, ...rise(8) }}>{copy.film.headline[0]}</div>
           <div style={{ color: color.accentText, ...rise(16) }}>{copy.film.headline[1]}</div>
         </div>
+        <div style={{ marginTop: 40, maxWidth: 720, fontFamily: font.text, fontSize: 32, lineHeight: 1.35, color: color.t2, ...rise(24) }}>{copy.preview.disclosure}</div>
       </div>
     </AbsoluteFill>
   );
