@@ -5,8 +5,10 @@ phone EQ). Built: `src/YearAgoFilm.tsx` (FilmWide, FilmTall, FilmWideStore), voi
 from the voice. Hook cuts built. Music: Mixkit "Discover" (section 9); master 33.9 s. App Store preview edits are postponed.
 Revision 2 (owner feedback and Astra, 2026-11-09), FilmWide only until the owner signs it off: no calendar date (the
 viewer's "today" varies), no on-screen disclosures (owner places them elsewhere), music under the whole film, one
-persistent phone, the card lifted out of the phone, and an end card that holds. The storyboard below predates it; the
-code is current.
+persistent phone, the card lifted out of the phone, and an end card that holds. Revision 3 (owner, 2026-11-09): a
+calmer track ("Home"), narrator slowed to 0.88 and even pauses between scenes (master 42 s), Life Setup shown through
+"Add" and "Adding to your story..." to "Your story has begun", and time to read each journal tab. The storyboard
+below predates both; the code is current.
 
 ## 1. Diagnosis of the current cut
 
@@ -128,12 +130,12 @@ feels finished rather than listed.
 
 ## 9. Sound and mix
 
-- **Music:** "Discover" (Eugenio Mininni, Mixkit Stock Music Free License: commercial and ads, no attribution);
-  provenance and alternatives in `music.json`. Pixabay blocks scripted downloads and FreePD has closed. Its intro and
-  middle are quiet pads, so the film uses it in two sections (`--music-groove`, `--music-lift`): the full arrangement
-  from frame 0, its section entry landing on the first cut; ducked lowest under Clara; a brief drop after the
-  rediscover cut, where it hands over to the track's crescendo, which peaks as the card leaves the phone and carries
-  the end card. Level matched by measurement.
+- **Music:** "Home" (Eugenio Mininni, Mixkit Stock Music Free License: commercial and ads, no attribution): piano and
+  soft pads, positive without urgency. "Discover" was rejected by the owner as too energetic and violin-led. Provenance,
+  edit points and the auditioned alternatives are in `music.json`. Edited in two sections (`--music-lift`,
+  `--music-swell`): the opening plays low, lowest under Clara; its first lift lands as the new timeline is set up; a
+  brief drop after the rediscover cut hands over to a later rise that lands as the card leaves the phone and carries the
+  end card. Levels matched by measurement (opening -25 LUFS, body -16.5 LUFS before ducking).
   - Choose it *to the voice-over*: 85–100 BPM, piano, plucks or soft pulse, little melody in the voice's range, with
     a clear lift we can land at 0:15 and a drop before the card.
   - Ducked under the voice by frame-level volume curves in Remotion (deterministic, no sidechain guesswork).

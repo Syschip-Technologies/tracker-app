@@ -18,15 +18,18 @@ export type Cut = 'master' | 'hookA' | 'hookB' | 'hookC';
 export const hookLine: Record<Cut, string> = { master: 'hook', hookA: 'hook', hookB: 'hookB', hookC: 'hookC' };
 
 // Storyboard (design/video/FILM-PLAN.md section 5). `at` is the lead before the first line; `tail` holds the picture
-// after the last line. Clara's input runs into the narrator with a small overlap, as a live cut would.
+// after the last line. Every scene leads and holds by the same amounts (owner, 2026-11-09: even pauses), except where
+// the picture has more to show: Life Setup's result after its line, the year-ago card, and the end card.
+const LEAD = 0.45;
+const GAP = 1.2;
 const MASTER: SceneSpec[] = [
-  { id: 'hook', lines: [{ id: 'hook', at: 0.4 }], tail: 0.7 },
-  { id: 'blur', lines: [{ id: 'blur', at: 0.2 }], tail: 0.45 },
-  { id: 'begin', lines: [{ id: 'clara', at: 0.3 }, { id: 'begin', afterPrevious: -0.1 }], tail: 0.5 },
-  { id: 'story', lines: [{ id: 'story', at: 0.3 }], tail: 0.8 },
-  { id: 'today', lines: [{ id: 'today', at: 0.3 }], tail: 0.8 },
-  { id: 'rediscover', lines: [{ id: 'rediscover', at: 0.9 }], tail: 1.4 },
-  { id: 'end', lines: [{ id: 'end', at: 0.4 }], tail: 1.5 }
+  { id: 'hook', lines: [{ id: 'hook', at: 0.5 }], tail: GAP },
+  { id: 'blur', lines: [{ id: 'blur', at: LEAD }], tail: GAP },
+  { id: 'begin', lines: [{ id: 'clara', at: LEAD }, { id: 'begin', afterPrevious: 0.15 }], tail: 3.0 },
+  { id: 'story', lines: [{ id: 'story', at: LEAD }], tail: GAP },
+  { id: 'today', lines: [{ id: 'today', at: LEAD }], tail: GAP },
+  { id: 'rediscover', lines: [{ id: 'rediscover', at: 0.9 }], tail: 1.6 },
+  { id: 'end', lines: [{ id: 'end', at: LEAD }], tail: 2.2 }
 ];
 
 const scenesFor = (cut: Cut): SceneSpec[] => {

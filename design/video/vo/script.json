@@ -1,11 +1,11 @@
 {
   "narrator": {
     "voice": "af_heart",
-    "speed": 0.95
+    "speed": 0.88
   },
   "clara": {
     "voice": "af_bella",
-    "speed": 1.0
+    "speed": 0.95
   },
   "lines": [
     {

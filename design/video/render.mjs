@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Renders the launch film compositions with every shot resolved on disk.
 //   node render.mjs [--final] [--stills 30,120] [--only FilmWide,FilmTall,FilmWideStore,HookA,HookB,HookC,AppStorePreview] [--frames 0-149]
-//                   [--music footage/music/track.mp3 [--music-groove <s>] [--music-lift <s>]] [--landing]
+//                   [--music footage/music/track.mp3 [--music-lift <s> [--music-swell <s>]]] [--landing]
 //   node render.mjs --post <render.mp4> [--landing]   (normalize an existing film render, e.g. after a failed run)
 // Films take the voice-over from <footage>/vo/timings.json (design/video/vo/generate.py); their audio is normalized to
 // -14 LUFS integrated, -1 dBTP after rendering. --landing also encodes FilmWide for the landing page (720p, <=4 MB, poster).
@@ -20,17 +20,24 @@ const only = (value('--only') ?? 'FilmWide,FilmTall,FilmWideStore').split(',');
 const landing = flag('--landing');
 const frames = value('--frames');
 const music = value('--music') ?? null;
-// Film music edit points, seconds into the track (YearAgoFilm Mix): `groove`, a section entry that lands on the first cut,
-// and `lift`, the crescendo that peaks as the year-ago card leaves the phone. `gain` levels the
-// track so the section around its lift measures -16.5 LUFS, which sits the music 11-15 dB under the narrator while
-// ducked; tracks are mastered 5-7 dB apart, so without it the balance would depend on the pick.
-const musicCues = value('--music-lift') ? { groove: Number(value('--music-groove') ?? 0), lift: Number(value('--music-lift')) } : null;
-if (music && musicCues) {
-  const m = spawnSync('ffmpeg', ['-hide_banner', '-nostats', '-ss', String(Math.max(0, musicCues.lift - 4)), '-t', '12', '-i', join(here, 'public', music), '-af', 'ebur128', '-f', 'null', '-'], { encoding: 'utf8' });
+// Film music edit points, seconds into the track (YearAgoFilm Mix): `lift`, the first lift, which lands as the new
+// timeline is being set up, and `swell`, a later rise that lands as the year-ago card leaves the phone (spliced in under
+// the drop before it). Levels are matched by measurement, since tracks are mastered 5-7 dB apart: `gain` puts the body
+// (around the swell, or the lift) at -16.5 LUFS, 11-15 dB under the narrator while ducked; `introGain` puts the opening
+// before the lift at -25 LUFS, so the film starts low and the lift is still a lift.
+const musicCues = value('--music-lift') ? { lift: Number(value('--music-lift')), ...(value('--music-swell') ? { swell: Number(value('--music-swell')) } : {}) } : null;
+function lufsOf(file, from, length) {
+  const m = spawnSync('ffmpeg', ['-hide_banner', '-nostats', '-ss', String(Math.max(0, from)), '-t', String(length), '-i', join(here, 'public', file), '-af', 'ebur128', '-f', 'null', '-'], { encoding: 'utf8' });
   const lufs = Number(/I:\s+(-?[\d.]+) LUFS\s+Threshold/.exec(m.stderr.slice(m.stderr.lastIndexOf('Summary')))?.[1]);
-  if (!Number.isFinite(lufs)) { console.error(`Could not measure ${music}`); process.exit(1); }
-  musicCues.gain = Number((10 ** ((-16.5 - lufs) / 20)).toFixed(3));
-  console.log(`music ${music}: lift section ${lufs} LUFS, gain ${musicCues.gain}`);
+  if (!Number.isFinite(lufs)) { console.error(`Could not measure ${file} at ${from}s`); process.exit(1); }
+  return lufs;
+}
+if (music && musicCues) {
+  const body = lufsOf(music, (musicCues.swell ?? musicCues.lift) - 4, 12);
+  const intro = lufsOf(music, musicCues.lift - 18, Math.min(18, musicCues.lift));
+  musicCues.gain = Number((10 ** ((-16.5 - body) / 20)).toFixed(3));
+  musicCues.introGain = Number(Math.min(4, Math.max(0.5, 10 ** ((-25 - intro) / 20) / musicCues.gain)).toFixed(3));
+  console.log(`music ${music}: body ${body} LUFS, gain ${musicCues.gain}; opening ${intro} LUFS, introGain ${musicCues.introGain}`);
 }
 const outDir = '/home/myuser/projects/tracker-app/_ops/video/renders';
 mkdirSync(outDir, { recursive: true });
