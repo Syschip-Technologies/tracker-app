@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Renders the launch film compositions with every shot resolved on disk.
 //   node render.mjs [--final] [--stills 30,120] [--only FilmWide,FilmTall,FilmWideStore,HookA,HookB,HookC,AppStorePreview] [--frames 0-149]
-//                   [--music footage/music/track.mp3 [--music-major <s> [--music-lift <s>] [--music-outro <s>] [--music-loop <at>:<s>]]] [--landing]
+//                   [--music footage/music/track.mp3 [--music-major <s> [--music-lift <s>] [--music-outro <s>] [--music-loops <at>:<s>,...]]] [--landing]
 //   node render.mjs --post <render.mp4> [--landing]   (normalize an existing film render, e.g. after a failed run)
 // Films take the voice-over from <footage>/vo/timings.json (design/video/vo/generate.py); their audio is normalized to
 // -14 LUFS integrated, -1 dBTP after rendering. --landing also encodes FilmWide for the landing page (720p, <=4 MB, poster).
@@ -22,11 +22,11 @@ const frames = value('--frames');
 const music = value('--music') ?? null;
 // Film music edit points, seconds into the track (YearAgoFilm Mix, music.json): `lift`, its first lift; `major`, its
 // main lift, which lands as the year-ago card settles (and so places the whole take); `outro`, the downbeat of its
-// closing bars, crossfaded in on the end card's cut; `loop` (<at>:<seconds>) repeats whole bars of the opening when the
-// film's run-up to `major` is longer than the track's. Levels are matched by measurement, since tracks are mastered
+// closing bars, crossfaded in on the end card's cut; `loops` (<at>:<seconds>,...) repeat whole chord pairs (bar-aligned jumps
+// back) when the film's run-up to `major` is longer than the track's. Levels are matched by measurement, since tracks are mastered
 // 5-7 dB apart: `gain` puts the body around `major` at -16.5 LUFS, 11-15 dB under the narrator while ducked;
 // `introGain` brings an opening louder than -25 LUFS down to it (never up), so the film starts low.
-const musicCues = value('--music-major') ? { lift: Number(value('--music-lift') ?? value('--music-major')), major: Number(value('--music-major')), ...(value('--music-outro') ? { outro: Number(value('--music-outro')) } : {}), ...(value('--music-loop') ? { loop: { at: Number(value('--music-loop').split(':')[0]), seconds: Number(value('--music-loop').split(':')[1]) } } : {}) } : null;
+const musicCues = value('--music-major') ? { lift: Number(value('--music-lift') ?? value('--music-major')), major: Number(value('--music-major')), ...(value('--music-outro') ? { outro: Number(value('--music-outro')) } : {}), ...(value('--music-loops') ? { loops: value('--music-loops').split(',').map((l) => ({ at: Number(l.split(':')[0]), seconds: Number(l.split(':')[1]) })) } : {}) } : null;
 function lufsOf(file, from, length) {
   const m = spawnSync('ffmpeg', ['-hide_banner', '-nostats', '-ss', String(Math.max(0, from)), '-t', String(length), '-i', join(here, 'public', file), '-af', 'ebur128', '-f', 'null', '-'], { encoding: 'utf8' });
   const lufs = Number(/I:\s+(-?[\d.]+) LUFS\s+Threshold/.exec(m.stderr.slice(m.stderr.lastIndexOf('Summary')))?.[1]);

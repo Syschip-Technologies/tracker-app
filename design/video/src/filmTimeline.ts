@@ -30,10 +30,11 @@ const MASTER: SceneSpec[] = [
   { id: 'blur', lines: [{ id: 'blur', at: LEAD }], tail: GAP },
   // Life Setup footage (web cut then the native add, about 17 s): Clara over the recording, the narrator from the stop.
   { id: 'begin', lines: [{ id: 'clara', at: LEAD }, { id: 'begin', afterPrevious: 0.2 }], tail: 6.89 },
-  { id: 'story', lines: [{ id: 'story', at: LEAD }], tail: 3.4 },
-  { id: 'today', lines: [{ id: 'today', at: LEAD }], tail: 3.34 },
-  { id: 'rediscover', lines: [{ id: 'rediscover', at: 0.9 }], tail: 2.87 },
-  { id: 'end', lines: [{ id: 'end', at: LEAD }], tail: 2.88 }
+  { id: 'story', lines: [{ id: 'story', at: LEAD }], tail: 6.44 },
+  { id: 'today', lines: [{ id: 'today', at: LEAD }], tail: 8.66 },
+  { id: 'rediscover', lines: [{ id: 'rediscover', at: 0.9 }], tail: 3.01 },
+  // The narrator enters the end card after the music's closing G has arrived, so the two level changes don't stack.
+  { id: 'end', lines: [{ id: 'end', at: 0.8 }], tail: 3.51 }
 ];
 
 const scenesFor = (cut: Cut): SceneSpec[] => {

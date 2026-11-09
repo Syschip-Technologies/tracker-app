@@ -10,7 +10,9 @@ calmer track, narrator slowed to 0.88 and even pauses between scenes, Life Setup
 "Add" and "Adding to your story..." to "Your story has begun", and time to read each journal tab. Revision 4: the owner's track
 aligned to the cuts, and each product scene's final screen held longer. Revision 5: phone footage at natural speed,
 no longer timed to the narrator (Life Setup shows recording, stop, processing, review, add, "Adding to your story"
-and the new timeline), slower dissolves, and a staggered recede-and-rise into the end card (master 52.2 s). The storyboard below
+and the new timeline), slower dissolves, and a staggered recede-and-rise into the end card. Revision 6: longer timeline and journal holds, the year-ago
+line "And the beautiful moments of your life, are never lost.", an end card built on allmydays.co and iOS/Android
+(no trial offer), and the end-card music join rebuilt as a cadence (master 61.5 s). The storyboard below
 predates these; the code is current.
 
 ## 1. Diagnosis of the current cut
@@ -134,11 +136,12 @@ feels finished rather than listed.
 ## 9. Sound and mix
 
 - **Music:** the owner's pick, "Upbeat Piano" (atlasaudio; source and licence in `music.json`), after "Discover"
-  (too energetic, violin-led) and "Home". One take placed on the track's 8-bar phrase grid: its first lift lands on the
-  cut into My Story, its main lift as the year-ago card lands, and on the end card's cut (a bar line) it crossfades into
-  the track's closing bars, so its own fade-out ends the film. The film's run-up is longer than the track's, so two
-  bars of the quiet opening repeat. Scene tails in `filmTimeline.ts` carry the alignment; re-check it if a line is
-  re-voiced or footage changes (story cut at track 21.9 s, end cut exactly two bars after 38.38 s, end card 6.12 s).
+  (too energetic, violin-led) and "Home". It cycles C F Am G in 8-bar phrases; the film keeps that harmony intact. Its
+  first lift lands on the cut into My Story and its main lift as the year-ago card lands; whole chord pairs repeat where
+  the film's run-up is longer than the track's. On the end card's cut it joins the track's closing G, so the CTA hears
+  G resolve to the final C and fade (I-V-I) instead of a mid-phrase jump; joins are short equal-power overlaps just
+  ahead of the downbeat, with a 3 dB ease-down before the end join and the narrator entering after it (Astra).
+  Scene tails in `filmTimeline.ts` carry the alignment; re-check `music.json`'s map if a line or footage changes.
   Levels matched by measurement (body -16.5 LUFS before ducking; an opening louder than -25 LUFS is brought down).
   - Choose it *to the voice-over*: 85–100 BPM, piano, plucks or soft pulse, little melody in the voice's range, with
     a clear lift we can land at 0:15 and a drop before the card.

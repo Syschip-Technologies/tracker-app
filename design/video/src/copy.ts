@@ -5,10 +5,11 @@ export const copy = {
   film: {
     claraLabel: 'Clara, in Life Setup', recording: 'Recording',
     headline: ['Keep your days.', 'See your story.'],
-    trial: '7 days of Pro free. No card needed.',
-    privacy: "We don't sell your data."
+    platforms: 'Available on iOS and Android',
+    privacy: "We don't sell your data.",
+    promise: 'Pinky promise.'
   },
-  cta: { action: 'Start your free trial', site: 'allmydays.co' },
+  cta: { site: 'allmydays.co' },
   disclosures: {
     example: 'Example account with fictional entries',
     waits: 'Waits shortened'
