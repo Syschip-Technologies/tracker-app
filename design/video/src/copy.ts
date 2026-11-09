@@ -5,9 +5,8 @@ export const copy = {
   film: {
     claraLabel: 'Clara, in Life Setup', recording: 'Recording',
     headline: ['Keep your days.', 'See your story.'],
-    platforms: { lead: 'Available on', ios: 'iOS', and: 'and', android: 'Android' },
-    privacy: "We don't sell your data.",
-    promise: 'Pinky promise.'
+    platforms: { lead: 'Available on', web: 'web,', ios: 'iOS', and: 'and', android: 'Android' },
+    privacy: "We don't sell your data. Pinky promise."
   },
   cta: { visit: 'Visit allmydays.co' },
   disclosures: {

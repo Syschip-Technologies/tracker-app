@@ -38,14 +38,21 @@ const MASTER: SceneSpec[] = [
   { id: 'end', lines: [{ id: 'end', at: 0.8 }], tail: 3.51 }
 ];
 
-const scenesFor = (cut: Cut): SceneSpec[] => {
+const scenesFor = (cut: Cut, vo: VoMap): SceneSpec[] => {
   if (cut === 'master') return MASTER;
-  const hook: SceneSpec = cut === 'hookA' ? MASTER[0] : { id: 'hook', lines: [{ id: hookLine[cut], at: 0.25 }], tail: 0.4 };
+  // Hook cuts: their own opening, then Life Setup (the same footage, so the same length as the master's), the year-ago
+  // card and the end card, with the master's pauses. The narrator comes in over processing and review, so the end of
+  // Life Setup doesn't run long without a voice.
+  const hook: SceneSpec = cut === 'hookA' ? MASTER[0] : { id: 'hook', lines: [{ id: hookLine[cut], at: 0.5 }], tail: GAP };
+  const [, , begin, , , rediscover, end] = MASTER;
+  const lead = begin.lines[0].at ?? LEAD;
+  // Life Setup runs as long as in the master, since it shows the same footage.
+  const beginLength = lead + vo.clara.duration + (begin.lines[1].afterPrevious ?? 0) + vo.begin.duration + begin.tail;
   return [
     hook,
-    { id: 'begin', lines: [{ id: 'clara', at: 0.25 }, { id: 'beginShort', afterPrevious: -0.1 }], tail: 0.35 },
-    { id: 'rediscover', lines: [{ id: 'rediscover', at: 0.8 }], tail: 1.2 },
-    { id: 'end', lines: [{ id: 'end', at: 0.4 }], tail: 1.3 }
+    { id: 'begin', lines: [{ id: 'clara', at: LEAD }, { id: 'beginShort', afterPrevious: 2.2 }], tail: beginLength - (LEAD + vo.clara.duration + 2.2 + vo.beginShort.duration) },
+    rediscover,
+    end
   ];
 };
 
@@ -58,7 +65,7 @@ export function buildTimeline(vo: VoMap, cut: Cut = 'master'): Timeline {
   let t = 0;
   const scenes: Timeline['scenes'] = {};
   const cues: Timeline['cues'] = {};
-  for (const scene of scenesFor(cut)) {
+  for (const scene of scenesFor(cut, vo)) {
     const start = t;
     let end = start;
     for (const cue of scene.lines) {
