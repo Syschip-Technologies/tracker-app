@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Renders the launch film compositions with every shot resolved on disk.
 //   node render.mjs [--final] [--stills 30,120] [--only FilmWide,FilmTall,FilmWideStore,HookA,HookB,HookC,AppStorePreview] [--frames 0-149]
-//                   [--music footage/music/track.mp3 [--music-from <s into the track>]] [--landing]
+//                   [--music footage/music/track.mp3 [--music-build <s> --music-lift <s>]] [--landing]
 //   node render.mjs --post <render.mp4> [--landing]   (normalize an existing film render, e.g. after a failed run)
 // Films take the voice-over from <footage>/vo/timings.json (design/video/vo/generate.py); their audio is normalized to
 // -14 LUFS integrated, -1 dBTP after rendering. --landing also encodes FilmWide for the landing page (720p, <=4 MB, poster).
@@ -20,7 +20,17 @@ const only = (value('--only') ?? 'FilmWide,FilmTall,FilmWideStore').split(',');
 const landing = flag('--landing');
 const frames = value('--frames');
 const music = value('--music') ?? null;
-const musicFrom = Number(value('--music-from') ?? 0);
+// Film music edit points, seconds into the track: its first build and its big lift (YearAgoFilm Mix). `gain` levels the
+// track so the section around its lift measures -16.5 LUFS, which sits the music 11-15 dB under the narrator while
+// ducked; tracks are mastered 5-7 dB apart, so without it the balance would depend on the pick.
+const musicCues = value('--music-lift') ? { build: Number(value('--music-build') ?? 0), lift: Number(value('--music-lift')) } : null;
+if (music && musicCues) {
+  const m = spawnSync('ffmpeg', ['-hide_banner', '-nostats', '-ss', String(Math.max(0, musicCues.lift - 4)), '-t', '12', '-i', join(here, 'public', music), '-af', 'ebur128', '-f', 'null', '-'], { encoding: 'utf8' });
+  const lufs = Number(/I:\s+(-?[\d.]+) LUFS\s+Threshold/.exec(m.stderr.slice(m.stderr.lastIndexOf('Summary')))?.[1]);
+  if (!Number.isFinite(lufs)) { console.error(`Could not measure ${music}`); process.exit(1); }
+  musicCues.gain = Number((10 ** ((-16.5 - lufs) / 20)).toFixed(3));
+  console.log(`music ${music}: lift section ${lufs} LUFS, gain ${musicCues.gain}`);
+}
 const outDir = '/home/myuser/projects/tracker-app/_ops/video/renders';
 mkdirSync(outDir, { recursive: true });
 const post = value('--post');
@@ -68,7 +78,7 @@ const voPath = join(here, 'public/footage/vo/timings.json');
 const films = only.filter((id) => USE[id] === 'film');
 if (films.length && !existsSync(voPath)) { console.error(`Missing ${voPath}: run design/video/vo/generate.py first.`); process.exit(1); }
 const vo = films.length ? JSON.parse(readFileSync(voPath, 'utf8')) : undefined;
-writeFileSync(propsPath, JSON.stringify({ shots, music, musicFrom, vo }, null, 2));
+writeFileSync(propsPath, JSON.stringify({ shots, music, musicCues, vo }, null, 2));
 const stamp = final ? 'final' : 'review';
 const stills = value('--stills');
 if (stills) {
@@ -110,13 +120,14 @@ function normalizeLoudness(path) {
 // from the hook (the question on screen).
 function landingEncode(master) {
   const dur = Number(execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', master], { encoding: 'utf8' }));
-  const audioKbps = 64;
+  // Low-bitrate AAC overshoots the master's -1 dBTP, so the landing audio is limited 2 dB below full scale first.
+  const audioKbps = 96;
   const videoKbps = Math.floor((3.8 * 8 * 1024) / dur) - audioKbps;
   const out = join(outDir, 'landing-film.mp4');
   const tmp = join(outDir, '.landing-film.tmp.mp4');
   const common = ['-vf', 'scale=1280:720:flags=lanczos', '-c:v', 'libx264', '-preset', 'slow', '-b:v', `${videoKbps}k`, '-maxrate', `${Math.round(videoKbps * 1.6)}k`, '-bufsize', `${videoKbps * 2}k`, '-pix_fmt', 'yuv420p'];
   execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', master, ...common, '-pass', '1', '-passlogfile', join(outDir, '.landing'), '-an', '-f', 'mp4', '/dev/null']);
-  execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', master, ...common, '-pass', '2', '-passlogfile', join(outDir, '.landing'), '-c:a', 'aac', '-b:a', `${audioKbps}k`, '-movflags', '+faststart', tmp]);
+  execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', master, ...common, '-pass', '2', '-passlogfile', join(outDir, '.landing'), '-af', 'alimiter=limit=0.79:level=false', '-c:a', 'aac', '-b:a', `${audioKbps}k`, '-movflags', '+faststart', tmp]);
   execFileSync('mv', ['-f', tmp, out]);
   execFileSync('ffmpeg', ['-v', 'error', '-y', '-ss', '2.4', '-i', master, '-frames:v', '1', '-vf', 'scale=1280:720', '-c:v', 'libwebp', '-quality', '82', join(outDir, 'landing-film-poster.webp')]);
   console.log(`landing ${out}`);

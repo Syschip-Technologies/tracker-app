@@ -20,23 +20,23 @@ export const hookLine: Record<Cut, string> = { master: 'hook', hookA: 'hook', ho
 // Storyboard (design/video/FILM-PLAN.md section 5). `at` is the lead before the first line; `tail` holds the picture
 // after the last line. Clara's input runs into the narrator with a small overlap, as a live cut would.
 const MASTER: SceneSpec[] = [
-  { id: 'hook', lines: [{ id: 'hook', at: 0.45 }], tail: 0.95 },
-  { id: 'blur', lines: [{ id: 'blur', at: 0.25 }], tail: 0.6 },
-  { id: 'begin', lines: [{ id: 'clara', at: 0.35 }, { id: 'begin', afterPrevious: -0.1 }], tail: 0.6 },
-  { id: 'story', lines: [{ id: 'story', at: 0.35 }], tail: 1.0 },
-  { id: 'today', lines: [{ id: 'today', at: 0.35 }], tail: 1.0 },
-  { id: 'rediscover', lines: [{ id: 'rediscover', at: 1.1 }], tail: 1.7 },
-  { id: 'end', lines: [{ id: 'end', at: 0.45 }], tail: 1.8 }
+  { id: 'hook', lines: [{ id: 'hook', at: 0.4 }], tail: 0.7 },
+  { id: 'blur', lines: [{ id: 'blur', at: 0.2 }], tail: 0.45 },
+  { id: 'begin', lines: [{ id: 'clara', at: 0.3 }, { id: 'begin', afterPrevious: -0.1 }], tail: 0.5 },
+  { id: 'story', lines: [{ id: 'story', at: 0.3 }], tail: 0.8 },
+  { id: 'today', lines: [{ id: 'today', at: 0.3 }], tail: 0.8 },
+  { id: 'rediscover', lines: [{ id: 'rediscover', at: 0.9 }], tail: 1.4 },
+  { id: 'end', lines: [{ id: 'end', at: 0.4 }], tail: 1.5 }
 ];
 
 const scenesFor = (cut: Cut): SceneSpec[] => {
   if (cut === 'master') return MASTER;
-  const hook: SceneSpec = cut === 'hookA' ? MASTER[0] : { id: 'hook', lines: [{ id: hookLine[cut], at: 0.3 }], tail: 0.5 };
+  const hook: SceneSpec = cut === 'hookA' ? MASTER[0] : { id: 'hook', lines: [{ id: hookLine[cut], at: 0.25 }], tail: 0.4 };
   return [
     hook,
-    { id: 'begin', lines: [{ id: 'clara', at: 0.3 }, { id: 'beginShort', afterPrevious: -0.1 }], tail: 0.4 },
+    { id: 'begin', lines: [{ id: 'clara', at: 0.25 }, { id: 'beginShort', afterPrevious: -0.1 }], tail: 0.35 },
     { id: 'rediscover', lines: [{ id: 'rediscover', at: 0.8 }], tail: 1.2 },
-    { id: 'end', lines: [{ id: 'end', at: 0.45 }], tail: 1.4 }
+    { id: 'end', lines: [{ id: 'end', at: 0.4 }], tail: 1.3 }
   ];
 };
 

@@ -2,7 +2,7 @@
 
 Status (2026-11-09): concept A, ~34 s master, narrator Kokoro af_heart (owner, 2026-11-09; Clara is af_bella with a
 phone EQ). Built: `src/YearAgoFilm.tsx` (FilmWide, FilmTall, FilmWideStore), voice from `vo/generate.py`, scenes timed
-from the voice. Hook cuts built. Waiting on: music (owner downloads free Pixabay candidates; section 9). App Store preview edits are postponed.
+from the voice. Hook cuts built. Music: Mixkit "Discover" (section 9); master 33.9 s. App Store preview edits are postponed.
 
 ## 1. Diagnosis of the current cut
 
@@ -124,8 +124,10 @@ feels finished rather than listed.
 
 ## 9. Sound and mix
 
-- **Music:** one free Pixabay instrumental (owner, 2026-11-09; Pixabay blocks scripted downloads, so the owner
-  downloads candidates and keeps each track page URL as licence evidence; skip tracks marked for Content ID).
+- **Music:** "Discover" (Eugenio Mininni, Mixkit Stock Music Free License: commercial and ads, no attribution);
+  provenance and alternatives in `music.json`. Pixabay blocks scripted downloads and FreePD has closed. The track is
+  edited in two sections (`--music-build`, `--music-lift`): its first build lands on My Story, it is spliced under the
+  drop before the year-ago card, and its big lift lands on the card's swell; its level is matched by measurement.
   - Choose it *to the voice-over*: 85–100 BPM, piano, plucks or soft pulse, little melody in the voice's range, with
     a clear lift we can land at 0:15 and a drop before the card.
   - Ducked under the voice by frame-level volume curves in Remotion (deterministic, no sidechain guesswork).
@@ -164,5 +166,5 @@ About 2–3 agent days after the take arrives, plus owner reviews at steps 1–3
 
 1. Settled 2026-11-05: concept A, an AI narrator (free or trial credits), a ~34 s master.
 2. Settled 2026-11-09: narrator Kokoro af_heart. App Store preview edits postponed.
-3. Settled 2026-11-09: hook cut body and openings (section 7); music from Pixabay (free), with a lift and a drop.
-4. Open: the music track, picked by ear from the owner's Pixabay candidates.
+3. Settled 2026-11-09: hook cut body and openings (section 7); free music with a lift and a drop.
+4. Owner check by ear: "Discover" or one of the three auditions (`renders/audition/`).
