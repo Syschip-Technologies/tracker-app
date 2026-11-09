@@ -42,7 +42,7 @@ export const SHOTS = {
   // A 6 s excerpt of journal.mp4 (Summary, Media, Journal; iphone-ingest.sh excerpt 10.6-13.2,16.3-19.7): the beats
   // play videos from 0 s, where the full take is still on the month list.
   phoneJournal: { final: 'footage/archive/iphone/journal-cut.mp4', standIn: `${R}/phone-journal.png`, kind: 'video', in: ['appStore'] },
-  // Film: the same tabs with time to read each (journal.mp4 10.2-13.7 and 17.1-20.4: Summary, Media, Journal held).
+  // Film: the same tabs with time to read each (journal.mp4 9.0-15.3 and 17.1-20.9: Summary, Media, Journal, about 3-4 s each).
   phoneJournalFilm: { final: 'footage/archive/iphone/journal-film.mp4', standIn: `${R}/phone-journal.png`, kind: 'video', in: ['film'] },
   // Life Setup's last step on the native take (rehearsal-empty/iphone/life-setup.mp4): the review list, the "Add 8
   // items" tap, "Adding to your story..." and My Story's "Your story has begun" (109.4-110.8 at 1x, 110.8-114.6 at 3x,

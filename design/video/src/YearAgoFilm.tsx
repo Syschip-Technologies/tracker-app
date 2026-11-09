@@ -5,6 +5,7 @@ import { Caption } from './components/Caption';
 import { ClaraVoice, Fade, PhotoDrift, Spine, Waveform } from './components/FilmParts';
 import { Media } from './components/Media';
 import { Backdrop } from './components/Backdrop';
+import { PlatformIcon } from './components/PlatformIcons';
 import { copy } from './copy';
 import { buildTimeline, type Cut, hookLine, type SceneId, type Timeline, type VoLine, type VoMap } from './filmTimeline';
 import { type ShotMap, usesStandIn } from './shots';
@@ -284,7 +285,7 @@ const End = ({ L, variant }: { L: Layout; variant: 'web' | 'store' }) => {
   const { fps } = useVideoConfig();
   const p = (d: number) => spring({ frame: frame - d, fps, config: { damping: 200, mass: 0.6 } });
   const rise = (d: number, y = 18) => ({ opacity: p(d), transform: `translateY(${(1 - p(d)) * y}px)` });
-  const markH = L.tall ? 88 : 64;
+  const markH = L.tall ? 128 : 100;
   return (
     <AbsoluteFill style={{ alignItems: 'center', justifyContent: 'center', textAlign: 'center' }}>
       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', marginTop: L.tall ? -160 : -30 }}>
@@ -292,14 +293,21 @@ const End = ({ L, variant }: { L: Layout; variant: 'web' | 'store' }) => {
           <Img src={staticFile('brand/mark.svg')} style={{ height: markH }} />
           <div style={{ height: markH * 0.46, aspectRatio: '5563 / 970', backgroundColor: color.t1, WebkitMaskImage: `url(${staticFile('brand/wordmark.svg')})`, WebkitMaskSize: 'contain', WebkitMaskRepeat: 'no-repeat', maskImage: `url(${staticFile('brand/wordmark.svg')})`, maskSize: 'contain', maskRepeat: 'no-repeat' }} />
         </div>
-        <div style={{ marginTop: L.tall ? 64 : 44, fontFamily: font.display, fontWeight: 500, fontSize: L.tall ? 108 : 104, lineHeight: 1.06, letterSpacing: '-0.025em', ...rise(4, 24) }}>
+        <div style={{ marginTop: L.tall ? 60 : 40, fontFamily: font.display, fontWeight: 500, fontSize: L.tall ? 108 : 104, lineHeight: 1.06, letterSpacing: '-0.025em', ...rise(4, 24) }}>
           <div style={{ color: color.t1 }}>{copy.film.headline[0]}</div>
           <div style={{ color: color.accentText }}>{copy.film.headline[1]}</div>
         </div>
         {variant === 'web' ? (
-          <div style={{ marginTop: L.tall ? 96 : 64, padding: L.tall ? '28px 72px' : '22px 64px', borderRadius: 999, background: color.primary, fontFamily: font.display, fontWeight: 500, fontSize: L.tall ? 54 : 46, letterSpacing: '0.005em', color: '#fff', boxShadow: '0 20px 60px rgba(59,130,246,0.35)', ...rise(10) }}>{copy.cta.site}</div>
+          <div style={{ marginTop: L.tall ? 96 : 64, padding: L.tall ? '28px 72px' : '22px 64px', borderRadius: 999, background: color.primary, fontFamily: font.display, fontWeight: 500, fontSize: L.tall ? 54 : 46, letterSpacing: '0.005em', color: '#fff', boxShadow: '0 20px 60px rgba(59,130,246,0.35)', ...rise(10) }}>{copy.cta.visit}</div>
         ) : null}
-        <div style={{ marginTop: variant === 'web' ? (L.tall ? 32 : 24) : (L.tall ? 80 : 56), fontFamily: font.text, fontSize: L.tall ? 38 : 32, color: color.t2, ...rise(14, 10) }}>{copy.film.platforms}</div>
+        <div style={{ marginTop: variant === 'web' ? (L.tall ? 34 : 26) : (L.tall ? 80 : 56), display: 'flex', alignItems: 'center', gap: '0.32em', fontFamily: font.text, fontSize: L.tall ? 38 : 32, color: color.t2, ...rise(14, 10) }}>
+          <span>{copy.film.platforms.lead}</span>
+          <PlatformIcon name="apple" size={(L.tall ? 38 : 32) * 1.05} color={color.t1} />
+          <span>{copy.film.platforms.ios}</span>
+          <span>{copy.film.platforms.and}</span>
+          <PlatformIcon name="android" size={(L.tall ? 38 : 32) * 1.05} color={color.t1} />
+          <span>{copy.film.platforms.android}</span>
+        </div>
       </div>
       <div style={{ position: 'absolute', left: 0, right: 0, bottom: L.tall ? 420 : 60, fontFamily: font.text, fontSize: L.tall ? 32 : 27, color: color.t2, ...rise(20, 0) }}>
         {copy.film.privacy} <span style={{ color: color.t1, fontStyle: 'italic' }}>{copy.film.promise}</span>
@@ -312,9 +320,10 @@ const End = ({ L, variant }: { L: Layout; variant: 'web' | 'store' }) => {
 // leaves the phone, a muted pop on the button). Levels are frame curves, so the mix is deterministic.
 // Music (`musicCues`, seconds into the track) is one take placed so the track's main lift (`major`) lands as the
 // year-ago card lands; the scene tails (filmTimeline.ts) put its earlier lift (`lift`) on the cut into My Story. When
-// the film is longer than the track's run-up, `loop` repeats bars of its quiet opening (jumping back `seconds`, a whole
-// number of bars, on reaching `at`, a bar line). At the end card's cut, also a bar line, it crossfades into the track's
-// closing bars (`outro`), so the track's own ending finishes with the film. Joins are short crossfades on the beat.
+// the film is longer than the track's run-up, `loops` repeat whole chord pairs (jumping back `seconds` on reaching
+// `at`, a bar line). Without `outro` (the film's choice, owner and Astra 2026-11-09) the take runs on under the end card,
+// held at its ducked level from the year-ago line, and fades out over the last 4 s: no join at the end, since a join
+// into the track's sparse closing bars dropped its bass and read as a cut. With `outro` it would join those bars.
 const Mix = ({ tl, music, cues }: { tl: Timeline; music: string | null; cues: MusicCues | null }) => {
   const voice = Object.values(tl.cues);
   const clara = tl.cues.clara;
@@ -332,13 +341,17 @@ const Mix = ({ tl, music, cues }: { tl: Timeline; music: string | null; cues: Mu
   // Ducking eases over 8 frames either side of a line instead of stepping.
   const near = (f: number, c: { from: number; frames: number }) => Math.max(c.from - 4 - f, f - (c.from + c.frames + 4), 0);
   const duck = (f: number) => interpolate(Math.min(...voice.map((c) => near(f, c))), [0, 8], [0.5, 1], clamp);
+  // From the year-ago line to the end the music stays at its ducked level: releasing it between the last two lines
+  // swelled the track 6 dB just before the end card (Astra, 2026-11-09).
+  const settled = tl.cues.rediscover.from - 4;
+  const fadeLen = Math.round(4.17 * FPS);
   const level = (f: number) =>
     0.3 * (cues?.gain ?? 1)
     * interpolate(f, [0, 12], [0, 1], clamp)
     * interpolate(f, [liftAt - 15, liftAt], [cues?.introGain ?? 1, 1], clamp)
     * (clara ? interpolate(near(f, clara), [0, 8], [0.4, 1], clamp) : 1)
-    * interpolate(f, [tl.total - 8, tl.total], [1, 0], clamp)
-    * duck(f);
+    * (outro ? interpolate(f, [tl.total - 8, tl.total], [1, 0], clamp) : Math.cos((Math.PI / 2) * Math.min(1, Math.max(0, (f - (tl.total - fadeLen)) / fadeLen))) ** 2)
+    * (f >= settled ? 0.5 : duck(f));
   const outro = cues?.outro !== undefined;
   // Joins (Astra, 2026-11-09): a short equal-power overlap that finishes just before the nominal downbeat, so the
   // outgoing bar's next attack never sounds and the incoming downbeat's attack is kept; ahead of the end card's join

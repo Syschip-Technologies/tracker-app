@@ -5,11 +5,11 @@ export const copy = {
   film: {
     claraLabel: 'Clara, in Life Setup', recording: 'Recording',
     headline: ['Keep your days.', 'See your story.'],
-    platforms: 'Available on iOS and Android',
+    platforms: { lead: 'Available on', ios: 'iOS', and: 'and', android: 'Android' },
     privacy: "We don't sell your data.",
     promise: 'Pinky promise.'
   },
-  cta: { site: 'allmydays.co' },
+  cta: { visit: 'Visit allmydays.co' },
   disclosures: {
     example: 'Example account with fictional entries',
     waits: 'Waits shortened'
