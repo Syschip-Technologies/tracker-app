@@ -201,9 +201,9 @@ const PhoneTrack = ({ L, tl, shots }: { L: Layout; tl: Timeline; shots: ShotMap 
 // switches screens instantly at 13.60 s in story.mp4, so the screen dissolves across that switch over a few frames;
 // nothing zooms, because the app doesn't.
 const OPEN_IN_STORY = 13.6;
-const StoryScreen = ({ shots, W, H, length }: { shots: ShotMap; W: number; H: number; length: number }) => {
+export const StoryScreen = ({ shots, W, H, length, detail = 80 }: { shots: ShotMap; W: number; H: number; length: number; detail?: number }) => {
   const frame = useCurrentFrame();
-  const detail = 80; // frames the open memory is fully on screen (and held) before the next scene dissolves in
+  // `detail`: frames the open memory is fully on screen (and held) before the next scene dissolves in
   const d0 = length - X - detail - 6;
   const listRate = Math.min(1.8, Math.max(1, ((OPEN_IN_STORY - 6.5) * FPS) / (d0 + 6))); // the scroll, then the settled timeline
   const listFrom = OPEN_IN_STORY - 0.05 - (listRate * (d0 + 6)) / FPS;

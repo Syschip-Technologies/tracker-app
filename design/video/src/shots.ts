@@ -35,13 +35,13 @@ export const SHOTS = {
   // at 1x with 0.3 s dissolves (ffmpeg xfade of life-setup.mp4 8.4-12.4 Record and recording, 47.2-49.9 stop and Create
   // draft, 50.0-51.6 processing, 64.8-66.8 the review list). The App Store cut needs a native recording instead.
   phoneLifeSetup: { final: 'footage/rehearsal-empty/web-record/life-setup-film.mp4', standIn: null, kind: 'video', in: ['film'] },
-  // App Store: native take on the `rehearsal` account (owner, 2026-11-08; capture-2, 8 items added), a 10 s excerpt of
-  // life-setup.mp4 (iphone-ingest.sh excerpt 1.0-3.2,39.2-41.2,85.0-86.0,96.7-100.2,117.4-118.7): welcome, recording,
-  // processing, review, My Story. It skips the date picker and the first-run microphone prompt and paused start.
-  appStoreLifeSetup: { final: 'footage/rehearsal-empty/iphone/life-setup-cut.mp4', standIn: 'footage/rehearsal-empty/web-record/life-setup-cut.mp4', kind: 'video', in: ['appStore'], optional: true },
-  // A 6 s excerpt of journal.mp4 (Summary, Media, Journal; iphone-ingest.sh excerpt 10.6-13.2,16.3-19.7): the beats
-  // play videos from 0 s, where the full take is still on the month list.
-  phoneJournal: { final: 'footage/archive/iphone/journal-cut.mp4', standIn: `${R}/phone-journal.png`, kind: 'video', in: ['appStore'] },
+  // App Store: native take on the `rehearsal` account (owner, 2026-11-08; capture-2, 8 items added), 10.7 s of
+  // life-setup.mp4 with 0.25 s dissolves: welcome 1.0-2.4, recording 39.2-41.5, processing 84.6-85.9, review 97.2-99.1,
+  // then the Add tap 110.0-110.8, the button's wait 110.8-114.6 at 5x, "Adding to your story" 114.6-117.4 at 2.2x and
+  // "Your story has begun" 117.4-119.4. It skips the date picker and the first-run microphone prompt and paused start.
+  appStoreLifeSetup: { final: 'footage/rehearsal-empty/iphone/life-setup-preview.mp4', standIn: null, kind: 'video', in: ['appStore'] },
+  // App Store: journal.mp4 10.4-13.4 and 17.1-19.9 (Summary, Media, Journal), 5.8 s.
+  phoneJournal: { final: 'footage/archive/iphone/journal-preview.mp4', standIn: `${R}/phone-journal.png`, kind: 'video', in: ['appStore'] },
   // Film: the same tabs with time to read each (journal.mp4 9.0-15.3 and 17.1-20.9: Summary, Media, Journal, about 3-4 s each).
   phoneJournalFilm: { final: 'footage/archive/iphone/journal-film.mp4', standIn: `${R}/phone-journal.png`, kind: 'video', in: ['film'] },
   // Life Setup's last step on the native take (rehearsal-empty/iphone/life-setup.mp4): the review list, the "Add 8

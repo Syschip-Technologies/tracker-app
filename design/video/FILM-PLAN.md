@@ -2,7 +2,7 @@
 
 Status (2026-11-09): concept A, ~34 s master, narrator Kokoro af_heart (owner, 2026-11-09; Clara is af_bella with a
 phone EQ). Built: `src/YearAgoFilm.tsx` (FilmWide, FilmTall, FilmWideStore), voice from `vo/generate.py`, scenes timed
-from the voice. Hook cuts built. Music: Mixkit "Discover" (section 9); master 33.9 s. App Store preview edits are postponed.
+from the voice. Hook cuts built. Music: Mixkit "Discover" (section 9); master 33.9 s. App Store preview built 2026-11-09 from the film's native edits.
 Revision 2 (owner feedback and Astra, 2026-11-09), FilmWide only until the owner signs it off: no calendar date (the
 viewer's "today" varies), no on-screen disclosures (owner places them elsewhere), music under the whole film, one
 persistent phone, the card lifted out of the phone, and an end card that holds. Revision 3 (owner, 2026-11-09): a
@@ -17,7 +17,10 @@ card. Revision 8 (approved by the owner for the production set): end card parts 
 "Available on web, iOS and Android". Production set: FilmWide (64.5 s), FilmTall, FilmWideStore, HookA-C (37.8-39.9 s)
 and the landing encode, with the phone as large as each frame allows (9:16 kept some vertical padding). Life Setup
 opens with the narrator's lead-in over the idle Record screen, then Clara as recording starts, a pause, and the rest
-of the narration placed on the UI (owner). The storyboard below
+of the narration placed on the UI (owner). App Store preview (`AppStorePreview`, 886x1920, 28.5 s, H.264 30 fps,
+stereo AAC 256 kbps): the native captures full screen with dissolves and captions, music only (previews autoplay
+muted), My Story, Life Setup to "Your story has begun", the journal tabs, the year-ago card opened to its photo with
+the brand line; no other platforms, price or trial (App Review 2.3, 2.3.4). The storyboard below
 predates these; the code is current.
 
 ## 1. Diagnosis of the current cut
