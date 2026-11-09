@@ -18,18 +18,22 @@ export type Cut = 'master' | 'hookA' | 'hookB' | 'hookC';
 export const hookLine: Record<Cut, string> = { master: 'hook', hookA: 'hook', hookB: 'hookB', hookC: 'hookC' };
 
 // Storyboard (design/video/FILM-PLAN.md section 5). `at` is the lead before the first line; `tail` holds the picture
-// after the last line. Every scene leads and holds by the same amounts (owner, 2026-11-09: even pauses), except where
-// the picture has more to show: Life Setup's result after its line, the year-ago card, and the end card.
+// after the last line. Scenes lead and pause by the same amounts (owner, 2026-11-09: even pauses), and each product
+// scene's final screen holds a further second or more (the open memory, the Journal tab, the new timeline, the card).
+// The begin, rediscover and end tails also place the cuts on the music's bar grid (YearAgoFilm Mix, music.json): the
+// track's lift lands as "Your story has begun" appears, its main lift as the card settles, and the end card starts on a
+// bar line and runs exactly to the track's own ending.
 const LEAD = 0.45;
 const GAP = 1.2;
+const HOLD = 1.0;
 const MASTER: SceneSpec[] = [
   { id: 'hook', lines: [{ id: 'hook', at: 0.5 }], tail: GAP },
   { id: 'blur', lines: [{ id: 'blur', at: LEAD }], tail: GAP },
-  { id: 'begin', lines: [{ id: 'clara', at: LEAD }, { id: 'begin', afterPrevious: 0.15 }], tail: 3.0 },
-  { id: 'story', lines: [{ id: 'story', at: LEAD }], tail: GAP },
-  { id: 'today', lines: [{ id: 'today', at: LEAD }], tail: GAP },
-  { id: 'rediscover', lines: [{ id: 'rediscover', at: 0.9 }], tail: 1.6 },
-  { id: 'end', lines: [{ id: 'end', at: LEAD }], tail: 2.2 }
+  { id: 'begin', lines: [{ id: 'clara', at: LEAD }, { id: 'begin', afterPrevious: 0.15 }], tail: 3.43 },
+  { id: 'story', lines: [{ id: 'story', at: LEAD }], tail: GAP + HOLD },
+  { id: 'today', lines: [{ id: 'today', at: LEAD }], tail: GAP + HOLD },
+  { id: 'rediscover', lines: [{ id: 'rediscover', at: 0.9 }], tail: 2.44 },
+  { id: 'end', lines: [{ id: 'end', at: LEAD }], tail: 2.88 }
 ];
 
 const scenesFor = (cut: Cut): SceneSpec[] => {

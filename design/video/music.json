@@ -1,7 +1,27 @@
 {
-  "_note": "Film music provenance (T0044). Files live in _ops/video/footage/music/candidates/<id>.mp3 (public/footage/music/...). Edit points are seconds into the track for render.mjs --music-lift (the first lift, landing as the new timeline is set up) and --music-swell (a later rise, landing as the year-ago card leaves the phone). Instrumentation was screened with CLAP zero-shot tags (laion/clap-htsat-unfused) since picks are made without listening; it tagged 587 as strings-led, matching the owner's ear. Licence evidence: each track's schema.org MusicRecording on the Mixkit listing pages read 2026-11-09 says 'Mixkit Stock Music Free License' (https://mixkit.co/license/#musicFree): commercial use incl. social marketing and online ads, no attribution; _ops/video/footage/music/mixkit-catalog.json keeps the listing.",
-  "chosen": "551",
+  "_note": "Film music provenance (T0044). Files live in _ops/video/footage/music/candidates/<id>.mp3 (public/footage/music/...). Edit points are seconds into the track for render.mjs: --music-major (main lift; lands as the year-ago card settles and places the whole take), --music-lift (earlier lift; the scene tails put it on 'Your story has begun'), --music-outro (downbeat of the closing bars, crossfaded in on the end card's bar-aligned cut so the track ends with the film). Instrumentation was screened with CLAP zero-shot tags (laion/clap-htsat-unfused) since picks are made without listening; it tagged 587 as strings-led, matching the owner's ear. Licence evidence: each track's schema.org MusicRecording on the Mixkit listing pages read 2026-11-09 says 'Mixkit Stock Music Free License' (https://mixkit.co/license/#musicFree): commercial use incl. social marketing and online ads, no attribution; _ops/video/footage/music/mixkit-catalog.json keeps the listing.",
+  "chosen": "owner-upbeat-piano",
   "tracks": {
+    "owner-upbeat-piano": {
+      "title": "Upbeat Piano",
+      "artist": "atlasaudio",
+      "file": "_ops/video/footage/music/owner/upbeat-piano.mp3 (from allmydays-capture/music/atlasaudio-upbeat-piano-617616.mp3)",
+      "source": "Supplied by the owner 2026-11-09; the file name follows Pixabay's artist-title-id pattern (Pixabay Content License: commercial use, no attribution). Owner to confirm the source page.",
+      "bpm": 117.5,
+      "bar": 2.087,
+      "phrases": [
+        4.99,
+        21.69,
+        38.38,
+        55.08,
+        71.77,
+        88.47
+      ],
+      "lift": 21.69,
+      "major": 38.38,
+      "outro": 86.38,
+      "note": "Piano-led. 8-bar phrases; owner-identified lifts at 0:21 (minor) and 0:39 (major), tone-down at 1:12, fade-out 88.5-92.5. The film uses one take from 2.8 s and joins the closing bars (86.38) on the end card cut, two bars after the main lift."
+    },
     "587": {
       "title": "Discover",
       "artist": "Eugenio Mininni",
@@ -43,7 +63,7 @@
       "downloaded": "2026-11-09",
       "lift": 17.69,
       "swell": 42.25,
-      "note": "Piano and soft pads, little percussion; quiet opening, lift at 17.7 s, rise at 42.25 s after a dip. Chosen for revision 3 (owner: positive, on theme, less energetic)."
+      "note": "Piano and soft pads, little percussion; quiet opening, lift at 17.7 s, rise at 42.25 s after a dip. Chosen for revision 3 (owner: positive, on theme, less energetic). Superseded 2026-11-09 by the owner's own pick."
     },
     "22": {
       "title": "Piano Reflections",
