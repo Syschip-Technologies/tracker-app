@@ -1,8 +1,8 @@
 # Launch film: creative plan (T0044, draft for owner approval)
 
-Status (owner, 2026-11-05): concept A, an AI narrator and a ~34 s master are approved; this replaces the 2026-11-03
-"music only, no voice-over" decision. The voice must come from a free or free-credit service. Next: voice auditions,
-then the animatic. The native Life Setup take is optional (section 7).
+Status (2026-11-09): concept A, ~34 s master, narrator Kokoro af_heart (owner, 2026-11-09; Clara is af_bella with a
+phone EQ). Built: `src/YearAgoFilm.tsx` (FilmWide, FilmTall, FilmWideStore), voice from `vo/generate.py`, scenes timed
+from the voice. Hook cuts built. Waiting on: music (owner downloads free Pixabay candidates; section 9). App Store preview edits are postponed.
 
 ## 1. Diagnosis of the current cut
 
@@ -106,7 +106,7 @@ feels finished rather than listed.
 | Master 16:9 | 1920×1080, 30 fps, about 34 s | Voice-over, music, sound effects |
 | Master 9:16 | 1080×1920; captions and supers kept out of the bottom 20 % and right 15 % (feed UI) | Same |
 | Landing encode | 16:9, muted autoplay with an unmute control, supers instead of captions, ≤4 MB | Voice-over available on unmute |
-| 3 hook cuts, 9:16, 15–20 s | A "a year ago today", B "the ramble", C "the people"; same body and CTA, only the first 3 s differ, so the hooks are a clean test | Voice-over plus captions |
+| 3 hook cuts, 9:16, about 21 s (`HookA`–`HookC`) | Openings (owner, 2026-11-09): A "What were you doing a year ago today?"; B "Talk for a minute. Get the first draft of your life story." over a recording waveform; C "Thousands of photos of the people you love. Almost none of the story." over the photo wall as it blurs. Shared body: Clara's input and the Life Setup draft ("Say what you remember. Review the draft, and add it to your story."), the year-ago card, the CTA | Voice-over plus captions |
 | Google Play promo | The 16:9 master on YouTube (unlisted), store end card: no price, trial line or web address (Play's payments rules) | Voice-over, music |
 | App Store preview | A re-edit of the master, not a new production: iPhone screen captures only (no device frame, desktop, photo grid or logo animation), 886×1920, 25–30 s, captions; no price, trial line or web address; the voice-over is optional because previews autoplay muted | Music (voice-over optional) |
 | Creator kit | Clean sequences, no-voice and no-music stems, the script | — |
@@ -124,7 +124,8 @@ feels finished rather than listed.
 
 ## 9. Sound and mix
 
-- **Music:** one licensed instrumental (≤$20, Pixabay or AudioJungle Music Standard; owner picks).
+- **Music:** one free Pixabay instrumental (owner, 2026-11-09; Pixabay blocks scripted downloads, so the owner
+  downloads candidates and keeps each track page URL as licence evidence; skip tracks marked for Content ID).
   - Choose it *to the voice-over*: 85–100 BPM, piano, plucks or soft pulse, little melody in the voice's range, with
     a clear lift we can land at 0:15 and a drop before the card.
   - Ducked under the voice by frame-level volume curves in Remotion (deterministic, no sidechain guesswork).
@@ -162,5 +163,6 @@ About 2–3 agent days after the take arrives, plus owner reviews at steps 1–3
 ## 12. Owner decisions
 
 1. Settled 2026-11-05: concept A, an AI narrator (free or trial credits), a ~34 s master.
-2. Open: voice pick from the auditions; whether to record the native Life Setup take for the App Store preview (5
-   minutes; without it, that preview drops the Life Setup beat; the master film doesn't need it).
+2. Settled 2026-11-09: narrator Kokoro af_heart. App Store preview edits postponed.
+3. Settled 2026-11-09: hook cut body and openings (section 7); music from Pixabay (free), with a lift and a drop.
+4. Open: the music track, picked by ear from the owner's Pixabay candidates.

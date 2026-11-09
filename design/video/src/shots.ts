@@ -42,15 +42,10 @@ export const SHOTS = {
   // A 6 s excerpt of journal.mp4 (Summary, Media, Journal; iphone-ingest.sh excerpt 10.6-13.2,16.3-19.7): the beats
   // play videos from 0 s, where the full take is still on the month list.
   phoneJournal: { final: 'footage/archive/iphone/journal-cut.mp4', standIn: `${R}/phone-journal.png`, kind: 'video', in: ['film', 'appStore'] },
-  phoneHome: { final: 'footage/archive/iphone/anniversary.mp4', standIn: `${R}/phone-home.png`, kind: 'video', in: ['film', 'appStore'] },
-  desktopStory: { final: 'footage/archive/web/desktop-story-scroll.mp4', standIn: `${R}/desktop-story-scroll.mp4`, kind: 'video', in: ['film'] },
-  anniversaryCard: {
-    final: 'footage/archive/web/desktop-home.png',
-    standIn: `${R}/desktop-home.png`,
-    kind: 'image',
-    crop: { x: 0.467, y: 0.168, w: 0.486, h: 0.77 },
-    in: ['film']
-  }
+  phoneHome: { final: 'footage/archive/iphone/anniversary.mp4', standIn: `${R}/phone-home.png`, kind: 'video', in: ['appStore'] },
+  // Real UI lifted out of the iPhone stills and enlarged beside the phone (crops as fractions of the 1170x2532 frame).
+  liftedEntry: { final: 'footage/archive/iphone/stills/journal-entry.png', standIn: null, kind: 'image', crop: { x: 0, y: 0.29, w: 1, h: 0.17 }, in: ['film'] },
+  liftedCard: { final: 'footage/archive/iphone/stills/home.png', standIn: null, kind: 'image', crop: { x: 0.02, y: 0.142, w: 0.96, h: 0.512 }, in: ['film'] }
 } satisfies Record<string, ShotSpec>;
 
 export type ShotRole = keyof typeof SHOTS;

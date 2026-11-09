@@ -9,7 +9,7 @@ _As of 2026-11-09._
 - **A1 in progress** on `agent/T0023` (second PR to `dev`). Strategy: `docs/landing-strategy.md`.
 - **Done in this landing:** dark public-site shell (landing, pricing, legal); new hero; pricing rebuilt on T0051's constants; Terms and Privacy merged; dark auth pages; signup links work on any device.
 - **Demo:** Clara fixture (`design/landing/`), Stocksy photos; credentials in `_ops/demo/accounts.json`. iPhone shots and stills captured Nov 5 on `archive-1105`, desktop the same day; native Life Setup Nov 8 on `rehearsal` (App Store excerpt). All ingested.
-- **Film (owner, 2026-11-05):** `design/video/FILM-PLAN.md` approved: "A year ago today", free AI narrator, ~34 s master for web, social and Play; App Store gets a captures-only re-edit. Next: voice pick, animatic; music ≤$20, owner picks.
+- **Film:** "A year ago today" (`design/video/FILM-PLAN.md`), narrator Kokoro af_heart. Wide, 9:16 and Play renders plus the landing encode exist at -14 LUFS. Next: music (≤$20, owner picks), hook cuts; App Store re-edit postponed.
 - **Blocks launch:** the hero and four "capture pending" frames wait on those captures.
 - **Owner:** confirm regular prices (₹399/₹2,799 assumed); counsel review of the liability cap (K22).
 - **Depends on:** T0046 store accounts (Play waits on D-U-N-S, K21); Cashfree dashboard access.
