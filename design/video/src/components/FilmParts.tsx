@@ -7,9 +7,9 @@ const clamp = { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' } as const;
 
 // Fades a scene in and out over `edge` frames. The first scene sets `in={false}` (a readable first frame) and the last
 // `out={false}` (it holds to the final frame).
-export const Fade = ({ length, edge = 7, in: fadeIn = true, out = true, children }: { length: number; edge?: number; in?: boolean; out?: boolean; children: ReactNode }) => {
+export const Fade = ({ length, edge = 12, outEdge = edge, in: fadeIn = true, out = true, children }: { length: number; edge?: number; outEdge?: number; in?: boolean; out?: boolean; children: ReactNode }) => {
   const frame = useCurrentFrame();
-  const o = interpolate(frame, [0, edge, length - edge, length], [fadeIn ? 0 : 1, 1, 1, out ? 0 : 1], clamp);
+  const o = interpolate(frame, [0, edge, length - outEdge, length], [fadeIn ? 0 : 1, 1, 1, out ? 0 : 1], clamp);
   return <AbsoluteFill style={{ opacity: o }}>{children}</AbsoluteFill>;
 };
 

@@ -31,10 +31,10 @@ const R = 'footage/rehearsal-archive/web';
 export const SHOTS = {
   phoneStory: { final: 'footage/archive/iphone/story.mp4', standIn: `${R}/phone-story-scroll.mp4`, kind: 'video', in: ['film', 'appStore'] },
   // Film: browser phone shell (owner, 2026-11-04), spoken via design/video/capture/life-setup-capture.mjs --record (a
-  // synthetic narration into Chrome's fake mic; the app recorded and processed it) and cut to ~8.6 s (recording x16,
-  // the draft wait cut, review scroll x2.5). Not added, so the account stays empty. The typed take is kept at
-  // footage/beginning/web/life-setup-cut.mp4. The App Store cut needs a native recording instead.
-  phoneLifeSetup: { final: 'footage/rehearsal-empty/web-record/life-setup-cut.mp4', standIn: null, kind: 'video', in: ['film'] },
+  // synthetic narration into Chrome's fake mic; the app recorded and processed it). life-setup-film.mp4 plays its phases
+  // at 1x with 0.3 s dissolves (ffmpeg xfade of life-setup.mp4 8.4-12.4 Record and recording, 47.2-49.9 stop and Create
+  // draft, 50.0-51.6 processing, 64.8-66.8 the review list). The App Store cut needs a native recording instead.
+  phoneLifeSetup: { final: 'footage/rehearsal-empty/web-record/life-setup-film.mp4', standIn: null, kind: 'video', in: ['film'] },
   // App Store: native take on the `rehearsal` account (owner, 2026-11-08; capture-2, 8 items added), a 10 s excerpt of
   // life-setup.mp4 (iphone-ingest.sh excerpt 1.0-3.2,39.2-41.2,85.0-86.0,96.7-100.2,117.4-118.7): welcome, recording,
   // processing, review, My Story. It skips the date picker and the first-run microphone prompt and paused start.
@@ -42,11 +42,11 @@ export const SHOTS = {
   // A 6 s excerpt of journal.mp4 (Summary, Media, Journal; iphone-ingest.sh excerpt 10.6-13.2,16.3-19.7): the beats
   // play videos from 0 s, where the full take is still on the month list.
   phoneJournal: { final: 'footage/archive/iphone/journal-cut.mp4', standIn: `${R}/phone-journal.png`, kind: 'video', in: ['appStore'] },
-  // Film: the same tabs with time to read each (journal.mp4 10.2-13.7 and 17.1-19.7: Summary, Media, Journal held).
+  // Film: the same tabs with time to read each (journal.mp4 10.2-13.7 and 17.1-20.4: Summary, Media, Journal held).
   phoneJournalFilm: { final: 'footage/archive/iphone/journal-film.mp4', standIn: `${R}/phone-journal.png`, kind: 'video', in: ['film'] },
   // Life Setup's last step on the native take (rehearsal-empty/iphone/life-setup.mp4): the review list, the "Add 8
-  // items" tap, "Adding to your story..." and My Story's "Your story has begun" (109.2-110.8 at 1x, 110.8-114.6 at 8x,
-  // 114.6-117.4 at 3.5x, 117.4-119.9 at 1x; ffmpeg trim/setpts; "begun" from 2.867 s). The film dissolves into it on the narrator's "Review".
+  // items" tap, "Adding to your story..." and My Story's "Your story has begun" (109.4-110.8 at 1x, 110.8-114.6 at 3x,
+  // 114.6-117.4 at 1.6x, 117.4-119.9 at 1x, last frame held 1.2 s; ffmpeg trim/setpts/tpad). It follows the web cut.
   phoneSetupAdd: { final: 'footage/rehearsal-empty/iphone/life-setup-add.mp4', standIn: null, kind: 'video', in: ['film'] },
   phoneHome: { final: 'footage/archive/iphone/anniversary.mp4', standIn: `${R}/phone-home.png`, kind: 'video', in: ['appStore'] },
   // Home with Clara's 1-year card (the phone shows it whole; the card is lifted out of it by its crop, fractions of the

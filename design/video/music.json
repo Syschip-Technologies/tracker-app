@@ -20,7 +20,8 @@
       "lift": 21.69,
       "major": 38.38,
       "outro": 86.38,
-      "note": "Piano-led. 8-bar phrases; owner-identified lifts at 0:21 (minor) and 0:39 (major), tone-down at 1:12, fade-out 88.5-92.5. The film uses one take from 2.8 s and joins the closing bars (86.38) on the end card cut, two bars after the main lift."
+      "note": "Piano-led. 8-bar phrases; owner-identified lifts at 0:21 (minor) and 0:39 (major), tone-down at 1:12, fade-out 88.5-92.5. The film places 38.38 as the year-ago card lands and 21.69-21.9 on the cut into My Story, repeats two bars of the quiet opening (13.33 back to 9.16) for the longer run-up, and joins the closing bars (86.38) on the end card's bar-aligned cut. Render: --music-major 38.38 --music-lift 21.69 --music-outro 86.38 --music-loop 13.33:4.174.",
+      "loop": "13.33:4.174"
     },
     "587": {
       "title": "Discover",
