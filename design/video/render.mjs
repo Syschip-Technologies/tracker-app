@@ -1,9 +1,13 @@
 #!/usr/bin/env node
 // Renders the launch film compositions with every shot resolved on disk.
-//   node render.mjs [--final] [--stills 30,120] [--only FilmWide,FilmTall,AppStorePreview] [--frames 0-149] [--music footage/music/track.mp3]
+//   node render.mjs [--final] [--stills 30,120] [--only FilmWide,FilmTall,FilmWideStore,HookA,HookB,HookC,AppStorePreview] [--frames 0-149]
+//                   [--music footage/music/track.mp3] [--landing]
+//   node render.mjs --post <render.mp4> [--landing]   (normalize an existing film render, e.g. after a failed run)
+// Films take the voice-over from <footage>/vo/timings.json (design/video/vo/generate.py); their audio is normalized to
+// -14 LUFS integrated, -1 dBTP after rendering. --landing also encodes FilmWide for the landing page (720p, <=4 MB, poster).
 // Review renders use rehearsal stand-ins where a capture-day file is missing and are marked "REHEARSAL".
 // --final refuses any stand-in or slate in the compositions it renders; an optional shot without its final file is omitted. Outputs go to <main checkout>/_ops/video/renders/.
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -12,11 +16,18 @@ const args = process.argv.slice(2);
 const flag = (name) => args.includes(name);
 const value = (name) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : undefined; };
 const final = flag('--final');
-const only = (value('--only') ?? 'FilmWide,FilmTall,AppStorePreview').split(',');
+const only = (value('--only') ?? 'FilmWide,FilmTall,FilmWideStore').split(',');
+const landing = flag('--landing');
 const frames = value('--frames');
 const music = value('--music') ?? null;
 const outDir = '/home/myuser/projects/tracker-app/_ops/video/renders';
 mkdirSync(outDir, { recursive: true });
+const post = value('--post');
+if (post) {
+  normalizeLoudness(post);
+  if (landing) landingEncode(post);
+  process.exit(0);
+}
 
 // shots.ts is TypeScript; read the SHOTS table with a small parse instead of a build step.
 const src = readFileSync(join(here, 'src/shots.ts'), 'utf8');
@@ -32,7 +43,7 @@ function probe(path) {
   return { width: out.streams[0].width, height: out.streams[0].height, durationInSeconds: Number(out.format.duration) };
 }
 
-const USE = { FilmWide: 'film', FilmTall: 'film', AppStorePreview: 'appStore' };
+const USE = { FilmWide: 'film', FilmTall: 'film', FilmWideStore: 'film', HookA: 'film', HookB: 'film', HookC: 'film', AppStorePreview: 'appStore' };
 const uses = new Set(only.map((id) => USE[id]));
 const problems = [];
 const shots = Object.fromEntries(Object.entries(SHOTS).map(([role, spec]) => {
@@ -52,7 +63,11 @@ if (final && problems.length) { console.error(`Refusing --final:\n  ${problems.j
 if (problems.length) console.log(`Review render:\n  ${problems.join('\n  ')}`);
 
 const propsPath = join(outDir, 'props.json');
-writeFileSync(propsPath, JSON.stringify({ shots, music }, null, 2));
+const voPath = join(here, 'public/footage/vo/timings.json');
+const films = only.filter((id) => USE[id] === 'film');
+if (films.length && !existsSync(voPath)) { console.error(`Missing ${voPath}: run design/video/vo/generate.py first.`); process.exit(1); }
+const vo = films.length ? JSON.parse(readFileSync(voPath, 'utf8')) : undefined;
+writeFileSync(propsPath, JSON.stringify({ shots, music, vo }, null, 2));
 const stamp = final ? 'final' : 'review';
 const stills = value('--stills');
 if (stills) {
@@ -67,5 +82,37 @@ for (const id of only) {
   const out = join(outDir, `${id}-${stamp}${frames ? `-f${frames}` : ''}.mp4`);
   const extra = id === 'AppStorePreview' ? ['--codec=h264', '--pixel-format=yuv420p'] : ['--codec=h264', '--crf=18'];
   execFileSync('npx', ['remotion', 'render', 'src/index.ts', id, out, `--props=${propsPath}`, '--concurrency=2', '--log=error', ...extra, ...(frames ? [`--frames=${frames}`] : [])], { cwd: here, stdio: 'inherit' });
+  if (USE[id] === 'film') normalizeLoudness(out);
   console.log(`rendered ${out}`);
+  if (landing && id === 'FilmWide') landingEncode(out);
+}
+
+// Two-pass EBU R128 loudness normalization of the audio; the video stream is copied untouched.
+function normalizeLoudness(path) {
+  const target = 'I=-14:TP=-1:LRA=11';
+  // loudnorm prints its measurement on stderr.
+  const probe = spawnSync('ffmpeg', ['-hide_banner', '-nostats', '-i', path, '-af', `loudnorm=${target}:print_format=json`, '-f', 'null', '-'], { encoding: 'utf8' });
+  if (probe.status !== 0) throw new Error(`loudness measurement failed for ${path}:\n${probe.stderr.slice(-800)}`);
+  const m = JSON.parse(probe.stderr.slice(probe.stderr.lastIndexOf('{')));
+  const tmp = `${path}.norm.mp4`;
+  execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', path, '-c:v', 'copy', '-af',
+    `loudnorm=${target}:measured_I=${m.input_i}:measured_TP=${m.input_tp}:measured_LRA=${m.input_lra}:measured_thresh=${m.input_thresh}:offset=${m.target_offset}:linear=true,aresample=48000`,
+    '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', tmp]);
+  execFileSync('mv', ['-f', tmp, path]);
+}
+
+// Landing page: 1280x720 H.264 at a two-pass bitrate that keeps the file under 4 MB, AAC for unmute, and a WebP poster
+// from the hook (the question on screen).
+function landingEncode(master) {
+  const dur = Number(execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', master], { encoding: 'utf8' }));
+  const audioKbps = 64;
+  const videoKbps = Math.floor((3.8 * 8 * 1024) / dur) - audioKbps;
+  const out = join(outDir, 'landing-film.mp4');
+  const tmp = join(outDir, '.landing-film.tmp.mp4');
+  const common = ['-vf', 'scale=1280:720:flags=lanczos', '-c:v', 'libx264', '-preset', 'slow', '-b:v', `${videoKbps}k`, '-maxrate', `${Math.round(videoKbps * 1.6)}k`, '-bufsize', `${videoKbps * 2}k`, '-pix_fmt', 'yuv420p'];
+  execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', master, ...common, '-pass', '1', '-passlogfile', join(outDir, '.landing'), '-an', '-f', 'mp4', '/dev/null']);
+  execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', master, ...common, '-pass', '2', '-passlogfile', join(outDir, '.landing'), '-c:a', 'aac', '-b:a', `${audioKbps}k`, '-movflags', '+faststart', tmp]);
+  execFileSync('mv', ['-f', tmp, out]);
+  execFileSync('ffmpeg', ['-v', 'error', '-y', '-ss', '2.4', '-i', master, '-frames:v', '1', '-vf', 'scale=1280:720', '-c:v', 'libwebp', '-quality', '82', join(outDir, 'landing-film-poster.webp')]);
+  console.log(`landing ${out}`);
 }

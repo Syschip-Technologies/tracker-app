@@ -1,0 +1,73 @@
+{
+  "narrator": {
+    "voice": "af_heart",
+    "speed": 0.95
+  },
+  "clara": {
+    "voice": "af_bella",
+    "speed": 1.0
+  },
+  "lines": [
+    {
+      "id": "hook",
+      "who": "narrator",
+      "text": "What were you doing a year ago today?"
+    },
+    {
+      "id": "blur",
+      "who": "narrator",
+      "text": "Most of us can't say. The days blur together."
+    },
+    {
+      "id": "clara",
+      "who": "clara",
+      "text": "In June twenty twenty-five, Joseph and I moved in together.",
+      "display": [
+        [
+          "twenty twenty-five,",
+          "2025,"
+        ]
+      ]
+    },
+    {
+      "id": "begin",
+      "who": "narrator",
+      "text": "So start with what you remember. Say it, or type it. Review the draft, and add it to your story."
+    },
+    {
+      "id": "story",
+      "who": "narrator",
+      "text": "Your chapters and moments, on one private timeline."
+    },
+    {
+      "id": "today",
+      "who": "narrator",
+      "text": "Then keep today. A line, a photo, how it felt."
+    },
+    {
+      "id": "rediscover",
+      "who": "narrator",
+      "text": "And one ordinary Thursday, last year finds you."
+    },
+    {
+      "id": "end",
+      "who": "narrator",
+      "text": "All My Days. Keep your days. See your story."
+    },
+    {
+      "id": "hookB",
+      "who": "narrator",
+      "text": "Talk for a minute. Get the first draft of your life story."
+    },
+    {
+      "id": "hookC",
+      "who": "narrator",
+      "text": "Thousands of photos of the people you love. Almost none of the story."
+    },
+    {
+      "id": "beginShort",
+      "who": "narrator",
+      "text": "Say what you remember. Review the draft, and add it to your story."
+    }
+  ]
+}
