@@ -130,14 +130,14 @@ function normalizeLoudness(path) {
 // from the hook (the question on screen).
 function landingEncode(master) {
   const dur = Number(execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', master], { encoding: 'utf8' }));
-  // Low-bitrate AAC overshoots the master's -1 dBTP, so the landing audio is limited 2 dB below full scale first.
+  // Low-bitrate AAC overshoots the master's -1 dBTP, so the landing audio is limited 3 dB below full scale first.
   const audioKbps = 96;
   const videoKbps = Math.floor((3.8 * 8 * 1024) / dur) - audioKbps;
   const out = join(outDir, 'landing-film.mp4');
   const tmp = join(outDir, '.landing-film.tmp.mp4');
   const common = ['-vf', 'scale=1280:720:flags=lanczos', '-c:v', 'libx264', '-preset', 'slow', '-b:v', `${videoKbps}k`, '-maxrate', `${Math.round(videoKbps * 1.6)}k`, '-bufsize', `${videoKbps * 2}k`, '-pix_fmt', 'yuv420p'];
   execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', master, ...common, '-pass', '1', '-passlogfile', join(outDir, '.landing'), '-an', '-f', 'mp4', '/dev/null']);
-  execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', master, ...common, '-pass', '2', '-passlogfile', join(outDir, '.landing'), '-af', 'alimiter=limit=0.79:level=false', '-c:a', 'aac', '-b:a', `${audioKbps}k`, '-movflags', '+faststart', tmp]);
+  execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', master, ...common, '-pass', '2', '-passlogfile', join(outDir, '.landing'), '-af', 'alimiter=limit=0.7:level=false', '-c:a', 'aac', '-b:a', `${audioKbps}k`, '-movflags', '+faststart', tmp]);
   execFileSync('mv', ['-f', tmp, out]);
   execFileSync('ffmpeg', ['-v', 'error', '-y', '-ss', '2.4', '-i', master, '-frames:v', '1', '-vf', 'scale=1280:720', '-c:v', 'libwebp', '-quality', '82', join(outDir, 'landing-film-poster.webp')]);
   console.log(`landing ${out}`);
