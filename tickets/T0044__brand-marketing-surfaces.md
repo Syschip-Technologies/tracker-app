@@ -8,8 +8,8 @@ Created: 2026-10-14 12:40
 _As of 2026-11-09._
 - **A1 in progress** on `agent/T0023` (second PR to `dev`). Strategy: `docs/landing-strategy.md`.
 - **Done in this landing:** dark public-site shell (landing, pricing, legal); new hero; pricing rebuilt on T0051's constants; Terms and Privacy merged; dark auth pages; signup links work on any device.
-- **Demo:** Clara fixture (`design/landing/`), cleaned Stocksy photos; accounts `rohit85.mm+demo-archive@` and `+demo-beginning@gmail.com` confirmed on preview (credentials in `_ops/demo/accounts.json`). iPhone shots 1–3 and 7 stills captured Nov 5 on `archive-1105` and ingested (status bar covered); desktop recaptured the same day. Native Life Setup (App Store cut) captured Nov 8 on `rehearsal` (`rohit85.mm+r@`), 8 items, ingested as a 10 s excerpt.
-- **Film (owner, 2026-11-05):** `design/video/FILM-PLAN.md` approved: "A year ago today", AI narrator from a free service, ~34 s master (replaces "no voice-over"). One master serves web, social and Google Play; the App Store gets a captures-only re-edit. Next: voice auditions, animatic. Music ≤$20, owner picks.
+- **Demo:** Clara fixture (`design/landing/`), Stocksy photos; credentials in `_ops/demo/accounts.json`. iPhone shots and stills captured Nov 5 on `archive-1105`, desktop the same day; native Life Setup Nov 8 on `rehearsal` (App Store excerpt). All ingested.
+- **Film (owner, 2026-11-05):** `design/video/FILM-PLAN.md` approved: "A year ago today", free AI narrator, ~34 s master for web, social and Play; App Store gets a captures-only re-edit. Next: voice pick, animatic; music ≤$20, owner picks.
 - **Blocks launch:** the hero and four "capture pending" frames wait on those captures.
 - **Owner:** confirm regular prices (₹399/₹2,799 assumed); counsel review of the liability cap (K22).
 - **Depends on:** T0046 store accounts (Play waits on D-U-N-S, K21); Cashfree dashboard access.
