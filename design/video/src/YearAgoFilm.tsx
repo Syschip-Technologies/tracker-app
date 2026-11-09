@@ -43,10 +43,11 @@ type Layout = {
 
 const layoutFor = (width: number, height: number): Layout => {
   const tall = height > width;
-  // Tall: captions above the phone, clear of the bottom 20 % and right 15 % that feed apps cover.
+  // Tall: captions above a large phone (owner, 2026-11-09: a bigger UI inset reads better on a phone screen). Captions
+  // stay clear of the right 15 % that feed apps cover; only the phone's own tab bar reaches the bottom overlay zone.
   if (tall) {
-    const phoneW = 470;
-    return { tall, width, height, copy: { position: 'absolute', left: 90, right: 170, top: 210 }, captionSize: 76, phoneW, phone: { left: (width - phoneW) / 2 - 16, top: 700 } };
+    const phoneW = 560;
+    return { tall, width, height, copy: { position: 'absolute', left: 90, right: 170, top: 200 }, captionSize: 72, phoneW, phone: { left: (width - phoneW * (1 + 2 * BEZEL)) / 2, top: 520 } };
   }
   const phoneW = 380;
   return { tall, width, height, copy: { position: 'absolute', left: 170, top: 0, bottom: 0, width: 760, display: 'flex', alignItems: 'center' }, captionSize: 76, phoneW, phone: { left: width - 230 - phoneW * (1 + 2 * BEZEL), top: (height - phoneW * PHONE_ASPECT) / 2 - 16 } };
@@ -106,7 +107,7 @@ export const YearAgoFilm = ({ shots, music, musicCues = null, vo, variant, cut =
       {S('story', () => <div style={L.copy}><Caption line={vo.story} at={at('story', 'story')} split={4} size={L.captionSize} maxWidth={L.tall ? undefined : 620} /></div>)}
       {S('today', () => <div style={L.copy}><Caption line={vo.today} at={at('today', 'today')} second="next" size={L.captionSize} maxWidth={L.tall ? undefined : 640} /></div>)}
       {S('rediscover', () => <Rediscover L={L} vo={vo} shots={shots} at={at('rediscover', 'rediscover')} />)}
-      {S('end', () => <End L={L} variant={variant} />)}
+      {S('end', () => <End L={L} vo={vo} at={at('end', 'end')} variant={variant} />)}
 
       <Mix tl={tl} music={music} cues={musicCues} />
       {rehearsal ? <div style={{ position: 'absolute', top: 36, right: 40, padding: '8px 16px', border: `1.5px solid ${color.line2}`, borderRadius: 999, fontFamily: font.display, fontSize: 18, letterSpacing: '0.14em', color: '#e6a23c' }}>REHEARSAL FOOTAGE</div> : null}
@@ -277,41 +278,47 @@ const Rediscover = ({ L, vo, shots, at }: SceneProps & { shots: ShotMap }) => {
   );
 };
 
-// 7. End card, held to the last frame (owner, 2026-11-09: no trial offer). The brand, the promise as the headline, the
-// one action (the website, as a button-like pill) with where the app runs, and the privacy line said like a person.
+// 7. End card, held to the last frame (owner, 2026-11-09: no trial offer). Its parts arrive one after another, the
+// first three with the narrator's words ("All My Days." the brand, "Keep your days." and "See your story." the
+// headline lines), then the action (the website), where the app runs, and the privacy line.
 // Store (Google Play): no web address.
-const End = ({ L, variant }: { L: Layout; variant: 'web' | 'store' }) => {
+export const endBeats = (vo: VoMap, at: number) => {
+  const word = (re: RegExp) => at + Math.round((vo.end.words.find((w) => re.test(w.text))?.start ?? 0) * FPS) - 3;
+  const after = at + Math.round(vo.end.duration * FPS) + 8;
+  return { brand: word(/^All$/), keep: word(/^Keep$/), see: word(/^See$/), action: after, platforms: after + 15, privacy: after + 30 };
+};
+const End = ({ L, vo, at, variant }: SceneProps & { variant: 'web' | 'store' }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
+  const b = endBeats(vo, at);
   const p = (d: number) => spring({ frame: frame - d, fps, config: { damping: 200, mass: 0.6 } });
   const rise = (d: number, y = 18) => ({ opacity: p(d), transform: `translateY(${(1 - p(d)) * y}px)` });
   const markH = L.tall ? 128 : 100;
+  const small = L.tall ? 38 : 32;
+  const icon = (name: 'web' | 'apple' | 'android') => <PlatformIcon name={name} size={small * 1.05} color={color.t1} />;
   return (
     <AbsoluteFill style={{ alignItems: 'center', justifyContent: 'center', textAlign: 'center' }}>
       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', marginTop: L.tall ? -160 : -30 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: markH * 0.3, ...rise(0) }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: markH * 0.3, ...rise(b.brand) }}>
           <Img src={staticFile('brand/mark.svg')} style={{ height: markH }} />
           <div style={{ height: markH * 0.46, aspectRatio: '5563 / 970', backgroundColor: color.t1, WebkitMaskImage: `url(${staticFile('brand/wordmark.svg')})`, WebkitMaskSize: 'contain', WebkitMaskRepeat: 'no-repeat', maskImage: `url(${staticFile('brand/wordmark.svg')})`, maskSize: 'contain', maskRepeat: 'no-repeat' }} />
         </div>
-        <div style={{ marginTop: L.tall ? 60 : 40, fontFamily: font.display, fontWeight: 500, fontSize: L.tall ? 108 : 104, lineHeight: 1.06, letterSpacing: '-0.025em', ...rise(4, 24) }}>
-          <div style={{ color: color.t1 }}>{copy.film.headline[0]}</div>
-          <div style={{ color: color.accentText }}>{copy.film.headline[1]}</div>
+        <div style={{ marginTop: L.tall ? 60 : 40, fontFamily: font.display, fontWeight: 500, fontSize: L.tall ? 108 : 104, lineHeight: 1.06, letterSpacing: '-0.025em' }}>
+          <div style={{ color: color.t1, ...rise(b.keep, 24) }}>{copy.film.headline[0]}</div>
+          <div style={{ color: color.accentText, ...rise(b.see, 24) }}>{copy.film.headline[1]}</div>
         </div>
         {variant === 'web' ? (
-          <div style={{ marginTop: L.tall ? 96 : 64, padding: L.tall ? '28px 72px' : '22px 64px', borderRadius: 999, background: color.primary, fontFamily: font.display, fontWeight: 500, fontSize: L.tall ? 54 : 46, letterSpacing: '0.005em', color: '#fff', boxShadow: '0 20px 60px rgba(59,130,246,0.35)', ...rise(10) }}>{copy.cta.visit}</div>
+          <div style={{ marginTop: L.tall ? 96 : 64, padding: L.tall ? '28px 72px' : '22px 64px', borderRadius: 999, background: color.primary, fontFamily: font.display, fontWeight: 500, fontSize: L.tall ? 54 : 46, letterSpacing: '0.005em', color: '#fff', boxShadow: '0 20px 60px rgba(59,130,246,0.35)', ...rise(b.action) }}>{copy.cta.visit}</div>
         ) : null}
-        <div style={{ marginTop: variant === 'web' ? (L.tall ? 34 : 26) : (L.tall ? 80 : 56), display: 'flex', alignItems: 'center', gap: '0.32em', fontFamily: font.text, fontSize: L.tall ? 38 : 32, color: color.t2, ...rise(14, 10) }}>
+        <div style={{ marginTop: variant === 'web' ? (L.tall ? 34 : 26) : (L.tall ? 80 : 56), display: 'flex', alignItems: 'center', gap: '0.32em', fontFamily: font.text, fontSize: small, color: color.t2, ...rise(b.platforms, 10) }}>
           <span>{copy.film.platforms.lead}</span>
-          <PlatformIcon name="apple" size={(L.tall ? 38 : 32) * 1.05} color={color.t1} />
-          <span>{copy.film.platforms.ios}</span>
+          {icon('web')}<span>{copy.film.platforms.web}</span>
+          {icon('apple')}<span>{copy.film.platforms.ios}</span>
           <span>{copy.film.platforms.and}</span>
-          <PlatformIcon name="android" size={(L.tall ? 38 : 32) * 1.05} color={color.t1} />
-          <span>{copy.film.platforms.android}</span>
+          {icon('android')}<span>{copy.film.platforms.android}</span>
         </div>
       </div>
-      <div style={{ position: 'absolute', left: 0, right: 0, bottom: L.tall ? 420 : 60, fontFamily: font.text, fontSize: L.tall ? 32 : 27, color: color.t2, ...rise(20, 0) }}>
-        {copy.film.privacy} <span style={{ color: color.t1, fontStyle: 'italic' }}>{copy.film.promise}</span>
-      </div>
+      <div style={{ position: 'absolute', left: 0, right: 0, bottom: L.tall ? 420 : 60, fontFamily: font.text, fontSize: L.tall ? 32 : 27, color: color.t2, ...rise(b.privacy, 8) }}>{copy.film.privacy}</div>
     </AbsoluteFill>
   );
 };
@@ -380,7 +387,7 @@ const Mix = ({ tl, music, cues }: { tl: Timeline; music: string | null; cues: Mu
         </Sequence>
       ))}
       <Sequence from={reveal - 15} durationInFrames={21}><Audio src={staticFile('footage/sfx/air.wav')} volume={0.12} /></Sequence>
-      <Sequence from={endCut + 8} durationInFrames={10}><Audio src={staticFile('footage/sfx/pop.wav')} volume={0.2} /></Sequence>
+      <Sequence from={tl.cues.end.from + Math.round(tl.cues.end.frames) + 8} durationInFrames={10}><Audio src={staticFile('footage/sfx/pop.wav')} volume={0.2} /></Sequence>
       {pieces.map(({ from, to, track }, i) => {
         // A piece that would start before the track does starts later instead.
         const start = from + Math.max(0, -track);
