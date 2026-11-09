@@ -345,7 +345,9 @@ const Mix = ({ tl, music, cues }: { tl: Timeline; music: string | null; cues: Mu
   // the music eases down 3 dB over two beats, leaving a step close to the track's own drop into its closing G.
   const LEAD_IN = 6; // the overlap starts this many frames before the downbeat
   const OVERLAP = 4; // and lasts this long, ending 2 frames (~67 ms) early
-  const joins = [...jumps, ...(outro ? [endCut] : [])];
+  // Jumps outside the composition (a shorter cut) are already folded into the offset at frame 0 (offsetAt), so only
+  // the ones inside it become joins.
+  const joins = [...jumps.filter((j) => j > LEAD_IN && j < (outro ? endCut : tl.total) - LEAD_IN), ...(outro ? [endCut] : [])];
   const pieces: { from: number; to: number; track: number }[] = [];
   if (music && cues) {
     joins.forEach((j, k) => {
