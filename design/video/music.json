@@ -1,6 +1,6 @@
 {
-  "_note": "Film music provenance (T0044). Files live in _ops/video/footage/music/candidates/<id>.mp3 (public/footage/music/...). Edit points are seconds into the track for render.mjs --music-groove (a section entry that lands on the film's first cut) and --music-lift (the crescendo that peaks as the year-ago card leaves the phone). Licence evidence: each track's schema.org MusicRecording on the Mixkit listing pages read 2026-11-09 says 'Mixkit Stock Music Free License' (https://mixkit.co/license/#musicFree): commercial use incl. social marketing and online ads, no attribution; _ops/video/footage/music/mixkit-catalog.json keeps the listing.",
-  "chosen": "587",
+  "_note": "Film music provenance (T0044). Files live in _ops/video/footage/music/candidates/<id>.mp3 (public/footage/music/...). Edit points are seconds into the track for render.mjs --music-lift (the first lift, landing as the new timeline is set up) and --music-swell (a later rise, landing as the year-ago card leaves the phone). Instrumentation was screened with CLAP zero-shot tags (laion/clap-htsat-unfused) since picks are made without listening; it tagged 587 as strings-led, matching the owner's ear. Licence evidence: each track's schema.org MusicRecording on the Mixkit listing pages read 2026-11-09 says 'Mixkit Stock Music Free License' (https://mixkit.co/license/#musicFree): commercial use incl. social marketing and online ads, no attribution; _ops/video/footage/music/mixkit-catalog.json keeps the listing.",
+  "chosen": "551",
   "tracks": {
     "587": {
       "title": "Discover",
@@ -11,8 +11,7 @@
       "licence": "Mixkit Stock Music Free License",
       "downloaded": "2026-11-09",
       "lift": 31.6,
-      "note": "0-13 s and 17-30 s are quiet pads; the full arrangement (busier percussion, brighter) runs from the 38.0 s entry. 30-33 s is the crescendo out of the second pad. Groove analysed for 587 only.",
-      "groove": 38.0
+      "note": "Rejected by the owner 2026-11-09: too energetic, the violin makes it high-strung."
     },
     "599": {
       "title": "Possible Dreams",
@@ -42,7 +41,31 @@
       "source": "https://assets.mixkit.co/music/551/551.mp3",
       "licence": "Mixkit Stock Music Free License",
       "downloaded": "2026-11-09",
-      "lift": 56.01
+      "lift": 17.69,
+      "swell": 42.25,
+      "note": "Piano and soft pads, little percussion; quiet opening, lift at 17.7 s, rise at 42.25 s after a dip. Chosen for revision 3 (owner: positive, on theme, less energetic)."
+    },
+    "22": {
+      "title": "Piano Reflections",
+      "artist": "Ahjay Stelino",
+      "genre": "Corporate Music",
+      "source": "https://assets.mixkit.co/music/22/22.mp3",
+      "licence": "Mixkit Stock Music Free License",
+      "downloaded": "2026-11-09",
+      "lift": 13.0,
+      "swell": 40.0,
+      "note": "Piano and acoustic guitar, steady and bright; audition."
+    },
+    "144": {
+      "title": "A New Start",
+      "artist": "Alejandro Magaña (A. M.)",
+      "genre": "Chillout",
+      "source": "https://assets.mixkit.co/music/144/144.mp3",
+      "licence": "Mixkit Stock Music Free License",
+      "downloaded": "2026-11-09",
+      "lift": 17.0,
+      "swell": 24.0,
+      "note": "Piano, synth and whistled melody, more rhythmic; audition."
     }
   }
 }

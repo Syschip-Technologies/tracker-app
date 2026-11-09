@@ -13,7 +13,7 @@ import { color, FPS, font } from './theme';
 // "A year ago today" (design/video/FILM-PLAN.md): the launch film, 16:9 (landing, YouTube/Play) and 9:16 (social).
 // `variant` "store" (Google Play) drops the CTA button, the trial line and the web address. `cut` picks the master or
 // one of the 9:16 hook cuts (filmTimeline.ts).
-export type MusicCues = { groove?: number; lift: number; gain?: number };
+export type MusicCues = { lift: number; swell?: number; gain?: number; introGain?: number };
 export type YearAgoProps = { shots: ShotMap; music: string | null; musicCues?: MusicCues | null; vo: VoMap; variant: 'web' | 'store'; cut?: Cut };
 
 export const yearAgoFrames = (vo: VoMap, cut: Cut = 'master') => buildTimeline(vo, cut).total;
@@ -25,6 +25,8 @@ const X = 8; // frames the phone's screen cross-dissolves between product scenes
 const CARD_AFTER_LINE = 26;
 const cardReveal = (tl: Timeline) => tl.cues.rediscover.from + CARD_AFTER_LINE;
 const CARD_GROW = 22;
+// life-setup-add.mp4 (shots.ts): it starts on the narrator's "Review"; "Adding to your story..." shows from 2.0 s.
+const ADDING_AT = 2.0;
 
 type Layout = {
   tall: boolean;
@@ -73,6 +75,8 @@ export const YearAgoFilm = ({ shots, music, musicCues = null, vo, variant, cut =
   const reviewAt = tl.cues[narration].from - scene('begin').from + Math.round((nl.words[reviewWord]?.start ?? 3) * fps);
   const REVIEW_IN_CLIP = 6.0; // seconds into life-setup-cut.mp4 where the review list appears
   const setupRate = Math.min(1.6, Math.max(0.5, (REVIEW_IN_CLIP * fps) / Math.max(reviewAt - 6, 1)));
+  // The music's first lift lands as the timeline is being set up ("Adding to your story...").
+  const liftAt = scene('begin').from + reviewAt + Math.round(ADDING_AT * fps);
   const phoneFrom = scene('begin').from;
   const phoneTo = scene('rediscover').from + scene('rediscover').frames;
 
@@ -88,7 +92,7 @@ export const YearAgoFilm = ({ shots, music, musicCues = null, vo, variant, cut =
 
       <Sequence from={phoneFrom} durationInFrames={phoneTo - phoneFrom} name="phone">
         <Fade length={phoneTo - phoneFrom}>
-          <PhoneTrack L={L} tl={tl} shots={shots} setupRate={setupRate} />
+          <PhoneTrack L={L} tl={tl} shots={shots} setupRate={setupRate} addAt={reviewAt} />
         </Fade>
       </Sequence>
 
@@ -98,7 +102,7 @@ export const YearAgoFilm = ({ shots, music, musicCues = null, vo, variant, cut =
       {S('rediscover', () => <Rediscover L={L} vo={vo} shots={shots} at={at('rediscover', 'rediscover')} />)}
       {S('end', () => <End L={L} variant={variant} />)}
 
-      <Mix tl={tl} music={music} cues={musicCues} />
+      <Mix tl={tl} music={music} cues={musicCues} liftAt={liftAt} />
       {rehearsal ? <div style={{ position: 'absolute', top: 36, right: 40, padding: '8px 16px', border: `1.5px solid ${color.line2}`, borderRadius: 999, fontFamily: font.display, fontSize: 18, letterSpacing: '0.14em', color: '#e6a23c' }}>REHEARSAL FOOTAGE</div> : null}
     </AbsoluteFill>
   );
@@ -150,7 +154,7 @@ const Ramble = ({ L, line, at }: { L: Layout; line: VoLine; at: number }) => {
 
 // One phone from Life Setup to the year-ago card: it rises in once and stays put while its screen cross-dissolves from
 // scene to scene, so the product reads as one continuous app rather than four clips.
-const PhoneTrack = ({ L, tl, shots, setupRate }: { L: Layout; tl: Timeline; shots: ShotMap; setupRate: number }) => {
+const PhoneTrack = ({ L, tl, shots, setupRate, addAt }: { L: Layout; tl: Timeline; shots: ShotMap; setupRate: number; addAt: number }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const base = tl.scenes.begin!.from;
@@ -167,12 +171,15 @@ const PhoneTrack = ({ L, tl, shots, setupRate }: { L: Layout; tl: Timeline; shot
   );
   const story = tl.scenes.story;
   const today = tl.scenes.today;
+  // The journal excerpt fills its scene, so its three tabs share the scene's time evenly.
+  const journalRate = today ? Math.min(1.3, Math.max(0.8, ((shots.phoneJournalFilm.durationInSeconds ?? 5.6) * fps) / (today.frames + X))) : 1;
   return (
     <div style={{ position: 'absolute', ...L.phone, opacity: p * dim, transform: `translateY(${(1 - p) * 70}px)` }}>
       <Phone width={W}>
-        {layer(6, story ? rel('story') : rel('rediscover'), <Media shot={shots.phoneLifeSetup} boxWidth={W} boxHeight={H} playbackRate={setupRate} />, 'life setup')}
+        {layer(6, addAt + X, <Media shot={shots.phoneLifeSetup} boxWidth={W} boxHeight={H} playbackRate={setupRate} />, 'life setup')}
+        {layer(addAt, story ? rel('story') : rel('rediscover'), <Media shot={shots.phoneSetupAdd} boxWidth={W} boxHeight={H} />, 'add to story')}
         {story ? layer(rel('story') - X, today ? rel('today') : rel('rediscover'), <StoryScreen shots={shots} W={W} H={H} length={story.frames + X} />, 'story') : null}
-        {today ? layer(rel('today') - X, rel('rediscover'), <Media shot={shots.phoneJournal} boxWidth={W} boxHeight={H} playbackRate={1.3} />, 'journal') : null}
+        {today ? layer(rel('today') - X, rel('rediscover'), <Media shot={shots.phoneJournalFilm} boxWidth={W} boxHeight={H} playbackRate={journalRate} />, 'journal') : null}
         {layer(rel('rediscover') - X, rel('rediscover') + tl.scenes.rediscover!.frames, <Media shot={{ ...shots.liftedCard, crop: undefined }} boxWidth={W} boxHeight={H} />, 'home')}
       </Phone>
     </div>
@@ -288,11 +295,11 @@ const End = ({ L, variant }: { L: Layout; variant: 'web' | 'store' }) => {
 
 // Audio: the voice-over lines on their cues, music under everything, and only two effects (a soft breath as the card
 // leaves the phone, a muted pop on the button). Levels are frame curves, so the mix is deterministic.
-// Music (`musicCues`, seconds into the track) is edited in two sections. A: the track's groove (`groove`, a section
-// entry) lands on the first cut, so the hook question sits on a short lead-in and the beat drops on the answer; it
-// ducks under every line and sits lowest under Clara's recording. Under the brief drop after the rediscover cut, A
-// hands over to B, whose crescendo (`lift`) peaks as the card leaves the phone and carries into the end card.
-const Mix = ({ tl, music, cues }: { tl: Timeline; music: string | null; cues: MusicCues | null }) => {
+// Music (`musicCues`, seconds into the track) is edited in two sections. A plays from the film's start, quieter
+// (`introGain` levels the track's opening to sit well under the voice) and lowest under Clara's recording; its lift
+// (`lift`) lands as the timeline is being set up. Under the brief drop after the rediscover cut, A hands over to B,
+// whose rise (`swell`) lands as the card leaves the phone and carries the end card.
+const Mix = ({ tl, music, cues, liftAt }: { tl: Timeline; music: string | null; cues: MusicCues | null; liftAt: number }) => {
   const voice = Object.values(tl.cues);
   const r = tl.scenes.rediscover!;
   const clara = tl.cues.clara;
@@ -301,17 +308,17 @@ const Mix = ({ tl, music, cues }: { tl: Timeline; music: string | null; cues: Mu
   const splice = 12;
   // Ducking eases over 8 frames either side of a line instead of stepping.
   const near = (f: number, c: { from: number; frames: number }) => Math.max(c.from - 4 - f, f - (c.from + c.frames + 4), 0);
-  const duck = (f: number) => interpolate(Math.min(...voice.map((c) => near(f, c))), [0, 8], [0.45, 1], clamp);
+  const duck = (f: number) => interpolate(Math.min(...voice.map((c) => near(f, c))), [0, 8], [0.5, 1], clamp);
   const level = (f: number) =>
-    0.34 * (cues?.gain ?? 1)
-    * interpolate(f, [0, 6], [0, 1], clamp)
-    * interpolate(f, [r.from - 6, r.from + 6, swell - 14, swell], [1, 0.3, 0.3, 1.15], clamp)
-    * (clara ? interpolate(near(f, clara), [0, 8], [0.45, 1], clamp) : 1)
+    0.3 * (cues?.gain ?? 1)
+    * interpolate(f, [0, 12], [0, 1], clamp)
+    * interpolate(f, [liftAt - 15, liftAt], [cues?.introGain ?? 1, 1], clamp)
+    * interpolate(f, [r.from - 6, r.from + 6, swell - 14, swell], [1, 0.3, 0.3, 1.1], clamp)
+    * (clara ? interpolate(near(f, clara), [0, 8], [0.4, 1], clamp) : 1)
     * interpolate(f, [tl.total - 20, tl.total], [1, 0], clamp)
     * duck(f);
-  const firstCut = Object.values(tl.scenes).map((s) => s.from).filter((f) => f > 0).sort((a, b) => a - b)[0] ?? 0;
-  const aFrom = cues?.groove ? Math.max(0, Math.round(cues.groove * FPS) - firstCut) : 0;
-  const bFrom = cues ? Math.round(cues.lift * FPS) - (swell - r.from) : -1;
+  const aFrom = cues ? Math.max(0, Math.round(cues.lift * FPS) - liftAt) : 0;
+  const bFrom = cues?.swell ? Math.round(cues.swell * FPS) - (swell - r.from) : -1;
   return (
     <>
       {voice.map((c) => (
