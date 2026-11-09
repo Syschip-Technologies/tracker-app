@@ -42,11 +42,11 @@ export const SHOTS = {
   // A 6 s excerpt of journal.mp4 (Summary, Media, Journal; iphone-ingest.sh excerpt 10.6-13.2,16.3-19.7): the beats
   // play videos from 0 s, where the full take is still on the month list.
   phoneJournal: { final: 'footage/archive/iphone/journal-cut.mp4', standIn: `${R}/phone-journal.png`, kind: 'video', in: ['appStore'] },
-  // Film: the same tabs with time to read each (journal.mp4 10.2-13.7 and 17.1-19.2: Summary, Media, Journal).
+  // Film: the same tabs with time to read each (journal.mp4 10.2-13.7 and 17.1-19.7: Summary, Media, Journal held).
   phoneJournalFilm: { final: 'footage/archive/iphone/journal-film.mp4', standIn: `${R}/phone-journal.png`, kind: 'video', in: ['film'] },
   // Life Setup's last step on the native take (rehearsal-empty/iphone/life-setup.mp4): the review list, the "Add 8
   // items" tap, "Adding to your story..." and My Story's "Your story has begun" (109.2-110.8 at 1x, 110.8-114.6 at 8x,
-  // 114.6-117.4 at 3.5x, 117.4-119.6 at 1x; ffmpeg trim/setpts). The film dissolves into it on the narrator's "Review".
+  // 114.6-117.4 at 3.5x, 117.4-119.9 at 1x; ffmpeg trim/setpts; "begun" from 2.867 s). The film dissolves into it on the narrator's "Review".
   phoneSetupAdd: { final: 'footage/rehearsal-empty/iphone/life-setup-add.mp4', standIn: null, kind: 'video', in: ['film'] },
   phoneHome: { final: 'footage/archive/iphone/anniversary.mp4', standIn: `${R}/phone-home.png`, kind: 'video', in: ['appStore'] },
   // Home with Clara's 1-year card (the phone shows it whole; the card is lifted out of it by its crop, fractions of the

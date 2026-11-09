@@ -6,9 +6,10 @@ from the voice. Hook cuts built. Music: Mixkit "Discover" (section 9); master 33
 Revision 2 (owner feedback and Astra, 2026-11-09), FilmWide only until the owner signs it off: no calendar date (the
 viewer's "today" varies), no on-screen disclosures (owner places them elsewhere), music under the whole film, one
 persistent phone, the card lifted out of the phone, and an end card that holds. Revision 3 (owner, 2026-11-09): a
-calmer track ("Home"), narrator slowed to 0.88 and even pauses between scenes (master 42 s), Life Setup shown through
-"Add" and "Adding to your story..." to "Your story has begun", and time to read each journal tab. The storyboard
-below predates both; the code is current.
+calmer track, narrator slowed to 0.88 and even pauses between scenes, Life Setup shown through
+"Add" and "Adding to your story..." to "Your story has begun", and time to read each journal tab. Revision 4: the owner's track
+aligned to the cuts, and each product scene's final screen held 1-3 s longer (master 45.9 s). The storyboard below
+predates these; the code is current.
 
 ## 1. Diagnosis of the current cut
 
@@ -130,12 +131,12 @@ feels finished rather than listed.
 
 ## 9. Sound and mix
 
-- **Music:** "Home" (Eugenio Mininni, Mixkit Stock Music Free License: commercial and ads, no attribution): piano and
-  soft pads, positive without urgency. "Discover" was rejected by the owner as too energetic and violin-led. Provenance,
-  edit points and the auditioned alternatives are in `music.json`. Edited in two sections (`--music-lift`,
-  `--music-swell`): the opening plays low, lowest under Clara; its first lift lands as the new timeline is set up; a
-  brief drop after the rediscover cut hands over to a later rise that lands as the card leaves the phone and carries the
-  end card. Levels matched by measurement (opening -25 LUFS, body -16.5 LUFS before ducking).
+- **Music:** the owner's pick, "Upbeat Piano" (atlasaudio; source and licence in `music.json`), after "Discover"
+  (too energetic, violin-led) and "Home". One continuous take from the film's first frame, placed on the track's
+  8-bar phrase grid: its first lift lands as "Your story has begun" appears, its main lift as the year-ago card
+  settles, and on the end card's cut (a bar line) it crossfades into the track's closing bars, so the track's own
+  fade-out ends the film. Scene tails in `filmTimeline.ts` carry that alignment; re-check it if a line is re-voiced.
+  Levels matched by measurement (body -16.5 LUFS before ducking; an opening louder than -25 LUFS is brought down).
   - Choose it *to the voice-over*: 85–100 BPM, piano, plucks or soft pulse, little melody in the voice's range, with
     a clear lift we can land at 0:15 and a drop before the card.
   - Ducked under the voice by frame-level volume curves in Remotion (deterministic, no sidechain guesswork).
