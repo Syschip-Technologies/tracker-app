@@ -6,7 +6,8 @@ type Props = {
   line: VoLine;
   at: number; // frame (relative to the enclosing sequence) where the line's audio starts
   split?: number; // word index where the second phrase starts
-  second?: 'accent' | 'sub'; // second phrase: same size in the accent blue, or a smaller grey sub line
+  second?: 'accent' | 'sub' | 'next'; // second phrase: same size in the accent blue, a smaller grey sub line, or (`next`)
+  // each sentence replacing the one before it in place, at full size
   skip?: number; // leading words not shown (e.g. the brand name the logo already says)
   size: number;
   align?: 'left' | 'center';
@@ -29,6 +30,25 @@ export const Caption = ({ line, at, split, second = 'accent', skip = 0, size, al
       </span>
     );
   };
+  if (second === 'next') {
+    // Sentences stack in one grid cell, so the block is as tall as the longest and nothing reflows; each fades out as
+    // the next one's first word arrives.
+    const starts = [0, ...words.flatMap((w, i) => (i > 0 && /[.?!]$/.test(words[i - 1].text) ? [i] : []))];
+    const show = (i: number) => frame - at - Math.round(words[i].start * fps);
+    return (
+      <div style={{ display: 'grid', textAlign: align, maxWidth }}>
+        {starts.map((s0, k) => {
+          const end = starts[k + 1];
+          const o = end === undefined ? 1 : Math.min(1, Math.max(0, -show(end) / 6));
+          return (
+            <div key={k} style={{ gridArea: '1 / 1', alignSelf: 'center', opacity: o, fontFamily: font.display, fontSize: size, lineHeight: 1.08, letterSpacing: '-0.02em' }}>
+              {words.slice(s0, end).map((w, i) => word(w, i, size, color.t1, 500))}
+            </div>
+          );
+        })}
+      </div>
+    );
+  }
   const lead = words.slice(0, cut);
   const rest = words.slice(cut);
   const subSize = Math.round(size * 0.42);

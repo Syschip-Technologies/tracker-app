@@ -1,10 +1,48 @@
 {
-  "_note": "Film music provenance (T0044). Files live in _ops/video/footage/music/candidates/<id>.mp3 (public/footage/music/...). Edit points are seconds into the track for render.mjs --music-build/--music-lift. Licence evidence: each track's schema.org MusicRecording on the Mixkit listing pages read 2026-11-09 says 'Mixkit Stock Music Free License' (https://mixkit.co/license/#musicFree): commercial use incl. social marketing and online ads, no attribution; _ops/video/footage/music/mixkit-catalog.json keeps the listing.",
+  "_note": "Film music provenance (T0044). Files live in _ops/video/footage/music/candidates/<id>.mp3 (public/footage/music/...). Edit points are seconds into the track for render.mjs --music-groove (a section entry that lands on the film's first cut) and --music-lift (the crescendo that peaks as the year-ago card leaves the phone). Licence evidence: each track's schema.org MusicRecording on the Mixkit listing pages read 2026-11-09 says 'Mixkit Stock Music Free License' (https://mixkit.co/license/#musicFree): commercial use incl. social marketing and online ads, no attribution; _ops/video/footage/music/mixkit-catalog.json keeps the listing.",
   "chosen": "587",
   "tracks": {
-    "587": { "title": "Discover", "artist": "Eugenio Mininni", "genre": "Orchestral Pop", "bpm": 86, "source": "https://assets.mixkit.co/music/587/587.mp3", "licence": "Mixkit Stock Music Free License", "downloaded": "2026-11-09", "build": 13.0, "lift": 31.6 },
-    "599": { "title": "Possible Dreams", "artist": "Eugenio Mininni", "genre": "Classical", "bpm": 86, "source": "https://assets.mixkit.co/music/599/599.mp3", "licence": "Mixkit Stock Music Free License", "downloaded": "2026-11-09", "build": 12.7, "lift": 46.93 },
-    "606": { "title": "Drawing the Sky", "artist": "Eugenio Mininni", "genre": "Orchestral Pop", "bpm": 99, "source": "https://assets.mixkit.co/music/606/606.mp3", "licence": "Mixkit Stock Music Free License", "downloaded": "2026-11-09", "build": 14.86, "lift": 77.86 },
-    "551": { "title": "Home", "artist": "Eugenio Mininni", "genre": "Dream Pop", "bpm": 72, "source": "https://assets.mixkit.co/music/551/551.mp3", "licence": "Mixkit Stock Music Free License", "downloaded": "2026-11-09", "build": 17.69, "lift": 56.01 }
+    "587": {
+      "title": "Discover",
+      "artist": "Eugenio Mininni",
+      "genre": "Orchestral Pop",
+      "bpm": 86,
+      "source": "https://assets.mixkit.co/music/587/587.mp3",
+      "licence": "Mixkit Stock Music Free License",
+      "downloaded": "2026-11-09",
+      "lift": 31.6,
+      "note": "0-13 s and 17-30 s are quiet pads; the full arrangement (busier percussion, brighter) runs from the 38.0 s entry. 30-33 s is the crescendo out of the second pad. Groove analysed for 587 only.",
+      "groove": 38.0
+    },
+    "599": {
+      "title": "Possible Dreams",
+      "artist": "Eugenio Mininni",
+      "genre": "Classical",
+      "bpm": 86,
+      "source": "https://assets.mixkit.co/music/599/599.mp3",
+      "licence": "Mixkit Stock Music Free License",
+      "downloaded": "2026-11-09",
+      "lift": 46.93
+    },
+    "606": {
+      "title": "Drawing the Sky",
+      "artist": "Eugenio Mininni",
+      "genre": "Orchestral Pop",
+      "bpm": 99,
+      "source": "https://assets.mixkit.co/music/606/606.mp3",
+      "licence": "Mixkit Stock Music Free License",
+      "downloaded": "2026-11-09",
+      "lift": 77.86
+    },
+    "551": {
+      "title": "Home",
+      "artist": "Eugenio Mininni",
+      "genre": "Dream Pop",
+      "bpm": 72,
+      "source": "https://assets.mixkit.co/music/551/551.mp3",
+      "licence": "Mixkit Stock Music Free License",
+      "downloaded": "2026-11-09",
+      "lift": 56.01
+    }
   }
 }

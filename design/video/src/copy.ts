@@ -3,13 +3,10 @@
 // archive, never claim entries join the story automatically, narrow privacy wording only.
 export const copy = {
   film: {
-    today: 'Thursday, 5 November',
-    day: '5 November',
-    yearAgo: '1 year ago',
     claraLabel: 'Clara, in Life Setup', recording: 'Recording',
-    trial: '7 days of Pro, no card needed',
-    privacy: "We don't sell your data.",
-    example: 'Example account, fictional entries and voice'
+    headline: ['Keep your days.', 'See your story.'],
+    trial: '7 days of Pro free. No card needed.',
+    privacy: "We don't sell your data."
   },
   cta: { action: 'Start your free trial', site: 'allmydays.co' },
   disclosures: {

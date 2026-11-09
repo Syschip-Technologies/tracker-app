@@ -1,62 +1,16 @@
-import type { CSSProperties, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { AbsoluteFill, Easing, Img, interpolate, spring, staticFile, useCurrentFrame, useVideoConfig } from 'remotion';
 import type { VoLine } from '../filmTimeline';
-import type { ResolvedShot } from '../shots';
 import { color, font } from '../theme';
-import { Media } from './Media';
 
 const clamp = { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' } as const;
 
-// Fades a scene in and out over `edge` frames, so adjacent scenes dip through the dark ground.
-export const Fade = ({ length, edge = 7, children }: { length: number; edge?: number; children: ReactNode }) => {
+// Fades a scene in and out over `edge` frames. The first scene sets `in={false}` (a readable first frame) and the last
+// `out={false}` (it holds to the final frame).
+export const Fade = ({ length, edge = 7, in: fadeIn = true, out = true, children }: { length: number; edge?: number; in?: boolean; out?: boolean; children: ReactNode }) => {
   const frame = useCurrentFrame();
-  const o = interpolate(frame, [0, edge, length - edge, length], [0, 1, 1, 0], clamp);
+  const o = interpolate(frame, [0, edge, length - edge, length], [fadeIn ? 0 : 1, 1, 1, out ? 0 : 1], clamp);
   return <AbsoluteFill style={{ opacity: o }}>{children}</AbsoluteFill>;
-};
-
-// Rises in on a soft spring, then drifts and pushes in slightly for the rest of the scene.
-export const Rise = ({ delay = 0, from = 70, push = 0.03, style, children }: { delay?: number; from?: number; push?: number; style?: CSSProperties; children: ReactNode }) => {
-  const frame = useCurrentFrame();
-  const { fps, durationInFrames } = useVideoConfig();
-  const p = spring({ frame: frame - delay, fps, config: { damping: 200, mass: 0.9 } });
-  const drift = interpolate(frame, [0, durationInFrames], [0, 1], clamp);
-  return (
-    <div style={{ position: 'absolute', opacity: p, transform: `translateY(${(1 - p) * from - drift * 10}px) scale(${0.96 + 0.04 * p + push * drift})`, transformOrigin: '50% 40%', ...style }}>
-      {children}
-    </div>
-  );
-};
-
-// Odometer date: a fixed day line over a year whose digits roll (down when going back in time). `rollAt` is the frame
-// the roll starts; before it the `from` year shows.
-export const DateRoller = ({ day, from, to, rollAt, size, align = 'center', note }: { day: string; from: number; to: number; rollAt: number; size: number; align?: 'left' | 'center'; note?: string }) => {
-  const frame = useCurrentFrame();
-  const { fps } = useVideoConfig();
-  const a = String(from);
-  const b = String(to);
-  const p = spring({ frame: frame - rollAt, fps, config: { damping: 14, mass: 0.9, stiffness: 90 } });
-  const noteIn = spring({ frame: frame - rollAt - 14, fps, config: { damping: 200 } });
-  const digitH = size * 1.05;
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', alignItems: align === 'center' ? 'center' : 'flex-start', gap: size * 0.12 }}>
-      <div style={{ fontFamily: font.display, fontSize: size * 0.3, fontWeight: 500, letterSpacing: '0.16em', textTransform: 'uppercase', color: color.t2 }}>{day}</div>
-      <div style={{ display: 'flex', fontFamily: font.display, fontSize: size, fontWeight: 600, letterSpacing: '-0.01em', color: color.t1, lineHeight: 1 }}>
-        {[...a].map((d, i) => {
-          if (d === b[i]) return <span key={i} style={{ height: digitH, display: 'inline-block' }}>{d}</span>;
-          // The strip holds the old digit over the new one and scrolls so the new one lands in the window.
-          const strip = [d, b[i]];
-          return (
-            <span key={i} style={{ height: digitH, overflow: 'hidden', display: 'inline-block', position: 'relative' }}>
-              <span style={{ display: 'flex', flexDirection: 'column', transform: `translateY(${-p * digitH * (strip.length - 1)}px)` }}>
-                {strip.map((s, k) => <span key={k} style={{ height: digitH, display: 'block', color: k === strip.length - 1 ? color.accentText : color.t1 }}>{s}</span>)}
-              </span>
-            </span>
-          );
-        })}
-      </div>
-      {note ? <div style={{ opacity: noteIn, fontFamily: font.text, fontSize: size * 0.24, color: color.accentText, letterSpacing: '0.02em' }}>{note}</div> : null}
-    </div>
-  );
 };
 
 // Clara's Life Setup input, made visible: her name, a waveform drawn from her real audio envelope, and her words as
@@ -127,20 +81,6 @@ export const PhotoDrift = ({ columns, box, fadeLeft = false }: { columns: number
       })}
       <AbsoluteFill style={{ background: `linear-gradient(${color.bg} 0%, transparent 18%, transparent 82%, ${color.bg} 100%)` }} />
       {fadeLeft ? <AbsoluteFill style={{ background: `linear-gradient(90deg, ${color.bg} 0%, transparent 22%)` }} /> : null}
-    </div>
-  );
-};
-
-// A real UI crop (from an iPhone still), enlarged with a soft lift: a card the viewer can read.
-export const Lifted = ({ shot, width, delay, style }: { shot: ResolvedShot; width: number; delay: number; style: CSSProperties }) => {
-  const frame = useCurrentFrame();
-  const { fps } = useVideoConfig();
-  const crop = shot.crop ?? { x: 0, y: 0, w: 1, h: 1 };
-  const height = (width * crop.h * shot.height) / (crop.w * shot.width);
-  const p = spring({ frame: frame - delay, fps, config: { damping: 18, mass: 0.8 } });
-  return (
-    <div style={{ position: 'absolute', width, height, borderRadius: width * 0.035, overflow: 'hidden', opacity: Math.min(1, p * 1.5), transform: `translateY(${(1 - p) * 40}px) scale(${0.92 + 0.08 * p})`, boxShadow: '0 50px 120px rgba(0,0,0,0.65), 0 0 0 1.5px rgba(255,255,255,0.10), 0 0 90px rgba(59,130,246,0.18)', ...style }}>
-      <Media shot={shot} boxWidth={width} boxHeight={height} />
     </div>
   );
 };

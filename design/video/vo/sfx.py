@@ -1,5 +1,5 @@
 """Synthesized sound effects for the launch film (T0044), so no third-party library is needed: a soft roller tick, a
-low whoosh for scene changes and a muted button pop. Run: uv run --with numpy python -I sfx.py <out_dir>. 48 kHz mono WAV."""
+breath of air for scene changes and a muted button pop. Run: uv run --with numpy python -I sfx.py <out_dir>. 48 kHz mono WAV."""
 import sys, wave
 import numpy as np
 
@@ -23,10 +23,14 @@ def lowpass(x, cutoff):
 t = np.arange(int(0.05 * SR)) / SR
 save('tick', np.sin(2 * np.pi * 2400 * t) * np.exp(-t * 160) + 0.4 * np.sin(2 * np.pi * 1200 * t) * np.exp(-t * 120))
 
-n = int(0.9 * SR); t = np.arange(n) / SR
-noise = lowpass(rng.standard_normal(n), 900)
-shape = np.sin(np.pi * t / t[-1]) ** 2
-save('whoosh', noise * shape)
+# Scene changes: a short, dark breath of air rather than a brush. Three low-pass stages give a steep enough slope that
+# no hiss remains; it swells into the cut and falls away quickly after it.
+n = int(0.7 * SR); t = np.arange(n) / SR
+noise = rng.standard_normal(n)
+for _ in range(3): noise = lowpass(noise, 420)
+noise -= lowpass(noise, 70)  # no rumble either
+shape = np.where(t < 0.5, np.sin(np.pi / 2 * t / 0.5) ** 3, np.cos(np.pi / 2 * (t - 0.5) / 0.2) ** 2)
+save('air', noise * shape)
 
 t = np.arange(int(0.18 * SR)) / SR
 f = 520 * np.exp(-t * 6)
