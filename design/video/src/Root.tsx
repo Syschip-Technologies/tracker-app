@@ -21,7 +21,7 @@ export const Root = () => (
     {(['hookA', 'hookB', 'hookC'] as const).map((cut) => (
       <Composition key={cut} id={`Hook${cut.slice(-1)}`} component={YearAgoFilm} durationInFrames={yearAgoFrames(estimatedVo, cut)} fps={FPS} width={1080} height={1920} defaultProps={{ ...film, cut }} calculateMetadata={filmLength} />
     ))}
-    <Composition id="AppStorePreview" component={AppStorePreview} durationInFrames={previewFrames(slateShots)} fps={FPS} width={886} height={1920} defaultProps={{ shots: slateShots, music: null }}
+    <Composition id="AppStorePreview" component={AppStorePreview} durationInFrames={previewFrames(slateShots)} fps={FPS} width={886} height={1920} defaultProps={{ shots: slateShots, music: null, musicCues: null }}
       calculateMetadata={({ props }) => ({ durationInFrames: previewFrames(props.shots) })} />
   </>
 );

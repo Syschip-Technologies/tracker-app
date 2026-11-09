@@ -64,6 +64,8 @@ function probe(path) {
 }
 
 const USE = { FilmWide: 'film', FilmTall: 'film', FilmWideStore: 'film', HookA: 'film', HookB: 'film', HookC: 'film', AppStorePreview: 'appStore' };
+// App Store previews take stereo AAC at 256 kbps (App Store Connect app preview specifications).
+const AUDIO_KBPS = { appStore: 256, film: 192 };
 const uses = new Set(only.map((id) => USE[id]));
 const problems = [];
 const shots = Object.fromEntries(Object.entries(SHOTS).map(([role, spec]) => {
@@ -102,14 +104,14 @@ for (const id of only) {
   const out = join(outDir, `${id}-${stamp}${frames ? `-f${frames}` : ''}.mp4`);
   const extra = id === 'AppStorePreview' ? ['--codec=h264', '--pixel-format=yuv420p'] : ['--codec=h264', '--crf=18'];
   execFileSync('npx', ['remotion', 'render', 'src/index.ts', id, out, `--props=${propsPath}`, '--concurrency=2', '--log=error', ...extra, ...(frames ? [`--frames=${frames}`] : [])], { cwd: here, stdio: 'inherit' });
-  if (USE[id] === 'film') normalizeLoudness(out);
+  normalizeLoudness(out, AUDIO_KBPS[USE[id]]);
   copyFileSync(propsPath, out.replace(/\.mp4$/, '.props.json')); // the exact inputs, so feedback maps to a reproducible cut
   console.log(`rendered ${out}`);
   if (landing && id === 'FilmWide') landingEncode(out);
 }
 
 // Two-pass EBU R128 loudness normalization of the audio; the video stream is copied untouched.
-function normalizeLoudness(path) {
+function normalizeLoudness(path, kbps = 192) {
   const target = 'I=-14:TP=-1.5:LRA=11'; // TP aims 0.5 dB under the -1 dBTP limit: the AAC re-encode lands a few tenths hot
   // A silent excerpt (e.g. --frames before the first line) has nothing to normalize: no audio stream, or -inf loudness.
   const streams = execFileSync('ffprobe', ['-v', 'error', '-select_streams', 'a', '-show_entries', 'stream=index', '-of', 'csv=p=0', path], { encoding: 'utf8' }).trim();
@@ -122,7 +124,7 @@ function normalizeLoudness(path) {
   const tmp = `${path}.norm.mp4`;
   execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', path, '-c:v', 'copy', '-af',
     `loudnorm=${target}:measured_I=${m.input_i}:measured_TP=${m.input_tp}:measured_LRA=${m.input_lra}:measured_thresh=${m.input_thresh}:offset=${m.target_offset}:linear=true,aresample=48000`,
-    '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', tmp]);
+    '-c:a', 'aac', '-b:a', `${kbps}k`, '-ac', '2', '-movflags', '+faststart', tmp]);
   execFileSync('mv', ['-f', tmp, path]);
 }
 

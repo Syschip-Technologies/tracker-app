@@ -9,6 +9,13 @@ export const copy = {
     privacy: "We don't sell your data. Pinky promise."
   },
   cta: { visit: 'Visit allmydays.co' },
+  // App Store preview captions (no other platforms, price or trial: App Review 2.3).
+  preview: {
+    story: 'Your life, in chapters and moments',
+    setup: 'Start with what you remember',
+    journal: 'Keep today: a line, a photo, how it felt',
+    rediscover: 'The beautiful moments, never lost'
+  },
   disclosures: {
     example: 'Example account with fictional entries',
     waits: 'Waits shortened'
