@@ -201,14 +201,14 @@ const PhoneTrack = ({ L, tl, shots }: { L: Layout; tl: Timeline; shots: ShotMap 
 // switches screens instantly at 13.60 s in story.mp4, so the screen dissolves across that switch over a few frames;
 // nothing zooms, because the app doesn't.
 const OPEN_IN_STORY = 13.6;
-export const StoryScreen = ({ shots, W, H, length, detail = 80 }: { shots: ShotMap; W: number; H: number; length: number; detail?: number }) => {
+export const StoryScreen = ({ shots, W, H, length, detail = 80, tap = true }: { shots: ShotMap; W: number; H: number; length: number; detail?: number; tap?: boolean }) => {
   const frame = useCurrentFrame();
   // `detail`: frames the open memory is fully on screen (and held) before the next scene dissolves in
   const d0 = length - X - detail - 6;
   const listRate = Math.min(1.8, Math.max(1, ((OPEN_IN_STORY - 6.5) * FPS) / (d0 + 6))); // the scroll, then the settled timeline
   const listFrom = OPEN_IN_STORY - 0.05 - (listRate * (d0 + 6)) / FPS;
-  const tap = d0 - 9;
-  const ring = interpolate(frame - tap, [0, 14], [0, 1], clamp);
+  const tapAt = d0 - 9; // a drawn tap marker (the film only; App Store previews may not show touches)
+  const ring = interpolate(frame - tapAt, [0, 14], [0, 1], clamp);
   return (
     <AbsoluteFill>
       <Sequence durationInFrames={d0 + 6}><Media shot={shots.phoneStory} boxWidth={W} boxHeight={H} startFrom={listFrom} playbackRate={listRate} /></Sequence>
@@ -219,7 +219,7 @@ export const StoryScreen = ({ shots, W, H, length, detail = 80 }: { shots: ShotM
           <div style={{ position: 'absolute', left: 0, right: 0, top: (H * 139) / 2532, height: (H * 6) / 2532, background: 'rgb(112,75,27)' }} />
         </AbsoluteFill>
       </Sequence>
-      {frame >= tap && frame < tap + 14 ? (
+      {tap && frame >= tapAt && frame < tapAt + 14 ? (
         <div style={{ position: 'absolute', left: W * 0.5 - 40, top: H * 0.52 - 40, width: 80, height: 80, borderRadius: 40, border: '3px solid rgba(255,255,255,0.85)', background: 'rgba(255,255,255,0.18)', opacity: 1 - ring, transform: `scale(${0.4 + ring * 0.8})` }} />
       ) : null}
     </AbsoluteFill>

@@ -14,7 +14,9 @@ export const copy = {
     story: 'Your life, in chapters and moments',
     setup: 'Start with what you remember',
     journal: 'Keep today: a line, a photo, how it felt',
-    rediscover: 'The beautiful moments, never lost'
+    rediscover: 'The beautiful moments, never lost',
+    // Apple: a preview must disclose a required login or a subscription model (footage or end frame).
+    disclosure: 'Account required. Free trial, then a subscription for full access.'
   },
   disclosures: {
     example: 'Example account with fictional entries',
