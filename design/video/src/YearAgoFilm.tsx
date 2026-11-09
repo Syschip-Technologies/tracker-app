@@ -13,7 +13,7 @@ import { color, FPS, font } from './theme';
 // "A year ago today" (design/video/FILM-PLAN.md): the launch film, 16:9 (landing, YouTube/Play) and 9:16 (social).
 // `variant` "store" (Google Play) drops the CTA button, the trial line and the web address. `cut` picks the master or
 // one of the 9:16 hook cuts (filmTimeline.ts).
-export type MusicCues = { lift: number; major: number; outro?: number; loop?: { at: number; seconds: number }; gain?: number; introGain?: number };
+export type MusicCues = { lift: number; major: number; outro?: number; loops?: { at: number; seconds: number }[]; gain?: number; introGain?: number };
 export type YearAgoProps = { shots: ShotMap; music: string | null; musicCues?: MusicCues | null; vo: VoMap; variant: 'web' | 'store'; cut?: Cut };
 
 export const yearAgoFrames = (vo: VoMap, cut: Cut = 'master') => buildTimeline(vo, cut).total;
@@ -200,9 +200,9 @@ const PhoneTrack = ({ L, tl, shots }: { L: Layout; tl: Timeline; shots: ShotMap 
 const OPEN_IN_STORY = 13.6;
 const StoryScreen = ({ shots, W, H, length }: { shots: ShotMap; W: number; H: number; length: number }) => {
   const frame = useCurrentFrame();
-  const detail = 90; // frames the open memory is fully on screen (and held) before the next scene dissolves in
+  const detail = 80; // frames the open memory is fully on screen (and held) before the next scene dissolves in
   const d0 = length - X - detail - 6;
-  const listRate = Math.min(1.8, Math.max(1, ((OPEN_IN_STORY - 9.0) * FPS) / (d0 + 6))); // scroll from about 9 s in the take
+  const listRate = Math.min(1.8, Math.max(1, ((OPEN_IN_STORY - 6.5) * FPS) / (d0 + 6))); // the scroll, then the settled timeline
   const listFrom = OPEN_IN_STORY - 0.05 - (listRate * (d0 + 6)) / FPS;
   const tap = d0 - 9;
   const ring = interpolate(frame - tap, [0, 14], [0, 1], clamp);
@@ -257,8 +257,8 @@ const Rediscover = ({ L, vo, shots, at }: SceneProps & { shots: ShotMap }) => {
   const scr = screenRect(L);
   const aspect = (crop.h * shot.height) / (crop.w * shot.width);
   const from = { left: scr.left + crop.x * scr.width, top: scr.top + crop.y * scr.height, width: crop.w * scr.width };
-  const toW = L.tall ? 780 : 560;
-  const to = L.tall ? { left: (L.width - toW) / 2, top: 700, width: toW } : { left: 790, top: (L.height - toW * aspect) / 2, width: toW };
+  const toW = L.tall ? 780 : 520;
+  const to = L.tall ? { left: (L.width - toW) / 2, top: 700, width: toW } : { left: 860, top: (L.height - toW * aspect) / 2, width: toW };
   const start = at + CARD_AFTER_LINE;
   const p = spring({ frame: frame - start, fps, config: { damping: 200, mass: 1 }, durationInFrames: CARD_GROW });
   const box = { left: from.left + (to.left - from.left) * p, top: from.top + (to.top - from.top) * p, width: from.width + (to.width - from.width) * p };
@@ -269,15 +269,16 @@ const Rediscover = ({ L, vo, shots, at }: SceneProps & { shots: ShotMap }) => {
           <Media shot={shot} boxWidth={box.width} boxHeight={box.width * aspect} />
         </div>
       ) : null}
-      <div style={L.tall ? { position: 'absolute', left: 90, right: 170, top: 210 } : { ...L.copy, width: 560 }}>
-        <Caption line={vo.rediscover} at={at} split={4} size={L.tall ? 76 : 70} />
+      <div style={L.tall ? { position: 'absolute', left: 90, right: 170, top: 210 } : { ...L.copy, width: 660 }}>
+        <Caption line={vo.rediscover} at={at} split={7} size={L.tall ? 76 : 62} />
       </div>
     </AbsoluteFill>
   );
 };
 
-// 7. End card, held to the last frame. The whole offer is readable within half a second: the brand, the promise as the
-// headline, then one action group (button and its reassurance) and the address. Store (Google Play): brand and promise.
+// 7. End card, held to the last frame (owner, 2026-11-09: no trial offer). The brand, the promise as the headline, the
+// one action (the website, as a button-like pill) with where the app runs, and the privacy line said like a person.
+// Store (Google Play): no web address.
 const End = ({ L, variant }: { L: Layout; variant: 'web' | 'store' }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
@@ -286,24 +287,23 @@ const End = ({ L, variant }: { L: Layout; variant: 'web' | 'store' }) => {
   const markH = L.tall ? 88 : 64;
   return (
     <AbsoluteFill style={{ alignItems: 'center', justifyContent: 'center', textAlign: 'center' }}>
-      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', marginTop: L.tall ? -160 : -20 }}>
+      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', marginTop: L.tall ? -160 : -30 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: markH * 0.3, ...rise(0) }}>
           <Img src={staticFile('brand/mark.svg')} style={{ height: markH }} />
           <div style={{ height: markH * 0.46, aspectRatio: '5563 / 970', backgroundColor: color.t1, WebkitMaskImage: `url(${staticFile('brand/wordmark.svg')})`, WebkitMaskSize: 'contain', WebkitMaskRepeat: 'no-repeat', maskImage: `url(${staticFile('brand/wordmark.svg')})`, maskSize: 'contain', maskRepeat: 'no-repeat' }} />
         </div>
-        <div style={{ marginTop: L.tall ? 64 : 44, fontFamily: font.display, fontWeight: 500, fontSize: L.tall ? 108 : 104, lineHeight: 1.06, letterSpacing: '-0.025em', ...rise(3, 24) }}>
+        <div style={{ marginTop: L.tall ? 64 : 44, fontFamily: font.display, fontWeight: 500, fontSize: L.tall ? 108 : 104, lineHeight: 1.06, letterSpacing: '-0.025em', ...rise(4, 24) }}>
           <div style={{ color: color.t1 }}>{copy.film.headline[0]}</div>
           <div style={{ color: color.accentText }}>{copy.film.headline[1]}</div>
         </div>
         {variant === 'web' ? (
-          <>
-            <div style={{ marginTop: L.tall ? 96 : 64, padding: L.tall ? '30px 68px' : '24px 60px', borderRadius: 999, background: color.primary, fontFamily: font.display, fontWeight: 500, fontSize: L.tall ? 50 : 42, color: '#fff', boxShadow: '0 20px 60px rgba(59,130,246,0.35)', ...rise(8) }}>{copy.cta.action}</div>
-            <div style={{ marginTop: L.tall ? 28 : 20, fontFamily: font.text, fontSize: L.tall ? 36 : 30, color: color.t2, ...rise(11, 10) }}>{copy.film.trial}</div>
-            <div style={{ marginTop: L.tall ? 44 : 32, fontFamily: font.display, fontWeight: 500, fontSize: L.tall ? 42 : 34, letterSpacing: '0.01em', color: color.t1, ...rise(13, 10) }}>{copy.cta.site}</div>
-          </>
+          <div style={{ marginTop: L.tall ? 96 : 64, padding: L.tall ? '28px 72px' : '22px 64px', borderRadius: 999, background: color.primary, fontFamily: font.display, fontWeight: 500, fontSize: L.tall ? 54 : 46, letterSpacing: '0.005em', color: '#fff', boxShadow: '0 20px 60px rgba(59,130,246,0.35)', ...rise(10) }}>{copy.cta.site}</div>
         ) : null}
+        <div style={{ marginTop: variant === 'web' ? (L.tall ? 32 : 24) : (L.tall ? 80 : 56), fontFamily: font.text, fontSize: L.tall ? 38 : 32, color: color.t2, ...rise(14, 10) }}>{copy.film.platforms}</div>
       </div>
-      <div style={{ position: 'absolute', left: 0, right: 0, bottom: L.tall ? 420 : 56, fontFamily: font.text, fontSize: L.tall ? 28 : 24, color: color.t3, ...rise(16, 0) }}>{copy.film.privacy}</div>
+      <div style={{ position: 'absolute', left: 0, right: 0, bottom: L.tall ? 420 : 60, fontFamily: font.text, fontSize: L.tall ? 32 : 27, color: color.t2, ...rise(20, 0) }}>
+        {copy.film.privacy} <span style={{ color: color.t1, fontStyle: 'italic' }}>{copy.film.promise}</span>
+      </div>
     </AbsoluteFill>
   );
 };
@@ -321,13 +321,14 @@ const Mix = ({ tl, music, cues }: { tl: Timeline; music: string | null; cues: Mu
   const reveal = cardReveal(tl);
   const settle = reveal + CARD_SETTLE;
   const endCut = tl.scenes.end!.from;
-  const xf = 9; // crossfade frames, centred on each join
-  const hx = Math.floor(xf / 2);
-  const loopLen = cues?.loop ? Math.round(cues.loop.seconds * FPS) : 0;
-  const trim2 = cues ? Math.round(cues.major * FPS) - settle : 0; // track frame minus film frame, after any loop
-  const trim1 = trim2 + loopLen; // before it
-  const loopAt = cues?.loop ? Math.round(cues.loop.at * FPS) - trim1 : -1; // film frame of the jump back
-  const liftAt = cues ? Math.round(cues.lift * FPS) - (cues.loop && cues.lift < cues.loop.at ? trim1 : trim2) : 0;
+  // Track frame minus film frame, piece by piece: after every loop it is `after`; before loop k it is larger by the
+  // lengths of loops k and later. Loops are bar-aligned jumps back of whole chord pairs, so the harmony is unchanged.
+  const loops = [...(cues?.loops ?? [])].sort((x, y) => x.at - y.at).map((l) => ({ at: Math.round(l.at * FPS), len: Math.round(l.seconds * FPS) }));
+  const after = cues ? Math.round(cues.major * FPS) - settle : 0;
+  const offsets = loops.map((_, k) => after + loops.slice(k).reduce((n, l) => n + l.len, 0)); // before loop k
+  const jumps = loops.map((l, k) => l.at - offsets[k]); // film frames of the jumps
+  const offsetAt = (f: number) => { const k = jumps.findIndex((j) => f < j); return k < 0 ? after : offsets[k]; };
+  const liftAt = cues ? (() => { for (let f = 0; f < tl.total; f++) if (f + offsetAt(f) >= Math.round(cues.lift * FPS)) return f; return 0; })() : 0;
   // Ducking eases over 8 frames either side of a line instead of stepping.
   const near = (f: number, c: { from: number; frames: number }) => Math.max(c.from - 4 - f, f - (c.from + c.frames + 4), 0);
   const duck = (f: number) => interpolate(Math.min(...voice.map((c) => near(f, c))), [0, 8], [0.5, 1], clamp);
@@ -339,15 +340,23 @@ const Mix = ({ tl, music, cues }: { tl: Timeline; music: string | null; cues: Mu
     * interpolate(f, [tl.total - 8, tl.total], [1, 0], clamp)
     * duck(f);
   const outro = cues?.outro !== undefined;
-  // Music pieces: [film from, film to, track frame at film from]; each fades in and out over xf at its joins.
-  const pieces: [number, number, number][] = [];
+  // Joins (Astra, 2026-11-09): a short equal-power overlap that finishes just before the nominal downbeat, so the
+  // outgoing bar's next attack never sounds and the incoming downbeat's attack is kept; ahead of the end card's join
+  // the music eases down 3 dB over two beats, leaving a step close to the track's own drop into its closing G.
+  const LEAD_IN = 6; // the overlap starts this many frames before the downbeat
+  const OVERLAP = 4; // and lasts this long, ending 2 frames (~67 ms) early
+  const joins = [...jumps, ...(outro ? [endCut] : [])];
+  const pieces: { from: number; to: number; track: number }[] = [];
   if (music && cues) {
-    const end = outro ? endCut + hx + 1 : tl.total;
-    if (loopAt > 0) {
-      pieces.push([0, loopAt + hx + 1, trim1], [loopAt - hx, end, loopAt - hx + trim2]);
-    } else pieces.push([0, end, trim1]);
-    if (outro) pieces.push([endCut - hx, tl.total, Math.round(cues.outro! * FPS) - hx]);
-  } else if (music) pieces.push([0, tl.total, 0]);
+    joins.forEach((j, k) => {
+      const from = k === 0 ? 0 : joins[k - 1] - LEAD_IN;
+      pieces.push({ from, to: j - LEAD_IN + OVERLAP, track: from + (k === 0 ? offsetAt(0) : offsetAt(joins[k - 1])) });
+    });
+    const lastFrom = joins.length ? joins[joins.length - 1] - LEAD_IN : 0;
+    pieces.push({ from: lastFrom, to: tl.total, track: outro ? Math.round(cues.outro! * FPS) - LEAD_IN : lastFrom + offsetAt(lastFrom + LEAD_IN) });
+  } else if (music) pieces.push({ from: 0, to: tl.total, track: 0 });
+  const ease = (g: number, j: number) => Math.min(1, Math.max(0, (g - (j - LEAD_IN)) / OVERLAP)) * (Math.PI / 2);
+  const preDuck = (g: number) => (outro ? interpolate(g, [endCut - 31, endCut - 2], [1, 0.708], clamp) : 1);
   return (
     <>
       {voice.map((c) => (
@@ -357,16 +366,17 @@ const Mix = ({ tl, music, cues }: { tl: Timeline; music: string | null; cues: Mu
       ))}
       <Sequence from={reveal - 15} durationInFrames={21}><Audio src={staticFile('footage/sfx/air.wav')} volume={0.12} /></Sequence>
       <Sequence from={endCut + 8} durationInFrames={10}><Audio src={staticFile('footage/sfx/pop.wav')} volume={0.2} /></Sequence>
-      {pieces.map(([from, to, track], i) => {
+      {pieces.map(({ from, to, track }, i) => {
         // A piece that would start before the track does starts later instead.
         const start = from + Math.max(0, -track);
-        const first = i === 0;
         const last = i === pieces.length - 1;
         return (
           <Sequence key={i} from={start} durationInFrames={to - start} name={`music ${i + 1}`}>
             <Audio src={staticFile(music!)} trimBefore={Math.max(0, track)} volume={(f) => {
               const g = start + f;
-              return level(g) * (first ? 1 : interpolate(g, [from, from + xf - 1], [0, 1], clamp)) * (last ? 1 : interpolate(g, [to - xf, to - 1], [1, 0], clamp));
+              const fadeIn = i === 0 ? 1 : Math.sin(ease(g, joins[i - 1]));
+              const fadeOut = last ? 1 : Math.cos(ease(g, joins[i]));
+              return level(g) * fadeIn * fadeOut * (outro && i === pieces.length - 2 ? preDuck(g) : 1);
             }} />
           </Sequence>
         );
