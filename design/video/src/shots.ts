@@ -40,6 +40,9 @@ export const SHOTS = {
   // then the Add tap 110.0-110.8, the button's wait 110.8-114.6 at 5x, "Adding to your story" 114.6-117.4 at 2.2x and
   // "Your story has begun" 117.4-119.4. It skips the date picker and the first-run microphone prompt and paused start.
   appStoreLifeSetup: { final: 'footage/rehearsal-empty/iphone/life-setup-preview.mp4', standIn: null, kind: 'video', in: ['appStore'] },
+  // App Store preview v2 (Astra-directed, 2026-11-09): the full native take, played at 41-45 s and 108-110.5 s, with
+  // held frames extracted from it (footage/appstore/*.png: story 6.0, setup 108.0 and 118.5, home 12.0).
+  appStoreSetupTake: { final: 'footage/rehearsal-empty/iphone/life-setup.mp4', standIn: null, kind: 'video', in: ['appStore'] },
   // App Store: journal.mp4 10.4-13.4 and 17.1-19.9 (Summary, Media, Journal), 5.8 s.
   phoneJournal: { final: 'footage/archive/iphone/journal-preview.mp4', standIn: `${R}/phone-journal.png`, kind: 'video', in: ['appStore'] },
   // Film: the same tabs with time to read each (journal.mp4 9.0-15.3 and 17.1-20.9: Summary, Media, Journal, about 3-4 s each).

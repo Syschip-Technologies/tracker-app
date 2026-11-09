@@ -1,99 +1,133 @@
-import type { ReactNode } from 'react';
-import { AbsoluteFill, Audio, Img, interpolate, Sequence, spring, staticFile, useCurrentFrame, useVideoConfig } from 'remotion';
+import type { CSSProperties, ReactNode } from 'react';
+import { AbsoluteFill, Audio, interpolate, Sequence, staticFile, useCurrentFrame, useVideoConfig } from 'remotion';
 import { Media } from './components/Media';
 import { copy } from './copy';
-import { type ShotMap, usesStandIn } from './shots';
-import { color, font, FPS, sec } from './theme';
-import { StoryScreen, type MusicCues } from './YearAgoFilm';
+import { type ResolvedShot, type ShotMap, usesStandIn } from './shots';
+import { color, font, FPS } from './theme';
+import type { MusicCues } from './YearAgoFilm';
 
-// App Store app preview (886x1920, about 28.5 s): iPhone screen recordings of the app only, full screen, with
-// dissolves and short captions; no device frame, zoom, rebuilt UI, web or desktop footage (App Review 2.3.4), and no
-// other platforms, price or trial (2.3). It reuses the film's edits of the same native captures. Previews autoplay
-// muted, so captions carry it and the sound is the film's music alone.
-// Beats: My Story (scroll, tap, the open memory), Life Setup (the native take through "Your story has begun"), the
-// journal's tabs, and the year-ago card on Home opened to its photo, where the brand line closes it.
-const D = 8; // dissolve frames between beats
-const CLOSE = 96; // the closing frame's length: brand, promise, and the login/subscription disclosure long enough to read
-const BEATS = [
-  { id: 'story', length: sec(5), caption: copy.preview.story },
-  { id: 'setup', length: Math.round(10.73 * FPS), caption: copy.preview.setup },
-  { id: 'journal', length: Math.round(5.75 * FPS), caption: copy.preview.journal },
-  { id: 'rediscover', length: sec(7), caption: copy.preview.rediscover }
-] as const;
-const starts = BEATS.map((_, i) => BEATS.slice(0, i).reduce((n, b) => n + b.length, 0));
-export const previewFrames = (_shots?: ShotMap) => BEATS.reduce((n, b) => n + b.length, 0);
+// App Store app preview (886x1920, 29.5 s), directed with Astra after the owner's review of v1 (2026-11-09): three
+// beats with time to absorb each, see your life -> start your story -> rediscover a memory. Only the app's own
+// screens, full screen, no touches shown (Apple app preview guidance, App Review 2.3.4); muted autoplay, so captions
+// carry it, appearing whole and staying 4-6 s; no narration. Held frames are stills extracted from the captures.
+// The required login/subscription disclosure stays on screen for the last 9 s; no prices or other platforms.
+type Seg = { at: number; len: number; hold?: string; play?: { shot: 'phoneStory' | 'appStoreSetupTake'; from: number; rate?: number }; dissolve?: boolean };
+const s = (x: number) => Math.round(x * FPS);
+const SEGS: Seg[] = [
+  { at: 0, len: s(3), hold: 'footage/appstore/story-6.0.png' }, // the settled timeline, readable with the caption
+  { at: s(3), len: s(3), play: { shot: 'phoneStory', from: 6.0, rate: 2.5 / 3 } }, // one slow natural scroll
+  { at: s(6), len: s(4), play: { shot: 'appStoreSetupTake', from: 41.0 }, dissolve: true }, // recording
+  { at: s(10), len: s(3.5), hold: 'footage/appstore/setup-108.0.png' }, // the drafted memories to review
+  { at: s(13.5), len: s(2.5), play: { shot: 'appStoreSetupTake', from: 108.0 } }, // through the Add tap
+  { at: s(16), len: s(4.5), hold: 'footage/appstore/setup-118.5.png' }, // "Your story has begun"
+  { at: s(20.5), len: s(9), hold: 'footage/appstore/home-12.0.png', dissolve: true } // the year-ago card, to the end
+];
+const TOTAL = s(29.5);
+const DISSOLVE = 6;
+export const previewFrames = (_shots?: ShotMap) => TOTAL;
+
+// Captions: [from, to, text, placement]. Placement keeps the demonstrated UI clear: the timer and the review list's
+// controls and Add button in Life Setup, the card on Home.
+type Place = 'bottom' | 'top' | 'card';
+const CAPTIONS: [number, number, string, Place][] = [
+  [0, s(6), copy.preview.timeline, 'bottom'],
+  [s(6), s(10), copy.preview.speak, 'top'],
+  [s(10), s(16), copy.preview.review, 'top'],
+  [s(16), s(20.5), copy.preview.begun, 'bottom'],
+  [s(20.5), s(24.5), copy.preview.rediscover, 'card']
+];
 
 export const AppStorePreview = ({ shots, music, musicCues = null }: { shots: ShotMap; music: string | null; musicCues?: MusicCues | null }) => {
-  const { width, height, durationInFrames } = useVideoConfig();
+  const { width, height } = useVideoConfig();
   const rehearsal = usesStandIn(shots, 'appStore');
-  const screen = (id: (typeof BEATS)[number]['id'], length: number) =>
-    id === 'story' ? <StoryScreen shots={shots} W={width} H={height} length={length} detail={48} tap={false} />
-    : id === 'setup' ? <Media shot={shots.appStoreLifeSetup} boxWidth={width} boxHeight={height} />
-    : id === 'journal' ? <Media shot={shots.phoneJournal} boxWidth={width} boxHeight={height} />
-    : <Media shot={shots.phoneHome} boxWidth={width} boxHeight={height} startFrom={0.4} />;
-  // Music: the track's main lift lands on the year-ago beat (its earlier lift then falls on the cut into Life Setup),
-  // fading out over the last 2.5 s; render.mjs normalizes the loudness.
-  const rediscoverAt = starts[3];
-  const trim = musicCues ? Math.round(musicCues.major * FPS) - rediscoverAt : 0;
-  const fade = 75;
+  const still = (src: string): ResolvedShot => ({ src, kind: 'image', width: 1170, height: 2532, standIn: false, label: src });
+  // Music: the track's main lift lands on the rediscover beat (output 20.5 s); it fades over the last 2 s.
+  const trim = musicCues ? Math.round(musicCues.major * FPS) - s(20.5) : 0;
   return (
     <AbsoluteFill style={{ background: color.bg }}>
-      {BEATS.map((beat, i) => (
-        <Sequence key={beat.id} from={Math.max(0, starts[i] - (i ? D : 0))} durationInFrames={beat.length + (i ? D : 0)} name={beat.id}>
-          <Dissolve first={i === 0}>
-            {screen(beat.id, beat.length + (i ? D : 0))}
-            <Caption text={beat.caption} hide={beat.id === 'rediscover' ? beat.length - CLOSE - 9 : undefined} />
-            {beat.id === 'rediscover' ? <Close at={beat.length - CLOSE} /> : null}
-          </Dissolve>
+      {SEGS.map((g, i) => {
+        const next = SEGS[i + 1];
+        // A segment runs on under the next one's dissolve, so the outgoing picture holds beneath it.
+        const len = g.len + (next?.dissolve ? DISSOLVE : 0);
+        return (
+          <Sequence key={i} from={g.at - (g.dissolve ? DISSOLVE : 0)} durationInFrames={len + (g.dissolve ? DISSOLVE : 0)}>
+            <FadeIn frames={g.dissolve ? DISSOLVE : 0}>
+              {g.hold ? <Media shot={still(g.hold)} boxWidth={width} boxHeight={height} />
+                : <Media shot={shots[g.play!.shot]} boxWidth={width} boxHeight={height} startFrom={g.play!.from - (g.dissolve ? DISSOLVE / FPS : 0) * (g.play!.rate ?? 1)} playbackRate={g.play!.rate ?? 1} />}
+            </FadeIn>
+          </Sequence>
+        );
+      })}
+      <Sequence from={s(20.5)} durationInFrames={TOTAL - s(20.5)}><CardBand /></Sequence>
+      {CAPTIONS.map(([from, to, text, place], i) => (
+        <Sequence key={`c${i}`} from={from} durationInFrames={to - from}>
+          <Caption text={text} place={place} length={to - from} first={from === 0} />
         </Sequence>
       ))}
+      <Sequence from={s(24.5)} durationInFrames={TOTAL - s(24.5)}><Promise /></Sequence>
+      <Sequence from={s(20.5)} durationInFrames={TOTAL - s(20.5)}><Disclosure /></Sequence>
       {rehearsal ? <div style={{ position: 'absolute', top: 24, right: 24, fontFamily: font.display, fontSize: 18, letterSpacing: '0.14em', color: '#e6a23c' }}>REHEARSAL</div> : null}
       {music ? (
         <Sequence from={Math.max(0, -trim)}>
-          <Audio src={staticFile(music)} trimBefore={Math.max(0, trim)} volume={(f) => interpolate(f, [0, 10], [0, 1], { extrapolateRight: 'clamp' }) * Math.cos((Math.PI / 2) * Math.min(1, Math.max(0, (f - (durationInFrames - fade)) / fade))) ** 2} />
+          <Audio src={staticFile(music)} trimBefore={Math.max(0, trim)} volume={(f) => interpolate(f + Math.max(0, -trim), [0, 10, TOTAL - 60, TOTAL], [0, 1, 1, 0], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' })} />
         </Sequence>
       ) : null}
     </AbsoluteFill>
   );
 };
 
-const Dissolve = ({ first, children }: { first: boolean; children: ReactNode }) => {
+const FadeIn = ({ frames, children }: { frames: number; children: ReactNode }) => {
   const frame = useCurrentFrame();
-  return <AbsoluteFill style={{ opacity: first ? 1 : interpolate(frame, [0, D], [0, 1], { extrapolateRight: 'clamp' }) }}>{children}</AbsoluteFill>;
+  return <AbsoluteFill style={{ opacity: frames ? interpolate(frame, [0, frames], [0, 1], { extrapolateRight: 'clamp' }) : 1 }}>{children}</AbsoluteFill>;
 };
 
-// A short caption on a soft band at the bottom, above the home indicator; it leaves the app UI uncovered elsewhere.
-const Caption = ({ text, hide }: { text: string; hide?: number }) => {
+const BANDS: Record<Place, CSSProperties> = {
+  bottom: { justifyContent: 'flex-end', background: 'linear-gradient(to top, rgba(10,10,12,0.94) 22%, rgba(10,10,12,0.6) 30%, transparent 40%)', paddingBottom: 230 },
+  top: { justifyContent: 'flex-start', background: 'linear-gradient(to bottom, rgba(10,10,12,0.96) 12%, rgba(10,10,12,0.7) 17%, transparent 22%)', paddingTop: 110 },
+  card: { justifyContent: 'flex-start', paddingTop: 1270 } // over CardBand
+};
+
+// A caption appears whole (a short fade, never word by word) and stays until its beat ends.
+const Caption = ({ text, place, length, first }: { text: string; place: Place; length: number; first: boolean }) => {
   const frame = useCurrentFrame();
-  const o = interpolate(frame, [D, D + 10], [0, 1], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' }) * (hide === undefined ? 1 : interpolate(frame, [hide, hide + 10], [1, 0], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' }));
+  const o = interpolate(frame, [0, first ? 0.001 : 6, length - 6, length], [first ? 1 : 0, 1, 1, place === 'card' ? 0 : 1], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' });
   return (
-    <AbsoluteFill style={{ justifyContent: 'flex-end' }}>
-      <div style={{ padding: '140px 56px 150px', background: 'linear-gradient(to top, rgba(10,10,12,0.92) 55%, transparent)', opacity: o }}>
-        <div style={{ fontFamily: font.display, fontSize: 60, fontWeight: 500, lineHeight: 1.12, color: color.t1, letterSpacing: '-0.01em' }}>{text}</div>
+    <AbsoluteFill style={{ ...BANDS[place], padding: `${BANDS[place].paddingTop ?? 0}px 64px ${BANDS[place].paddingBottom ?? 0}px`, opacity: o }}>
+      <div style={{ fontFamily: font.display, fontSize: 60, fontWeight: 500, lineHeight: 1.14, letterSpacing: '-0.01em', color: color.t1 }}>{text}</div>
+    </AbsoluteFill>
+  );
+};
+
+// One stationary dark band under the Home card for the closing copy (caption, promise, disclosure), leaving the
+// card's photo, date and "1 year ago" clear.
+const CardBand = () => {
+  const frame = useCurrentFrame();
+  const o = interpolate(frame, [0, 6], [0, 1], { extrapolateRight: 'clamp' });
+  return <AbsoluteFill style={{ opacity: o, background: 'linear-gradient(to bottom, transparent 62%, rgba(10,10,12,0.93) 65.5%, rgba(10,10,12,0.98) 70%)' }} />;
+};
+
+// The close: the brand promise replaces the rediscover caption over the same Home frame.
+const Promise = () => {
+  const frame = useCurrentFrame();
+  const o = interpolate(frame, [0, 6], [0, 1], { extrapolateRight: 'clamp' });
+  return (
+    <AbsoluteFill style={{ ...BANDS.card, padding: '1270px 64px 0', opacity: o }}>
+      <div style={{ fontFamily: font.display, fontSize: 66, fontWeight: 500, lineHeight: 1.08, letterSpacing: '-0.02em' }}>
+        <div style={{ color: color.t1 }}>{copy.film.headline[0]}</div>
+        <div style={{ color: color.accentText }}>{copy.film.headline[1]}</div>
       </div>
     </AbsoluteFill>
   );
 };
 
-// The close, over the opened photo: the brand, the promise and the required disclosure (login, subscription), as text.
-const Close = ({ at }: { at: number }) => {
+// Login and subscription disclosure (Apple requires it), stationary from the rediscover beat to the end.
+const Disclosure = () => {
   const frame = useCurrentFrame();
-  const { fps } = useVideoConfig();
-  const p = (d: number) => spring({ frame: frame - at - d, fps, config: { damping: 200, mass: 0.6 } });
-  const rise = (d: number) => ({ opacity: p(d), transform: `translateY(${(1 - p(d)) * 16}px)` });
+  const o = interpolate(frame, [0, 6], [0, 1], { extrapolateRight: 'clamp' });
   return (
-    <AbsoluteFill style={{ justifyContent: 'flex-end', alignItems: 'center' }}>
-      <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(to top, rgba(10,10,12,0.95) 30%, rgba(10,10,12,0.35) 60%, transparent 80%)', opacity: p(0) }} />
-      <div style={{ position: 'relative', display: 'flex', flexDirection: 'column', alignItems: 'center', paddingBottom: 190, textAlign: 'center' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 26, ...rise(0) }}>
-          <Img src={staticFile('brand/mark.svg')} style={{ height: 92 }} />
-          <div style={{ height: 42, aspectRatio: '5563 / 970', backgroundColor: color.t1, WebkitMaskImage: `url(${staticFile('brand/wordmark.svg')})`, WebkitMaskSize: 'contain', WebkitMaskRepeat: 'no-repeat', maskImage: `url(${staticFile('brand/wordmark.svg')})`, maskSize: 'contain', maskRepeat: 'no-repeat' }} />
-        </div>
-        <div style={{ marginTop: 36, fontFamily: font.display, fontWeight: 500, fontSize: 82, lineHeight: 1.06, letterSpacing: '-0.02em' }}>
-          <div style={{ color: color.t1, ...rise(8) }}>{copy.film.headline[0]}</div>
-          <div style={{ color: color.accentText, ...rise(16) }}>{copy.film.headline[1]}</div>
-        </div>
-        <div style={{ marginTop: 40, maxWidth: 720, fontFamily: font.text, fontSize: 32, lineHeight: 1.35, color: color.t2, ...rise(24) }}>{copy.preview.disclosure}</div>
+    <AbsoluteFill style={{ justifyContent: 'flex-end', padding: '0 64px 170px', opacity: o }}>
+      <div style={{ fontFamily: font.text, fontSize: 40, lineHeight: 1.32, color: color.t2 }}>
+        {copy.preview.disclosure.map((l) => <div key={l}>{l}</div>)}
       </div>
     </AbsoluteFill>
   );

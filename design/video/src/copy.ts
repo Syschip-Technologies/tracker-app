@@ -11,12 +11,13 @@ export const copy = {
   cta: { visit: 'Visit allmydays.co' },
   // App Store preview captions (no other platforms, price or trial: App Review 2.3).
   preview: {
-    story: 'Your life, in chapters and moments',
-    setup: 'Start with what you remember',
-    journal: 'Keep today: a line, a photo, how it felt',
-    rediscover: 'The beautiful moments, never lost',
+    timeline: 'Your life, on one private timeline.',
+    speak: 'Speak or type a few memories.',
+    review: 'Review before adding.',
+    begun: 'Your first memories, in place.',
+    rediscover: 'Rediscover a year ago.',
     // Apple: a preview must disclose a required login or a subscription model (footage or end frame).
-    disclosure: 'Account required. Free trial, then a subscription for full access.'
+    disclosure: ['Account required.', 'Free trial, then a subscription', 'for full access.']
   },
   disclosures: {
     example: 'Example account with fictional entries',

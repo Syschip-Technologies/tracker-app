@@ -17,10 +17,14 @@ card. Revision 8 (approved by the owner for the production set): end card parts 
 "Available on web, iOS and Android". Production set: FilmWide (64.5 s), FilmTall, FilmWideStore, HookA-C (37.8-39.9 s)
 and the landing encode, with the phone as large as each frame allows (9:16 kept some vertical padding). Life Setup
 opens with the narrator's lead-in over the idle Record screen, then Clara as recording starts, a pause, and the rest
-of the narration placed on the UI (owner). App Store preview (`AppStorePreview`, 886x1920, 28.5 s, H.264 30 fps,
-stereo AAC 256 kbps): the native captures full screen with dissolves and captions, music only (previews autoplay
-muted), My Story, Life Setup to "Your story has begun", the journal tabs, the year-ago card opened to its photo with
-the brand line; no other platforms, price or trial (App Review 2.3, 2.3.4). The storyboard below
+of the narration placed on the UI (owner). App Store preview (`AppStorePreview`, 886x1920, 29.5 s, H.264 30 fps,
+stereo AAC 256 kbps), v2 directed with Astra after the owner rejected v1 (scenes too short, timeline without context,
+weak ending): three beats with time to absorb each. The held, settled timeline then one slow scroll (6 s); Life Setup
+as recording, the drafted list to review, the Add tap and "Your story has begun" (14.5 s); the Home year-ago card held
+to the end (9 s) with the promise and the required login/subscription disclosure on screen for the last 9 s. Captions
+appear whole, 4-6 s each, placed clear of the demonstrated UI; music only, its main lift on the card. Poster frame
+about 1 s in. Astra also suggested "Sequence shortened" and "Example account" labels; left out per the owner's
+choice for the film, for the owner to decide. The storyboard below
 predates these; the code is current.
 
 ## 1. Diagnosis of the current cut
