@@ -5,11 +5,11 @@ Created: 2026-10-14 12:40
 
 ## Status
 
-_As of 2026-11-09._
+_As of 2026-11-10._
 - **A1 in progress** on `agent/T0023` (second PR to `dev`). Strategy: `docs/landing-strategy.md`.
 - **Done in this landing:** dark public-site shell (landing, pricing, legal); new hero; pricing rebuilt on T0051's constants; Terms and Privacy merged; dark auth pages; signup links work on any device.
 - **Demo:** Clara fixture (`design/landing/`), Stocksy photos; credentials in `_ops/demo/accounts.json`. iPhone shots and stills captured Nov 5 on `archive-1105`, desktop the same day; native Life Setup Nov 8 on `rehearsal` (App Store excerpt). All ingested.
-- **Film:** "A year ago today" (`design/video/FILM-PLAN.md`), owner-picked piano track. Production set done and approved: 16:9, 9:16, Play, three hook cuts, landing encode, plus the App Store preview v2 (29.5 s, Astra-directed, for review before upload).
+- **Film:** "A year ago today" (`design/video/FILM-PLAN.md`), owner-picked piano track. Production set done and approved: 16:9, 9:16, Play, three hook cuts, landing encode, plus the App Store preview v3 (29.5 s, redesigned with Astra, for review before upload).
 - **Blocks launch:** the hero and four "capture pending" frames wait on those captures.
 - **Owner:** confirm regular prices (₹399/₹2,799 assumed); counsel review of the liability cap (K22).
 - **Depends on:** T0046 store accounts (Play waits on D-U-N-S, K21); Cashfree dashboard access.
