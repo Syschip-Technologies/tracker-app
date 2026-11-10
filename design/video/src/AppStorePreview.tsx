@@ -33,7 +33,8 @@ const RIM = 3;
 const PHONE = { w: SCREEN.w + 2 * BEZEL, h: SCREEN.h + 2 * BEZEL };
 const GAP = (H - CAPTION_BOTTOM - PHONE.h) / 2;
 const PHONE_AT = { x: (W - PHONE.w) / 2, y: CAPTION_BOTTOM + GAP };
-const PT = SCREEN.w / 393; // screen px per iOS point (a 393 pt wide iPhone)
+const PT = SCREEN.w / 390; // screen px per iOS point (the recordings are a 390 pt wide iPhone at 3x)
+const STRIP = 48 * PT; // the recordings' status-bar strip (144 px), filled with the header colour by the plate
 const REC = SCREEN.w / 1170; // screen px per recording px
 const INSET = 56; // header text left edge
 const CLOSE = s(20.5); // Home's year-ago card: the closing beat
@@ -126,24 +127,28 @@ const Iphone = ({ children }: { children: ReactNode }) => {
 };
 
 // iOS status bar over the recordings' blank strip (their clock and icons were not captured): the time, the Dynamic
-// Island, and cellular, Wi-Fi and battery glyphs, in white for the app's dark screens.
+// Island and cellular, Wi-Fi and battery glyphs, in white for the app's dark screens, all on the strip's centre line.
+// The island is sized to the strip (the recording phone's status area is 48 pt), with the time and the glyphs
+// centred in the ears either side.
 const StatusBar = () => {
-  const mid = 11 * PT + (37 * PT) / 2; // the island's centre line
+  const island = { w: 112 * PT, h: 31 * PT };
+  const ear = (SCREEN.w - island.w) / 2;
+  const row = { position: 'absolute', top: 0, height: STRIP, width: ear, display: 'flex', alignItems: 'center', justifyContent: 'center' } as const;
   const fill = '#ffffff';
   return (
     <>
-      <div style={{ position: 'absolute', left: (SCREEN.w - 126 * PT) / 2, top: 11 * PT, width: 126 * PT, height: 37 * PT, borderRadius: 19 * PT, background: '#000' }} />
-      <div style={{ position: 'absolute', left: 0, width: (SCREEN.w - 126 * PT) / 2, top: mid - 12 * PT, height: 24 * PT, display: 'flex', alignItems: 'center', justifyContent: 'center', paddingLeft: 10 * PT, fontFamily: font.display, fontSize: 17 * PT, fontWeight: 600, color: fill, letterSpacing: '-0.01em' }}>9:41</div>
-      <div style={{ position: 'absolute', right: 0, width: (SCREEN.w - 126 * PT) / 2, top: mid - 12 * PT, height: 24 * PT, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6 * PT, paddingRight: 8 * PT }}>
-        <svg width={18 * PT} height={12 * PT} viewBox="0 0 18 12" aria-hidden>
+      <div style={{ position: 'absolute', left: ear, top: (STRIP - island.h) / 2, width: island.w, height: island.h, borderRadius: island.h / 2, background: '#000' }} />
+      <div style={{ ...row, left: 0, paddingLeft: 14 * PT, fontFamily: font.display, fontSize: 16 * PT, fontWeight: 600, lineHeight: 1, color: fill }}>9:41</div>
+      <div style={{ ...row, right: 0, gap: 5 * PT, paddingRight: 14 * PT }}>
+        <svg width={17 * PT} height={11 * PT} viewBox="0 0 18 12" aria-hidden>
           {[0, 1, 2, 3].map((i) => <rect key={i} x={i * 5} y={9 - i * 3} width={3.2} height={3 + i * 3} rx={0.9} fill={fill} />)}
         </svg>
-        <svg width={16 * PT} height={12 * PT} viewBox="0 0 16 12" aria-hidden>
+        <svg width={15 * PT} height={11 * PT} viewBox="0 0 16 12" aria-hidden>
           <path d="M8 11.2 5.6 8.8a3.4 3.4 0 0 1 4.8 0Z" fill={fill} />
           <path d="M3.5 6.7a6.4 6.4 0 0 1 9 0l-1.4 1.4a4.4 4.4 0 0 0-6.2 0Z" fill={fill} />
           <path d="M1.4 4.6a9.4 9.4 0 0 1 13.2 0l-1.4 1.4a7.4 7.4 0 0 0-10.4 0Z" fill={fill} />
         </svg>
-        <svg width={27 * PT} height={13 * PT} viewBox="0 0 27 13" aria-hidden>
+        <svg width={25 * PT} height={12 * PT} viewBox="0 0 27 13" aria-hidden>
           <rect x={0.5} y={0.5} width={23} height={12} rx={3.8} fill="none" stroke={fill} strokeOpacity={0.4} />
           <rect x={2} y={2} width={20} height={9} rx={2.4} fill={fill} />
           <path d="M25 4.5v4a2.2 2.2 0 0 0 0-4Z" fill={fill} fillOpacity={0.4} />
