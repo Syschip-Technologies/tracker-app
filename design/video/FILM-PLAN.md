@@ -24,9 +24,11 @@ as recording, the drafted list to review, the Add tap and "Your story has begun"
 to the end (9 s). Design v4 after the owner's v3 review (the blue panel too bright, the
 logo wanted above the caption, the recording beat's header cropped away): copy above the app (reading order, and clear
 of the playback controls iOS lays over the lower edge) on a dark navy ground from the app's palette; a constant logo
-lockup over the caption (Outfit 60 px, set line breaks, accent words in light blue); one 806x1570 screen card, rounded
-at the top and running off the bottom, showing every screen from the app's header to its tab bar or footer (one crop);
-the disclosure as a notice sheet over the closing screen's tab bar. The footage is one plate built from the
+lockup over the caption (Outfit 60 px, set line breaks, accent words in light blue); a floating 784x1528 phone-screen inset (all corners
+rounded, no bezel) with equal 56 px gaps to a two-line caption above and the frame edge below (owner, v4 review),
+showing every screen from the app's header to its tab bar or footer (one crop); the disclosure as a warm off-white
+card wider than the screen that springs in over the closing screen at 21.3 s, so it reads as an overlay, not app UI.
+The footage is one plate built from the
 recordings by `capture/appstore-plate.sh`, holds included, so held and playing frames match. Music only, its main lift on the card. Poster frame about 1 s in. Astra also suggested
 "Sequence shortened" and "Example account" labels; left out per the owner's choice for the film, for the owner to
 decide. The storyboard below
