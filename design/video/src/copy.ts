@@ -9,15 +9,16 @@ export const copy = {
     privacy: "We don't sell your data. Pinky promise."
   },
   cta: { visit: 'Visit allmydays.co' },
-  // App Store preview captions (no other platforms, price or trial: App Review 2.3).
+  // App Store preview captions (no other platforms, price or trial: App Review 2.3); `\n` is a set line break.
   preview: {
-    timeline: 'Your life, on one private timeline.',
-    speak: 'Speak or type a few memories.',
+    timeline: 'Your life, on\none private timeline.',
+    speak: 'Speak or type\na few memories.',
     review: 'Review before adding.',
-    begun: 'Your first memories, in place.',
-    rediscover: 'Rediscover a year ago.',
+    begun: 'Your first memories,\nin place.',
+    rediscover: 'Rediscover\na year ago.',
+    promise: 'Keep your days.\nSee your story.',
     // Apple: a preview must disclose a required login or a subscription model (footage or end frame).
-    disclosure: ['Account required.', 'Free trial, then a subscription', 'for full access.']
+    disclosure: 'Account required. Free trial, then a\nsubscription for full access.'
   },
   disclosures: {
     example: 'Example account with fictional entries',

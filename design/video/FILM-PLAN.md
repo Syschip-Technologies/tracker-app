@@ -21,10 +21,14 @@ of the narration placed on the UI (owner). App Store preview (`AppStorePreview`,
 stereo AAC 256 kbps), v2 directed with Astra after the owner rejected v1 (scenes too short, timeline without context,
 weak ending): three beats with time to absorb each. The held, settled timeline then one slow scroll (6 s); Life Setup
 as recording, the drafted list to review, the Add tap and "Your story has begun" (14.5 s); the Home year-ago card held
-to the end (9 s) with the promise and the required login/subscription disclosure on screen for the last 9 s. Captions
-appear whole, 4-6 s each, placed clear of the demonstrated UI; music only, its main lift on the card. Poster frame
-about 1 s in. Astra also suggested "Sequence shortened" and "Example account" labels; left out per the owner's
-choice for the film, for the owner to decide. The storyboard below
+to the end (9 s). Design v3 with Astra after the owner's v2 review (empty status/home-indicator strips, captions
+jumping top to bottom, a colour shift at 0:14, gradient caption fades, an oversized end text area): one fixed layout, a
+solid brand-blue caption panel (348 px, Outfit 68 px, set line breaks, white wordmark) over a full-width 886x1572
+window of app footage cropped past the system strips at one scale; the disclosure in a 152 px blue strip for the last
+9 s. The footage is one plate built from the recordings by `capture/appstore-plate.sh`, holds included, so held and
+playing frames match. Music only, its main lift on the card. Poster frame about 1 s in. Astra also suggested
+"Sequence shortened" and "Example account" labels; left out per the owner's choice for the film, for the owner to
+decide. The storyboard below
 predates these; the code is current.
 
 ## 1. Diagnosis of the current cut
