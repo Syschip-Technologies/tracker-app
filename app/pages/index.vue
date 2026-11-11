@@ -343,7 +343,6 @@ onBeforeUnmount(() => {
 
       <section id="timeline" class="chapter-section tone-b">
         <div class="wrap">
-          <h2 class="title reveal d1">Your life, <span class="accent">remembered.</span></h2>
           <p class="lede reveal d1">
             Phases, milestones and ordinary days, arranged across the years with the photos that make them yours.
           </p>
@@ -650,7 +649,7 @@ onBeforeUnmount(() => {
 }
 
 .hero-sub {
-  margin: 34px auto 0;
+  margin: 44px auto 0;
   color: var(--lp-t2);
   font-size: clamp(18px, 1.6vw, 21px);
   line-height: 1.5;
@@ -668,10 +667,10 @@ onBeforeUnmount(() => {
   margin-top: 88px;
 }
 
-/* Vertical rhythm between the hero's groups raised about 25% (owner, 2026-11-11). */
+/* Vertical rhythm between the hero's groups raised twice (owner, 2026-11-11: about 25%, then about 30%). */
 .hero-visual {
   width: min(100%, 1040px);
-  margin: clamp(70px, 10vw, 120px) 0 0;
+  margin: clamp(90px, 13vw, 156px) 0 0;
 }
 
 /* Light rising behind the product: cool from the accent, a little warmth to one side. */
@@ -745,16 +744,16 @@ onBeforeUnmount(() => {
   }
 
   .hero-sub {
-    margin-top: 28px;
+    margin-top: 36px;
   }
 
   .hero-actions {
-    margin-top: 38px;
+    margin-top: 50px;
   }
 
   .hero-visual {
     width: min(100%, 1100px);
-    margin-top: 50px;
+    margin-top: 66px;
   }
 }
 
@@ -792,7 +791,7 @@ onBeforeUnmount(() => {
 .still-cards {
   position: relative;
   display: grid;
-  width: min(100%, 540px);
+  width: min(115%, 620px); /* about 15% past its column into the gap, larger than a phone beside copy (owner) */
   margin: 0;
 }
 
@@ -1710,6 +1709,19 @@ onBeforeUnmount(() => {
   .scatter {
     max-width: 480px;
     margin: 0 auto;
+  }
+
+  /* Stacked, the pair has no gap to grow into: the cards take more of its width instead. */
+  .still-cards {
+    width: min(100%, 560px);
+  }
+
+  .card-front {
+    width: 61%;
+  }
+
+  .card-back {
+    width: 70%;
   }
 }
 

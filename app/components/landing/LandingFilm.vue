@@ -1,8 +1,11 @@
 <script setup lang="ts">
-// Invariants: the approved launch film "A year ago today" (T0044), unchanged, 16:9 at every width. A poster with a
-// play action below its central question until the visitor starts it; the video and its source attach only then,
-// playing inline with sound, native controls (fullscreen) and English captions (the film also burns its narration
-// in), never looping or autoplaying. The hero's "Watch the film" calls start().
+// Invariants: the approved launch film "A year ago today" (T0044), unchanged, 16:9 at every width. Once most of it is
+// in view it previews muted from the start (owner, 2026-11-11; the film burns its narration in as captions), pausing
+// when scrolled away or the tab is hidden, and stops on its end card rather than looping. "Play with sound" (or the
+// hero's "Watch intro", via start()) restarts it from the beginning with sound, native controls and an English caption
+// track. Under a data-saving preference it stays a poster with a play button until the visitor starts it. Like the
+// demonstration clips it previews under reduced motion too (the owner's call); the button and tapping it stop the
+// preview for the full film, whose controls pause it.
 const FILM = {
   src: '/landing/film/a-year-ago-today.mp4',
   poster: '/landing/film/a-year-ago-today-poster.webp',
@@ -11,39 +14,97 @@ const FILM = {
   length: '1:05'
 } as const
 
-const playing = ref(false)
+type Mode = 'poster' | 'preview' | 'full'
+const mode = ref<Mode>('poster')
+const root = ref<HTMLElement | null>(null)
 const videoEl = ref<HTMLVideoElement | null>(null)
 
-const start = async () => {
-  playing.value = true
+let previewAllowed = false
+let inView = false
+let observer: IntersectionObserver | null = null
+
+const playPreview = async () => {
+  if (mode.value === 'full' || !previewAllowed || !inView || document.hidden) return
+  mode.value = 'preview'
   await nextTick()
-  videoEl.value?.focus()
-  // A rejected play() (a blocked autoplay policy) leaves the native controls for the visitor to press.
-  videoEl.value?.play().catch(() => {})
+  const el = videoEl.value
+  if (!el || !el.paused || el.ended) return
+  el.muted = true
+  el.setAttribute('muted', '')
+  el.play().catch(() => {})
 }
+
+const start = async () => {
+  mode.value = 'full'
+  await nextTick()
+  const el = videoEl.value
+  if (!el) return
+  el.currentTime = 0
+  el.muted = false
+  el.removeAttribute('muted')
+  el.focus()
+  // A rejected play() (a blocked autoplay policy) leaves the native controls for the visitor to press.
+  el.play().catch(() => {})
+}
+
+const onVisibility = () => {
+  if (mode.value !== 'preview') return
+  if (document.hidden) videoEl.value?.pause()
+  else void playPreview()
+}
+
+onMounted(() => {
+  previewAllowed = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData !== true
+  if (!root.value || !('IntersectionObserver' in window)) return
+  observer = new IntersectionObserver((entries) => {
+    const entry = entries.at(-1)
+    if (!entry) return
+    inView = entry.intersectionRatio >= 0.5
+    if (entry.intersectionRatio < 0.2 && mode.value === 'preview') videoEl.value?.pause()
+    if (inView) void playPreview()
+  }, { threshold: [0, 0.2, 0.5] })
+  observer.observe(root.value)
+  document.addEventListener('visibilitychange', onVisibility)
+})
+
+onBeforeUnmount(() => {
+  observer?.disconnect()
+  document.removeEventListener('visibilitychange', onVisibility)
+})
 
 defineExpose({ start, length: FILM.length })
 </script>
 
 <template>
-  <figure class="film">
+  <figure ref="root" class="film">
     <div class="film-frame">
       <video
-        v-if="playing"
+        v-if="mode !== 'poster'"
         ref="videoEl"
         class="film-media"
         :src="FILM.src"
         :poster="FILM.poster"
-        controls
+        :controls="mode === 'full'"
+        :aria-hidden="mode === 'preview' ? 'true' : undefined"
         playsinline
         preload="auto"
         :aria-label="`Film: ${FILM.title}`"
       >
         <track kind="captions" srclang="en" label="English" :src="FILM.captions">
       </video>
-      <button v-else type="button" class="film-start" :aria-label="`Play the film “${FILM.title}” (${FILM.length}, with sound)`" @click="start">
-        <img class="film-media" :src="FILM.poster" alt="" width="1280" height="720" loading="lazy" decoding="async">
-        <span class="film-play" aria-hidden="true">
+      <img v-else class="film-media" :src="FILM.poster" alt="" width="1280" height="720" loading="lazy" decoding="async">
+      <button
+        v-if="mode !== 'full'"
+        type="button"
+        class="film-start"
+        :class="{ previewing: mode === 'preview' }"
+        :aria-label="`Play the film “${FILM.title}” (${FILM.length}, with sound)`"
+        @click="start"
+      >
+        <span v-if="mode === 'preview'" class="film-sound" aria-hidden="true">
+          <UIcon name="i-solar-volume-loud-bold" />Play with sound
+        </span>
+        <span v-else class="film-play" aria-hidden="true">
           <UIcon name="i-solar-play-bold" class="film-play-icon" />
         </span>
       </button>
@@ -53,7 +114,7 @@ defineExpose({ start, length: FILM.length })
 
 <style scoped>
 .film {
-  margin: clamp(48px, 7vw, 80px) 0 0;
+  margin: clamp(40px, 6vw, 64px) 0 0;
 }
 
 .film-frame {
@@ -116,6 +177,36 @@ defineExpose({ start, length: FILM.length })
   margin-left: 4px; /* optical centre of the triangle */
 }
 
+/* While the muted preview runs: one pill in the lower-right corner, clear of the burned-in captions. */
+.film-sound {
+  position: absolute;
+  right: 20px;
+  bottom: 20px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 18px 10px 14px;
+  border-radius: 999px;
+  background: var(--lp-primary);
+  color: #fff;
+  font-family: var(--lp-display);
+  font-size: 15px;
+  font-weight: 500;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+  transition: background 0.2s, transform 0.2s var(--lp-ease);
+}
+
+.film-sound > :first-child {
+  width: 18px;
+  height: 18px;
+}
+
+.film-start:hover .film-sound,
+.film-start:focus-visible .film-sound {
+  background: var(--lp-primary-b);
+  transform: scale(1.04);
+}
+
 @media (max-width: 520px) {
   .film-frame,
   .film-start:focus-visible {
@@ -132,6 +223,19 @@ defineExpose({ start, length: FILM.length })
     width: 22px;
     height: 22px;
     margin-left: 3px;
+  }
+
+  .film-sound {
+    right: 10px;
+    bottom: 10px;
+    gap: 6px;
+    padding: 6px 12px 6px 10px;
+    font-size: 12.5px;
+  }
+
+  .film-sound > :first-child {
+    width: 14px;
+    height: 14px;
   }
 }
 </style>
