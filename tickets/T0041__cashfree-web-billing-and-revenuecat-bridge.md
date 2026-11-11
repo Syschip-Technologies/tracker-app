@@ -7,7 +7,7 @@ Hands off to: T0034 for real-provider qualification, deletion/cancellation order
 
 ## Status
 
-_As of 2026-11-06._ **Settled (owner, 2026-11-06): Cashfree and Razorpay are out.** The provider-neutral ledger, sync and RevenueCat outbox stay; the Cashfree adapter will be replaced. Candidates: PayGlocal for international cards (UAT dashboard access 2026-11-11; reference and test plan `docs/payglocal-uat.md`, local probe `_ops/payglocal/uat.mjs`; next is the owner's key setup, then the UAT test matrix), with quotes to request from Unlimit India and Pine Labs Online. INR provider still open. Creem is the MoR fallback.
+_As of 2026-11-06._ **Settled (owner, 2026-11-06): Cashfree and Razorpay are out.** The provider-neutral ledger, sync and RevenueCat outbox stay; the Cashfree adapter will be replaced. Candidates: PayGlocal for international cards (UAT dashboard access 2026-11-11; reference and test plan `docs/payglocal-uat.md`, local probe `_ops/payglocal/uat.mjs`; our signing works and one-off USD/INR payments initiate; SI is not enabled on the UAT MID, so recurring tests wait on PayGlocal), with quotes to request from Unlimit India and Pine Labs Online. INR provider still open. Creem is the MoR fallback.
 
 _Earlier, as of 2026-10-21._ **Provider re-evaluation (owner, 2026-10-21): paused until the providers answer the written questions in §Provider re-evaluation.** Cashfree stays the first candidate; PayGlocal is the international challenger; Stripe India (invite requested) is a backup. Analysis and data: `_ops/artifacts/payments/` (fee model, Reddit archive) and Astra sessions 01a15e82, 01a15ea3.
 
@@ -68,6 +68,11 @@ PayGlocal questions (owner, 2026-11-03): (1) is SI on Indian-issued cards enable
 - The endpoints differ from the public docs. The sale is `POST /gl/v1/inreach/si/sale` (`merchantTxnId`, `merchantUniqueId`, `mandateId`, amount, and `invoiceData` with buyer name and address); it returns `SENT_FOR_CAPTURE`, and the final state comes from Get Status by GID or `merchantUniqueId`. Revoke is `POST /gl/v1/inreach/si/update` with `action: REVOKE`; the public docs use `PUT /si/status`. It isn't said whether these apply to card SI.
 - Stated requirements: use their SDK, not hand-built JWS/JWE; `Content-Type: text/plain`; the webhook is "required for reliable status updates". It is still unsigned, so it stays a hint confirmed by the status API.
 - Still unknown for UPI `ONDEMAND`: whether `/si/sale` sends the NPCI pre-debit notice and waits 24 hours, or we must notify first; and whether a mandate revoked in the customer's UPI app is pushed by webhook.
+
+PayGlocal UAT results (2026-11-11, MID `ptplsyschip82524`; probe `_ops/payglocal/uat.mjs`, reference `docs/payglocal-uat.md`):
+- Our JWE/JWS (a `payglocal-js-client` equivalent with the RS256 import fix) is accepted: the USD and INR one-off PayCollect initiations return HTTP 200, `INPROGRESS` and GL-201-001, with a redirect to `api.uat.pygcl.com/gl/payflow-ui/`. The response carries `statusUrl` but no `mandateId`.
+- Every standing-instruction initiation (USD card, INR card and UPI AutoPay) is refused: HTTP 400 GL-400-001 "Merchant is not enabled for Standing Instruction transactions". Until PayGlocal enables SI on the UAT MID, none of the recurring questions can be tested.
+- GCC offers a third key type, "Webhook JWS Keys" (an RSA public key), which isn't in the public docs. It suggests signed webhooks; still unconfirmed.
 
 Razorpay recheck and search for alternatives (2026-11-06, research agents; key claims checked against primary pages):
 - Razorpay pricing (May 2026): international cards "up to 3%" plus "0.9% + platform fees" on card subscriptions (3.9% ex-GST). The card FX markup is unpublished: "zero forex markup" covers bank transfers only. INR is 2% (UPI AutoPay subscriptions fee "on request"). Custom pricing starts above ₹5 lakh a month. The T&Cs allow international settlement up to 15 days. Fees aren't returned on refunds. Funds can be withheld for 120 days after exit.
