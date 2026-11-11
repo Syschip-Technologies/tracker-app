@@ -5,95 +5,139 @@ Created: 2026-11-11 18:05
 
 ## Status
 
-_As of 2026-11-11._ Not started. **Phase 1, ready:** a preview-only PayGlocal webhook receiver that records what PayGlocal sends and checks the signature, so we learn the webhook format before building on it. **Phase 2, BLOCKED:** the full PayGlocal provider (checkout, card and UPI mandates, renewals, sync, refunds, cancellation; replaces Cashfree). It needs PayGlocal to enable Standing Instructions on the UAT MID: every SI initiation currently fails with GL-400-001. Owner: PayGlocal, through the owner's email of 2026-11-11. Unblock condition: `node _ops/payglocal/uat.mjs init usd-card-si` returns 200.
+_As of 2026-11-11._ Not started. Astra reviewed the plan (session 01a1cae0, 2026-11-11), and the review is folded in below.
 
-UAT evidence so far, from T0041 "PayGlocal UAT results": our JWE/JWS is accepted; one-off USD, INR, GBP and EUR orders are captured; DCC is offered when the card's currency differs from the order's; a declined attempt leaves the order `INPROGRESS`.
+**Phase 1, ready:** a preview-only PayGlocal webhook observer, to learn the webhook format and its signing.
 
-The webhook URL to register on the UAT MID is `https://preview.allmydays.co/api/billing/webhooks/payglocal`; the production URL is sent at go-live.
+**Phase 2, BLOCKED:** the full PayGlocal provider, replacing Cashfree.
+- Unblock gates (owner: PayGlocal, via the owner's email of 2026-11-11):
+  - G1: card SI. A UAT card mandate is captured, then a `/si/sale` debit against it reaches a captured state.
+  - G2: UPI AutoPay. A UAT mandate reaches ACTIVE, then a debit is captured.
+  - Initiation returning 200 proves neither.
+- Today, every SI initiation fails with GL-400-001.
+- Phase 2 also needs a design pass first: renewal timing, provider references and checkout expiry are under "Phase 2 design" below.
+
+UAT evidence is in T0041 "PayGlocal UAT results".
+
+Webhook URL for the UAT MID: `https://preview.allmydays.co/api/billing/webhooks/payglocal`. The production URL is sent at go-live.
 
 ## User Summary
 
-- Cashfree and Razorpay are out (owner, 2026-11-06). PayGlocal will take web subscriptions: international cards, and INR through UPI AutoPay.
-- The outcome: a web subscriber can pay through PayGlocal's hosted page, renews automatically, and gets Pro on every platform through the existing ledger and RevenueCat bridge.
+- Cashfree and Razorpay are out (owner, 2026-11-06). PayGlocal will take web subscriptions: international cards, and INR (UPI AutoPay, plus domestic cards if PayGlocal supports them).
+- The outcome: a web subscriber pays on PayGlocal's hosted page, renews automatically, and gets Pro on every platform through the existing ledger and RevenueCat bridge.
 
 ## Worker Instructions
 
 ### Scope
 
-- In, Phase 1: `POST /api/billing/webhooks/payglocal`, active only when the billing environment is `staging`. It records fixed, value-free facts about each delivery and returns 200.
-- In, Phase 2 (detail it when unblocked):
-  - a PayGlocal `ProviderGateway`, checkout and return handling, and the webhook driving `syncWebSubscription`;
-  - the client redirect to PayGlocal's page, plus its config, secrets and runbook;
-  - Cashfree code removal once PayGlocal qualifies.
+- In, Phase 1: `POST /api/billing/webhooks/payglocal`, active only in the `staging` billing environment. It observes only: no billing writes and no outbound requests.
+- In, Phase 2: everything below, once the "Phase 2 design" is agreed and expanded into criteria:
+  - the PayGlocal `ProviderGateway`;
+  - the provider-neutral fixes it needs;
+  - checkout, return and the client redirect;
+  - webhook-driven sync;
+  - refunds, config and the runbook;
+  - Cashfree removal.
 - Out:
-  - per-country local pricing (owner direction, T0041). It needs the tax decision (KIM K10) and a separate ticket; this ticket keeps the USD and INR catalog.
-  - the provider-neutral ledger and RevenueCat bridge, except where a PayGlocal difference forces a change;
-  - production enablement (T0034/T0045).
+  - per-country local pricing (owner direction, T0041), which needs a separate ticket after the tax decision (KIM K10);
+  - production enablement (T0034/T0045);
+  - price-increase or replacement-mandate flows, since the existing fixed-price-per-mandate policy holds.
 
 ### Decisions and dependencies
 
-- Settled: phased. Phase 1 is the observing receiver now; Phase 2 is the full provider once SI is enabled. Developer, 2026-11-11.
-- Settled: a new ticket, linked from T0041, which keeps the provider evaluation. Developer, 2026-11-11.
-- Settled: test depth is focused unit tests (signature, webhook parsing, status mapping, gateway) plus the existing ledger and sync suites run against the PayGlocal gateway, then one scripted UAT run: signup, renewal, failed renewal, cancellation, refund. Developer, 2026-11-11.
-- Settled: browser verification is `runtime` (checkout, then PayGlocal's page, then the return, with no runtime errors). Developer, 2026-11-11.
-- Settled: one webhook URL per PayGlocal MID: the UAT MID gets preview and the production MID gets production. PayGlocal registers it on request; there is no per-request field. Developer, 2026-11-11.
-- Settled: INR subscriptions are UPI AutoPay only (PayGlocal: domestic recurring is UPI only). Domestic cards were requested for one-off INR payments (owner, 2026-11-11).
-- Open:
-  - Is the webhook signed with the GCC "Webhook JWS Keys" key? Phase 1 answers this.
-  - For UPI on-demand debits, who sends the pre-debit notice, and what lead time is needed?
-  - Does a revocation in the customer's UPI app arrive by webhook?
-  - Do the card SI endpoints come in an `inreach` flavour?
-  - Can DCC be turned off?
-  - Owner: PayGlocal's reply. Affects the Phase 2 design.
-- Prerequisite, Phase 2: SI and UPI AutoPay enabled on the UAT MID (PayGlocal). Phase 1 proceeds meanwhile.
+- Settled by the developer, 2026-11-11:
+  - **Structure:** phased, in one ticket linked from T0041. Phase 1 lands and completes on its own.
+  - **Test depth:** focused unit tests, PayGlocal HTTP-contract tests built on recorded response fixtures, a check that the JWE/JWS envelope works in the Worker runtime, and one scripted UAT run (signup, renewal, failed renewal, cancellation, refund).
+  - **Browser verification:** `runtime` (checkout, then PayGlocal's page, then the return, with no runtime errors).
+  - **Webhook URLs:** one per PayGlocal MID; UAT gets preview and production gets production. PayGlocal registers each on request.
+  - **Domestic cards:** needed (owner, 2026-11-11). PayGlocal says domestic recurring is UPI only, so whether INR subscriptions also accept Indian cards depends on its reply.
+- Open, for PayGlocal's reply; these block the Phase 2 design:
+  - Which INR rails exist (UPI only, or also domestic card SI)?
+  - **Webhooks:** event coverage, signing, whether the signature covers the body, retries, and a test delivery.
+  - **UPI on-demand:** who sends the pre-debit notice, and with what lead time. Does mandate registration also collect the first payment? How long can a mandate stay PENDING?
+  - **Card SI:** confirm hosted PayCollect card SI; which endpoints apply (`inreach` or `/payments/si/*`); that Auto Debit is off.
+  - **Duplicates:** how initiate, sale and refund handle a repeated request, and how we look one up by merchant reference.
+  - **Hosted checkout:** its lifetime, and whether it can be expired or cancelled so it can't be paid later.
+  - **DCC:** can it be turned off; how it affects renewals and refunds.
+  - **Disputes:** how we're notified, and how we reconcile them.
 
 ### Owners and contracts
 
-- `server/api/billing/webhooks/payglocal.post.ts` (new). Model it on `cashfree.post.ts`: bounded body (`readBoundedRequestBytes`) and fixed log codes, never body values, tokens or signatures.
-- `server/utils/billing/webSync.ts` `ProviderGateway` and `gateway()`. This is the only provider seam; sync stays the single owner of state changes (its header comment).
-- `server/utils/billing/providers/cashfree.ts` is the adapter shape to mirror in `providers/payglocal.ts`.
-- `server/utils/billing/webCheckout.ts` and `server/api/billing/web/return.ts`. The return stays UX-only: it triggers a sync and never grants access.
-- `server/utils/billingConfig.ts` holds config and secrets. Public keys may be vars; the private key, MID and KIDs are Worker secrets.
-- `docs/payglocal-uat.md` is the envelope, endpoints, payloads and status-field reference. `docs/web-billing-operations.md` becomes provider-neutral or gains a PayGlocal section in Phase 2.
-- Backend scenarios that must hold (Phase 2):
-  - Webhooks are at-least-once, unordered and possibly unsigned, so they only identify the subscription and mark it due; state comes from Get Status and the SI status.
-  - `/si/sale` debits immediately, while the ledger raises renewals `WEB_RENEWAL_LEAD_DAYS` early with a future `scheduleDate`. The gateway must not send a sale before it is due, and a retried sale must not double-charge (`merchantUniqueId` = AMD payment id).
-  - A declined attempt leaves the order `INPROGRESS`, so checkout expiry must treat `INPROGRESS` as non-final and abandon it only after the TTL and a fresh read.
-  - An INR order paid by a non-Indian card (Get Status `Country`) must not grant INR pricing. UPI-only INR mandates make this impossible by construction; check it anyway.
-  - A browser callback POST to the return route can arrive before, after or without the webhook.
+- `server/api/billing/webhooks/payglocal.post.ts` (new). Use `cashfree.post.ts` for the bounded body and fixed log codes.
+- `server/utils/billing/webSync.ts` `ProviderGateway`/`gateway()`. Sync stays the single owner of state changes, and the scheduler keeps calling `syncWebSubscription`, never the gateway directly.
+- Provider-neutral code that is Cashfree-bound today (Phase 2 must change each):
+  - `webSync.ts` catches only `CashfreeError`;
+  - `webLedger.ts` `mandateFromStored` remaps stored statuses with Cashfree enums, so a PayGlocal `PENDING` would read as `dead`;
+  - `server/api/internal/billing/web-reversal.post.ts` refunds through Cashfree directly;
+  - `billingConfig.ts` makes checkout availability require Cashfree credentials;
+  - `webCheckout.ts` calls `cancelMandate(config.cashfree)` directly;
+  - `lib/domain/webBilling.ts` checkout input lacks the buyer name and address PayGlocal may require.
+- `server/db/repositories/webBilling.ts` `createCheckoutRow` abandons expired checkout rows by timestamp alone. `setWebProviderRef` holds a single provider ref, set once.
+- `docs/payglocal-uat.md` is the envelope, endpoints and status-field reference. `docs/web-billing-operations.md` becomes provider-neutral or gains a PayGlocal section.
+
+### Phase 2 design (agree before building; from Astra's review, checked against the code)
+
+1. **Renewal timing.** `providerScheduleDate` always returns at least two IST days ahead and is recomputed on every sync. A gateway that defers a sale until that date would never send it, and deferred retries would use up attempts. Instead:
+   - Give each debit a stable due time, stored on the payment row.
+   - For immediate-debit rails, the ledger emits the action only when it is due, and `nextSyncAt` includes that time.
+   - The UPI submission time follows PayGlocal's pre-debit answer.
+   - A debit that hasn't been submitted isn't an attempt.
+2. **Provider references.** Store durable mappings for:
+   - AMD subscription and payment ids → PayGlocal merchant references;
+   - initial and renewal GIDs → AMD payments;
+   - full mandate id and `siId` → subscription (`maskedMandateId` is not usable);
+   - refund references → payment.
+
+   Recovery must work when PayGlocal accepted a request but our response or commit was lost. `fetchSnapshot` must not write state. `merchantUniqueId` is alphanumeric, 15–40 characters, and AMD ids (36–45 characters, with `_` and `-`) don't fit. Derive a deterministic, constrained reference from the AMD id and store the mapping. Resend an uncertain request with the same reference; a new attempt after a confirmed decline gets a new one.
+3. **Checkout expiry.** Abandon a checkout only when PayGlocal confirms it can no longer be paid. Otherwise apply a late-payment policy: if an old checkout is paid after a replacement exists, refund it rather than revive it (one open subscription per account is a DB constraint). Re-check the timestamp-only abandonment in `createCheckoutRow` against this.
+4. **Payment validation.** Grant a period only when the captured amount and currency match the order: never pair the order `Amount` with the charged `txnCurrency`. `SENT_FOR_CAPTURE` counts as captured; `AUTHORIZED` is not final. Keep transaction, mandate and API-envelope states separate.
+5. **Webhooks and the return.** Both only resolve a known reference, check the provider and environment, and mark the subscription due. Never fetch a `statusUrl` supplied in a webhook; build the status request against the configured host. The return keeps `?ref=` (check that PayGlocal preserves the query) and stays UX-only.
+6. **Polling.** Reconcile only unresolved attempts, with backoff and a maximum unresolved age, rather than rereading every transaction on each sync.
 
 ### Acceptance criteria
 
 Phase 1:
-- [ ] A1: Given billing environment `staging`, when any POST arrives at `/api/billing/webhooks/payglocal`, it returns 200 within the body cap. It logs `[billing] payglocal_webhook_probe` with:
-  - the content type;
-  - the header names (not values);
-  - whether the body is JSON or compact JWS;
-  - the JSON top-level keys, or the JWS protected-header `alg` and `kid`;
-  - `gid` and `status` when present;
-  - the result of verifying an RS256 JWS against each configured PayGlocal public key (`common`, `webhook`): valid, invalid or not applicable. A signature in a header such as `x-gl-token` is checked the same way.
-- [ ] A2: In any other environment, the route returns 404 and does no work. An oversized body gets 413; a malformed body still gets 200 with `kind: unparseable`. No log line contains body values beyond `gid` and `status`, tokens or signatures.
+- [ ] A1: In `staging`, any POST returns 200 within the body cap. It logs one `[billing] payglocal_webhook_probe` line, sampled or rate-limited, with only fixed, bounded facts:
+  - body size and kind (`json`, `jws`, `form`, `unparseable`);
+  - a normalized content type;
+  - whether `x-gl-token`-like headers or form fields are present;
+  - whether a GID and status are present, plus a hash of a well-formed GID;
+  - the status and `alg`, mapped to an allowlist (otherwise `other`);
+  - which configured key (`common`, `webhook`, none) verifies any RS256 token;
+  - whether the token binds the body (`verified`, `failed`, `unknown`).
 
-Phase 2 (refine when unblocked):
-- [ ] A3: A USD card subscription and an INR UPI AutoPay subscription can each be bought through PayGlocal's page, renew, fail and retry, be cancelled and be refunded on UAT. RevenueCat shows the matching entitlement. This uses the scripted UAT run.
-- [ ] A4: The scenarios under "Backend scenarios" above are each covered by a focused test.
+  No raw header names, JSON keys, `kid`, ids or other request-supplied text are logged.
+- [ ] A2: Outside `staging` the route returns 404 and does nothing. An oversized body gets 413. A malformed body gets 200 with kind `unparseable`. Parsing and verification work is capped, and imported keys are cached.
+- [ ] A3: At least one real PayGlocal delivery is observed on preview, and its facts and the resulting verification rule are recorded here. This is separate from A1/A2. Synthetic tests don't satisfy it.
+
+Phase 2: expand from the design above when unblocked. At minimum it covers:
+- no early debit, eventual debit, and no retry used up while deferred (clock-controlled tests);
+- recovery after an accepted-but-unrecorded initiate, sale or refund;
+- a captured first payment with a PENDING mandate, and an ACTIVE mandate with no captured first payment;
+- an amount or currency mismatch, including DCC;
+- INACTIVE, EXHAUSTED or revoked mandates, with paid access kept;
+- the annual mandate's duration;
+- an old checkout paid after its replacement;
+- refunds, and disputes (opening a dispute alone does not revoke access);
+- an INR order paid on a rail it doesn't allow (checked by payment method, not by the currency-coded `Country`);
+- the G1/G2 UAT runs and a RevenueCat entitlement check.
 
 ### Verification and evidence
 
 | Criteria | Check and expected result | Actual evidence |
 | --- | --- | --- |
-| A1 | Unit test of the probe parser with a JSON body, a JWS signed with a disposable key (valid and invalid) and a header token. After deploy, POST a sample to preview and see one `payglocal_webhook_probe` line in Workers Logs. | Pending |
-| A2 | Unit test: non-staging gives 404; oversized gives 413; garbage gives 200 `unparseable`; no value leakage in the log object. | Pending |
-| A3 | Scripted UAT run, plus a RevenueCat customer check and a runtime browser pass of checkout and return. | Blocked (Phase 2) |
-| A4 | Focused tests named per scenario, plus the existing ledger and sync suites on the PayGlocal gateway. | Blocked (Phase 2) |
+| A1 | Unit tests with JSON, form and JWS bodies (disposable keys: valid, invalid, digest-bound and unbound) assert the exact log object. After deploy, a synthetic POST shows one probe line in preview Workers Logs. | Pending |
+| A2 | Unit tests: non-staging gives 404; oversized gives 413; garbage gives `unparseable`; caps hold; keys are cached. | Pending |
+| A3 | Workers Logs line from a PayGlocal delivery (owner confirms registration and requests a test delivery). | Pending |
+| Phase 2 | Defined when the design is agreed. | Blocked |
 
 ### Development plan
 
-1. Phase 1 (landable alone):
-   - Add the route and a small `providers/payglocal.ts` verify helper. RS256 over WebCrypto is enough; no new dependency.
-   - Add config for the two public keys (`PAYGLOCAL_PUBLIC_KEY_COMMON`, `PAYGLOCAL_PUBLIC_KEY_WEBHOOK`) on preview.
-   - Add the tests, land to `dev` and confirm A1 on preview.
-   - The owner then confirms the URL is registered; record the first real delivery's facts in this ticket and decide the verification rule.
-2. Phase 2 (after SI is enabled; first expand this plan and the criteria from PayGlocal's answers and the Phase 1 facts):
-   - Build the gateway (JWE/JWS through `jose` with `importPKCS8(key, 'RS256')`, as in `_ops/payglocal/uat.mjs`).
-   - Then the checkout redirect, return and webhook wiring to sync, the config and runbook, the UAT run, and Cashfree removal.
+1. Phase 1:
+   - Add the route and a small verify helper (RS256 over WebCrypto; no new dependency).
+   - Add preview vars `PAYGLOCAL_PUBLIC_KEY_COMMON` and `PAYGLOCAL_PUBLIC_KEY_WEBHOOK`, and the tests.
+   - Land to `dev` and confirm A1. A3 follows the first real delivery.
+   - Trusting both keys is for discovery only; Phase 2 sets the rule.
+2. Phase 2, after G1/G2 and PayGlocal's answers:
+   - Turn the design into criteria and get owner sign-off on any policy in it (late payments, rails).
+   - Then build in this order: the provider-neutral fixes, then the gateway (`jose` with `importPKCS8(key, 'RS256')`), then checkout, return and webhook, then the runbook, the UAT runs, and Cashfree removal once no Cashfree subscriptions, refunds or reconciliation remain.

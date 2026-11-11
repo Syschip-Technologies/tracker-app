@@ -66,7 +66,7 @@ SI sale (email):
 ```json
 {"merchantTxnId":"…","merchantUniqueId":"…","merchantDescriptor":{"notes":"Subscription renewal"},"standingInstruction":{"mandateId":"…"},"paymentData":{"totalAmount":"499.00","txnCurrency":"INR"},"invoiceData":{"isBuyerNonIndividual":"N","invoiceNumber":"…","buyerName":"…","buyerAddress":"…"}}
 ```
-It returns `SENT_FOR_CAPTURE`; the final state (AUTHORIZED, ISSUER_DECLINE, …) comes from Get Status.
+It returns `SENT_FOR_CAPTURE`; the outcome comes from Get Status: `SENT_FOR_CAPTURE` counts as captured, `AUTHORIZED` is not final (docs `get-status-service.mdx`), and `ISSUER_DECLINE` is a decline.
 
 ## Get Status fields worth reading
 
