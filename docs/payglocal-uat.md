@@ -14,6 +14,12 @@ Purpose: the request envelope, endpoints, payload formats, test cards and test s
 
 Keys are per environment: the UAT keys and MID don't work in production. PayGlocal doesn't keep the private key.
 
+**Second UAT MID** `syschipt764072` (`PAYGLOCAL_UAT_MID_1`), tested 2026-11-11:
+- It's a real MID. A made-up MID gets 401 "Authentication failed"; this one gets 403 "mid not authorised for transaction" when signed with our key.
+- Portfolio (parent-child) signing doesn't route to it. Docs: sign with the parent key, add `x-gl-kid-mid: <parent>` and put the child in `merchantId`. Orders are created, but the hosted-page token names `ptplsyschip82524`, so they're booked on our MID. SI through it gets the same GL-400-001.
+- To test it directly, generate an RSA key under that MID in GCC, or ask PayGlocal what it's for.
+- The probe takes `PAYGLOCAL_UAT_KID_MID`, `ISSUER_MID`, `HEADER_MID` and `PAYLOAD_MID=1` for these experiments.
+
 ## Request envelope (all server calls)
 
 - Body: a JWE of the JSON, `alg RSA-OAEP-256`, `enc A128CBC-HS256`, `kid` = the public KID, `issued-by` = MID.
