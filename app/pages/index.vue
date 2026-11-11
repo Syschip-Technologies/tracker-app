@@ -2,7 +2,8 @@
 import { TRIAL_DURATION_DAYS } from '~~/lib/domain/billing'
 
 // Dark only (owner, 2026-10-29): forcing the mode keeps html class, scrollbars and Nuxt UI parts dark too.
-definePageMeta({ layout: 'landing', ssr: true, colorMode: 'dark' })
+// Its last section is tone-b, so the footer takes tone-a (layouts/landing.vue).
+definePageMeta({ layout: 'landing', ssr: true, colorMode: 'dark', footerTone: 'a' })
 
 const nativeUser = useSupabaseUser()
 const nativeSession = useSupabaseSession()
@@ -452,53 +453,54 @@ onBeforeUnmount(() => {
             </div>
           </div>
 
-          <!-- Everything (owner, 2026-11-11): the closing statement of One home, full width, no headline. -->
-          <div class="ev">
-            <ol class="ev-track reveal">
-              <li v-for="(item, index) in everything" :key="item.kind" class="ev-item" :class="[item.toneClass, `ev-is-${item.kind}`]" :style="{ '--row': index + 1 }">
-                <div class="ev-card" aria-hidden="true">
-                  <template v-if="item.kind === 'journal'">
-                    <p class="ev-meta"><UIcon name="i-noto-smiling-face-with-smiling-eyes" class="ev-emoji" />Tue 14 Oct</p>
-                    <p class="ev-text">Long walk by the harbour, then soup at Mum's.</p>
-                  </template>
-                  <template v-else-if="item.kind === 'habit'">
-                    <p class="ev-meta ev-meta-split"><span>Morning run</span><span><UIcon name="i-noto-fire" class="ev-emoji" />21</span></p>
-                    <span class="ev-week">
-                      <i v-for="(done, day) in habitWeek" :key="day" :class="{ done }"><UIcon v-if="done" name="i-lucide-check" /></i>
-                    </span>
-                    <p class="ev-sub">21-day streak</p>
-                  </template>
-                  <template v-else-if="item.kind === 'milestone'">
-                    <UIcon name="i-noto-sports-medal" class="ev-medal" />
-                    <p class="ev-title">First marathon</p>
-                    <p class="ev-date">Oct 2025</p>
-                  </template>
-                  <template v-else-if="item.kind === 'photos'">
-                    <span class="ev-media">
-                      <img src="/landing/fragments/lisbon.webp" alt="" width="180" height="120" loading="lazy">
-                      <b class="ev-badge"><UIcon name="i-solar-gallery-bold" />24</b>
-                    </span>
-                  </template>
-                  <template v-else>
-                    <span class="ev-media">
-                      <img src="/landing/fragments/pepper-beach.webp" alt="" width="180" height="120" loading="lazy">
-                      <i class="ev-play"><UIcon name="i-solar-play-bold" /></i>
-                      <b class="ev-badge">0:14</b>
-                    </span>
-                  </template>
-                </div>
-                <i class="ev-dot" aria-hidden="true" />
-                <p class="ev-label">{{ item.label }}</p>
-              </li>
-            </ol>
-            <p class="ev-line reveal d1">
-              <span class="ev-brand"><Logo class="ev-logo" />All My Days.</span> One app holds everything.
-            </p>
-          </div>
         </div>
       </section>
 
+      <!-- Everything (owner, 2026-11-11): its own section after One home; one spine with one item of each kind. -->
       <section class="chapter-section tone-b">
+        <div class="wrap">
+          <h2 class="title reveal"><Logo class="title-logo" />All My Days. <span class="accent">One app, for everything that matters.</span></h2>
+          <ol class="ev-track reveal">
+            <li v-for="(item, index) in everything" :key="item.kind" class="ev-item" :class="[item.toneClass, `ev-is-${item.kind}`]" :style="{ '--row': index + 1, '--col': index + 1 }">
+              <div class="ev-card" aria-hidden="true">
+                <template v-if="item.kind === 'journal'">
+                  <p class="ev-meta"><UIcon name="i-noto-smiling-face-with-smiling-eyes" class="ev-emoji" />Tue 14 Oct</p>
+                  <p class="ev-text">Long walk by the harbour, then soup at Mum's.</p>
+                </template>
+                <template v-else-if="item.kind === 'habit'">
+                  <p class="ev-meta ev-meta-split"><span>Morning run</span><span><UIcon name="i-noto-fire" class="ev-emoji" />21</span></p>
+                  <span class="ev-week">
+                    <i v-for="(done, day) in habitWeek" :key="day" :class="{ done }"><UIcon v-if="done" name="i-lucide-check" /></i>
+                  </span>
+                  <p class="ev-sub">21-day streak</p>
+                </template>
+                <template v-else-if="item.kind === 'milestone'">
+                  <UIcon name="i-noto-sports-medal" class="ev-medal" />
+                  <p class="ev-title">First marathon</p>
+                  <p class="ev-date">Oct 2025</p>
+                </template>
+                <template v-else-if="item.kind === 'photos'">
+                  <span class="ev-photos">
+                    <img v-for="photo in ['autumn-walk', 'lisbon', 'kyoto']" :key="photo" :src="`/landing/fragments/roll-${photo}.webp`" alt="" width="96" height="96" loading="lazy">
+                  </span>
+                  <p class="ev-sub">Lisbon · 24 photos</p>
+                </template>
+                <template v-else>
+                  <span class="ev-media">
+                    <img src="/landing/fragments/pepper-beach.webp" alt="" width="180" height="120" loading="lazy">
+                    <i class="ev-play"><UIcon name="i-solar-play-bold" /></i>
+                    <b class="ev-badge">0:14</b>
+                  </span>
+                </template>
+              </div>
+              <i class="ev-dot" aria-hidden="true" />
+              <p class="ev-label">{{ item.label }}</p>
+            </li>
+          </ol>
+        </div>
+      </section>
+
+      <section class="chapter-section tone-a">
         <div class="wrap">
           <article v-for="(moment, index) in moments" :id="moment.id" :key="moment.id" class="scene" :class="{ flip: index % 2 === 1 }">
             <div class="scene-copy reveal">
@@ -531,7 +533,7 @@ onBeforeUnmount(() => {
         </div>
       </section>
 
-      <section id="privacy" class="chapter-section tone-a">
+      <section id="privacy" class="chapter-section tone-b">
         <div class="wrap">
           <div class="privacy-mark reveal" aria-hidden="true">
             <UIcon name="i-solar-shield-keyhole-line-duotone" />
@@ -548,7 +550,7 @@ onBeforeUnmount(() => {
         </div>
       </section>
 
-      <section id="faq" class="chapter-section tone-b">
+      <section id="faq" class="chapter-section tone-a">
         <div class="wrap faq">
           <h2 class="title title-left reveal">Questions, <span class="accent">answered.</span></h2>
           <div class="faq-list reveal d1">
@@ -560,7 +562,7 @@ onBeforeUnmount(() => {
         </div>
       </section>
 
-      <section class="closing tone-a">
+      <section class="closing tone-b">
         <h2 class="closing-title reveal">Begin your <span class="accent">timeline.</span></h2>
         <p class="fine reveal d1">{{ trialNote }}</p>
         <div class="closing-actions reveal d2">
@@ -846,22 +848,27 @@ onBeforeUnmount(() => {
   pointer-events: none;
 }
 
-/* Everything, closing One home: one spine across the full width with one item of each kind standing on it (quiet
-   cards keyed by a top edge in the item's colour, each on a stem to its dot), labels beneath; on phones the spine
-   runs down the middle and the items alternate either side. Short by design: no headline. */
-.ev {
-  margin-top: clamp(72px, 9vw, 112px);
+/* Everything, after One home: the title, then one spine across the full width with one item of each kind standing on
+   it (quiet cards, each on a stem to its dot in the item's colour), labels beneath; on phones the spine runs down
+   the middle and the items alternate either side. */
+.title-logo {
+  display: inline-block;
+  width: auto;
+  height: 0.82em;
+  margin-right: 0.22em;
+  vertical-align: -0.06em;
 }
 
+/* Desktop: three rows (above the spine, the spine, below it); the items alternate, card above and label below, then
+   the reverse (owner, 2026-11-11). Each item's parts are placed in its column (--col). */
 .ev-track {
   --dot: 14px;
-  --label: 38px; /* the label row beneath the dot */
   position: relative;
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  align-items: end;
-  gap: clamp(12px, 2vw, 28px);
-  margin: 0;
+  grid-template-rows: auto var(--dot) auto;
+  column-gap: clamp(12px, 2vw, 28px);
+  margin: clamp(56px, 8vw, 88px) 0 0;
   padding: 0;
   list-style: none;
 }
@@ -869,31 +876,36 @@ onBeforeUnmount(() => {
 /* The spine, bled to the page edges and fading out there, in the items' colours from left to right. */
 .ev-track::before {
   content: '';
-  position: absolute;
-  bottom: calc(var(--label) + var(--dot) / 2 - 2px);
-  left: calc(50% - 50vw);
-  width: 100vw;
+  grid-row: 2;
+  grid-column: 1 / -1;
+  align-self: center;
   height: 4px;
+  margin: 0 calc(50% - 50vw);
   background: linear-gradient(90deg, transparent, var(--lp-primary) 14%, var(--lp-teal) 32%, var(--lp-amber) 50%, var(--lp-rose) 68%, var(--lp-primary) 86%, transparent);
   opacity: 0.85;
 }
 
 .ev-item {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
+  display: contents;
+}
+
+.ev-card,
+.ev-dot,
+.ev-label {
+  grid-column: var(--col);
+  justify-self: center;
 }
 
 .ev-card {
   position: relative;
+  grid-row: 1;
+  align-self: end;
   width: min(100%, 200px);
   margin-bottom: 22px; /* the stem */
   padding: 12px 14px;
   border: 1px solid var(--lp-line-2);
-  border-top: 3px solid var(--tone);
   border-radius: 10px;
-  background: #18181c;
+  background: #1a1a1f;
   box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
   color: var(--lp-t1);
   text-align: left;
@@ -913,15 +925,17 @@ onBeforeUnmount(() => {
 .ev-dot {
   position: relative;
   z-index: 1;
+  grid-row: 2;
   width: var(--dot);
   height: var(--dot);
-  border: 3px solid var(--lp-bg);
+  border: 3px solid var(--lp-bg-2); /* the section's ground */
   border-radius: 50%;
   background: var(--tone);
 }
 
 .ev-label {
-  height: var(--label);
+  grid-row: 3;
+  align-self: start;
   padding-top: 12px;
   color: color-mix(in srgb, var(--tone) 55%, white);
   font-family: var(--lp-display);
@@ -930,6 +944,23 @@ onBeforeUnmount(() => {
   letter-spacing: 0.16em;
   line-height: 1.3;
   text-transform: uppercase;
+}
+
+.ev-item:nth-child(even) .ev-card {
+  grid-row: 3;
+  align-self: start;
+  margin: 22px 0 0;
+}
+
+.ev-item:nth-child(even) .ev-card::after {
+  top: auto;
+  bottom: 100%;
+}
+
+.ev-item:nth-child(even) .ev-label {
+  grid-row: 1;
+  align-self: end;
+  padding: 0 0 12px;
 }
 
 .ev-meta {
@@ -1026,12 +1057,36 @@ onBeforeUnmount(() => {
   text-transform: uppercase;
 }
 
-.ev-is-photos .ev-card,
 .ev-is-video .ev-card {
   padding: 5px;
 }
 
-/* Photos and video alike: the picture across the card's full width, a badge in its corner. */
+/* Photos: three framed prints across the card's width, a little overlapped and turned. */
+.ev-photos {
+  display: flex;
+  justify-content: center;
+  padding: 4px 0 2px;
+}
+
+.ev-photos img {
+  width: 37%;
+  height: auto;
+  aspect-ratio: 1;
+  border: 2px solid rgba(255, 255, 255, 0.9);
+  border-radius: 5px;
+  object-fit: cover;
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.4);
+}
+
+.ev-photos img + img {
+  margin-left: -7%;
+}
+
+.ev-photos img:nth-child(1) { transform: rotate(-6deg); }
+.ev-photos img:nth-child(2) { z-index: 1; transform: translateY(-3px) rotate(2deg); }
+.ev-photos img:nth-child(3) { transform: rotate(7deg); }
+
+/* Video: the picture across the card's full width, its length in the corner. */
 .ev-media {
   position: relative;
   display: grid;
@@ -1076,28 +1131,6 @@ onBeforeUnmount(() => {
   background: rgba(0, 0, 0, 0.6);
   font-size: 10.5px;
   font-weight: 600;
-}
-
-.ev-line {
-  margin-top: clamp(28px, 4vw, 44px);
-  color: var(--lp-t2);
-  font-family: var(--lp-display);
-  font-size: clamp(17px, 1.6vw, 20px);
-  text-align: center;
-  text-wrap: balance;
-}
-
-.ev-brand {
-  color: var(--lp-t1);
-  white-space: nowrap;
-}
-
-.ev-logo {
-  display: inline-block;
-  width: auto;
-  height: 1.3em;
-  margin-right: 8px;
-  vertical-align: -0.28em;
 }
 
 /* One home: fragments on the left, the same life kept in order on the right. */
@@ -1693,29 +1726,33 @@ onBeforeUnmount(() => {
 @media (max-width: 720px) {
   .ev-track {
     grid-template-columns: minmax(0, 1fr) 28px minmax(0, 1fr);
+    grid-template-rows: none;
     align-items: center;
     row-gap: 18px;
     column-gap: 0;
   }
 
   .ev-track::before {
+    position: absolute;
+    grid-area: auto;
+    align-self: stretch;
     top: 0;
     bottom: 0;
     left: calc(50% - 2px);
     width: 4px;
     height: auto;
+    margin: 0;
     background: linear-gradient(180deg, transparent, var(--lp-primary) 10%, var(--lp-teal) 30%, var(--lp-amber) 50%, var(--lp-rose) 70%, var(--lp-primary) 90%, transparent);
   }
 
   /* Each item is a row across the spine: its card on one side, its label on the other, alternating. */
-  .ev-item {
-    display: contents;
-  }
-
   .ev-card,
   .ev-dot,
-  .ev-label {
+  .ev-label,
+  .ev-item:nth-child(even) .ev-card,
+  .ev-item:nth-child(even) .ev-label {
     grid-row: var(--row);
+    align-self: center;
   }
 
   .ev-card {
@@ -1740,7 +1777,7 @@ onBeforeUnmount(() => {
 
   .ev-label {
     grid-column: 3;
-    height: auto;
+    justify-self: stretch;
     padding: 0 0 0 14px;
   }
 
@@ -1751,7 +1788,9 @@ onBeforeUnmount(() => {
   }
 
   .ev-item:nth-child(even) .ev-card::after {
+    top: 50%;
     right: 100%;
+    bottom: auto;
     left: auto;
   }
 
