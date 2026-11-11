@@ -72,8 +72,8 @@ It returns `SENT_FOR_CAPTURE`; the final state (AUTHORIZED, ISSUER_DECLINE, …)
 
 | Card | Outcome |
 | --- | --- |
-| `4242424242424242` (Visa) | success, international card (expected to stay in USD) |
-| `5497774415170603` (Mastercard) | success, domestic card: a USD order is shown and charged in INR |
+| `4242424242424242` (Visa) | success, international (UK) card: the page offers DCC and charges GBP unless the customer picks USD |
+| `5497774415170603` (Mastercard) | documented as domestic success, but our UAT MID declines it in INR |
 | `4000000000000127` | authentication (3DS) failure |
 | `5555555555554444` | invalid CVV |
 | `4000000000000002` | stolen card |
@@ -97,4 +97,4 @@ Any future expiry. Any CVV except for the invalid-CVV case. For the 3DS OTP, fol
 
 Not covered yet: the browser callback (it needs our URL to receive the POSTed `x-gl-token`) and webhooks (the URL is "configured through your PayGlocal representative"). Do these after 1–6 with a public receiver.
 
-Runs are saved to `runs.json` (gid → case, mandateId, statusUrl).
+A declined attempt on the hosted page leaves Get Status at `INPROGRESS` (the customer may retry), so the decline reason only arrives in the browser callback. Runs are saved to `runs.json` (gid → case, mandateId, statusUrl).
