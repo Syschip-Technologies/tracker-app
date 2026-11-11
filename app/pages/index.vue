@@ -446,11 +446,11 @@ onBeforeUnmount(() => {
       </section>
 
       <!-- Everything (owner, 2026-11-11): its own section after One home; one spine with one item of each kind. -->
-      <section class="chapter-section tone-b">
+      <section class="chapter-section everything tone-b">
         <div class="wrap">
           <h2 class="title reveal"><Logo class="title-logo" />All My Days. <span class="accent">One app, for everything that matters.</span></h2>
           <ol class="ev-track reveal">
-            <li v-for="(item, index) in everything" :key="item.kind" class="ev-item" :class="[item.toneClass, `ev-is-${item.kind}`]" :style="{ '--row': index + 1, '--col': index + 1 }">
+            <li v-for="(item, index) in everything" :key="item.kind" class="ev-item" :class="[item.toneClass, `ev-is-${item.kind}`]" :style="{ '--col': index + 1, '--label-row': 2 * index + 1, '--card-row': 2 * index + 2 }">
               <div class="ev-card" aria-hidden="true">
                 <template v-if="item.kind === 'journal'">
                   <p class="ev-meta"><UIcon name="i-noto-smiling-face-with-smiling-eyes" class="ev-emoji" />Tue 14 Oct</p>
@@ -1723,12 +1723,19 @@ onBeforeUnmount(() => {
 }
 
 @media (max-width: 720px) {
+  /* Phones: one side for readability (owner, 2026-11-11): the spine down the left, each item's dot and label on it
+     with its card beneath; twice the usual edge inset. */
+  .chapter-section.everything {
+    padding-right: calc(2 * var(--lp-gutter));
+    padding-left: calc(2 * var(--lp-gutter));
+  }
+
   .ev-track {
-    grid-template-columns: minmax(0, 1fr) 28px minmax(0, 1fr);
+    grid-template-columns: 28px minmax(0, 1fr);
     grid-template-rows: none;
     align-items: center;
-    row-gap: 18px;
-    column-gap: 0;
+    row-gap: 0;
+    column-gap: 12px;
   }
 
   .ev-track::before {
@@ -1737,68 +1744,52 @@ onBeforeUnmount(() => {
     align-self: stretch;
     top: 0;
     bottom: 0;
-    left: calc(50% - 2px);
+    left: 12px;
     width: 4px;
     height: auto;
     margin: 0;
     background: linear-gradient(180deg, transparent, var(--lp-primary) 10%, var(--lp-teal) 30%, var(--lp-amber) 50%, var(--lp-rose) 70%, var(--lp-primary) 90%, transparent);
   }
 
-  /* Each item is a row across the spine: its card on one side, its label on the other, alternating. */
-  .ev-card,
   .ev-dot,
   .ev-label,
-  .ev-item:nth-child(even) .ev-card,
   .ev-item:nth-child(even) .ev-label {
-    grid-row: var(--row);
+    grid-row: var(--label-row);
     align-self: center;
   }
 
-  .ev-card {
-    grid-column: 1;
-    justify-self: end;
-    width: min(100%, 180px);
-    margin: 0 14px 0 0;
-  }
-
-  .ev-card::after {
-    top: 50%;
-    left: 100%;
-    width: 14px;
-    height: 2px;
-    transform: translateY(-50%);
-  }
-
   .ev-dot {
-    grid-column: 2;
+    grid-column: 1;
     justify-self: center;
   }
 
-  .ev-label {
-    grid-column: 3;
-    justify-self: stretch;
-    padding: 0 0 0 14px;
-  }
-
-  .ev-item:nth-child(even) .ev-card {
-    grid-column: 3;
-    justify-self: start;
-    margin: 0 0 0 14px;
-  }
-
-  .ev-item:nth-child(even) .ev-card::after {
-    top: 50%;
-    right: 100%;
-    bottom: auto;
-    left: auto;
-  }
-
+  .ev-label,
   .ev-item:nth-child(even) .ev-label {
-    grid-column: 1;
-    padding: 0 14px 0 0;
-    text-align: right;
+    grid-column: 2;
+    justify-self: start;
+    padding: 0;
+    text-align: left;
   }
 
+  .ev-card,
+  .ev-item:nth-child(even) .ev-card {
+    grid-row: var(--card-row);
+    grid-column: 2;
+    align-self: start;
+    justify-self: stretch;
+    width: auto;
+    max-width: 340px;
+    margin: 10px 0 28px;
+  }
+
+  .ev-item:last-child .ev-card {
+    margin-bottom: 0;
+  }
+
+  .ev-card::after,
+  .ev-item:nth-child(even) .ev-card::after {
+    display: none;
+  }
   .pledges li,
   .pledges li:first-child {
     grid-template-columns: 30px minmax(0, 1fr);
