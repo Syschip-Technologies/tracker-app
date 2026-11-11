@@ -30,7 +30,7 @@ The same order on desktop and at 390px; each section has one job and one visual 
 4. **Start in minutes (moment 1):** a ~12 s native Life Setup clip: the drafted review list, Add, "Your story has begun".
 5. **Keep today (moment 2):** a ~13 s native journal clip: a month of days, one day opened, its photo and entry. "Save to My Story" (T0050) is not claimed until it ships; habits stay a supporting line.
 6. **Rediscover (moment 3):** two real "From your journey" cards as stills, without a device, at an angle with a small overlap: the journal memory (1 year ago) in front, a habit milestone behind (owner, 2026-11-11).
-6a. **Habits (VI, owner 2026-11-11):** a supporting scene in the same alternating style; its capture (the Habits page or a habit's chart) comes from the owner.
+6a. **No Habits scene (owner + Astra, 2026-11-11):** habits are breadth, not a fourth demonstration: the hero subhead names them, the Everything band shows a check-in card, and Rediscover shows a resurfaced habit milestone. A chart recording was judged not worth the extra scroll before privacy and the CTA without evidence that habit shoppers are a large share of traffic.
 7. **Commitment:** privacy guarantees, export and delete, the trial and the archive promise, a compact FAQ (privacy, trial and price and what happens after, platforms, leaving, AI optional).
 8. **Final CTA:** "Start your free trial" plus a path to `/pricing`.
 

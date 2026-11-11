@@ -121,7 +121,7 @@ const everything = [
   { kind: 'photos', label: 'Photos', toneClass: 'tone-rose' },
   { kind: 'video', label: 'Videos', toneClass: 'tone-blue' }
 ] as const
-const habitWeek = [true, true, true, true, false, true, true]
+const habitWeek = [true, true, true, true, true, true, true] // the last week of a 21-day streak: all ticked
 
 // "One home" section: the same four moments twice. Left, scattered across other apps, each drawn in that app's
 // own look; right, kept on a story timeline drawn like My Story. Each fragment shares a photo or a name with
@@ -152,16 +152,15 @@ const storyPhases: { title: string, dates: string, toneClass: string, memories: 
   }
 ]
 
-// The demo moments (docs/landing-strategy.md): start, keep today, rediscover, habits, each shown by real captures of
+// The demo moments (docs/landing-strategy.md): start, keep today, rediscover, each shown by real captures of
 // the demo account (design/video/capture/landing-media.sh): Begin and Keep as short phone clips, Rediscover as two
 // resurfaced cards themselves (a journal memory in front of a habit milestone).
 type Still = { src: string, alt: string, width: number, height: number }
 type MomentMedia =
   | { kind: 'clip', src: string, poster: string, label: string }
   | { kind: 'cards', front: Still, back: Still }
-  | { kind: 'pending' } // an empty frame until the owner supplies the capture
-// Habits (owner, 2026-11-11): in the same alternating style; its capture (the Habits page or a habit's chart) is
-// still to come from the owner, so the frame stays empty.
+// No Habits scene (owner + Astra, 2026-11-11): habits show as breadth (the hero subhead, the Everything band) and as
+// resurfaced milestones (the Rediscover habit card), not as a fourth demonstration.
 const moments: { id: string, title: string, accent: string, desc: string, media: MomentMedia }[] = [
   {
     id: 'start',
@@ -208,13 +207,6 @@ const moments: { id: string, title: string, accent: string, desc: string, media:
         height: 704
       }
     }
-  },
-  {
-    id: 'habits',
-    title: 'Keep the habits',
-    accent: 'that shape you.',
-    desc: 'Track the small things you do each day, with streaks and a history for every habit.',
-    media: { kind: 'pending' }
   }
 ]
 
@@ -514,7 +506,6 @@ onBeforeUnmount(() => {
                 :poster="moment.media.poster"
                 :label="moment.media.label"
               />
-              <div v-else-if="moment.media.kind === 'pending'" class="media-pending" aria-hidden="true" />
               <figure v-else class="still-cards">
                 <img
                   v-for="card in [moment.media.front, moment.media.back]"
@@ -792,15 +783,6 @@ onBeforeUnmount(() => {
 .scene-media {
   display: flex;
   justify-content: center;
-}
-
-/* VI's frame until its capture arrives. */
-.media-pending {
-  width: min(100%, 460px);
-  aspect-ratio: 4 / 3;
-  border: 1px solid var(--lp-line-2);
-  border-radius: 22px;
-  background: radial-gradient(120% 80% at 50% 0%, rgba(59, 130, 246, 0.06), transparent 60%), var(--lp-surface);
 }
 
 /* Rediscover: two "From your journey" cards as the app draws them, at an angle to each other with a small overlap
@@ -1602,7 +1584,7 @@ onBeforeUnmount(() => {
   vertical-align: -0.12em;
 }
 
-/* Scenes (Begin, Keep, Rediscover, Habits): copy and product side by side, alternating. */
+/* Scenes (Begin, Keep, Rediscover): copy and product side by side, alternating. */
 /* Equal halves, so the alternating scenes mirror each other exactly. */
 .scene {
   display: grid;
