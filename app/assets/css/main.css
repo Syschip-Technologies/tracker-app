@@ -2255,8 +2255,9 @@ html:has(.marketing) {
   justify-content: center;
   gap: 8px;
   padding: 12px 24px;
-  border: 1px solid var(--lp-line-2);
+  border: 1.5px solid var(--lp-primary);
   border-radius: 999px;
+  background: var(--lp-bg); /* solid, so the hero's backdrop never shows through (owner, 2026-11-11) */
   color: var(--lp-t1);
   font-family: var(--lp-display);
   font-size: 16px;
@@ -2267,8 +2268,8 @@ html:has(.marketing) {
 }
 
 .marketing .btn-outline:hover {
-  border-color: color-mix(in srgb, var(--lp-accent-text) 55%, transparent);
-  background: rgba(255, 255, 255, 0.03);
+  border-color: var(--lp-primary-b);
+  background: color-mix(in srgb, var(--lp-primary) 12%, var(--lp-bg));
 }
 
 .marketing .btn-outline:focus-visible {

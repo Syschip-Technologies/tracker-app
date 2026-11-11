@@ -13,9 +13,11 @@ const footerTone = computed(() => route.meta.footerTone === 'a' ? 'tone-a' : 'to
 // Seeds the visitor's checkout currency during server render, so /pricing shows it even after client navigation.
 useVisitorCurrency()
 
+// In page order, named for what each section shows (owner, 2026-11-11).
 const navLinks = [
-  { label: 'Timeline', to: '/#timeline' },
-  { label: 'How it starts', to: '/#start' },
+  { label: 'Intro', to: '/#intro' },
+  { label: 'One home', to: '/#home' },
+  { label: 'How it works', to: '/#start' },
   { label: 'Privacy', to: '/#privacy' },
   { label: 'Pricing', to: '/pricing' }
 ]
