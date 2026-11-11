@@ -642,7 +642,7 @@ onBeforeUnmount(() => {
   color: var(--lp-t1);
 }
 
-/* Desktop My Story in a 16:9 laptop with the phone at its lower-right corner, in front of it (about a third of the
+/* Desktop My Story in a 16:9 laptop with the phone at its lower-right corner, in front of it (about 40% of the
    phone over the laptop) and standing on the same baseline as the laptop's base, as product pages usually stage a
    laptop and a phone together. */
 .hero-visual {
@@ -655,12 +655,12 @@ onBeforeUnmount(() => {
 }
 
 .hero-laptop {
-  width: 86%;
+  width: 84%;
   margin-left: 2.5%;
 }
 
 .hero-phone {
-  --phone-screen: calc(min(100vw - 2 * var(--lp-gutter), 1100px) * 0.155);
+  --phone-screen: calc(min(100vw - 2 * var(--lp-gutter), 1100px) * 0.2);
   position: relative;
   z-index: 1;
   align-self: end;
