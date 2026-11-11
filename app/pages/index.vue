@@ -145,13 +145,11 @@ type MomentMedia =
   | { kind: 'clip', src: string, poster: string, label: string }
   | { kind: 'card', src: string, alt: string, width: number, height: number }
   | { kind: 'pending' } // an empty frame until the owner supplies the capture
-// VI (owner, 2026-11-11): habits in the same alternating style; its capture (the Habits page or a habit's chart) is
+// Habits (owner, 2026-11-11): in the same alternating style; its capture (the Habits page or a habit's chart) is
 // still to come from the owner, so the frame stays empty.
-const moments: { id: string, numeral: string, chapter: string, title: string, accent: string, desc: string, media: MomentMedia }[] = [
+const moments: { id: string, title: string, accent: string, desc: string, media: MomentMedia }[] = [
   {
     id: 'start',
-    numeral: 'III',
-    chapter: 'Begin',
     title: 'Start with',
     accent: 'a few memories.',
     desc: 'Speak or type a few moments, review them, and your first chapters are in place.',
@@ -164,8 +162,6 @@ const moments: { id: string, numeral: string, chapter: string, title: string, ac
   },
   {
     id: 'today',
-    numeral: 'IV',
-    chapter: 'Keep',
     title: 'Keep',
     accent: 'today.',
     // Not "save it to your story" until T0050 ships (docs/landing-strategy.md, Days into the story).
@@ -179,8 +175,6 @@ const moments: { id: string, numeral: string, chapter: string, title: string, ac
   },
   {
     id: 'rediscover',
-    numeral: 'V',
-    chapter: 'Rediscover',
     title: 'Rediscover',
     accent: 'what mattered.',
     desc: 'Memories from a year ago, or the day a chapter began, return on ordinary days.',
@@ -194,8 +188,6 @@ const moments: { id: string, numeral: string, chapter: string, title: string, ac
   },
   {
     id: 'habits',
-    numeral: 'VI',
-    chapter: 'Grow',
     title: 'Keep the habits',
     accent: 'that shape you.',
     desc: 'Track the small things you do each day, with streaks and a history for every habit.',
@@ -333,7 +325,6 @@ onBeforeUnmount(() => {
 
       <section id="timeline" class="chapter-section tone-b">
         <div class="wrap">
-          <p class="chapter reveal"><span>I</span>Your story</p>
           <h2 class="title reveal d1">Your life, <span class="accent">in chapters.</span></h2>
           <p class="lede reveal d1">
             Phases, milestones and ordinary days, arranged across the years with the photos that make them yours.
@@ -344,7 +335,6 @@ onBeforeUnmount(() => {
 
       <section id="home" class="chapter-section tone-a">
         <div class="wrap">
-          <p class="chapter reveal"><span>II</span>One home</p>
           <h2 class="title reveal d1">Your memories are everywhere.<br><span class="accent">Give them one home.</span></h2>
           <p class="lede lede-home reveal d1">
             <span>Photos in one app, notes in another, milestones nowhere at all.</span>
@@ -437,7 +427,6 @@ onBeforeUnmount(() => {
         <div class="wrap">
           <article v-for="(moment, index) in moments" :id="moment.id" :key="moment.id" class="scene" :class="{ flip: index % 2 === 1 }">
             <div class="scene-copy reveal">
-              <p class="chapter"><span>{{ moment.numeral }}</span>{{ moment.chapter }}</p>
               <h2 class="title title-left">{{ moment.title }} <span class="accent">{{ moment.accent }}</span></h2>
               <p class="lede lede-left">{{ moment.desc }}</p>
             </div>
@@ -712,7 +701,7 @@ onBeforeUnmount(() => {
   display: block;
 }
 
-/* III-V media: phone clips (LandingPhoneClip) and the resurfaced card, centred in their half. */
+/* Scene media: phone clips (LandingPhoneClip) and the resurfaced card, centred in their half. */
 .scene-media {
   display: flex;
   justify-content: center;
@@ -753,7 +742,7 @@ onBeforeUnmount(() => {
   box-shadow: 0 40px 100px rgba(0, 0, 0, 0.55), 0 0 0 1px var(--lp-line-2);
 }
 
-/* II · One home: fragments on the left, the same life kept in order on the right. */
+/* One home: fragments on the left, the same life kept in order on the right. */
 .gather {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
@@ -1172,7 +1161,7 @@ onBeforeUnmount(() => {
   vertical-align: -0.12em;
 }
 
-/* III–V · scenes: copy and product side by side, alternating. */
+/* Scenes (Begin, Keep, Rediscover, Habits): copy and product side by side, alternating. */
 /* Equal halves, so the alternating scenes mirror each other exactly. */
 .scene {
   display: grid;
@@ -1188,10 +1177,6 @@ onBeforeUnmount(() => {
 
 .scene.flip .scene-copy {
   order: 2;
-}
-
-.scene .chapter {
-  justify-content: flex-start;
 }
 
 .scene .accent {
