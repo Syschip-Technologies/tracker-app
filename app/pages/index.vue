@@ -1009,7 +1009,7 @@ onBeforeUnmount(() => {
 
 .ev-week {
   display: grid;
-  grid-template-columns: repeat(7, 1fr);
+  grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 4px;
   margin-top: 10px;
 }
@@ -1017,6 +1017,7 @@ onBeforeUnmount(() => {
 /* A week of check-ins: ticked boxes in the habit's colour, the missed day an empty box. */
 .ev-week i {
   display: grid;
+  min-width: 0;
   aspect-ratio: 1;
   place-items: center;
   border: 1.5px solid rgba(255, 255, 255, 0.22);
@@ -1027,7 +1028,12 @@ onBeforeUnmount(() => {
   border-color: var(--tone);
   background: var(--tone);
   color: #0b0b0d;
-  font-size: 12px;
+}
+
+/* The tick scales with its box, so seven boxes fit the narrowest card. */
+.ev-week i > * {
+  width: 70%;
+  height: 70%;
 }
 
 .ev-is-milestone .ev-card {
