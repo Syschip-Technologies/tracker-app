@@ -6,10 +6,6 @@ import { LEGAL_DOCUMENTS } from '~/utils/legalDocuments'
 const isNativeRuntime = computed(() => isCapacitorNativeRuntime())
 const currentYear = useState<number>('landing.current-year', () => new Date().getFullYear())
 const isScrolled = ref(false)
-// The footer continues the page's alternating section grounds: a page whose last section is tone-b sets
-// definePageMeta({ footerTone: 'a' }).
-const route = useRoute()
-const footerTone = computed(() => route.meta.footerTone === 'a' ? 'tone-a' : 'tone-b')
 // Seeds the visitor's checkout currency during server render, so /pricing shows it even after client navigation.
 useVisitorCurrency()
 
@@ -50,7 +46,7 @@ onBeforeUnmount(() => window.removeEventListener('scroll', handleScroll))
 
     <slot />
 
-    <footer v-if="!isNativeRuntime" class="footer" :class="footerTone">
+    <footer v-if="!isNativeRuntime" class="footer tone-b">
       <div class="wrap footer-inner">
         <NuxtLink to="/" class="brand" aria-label="All My Days home">
           <Logo class="brand-mark" />
