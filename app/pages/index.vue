@@ -178,7 +178,7 @@ const moments: { id: string, title: string, accent: string, desc: string, media:
     id: 'today',
     title: 'Keep',
     accent: 'today.',
-    // Not "save it to your story" until T0050 ships (docs/landing-strategy.md, Days into the story).
+    // Never "save it to your story": that is T0050, post-v1 (docs/landing-strategy.md, Days into the story).
     desc: 'A line, a photo, how the day felt. Keep the little details of an ordinary day.',
     media: {
       kind: 'clip',

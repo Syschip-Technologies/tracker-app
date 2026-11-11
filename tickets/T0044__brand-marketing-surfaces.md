@@ -12,7 +12,7 @@ _As of 2026-11-11._
 - **Film:** "A year ago today" (`design/video/FILM-PLAN.md`): production set and App Store preview approved.
 - **Landing media in:** laptop + phone hero, muted film preview, Begin/Keep looping clips, Rediscover cards; no Habits scene.
 - **Launch gate:** the film says "Available on web, iOS and Android": set `STORE_LINKS` (index.vue) when the listings are live, and then make phone CTAs store badges (owner, later).
-- **Owner:** confirm regular prices (₹399/₹2,799 assumed); counsel review of the liability cap (K22).
+- **Owner:** launch prices ₹299/₹1,999 confirmed (2026-11-11); confirm the struck-through regular prices (₹399/₹2,799, $9.99/$69.99 assumed); counsel review of the liability cap (K22).
 - **Depends on:** T0046 store accounts (Play waits on D-U-N-S, K21); Cashfree dashboard access.
 - **App bugs seen in captures:** iOS first recording starts paused; a light hairline under the status area.
 - **Decisions needed:** copy deck (Checkpoint 1); counter migration and privacy-policy line; store screenshot framing (A3).
@@ -64,7 +64,7 @@ _As of 2026-11-11._
   - **Structure:** hero → timeline proof → compressed scattered-tools section → start in minutes (Life Setup) → keep today → rediscover → commitment (privacy, trial, FAQ) → final CTA. Same order at 390px.
   - **Scattered-tools section:** compressed, after the first proof, visually distinctive with small visual chips per tool, a converging chip row on phones.
   - **AI (revised later on 2026-10-29):** the Life Setup demonstration is shown as "speak or type, review before adding" without naming AI on the page; the required disclosure is made at the step in the app and in the web policies. Astra advised disclosing it; owner decided against.
-  - **Days into the story:** copy may say "save the moments that matter / save it to your story" on the assumption that T0050 ships before go-live; if it slips, change that copy before launch.
+  - **Days into the story:** copy may say "save the moments that matter / save it to your story" on the assumption that T0050 ships before go-live; if it slips, change that copy before launch. Superseded (owner, 2026-11-11): T0050 is post-v1, so that copy is out (the pricing feature row was removed).
   - **Phones (pending until the apps are in the stores):** on phone widths the primary CTA becomes the platform's store badge, with web signup as a quieter "or continue on the web" link; minimal change (store URLs in one constant, platform picked after mount). Until then the hero says the apps are coming soon.
   - **Photos:** agents source licensed images (no identifiable people) with a provenance manifest; the owner supplies stock images only for gaps the agent lists.
   - **Measurement:** consent-free aggregate counts from existing server requests (no browser beacon, no cookies), chosen over a landing consent banner (reasoning in `docs/landing-strategy.md`); PostHog stays consent-gated. The migration and privacy-policy reconciliation need owner approval.
@@ -76,7 +76,7 @@ _As of 2026-11-11._
 - Settled (owner, 2026-11-05): the film's Life Setup shows the Record path, not typing: `life-setup-capture.mjs --record` plays a synthetic narration of the same script into Chrome's fake microphone, so the app records and processes real audio (clean 9/9 draft on `rehearsal-empty`, not added, account still empty). Cut 8.6 s; the typed take stays as a fallback.
 - Settled (owner, 2026-11-04): capture moved to Nov 4, to finish the phone work before the rough-cut feedback. The fixture's recent journal offsets were retimed for a Wednesday capture (Halloween stays Sat 31 Oct, Sunday dinner on a Sunday). The agent seeded both final accounts and opened archive Home on the capture day itself (the card is the 1-year one, so the phone sees the same frozen card); the native test on `rehearsal-empty` runs first in the same session. Missing the NY day means a fresh archive account.
 - Settled (developer, 2026-10-29): two fictional demo accounts on preview, both on paid Pro through the development override (no trial chrome in captures): an empty one for recording Life Setup, an established archive. The seeder replays a fixture through normal APIs (dry-run by default, preview by default, manifest of created IDs). The internal TestFlight build uses preview, so capture needs no production step; a production App Review account (T0046) is a later, separately approved replay.
-- Dependency: T0050 (save a journal moment to My Story) is not required; the "Save to My Story" moment appears on the page only once it ships.
+- Dependency: T0050 (save a journal moment to My Story) is post-v1 (owner, 2026-11-11); the "Save to My Story" moment appears on the page only once it ships.
 - **Checkpoints (human):**
   1. Copy deck: approved by owner delegation on 2026-10-29 and implemented with placeholders (hero, sections, FAQ, description meta). Fixture and photos follow the agreed demo plan.
   2. Numbered native shot list on seeded preview accounts (agent prepares and rehearses) → owner captures in TestFlight.
