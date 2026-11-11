@@ -29,25 +29,25 @@ export type ResolvedShot = {
 const R = 'footage/rehearsal-archive/web';
 
 export const SHOTS = {
-  phoneStory: { final: 'footage/archive/iphone/story.mp4', standIn: `${R}/phone-story-scroll.mp4`, kind: 'video', in: ['film', 'appStore'] },
+  phoneStory: { final: 'footage/archive/iphone/story.mp4', standIn: `${R}/phone-story-scroll.mp4`, kind: 'video', in: ['film'] },
   // Film: browser phone shell (owner, 2026-11-04), spoken via design/video/capture/life-setup-capture.mjs --record (a
-  // synthetic narration into Chrome's fake mic; the app recorded and processed it) and cut to ~8.6 s (recording x16,
-  // the draft wait cut, review scroll x2.5). Not added, so the account stays empty. The typed take is kept at
-  // footage/beginning/web/life-setup-cut.mp4. The App Store cut needs a native recording instead.
-  phoneLifeSetup: { final: 'footage/rehearsal-empty/web-record/life-setup-cut.mp4', standIn: null, kind: 'video', in: ['film'] },
-  appStoreLifeSetup: { final: 'footage/rehearsal-empty/iphone/life-setup.mp4', standIn: 'footage/rehearsal-empty/web-record/life-setup-cut.mp4', kind: 'video', in: ['appStore'], optional: true },
-  // A 6 s excerpt of journal.mp4 (Summary, Media, Journal; iphone-ingest.sh excerpt 10.6-13.2,16.3-19.7): the beats
-  // play videos from 0 s, where the full take is still on the month list.
-  phoneJournal: { final: 'footage/archive/iphone/journal-cut.mp4', standIn: `${R}/phone-journal.png`, kind: 'video', in: ['film', 'appStore'] },
-  phoneHome: { final: 'footage/archive/iphone/anniversary.mp4', standIn: `${R}/phone-home.png`, kind: 'video', in: ['film', 'appStore'] },
-  desktopStory: { final: 'footage/archive/web/desktop-story-scroll.mp4', standIn: `${R}/desktop-story-scroll.mp4`, kind: 'video', in: ['film'] },
-  anniversaryCard: {
-    final: 'footage/archive/web/desktop-home.png',
-    standIn: `${R}/desktop-home.png`,
-    kind: 'image',
-    crop: { x: 0.467, y: 0.168, w: 0.486, h: 0.77 },
-    in: ['film']
-  }
+  // synthetic narration into Chrome's fake mic; the app recorded and processed it). life-setup-film.mp4 plays its phases
+  // at 1x with 0.3 s dissolves (ffmpeg xfade of life-setup.mp4 8.4-12.4 Record and recording, 47.2-49.9 stop and Create
+  // draft, 50.0-51.6 processing, 64.8-66.8 the review list). The App Store cut needs a native recording instead.
+  phoneLifeSetup: { final: 'footage/rehearsal-empty/web-record/life-setup-film.mp4', standIn: null, kind: 'video', in: ['film'] },
+  // App Store preview v3: one picture plate cut from the native recordings (story.mp4, the native Life Setup take
+  // life-setup.mp4 on the `rehearsal` account, anniversary.mp4), held frames included; see capture/appstore-plate.sh.
+  appStorePlate: { final: 'footage/appstore/plate.mp4', standIn: null, kind: 'video', in: ['appStore'] },
+  // Film: the same tabs with time to read each (journal.mp4 9.0-15.3 and 17.1-20.9: Summary, Media, Journal, about 3-4 s each).
+  phoneJournalFilm: { final: 'footage/archive/iphone/journal-film.mp4', standIn: `${R}/phone-journal.png`, kind: 'video', in: ['film'] },
+  // Life Setup's last step on the native take (rehearsal-empty/iphone/life-setup.mp4): the review list, the "Add 8
+  // items" tap, "Adding to your story..." and My Story's "Your story has begun" (109.4-110.8 at 1x, 110.8-114.6 at 3x,
+  // 114.6-117.4 at 1.6x, 117.4-119.9 at 1x, last frame held 1.2 s; ffmpeg trim/setpts/tpad). It follows the web cut.
+  phoneSetupAdd: { final: 'footage/rehearsal-empty/iphone/life-setup-add.mp4', standIn: null, kind: 'video', in: ['film'] },
+  phoneHome: { final: 'footage/archive/iphone/anniversary.mp4', standIn: `${R}/phone-home.png`, kind: 'video', in: [] },
+  // Home with Clara's 1-year card (the phone shows it whole; the card is lifted out of it by its crop, fractions of the
+  // 1170x2532 frame).
+  liftedCard: { final: 'footage/archive/iphone/stills/home.png', standIn: null, kind: 'image', crop: { x: 0.02, y: 0.142, w: 0.96, h: 0.512 }, in: ['film'] }
 } satisfies Record<string, ShotSpec>;
 
 export type ShotRole = keyof typeof SHOTS;

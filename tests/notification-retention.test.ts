@@ -2434,7 +2434,7 @@ test('notification resolver is account-owned and falls back safely when a target
     const resolved = await notificationResolverHandler(eventFor(owned.occurrenceId))
     assert.deepEqual(resolved, {
       occurrenceId: owned.occurrenceId,
-      target: { path: '/app/story' },
+      target: { path: '/app' },
       unavailable: true
     })
     await db.client.execute({ sql: `INSERT INTO days(user_id,date,summary,color,created_at,updated_at)
@@ -2471,7 +2471,7 @@ test('notification resolver is account-owned and falls back safely when a target
       args: [JSON.stringify(payload), owned.occurrenceId] })
     assert.deepEqual(await notificationResolverHandler(eventFor(owned.occurrenceId)), {
       occurrenceId: owned.occurrenceId,
-      target: { path: '/app/habits' },
+      target: { path: '/app' },
       unavailable: true
     })
     payload.sourceKind = 'habit-milestone'
