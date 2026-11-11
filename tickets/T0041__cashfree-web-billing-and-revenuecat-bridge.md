@@ -72,6 +72,7 @@ PayGlocal questions (owner, 2026-11-03): (1) is SI on Indian-issued cards enable
 PayGlocal UAT results (2026-11-11, MID `ptplsyschip82524`; probe `_ops/payglocal/uat.mjs`, reference `docs/payglocal-uat.md`):
 - Our JWE/JWS (a `payglocal-js-client` equivalent with the RS256 import fix) is accepted: the USD and INR one-off PayCollect initiations return HTTP 200, `INPROGRESS` and GL-201-001, with a redirect to `api.uat.pygcl.com/gl/payflow-ui/`. The response carries `statusUrl` but no `mandateId`.
 - Every standing-instruction initiation (USD card, INR card and UPI AutoPay) is refused: HTTP 400 GL-400-001 "Merchant is not enabled for Standing Instruction transactions". Until PayGlocal enables SI on the UAT MID, none of the recurring questions can be tested.
+- The hosted page converts a USD order to INR when the card's BIN is Indian: $7.99 became ₹790.31, about ₹98.9 per dollar, with UAT test card 4111… read as SBI. That fits the rule that Indian cards at an Indian merchant are billed in INR. To check: the conversion rate and its markup, who receives the FX margin, and whether the order's currency or the charged currency is what gets reported back. The docs' `guides/testing.mdx` cards aren't valid in UAT (4111… is declined by the issuer); use `reference/test-cards.mdx` instead.
 - GCC offers a third key type, "Webhook JWS Keys" (an RSA public key), which isn't in the public docs. It suggests signed webhooks; still unconfirmed.
 
 Razorpay recheck and search for alternatives (2026-11-06, research agents; key claims checked against primary pages):

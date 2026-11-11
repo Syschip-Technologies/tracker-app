@@ -68,17 +68,18 @@ SI sale (email):
 ```
 It returns `SENT_FOR_CAPTURE`; the final state (AUTHORIZED, ISSUER_DECLINE, …) comes from Get Status.
 
-## Test cards (docs; "ask PayGlocal for MID-validated cards" if these fail)
+## Test cards (docs `reference/test-cards.mdx`; UAT only)
 
 | Card | Outcome |
 | --- | --- |
-| `4111111111111111` | success |
-| `5132552222223470` | success (Mastercard) |
-| `4000000000000002` | issuer decline |
-| `4000000000009995` | insufficient funds |
-| `4000000000003220` | 3DS challenge |
+| `4242424242424242` (Visa) | success, international card (expected to stay in USD) |
+| `5497774415170603` (Mastercard) | success, domestic card: a USD order is shown and charged in INR |
+| `4000000000000127` | authentication (3DS) failure |
+| `5555555555554444` | invalid CVV |
+| `4000000000000002` | stolen card |
+| `4000000000000119` | insufficient funds |
 
-Any future expiry and any CVV. There are no published UAT Indian cards or UPI test VPAs; ask PayGlocal.
+Any future expiry. Any CVV except for the invalid-CVV case. For the 3DS OTP, follow the on-screen prompt. Don't use `4111111111111111` or the other cards in `guides/testing.mdx`: UAT reads 4111… as an SBI (Indian) card, converts a USD order to INR, and the issuer declines it in INR. There's no published UPI test VPA; ask PayGlocal.
 
 ## Test plan (what each answers)
 
@@ -86,13 +87,13 @@ Any future expiry and any CVV. There are no published UAT Indian cards or UPI te
 | --- | --- | --- |
 | 0 | `node uat.mjs check` | Keys import, the KIDs parse and the MID is found (offline) |
 | 0b | Repeat 1 with `PAYGLOCAL_UAT_PUB_FILE=~/.secrets/payglocal-uat/webhook/<file>` | Only if 1 fails on decryption: is the webhook key the one PayGlocal expects for encryption? |
-| 1 | `init usd-oneoff`, then pay with 4111… | Is our JWE/JWS accepted? Does the hosted page work? Does `status` reach a final state? |
+| 1 | `init usd-oneoff`, then pay with 4242… (and 5497… to see the INR conversion) | Is our JWE/JWS accepted? Does the hosted page work? Does `status` reach a final state? |
 | 2 | `init usd-card-si` (VARIABLE/ONDEMAND), then pay | Is on-demand USD card SI enabled on our MID (their unanswered Q3)? Do we get a mandateId? |
 | 3 | `si-status <mandateId>`, `sale <mandateId> 7.99 USD payments`, then `… inreach` | Which sale endpoint works for card SI? Is the debit immediate? |
 | 4 | `init inr-card-si`, then try an Indian card if UAT offers one | Can Indian cards register SI (Q1)? Which methods does the hosted page show? |
 | 5 | `init upi-si` | Is UPI AutoPay enabled? Can UAT simulate approval? Does a `sale` honour a 24 h pre-debit notice (Q2)? |
 | 6 | `revoke <mandateId> inreach`, then `payments`; then `si-status` | Which revoke works; is the final status CANCELLED or INACTIVE? |
-| 7 | `init usd-oneoff` with 4000…0002 / 3220 | Decline and 3DS reason codes for our error mapping |
+| 7 | `init usd-oneoff` with the failure cards | Decline and 3DS reason codes for our error mapping |
 
 Not covered yet: the browser callback (it needs our URL to receive the POSTed `x-gl-token`) and webhooks (the URL is "configured through your PayGlocal representative"). Do these after 1–6 with a public receiver.
 
