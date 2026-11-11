@@ -5,7 +5,7 @@ Created: 2026-10-22 10:30
 
 ## Status
 
-_As of 2026-10-27._ Ready for a worker. **Not a launch blocker:** ship it with v1 if it lands in time, otherwise right after.
+_As of 2026-11-11._ **Post-v1 (owner, 2026-11-11): not built for launch.** The plan below stays settled for when it is picked up; v1 copy makes no "save to your story" claim.
 
 From the 2026-10-22 launch-strategy review (marketing plan: [docs/launch-marketing.md](../docs/launch-marketing.md)). Journal entries never become Story items today, so "your days grow your story" isn't true yet. This link is our honest differentiator against AI-timeline competitors. It also gives trial users a second reason to buy: their story visibly grows from their days.
 

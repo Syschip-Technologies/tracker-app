@@ -45,7 +45,7 @@ Cash isn't MRR: $3K MRR means about 720 active annual subscribers.
 
 ## The message
 
-- **Lead with:** "A journal for remembering your life beyond today's entry", and "the story keeps growing from your days". My Story draws people in, Journal is why they stay, Habits stays in the background. Landing and store copy follow T0044.
+- **Lead with:** "A journal for remembering your life beyond today's entry", and "your story keeps growing". "From your days" waits for Save to My Story (T0050, post-v1; owner, 2026-11-11). My Story draws people in, Journal is why they stay, Habits stays in the background. Landing and store copy follow T0044.
 - **Don't lead with "AI builds your timeline":** LifeCharted and Lifecharts already do that free (25–30 items).
 - **The demo, three moments, shown truthfully:** build the starting story with Life Setup; save something ordinary from today; rediscover an older memory.
 - **Hooks to test, one per video or pitch:**
@@ -53,7 +53,7 @@ Cash isn't MRR: $3K MRR means about 720 active annual subscribers.
   - "My life in 60 seconds, from a 5-minute ramble."
   - "I started keeping one memory a day. Here's month one."
 - **Never claim:**
-  - that entries join the timeline automatically (saving to My Story is a deliberate action, T0050);
+  - that journal days become Story items (Save to My Story, T0050, is post-v1 and will be a deliberate action, never automatic);
   - "anonymous" or "not logged" AI;
   - provider names;
   - a bigger or smaller timeline than a competitor's. Comparison pages compare the whole product.

@@ -85,7 +85,6 @@ const featureSections: { title: string, toneClass: string, rows: FeatureRow[] }[
     toneClass: 'tone-rose',
     rows: [
       { label: 'A daily journal with photos' },
-      { label: 'Save the days that matter to your story' },
       { label: 'Mood and energy, seen over time' },
       { label: 'Habits with streaks and history' },
       { label: 'Reminders on your phone' },
