@@ -5,15 +5,16 @@ Created: 2026-10-14 12:40
 
 ## Status
 
-_As of 2026-11-10._
+_As of 2026-11-11._
 - **A1 in progress** on `agent/T0023` (second PR to `dev`). Strategy: `docs/landing-strategy.md`.
 - **Done in this landing:** dark public-site shell (landing, pricing, legal); new hero; pricing rebuilt on T0051's constants; Terms and Privacy merged; dark auth pages; signup links work on any device.
-- **Demo:** Clara fixture (`design/landing/`), Stocksy photos; credentials in `_ops/demo/accounts.json`. iPhone shots and stills captured Nov 5 on `archive-1105`, desktop the same day; native Life Setup Nov 8 on `rehearsal` (App Store excerpt). All ingested.
-- **Film:** "A year ago today" (`design/video/FILM-PLAN.md`), owner-picked piano track. Production set done and approved: 16:9, 9:16, Play, three hook cuts, landing encode, plus the App Store preview v4 (29.5 s, redesigned after owner review, for review before upload).
-- **Blocks launch:** the hero and four "capture pending" frames wait on those captures.
+- **Demo:** Clara fixture (`design/landing/`), Stocksy photos; credentials in `_ops/demo/accounts.json`; all captures ingested.
+- **Film:** "A year ago today" (`design/video/FILM-PLAN.md`): production set and App Store preview approved.
+- **Landing media in (with Astra):** laptop + phone hero, "Watch the film", the film in section I, Begin/Keep native clips, Rediscover card; Keep no longer claims Save to My Story (T0050).
+- **Launch gate:** the film says "Available on web, iOS and Android": set `STORE_LINKS` (index.vue) when the listings are live.
 - **Owner:** confirm regular prices (₹399/₹2,799 assumed); counsel review of the liability cap (K22).
 - **Depends on:** T0046 store accounts (Play waits on D-U-N-S, K21); Cashfree dashboard access.
-- **App bug seen in that take:** after the first microphone prompt, iOS recording starts paused at 0:00 until Resume.
+- **App bugs seen in captures:** iOS first recording starts paused; a light hairline under the status area.
 - **Decisions needed:** copy deck (Checkpoint 1); counter migration and privacy-policy line; store screenshot framing (A3).
 
 ## User Summary
