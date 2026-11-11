@@ -560,7 +560,10 @@ export default defineNuxtConfig({
     hidePoweredBy: true,
     headers: {
       permissionsPolicy: {
-        microphone: ['self']
+        microphone: ['self'],
+        // nuxt-security's default (fullscreen=()) blocked every video's fullscreen control, the landing film's
+        // fullscreen-on-play on phones included; same-origin documents only.
+        fullscreen: ['self']
       },
       contentSecurityPolicy: {
         'default-src': ["'self'"],

@@ -787,6 +787,7 @@ onBeforeUnmount(() => {
 .still-cards {
   position: relative;
   display: grid;
+  flex-shrink: 0; /* .scene-media is a flex row: without this the pair shrinks back to its column */
   width: min(115%, 620px); /* about 15% past its column into the gap, larger than a phone beside copy (owner) */
   margin: 0;
 }
