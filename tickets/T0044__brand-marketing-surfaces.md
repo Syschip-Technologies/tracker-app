@@ -10,7 +10,7 @@ _As of 2026-11-11._
 - **Done in this landing:** dark public-site shell (landing, pricing, legal); new hero; pricing rebuilt on T0051's constants; Terms and Privacy merged; dark auth pages; signup links work on any device.
 - **Demo:** Clara fixture (`design/landing/`), Stocksy photos; credentials in `_ops/demo/accounts.json`; all captures ingested.
 - **Film:** "A year ago today" (`design/video/FILM-PLAN.md`): production set and App Store preview approved.
-- **Landing media in (with Astra):** laptop + phone hero, "Watch the film", the film in section I, Begin/Keep native clips, Rediscover card; Keep no longer claims Save to My Story (T0050).
+- **Landing media in (with Astra):** laptop + phone hero, "Watch the film", the film in section I, Begin/Keep looping clips, Rediscover journal + habit cards, Habits frame awaiting the owner's capture. Dev hydration takes 6–8 s here; check on preview.
 - **Launch gate:** the film says "Available on web, iOS and Android": set `STORE_LINKS` (index.vue) when the listings are live.
 - **Owner:** confirm regular prices (₹399/₹2,799 assumed); counsel review of the liability cap (K22).
 - **Depends on:** T0046 store accounts (Play waits on D-U-N-S, K21); Cashfree dashboard access.

@@ -47,16 +47,15 @@ const pageEl = ref<HTMLElement | null>(null)
 
 let revealObserver: IntersectionObserver | null = null
 
-// The demo account's My Story on the web with the native app's own My Story in a phone over its lower-right edge
-// (web and phones at a glance; design/video/capture/landing-media.sh). At phone widths only the native screen shows,
-// cropped from its header, so its text stays readable.
-const heroPhone = { src: '/landing/hero-phone.webp', alt: 'My Story in the All My Days iPhone app', width: 480, height: 1038 } as const
+// The demo account's My Story on the web with the native app's own My Story in a phone beside its lower-right edge
+// (web and phones at a glance; design/video/capture/landing-media.sh). At phone widths the phone stands alone,
+// rising from the hero's lower edge (owner, 2026-11-11).
+const heroPhone = { src: '/landing/hero-phone.webp', alt: 'My Story in the All My Days iPhone app', width: 780, height: 1688 } as const
 const heroPreview = {
   src: '/landing/hero-story.webp',
   alt: 'My Story in All My Days on the web: Clara\'s memories with their photos along a timeline, beside her current chapter, Joseph and Clara',
   width: 2080,
-  height: 1170,
-  phone: { src: '/landing/hero-story-phone.webp', width: 720, height: 802, media: '(max-width: 520px)' }
+  height: 1170
 } as const
 
 // Hero backdrop: a life in weeks, as a faint dot grid (one dot per 20px cell, centred on the page). Lit days are
@@ -116,15 +115,17 @@ const heroDays = buildHeroDays()
 // exactly one card. Photos are licensed demo images (design/landing/photos/manifest.json); the rest is fictional.
 const rollPhotos = ['coast-move', 'sunday-market', 'lisbon', 'sourdough', 'autumn-walk', 'kyoto']
   .map(slot => `/landing/fragments/roll-${slot}.webp`)
-// Chronological, in the DOM too; CSS alternates memories either side of the spine, as in the app.
-const storyPhases = [
+// Chronological, in the DOM too; CSS alternates memories either side of the spine, as in the app's desktop My Story:
+// the spine in the phase's colour, each memory in its own colour with its dot on the spine (owner, 2026-11-11).
+type StoryMemory = { title: string, date: string, toneClass: string, photo?: string, note?: string, achievement?: boolean }
+const storyPhases: { title: string, dates: string, toneClass: string, memories: StoryMemory[] }[] = [
   {
     title: 'By the sea',
     dates: 'Mar 2020 – Apr 2022',
     toneClass: 'tone-teal',
     memories: [
-      { title: 'Moving to the coast', date: 'Aug 2020', photo: '/landing/fragments/coast-move.webp' },
-      { title: 'A week in Lisbon', date: 'Apr 2021', photo: '/landing/fragments/lisbon.webp' }
+      { title: 'Moving to the coast', date: 'Aug 2020', toneClass: 'tone-teal', photo: '/landing/fragments/coast-move.webp' },
+      { title: 'A week in Lisbon', date: 'Apr 2021', toneClass: 'tone-amber', photo: '/landing/fragments/lisbon.webp' }
     ]
   },
   {
@@ -132,18 +133,19 @@ const storyPhases = [
     dates: 'May 2022 – now',
     toneClass: 'tone-rose',
     memories: [
-      { title: 'Pepper\'s first beach', date: 'Jun 2024', photo: '/landing/fragments/pepper-beach.webp' },
-      { title: 'First marathon', date: 'Oct 2025', achievement: true }
+      { title: 'Pepper\'s first beach', date: 'Jun 2024', toneClass: 'tone-blue', photo: '/landing/fragments/pepper-beach.webp' },
+      { title: 'First marathon', date: 'Oct 2025', toneClass: 'tone-amber', note: 'Sam at the finish line, 4:12:36.', achievement: true }
     ]
   }
 ]
 
-// The three demo moments (docs/landing-strategy.md): start, keep today, rediscover, each shown by real captures of
-// the demo account (design/video/capture/landing-media.sh): Begin and Keep as short phone clips, Rediscover as the
-// resurfaced card itself.
+// The demo moments (docs/landing-strategy.md): start, keep today, rediscover, habits, each shown by real captures of
+// the demo account (design/video/capture/landing-media.sh): Begin and Keep as short phone clips, Rediscover as two
+// resurfaced cards themselves (a journal memory in front of a habit milestone).
+type Still = { src: string, alt: string, width: number, height: number }
 type MomentMedia =
   | { kind: 'clip', src: string, poster: string, label: string }
-  | { kind: 'card', src: string, alt: string, width: number, height: number }
+  | { kind: 'cards', front: Still, back: Still }
   | { kind: 'pending' } // an empty frame until the owner supplies the capture
 // Habits (owner, 2026-11-11): in the same alternating style; its capture (the Habits page or a habit's chart) is
 // still to come from the owner, so the frame stays empty.
@@ -152,7 +154,7 @@ const moments: { id: string, title: string, accent: string, desc: string, media:
     id: 'start',
     title: 'Start with',
     accent: 'a few memories.',
-    desc: 'Speak or type a few moments, review them, and your first chapters are in place.',
+    desc: 'Speak or type a few moments, review them, and your first memories are in place.',
     media: {
       kind: 'clip',
       src: '/landing/begin.mp4',
@@ -177,13 +179,21 @@ const moments: { id: string, title: string, accent: string, desc: string, media:
     id: 'rediscover',
     title: 'Rediscover',
     accent: 'what mattered.',
-    desc: 'Memories from a year ago, or the day a chapter began, return on ordinary days.',
+    desc: 'All My Days reminds you of your favourite moments, chapters in your life, and milestones you achieved.',
     media: {
-      kind: 'card',
-      src: '/landing/rediscover-card.webp',
-      alt: '"From your journey" on the Home screen: a photo of three friends on a beach, "Florida, day one: beach, fries and zero plans", from 5 November 2025, 1 year ago',
-      width: 880,
-      height: 1012
+      kind: 'cards',
+      front: {
+        src: '/landing/rediscover-card.webp',
+        alt: '"From your journey" on the Home screen: a photo of three friends on a beach, "Florida, day one: beach, fries and zero plans", from 5 November 2025, 1 year ago',
+        width: 880,
+        height: 1012
+      },
+      back: {
+        src: '/landing/habit-milestone-card.webp',
+        alt: '"From your journey": a habit achievement, 2,000 minutes logged in the Jogging habit',
+        width: 900,
+        height: 704
+      }
     }
   },
   {
@@ -254,11 +264,13 @@ const watchFilm = () => {
   void film.value?.start()
 }
 
-// One video plays at a time: whichever starts pauses the rest (the film over a demonstration, or the reverse).
+// The film plays alone: when it starts it pauses the muted demonstrations, and a demonstration the visitor starts
+// pauses the film. Muted demonstrations may play together.
 const pauseOtherVideos = (event: Event) => {
-  if (!(event.target instanceof HTMLVideoElement)) return
+  const started = event.target
+  if (!(started instanceof HTMLVideoElement)) return
   pageEl.value?.querySelectorAll('video').forEach((video) => {
-    if (video !== event.target && !video.paused) video.pause()
+    if (video !== started && !video.paused && (!started.muted || !video.muted)) video.pause()
   })
 }
 
@@ -312,8 +324,9 @@ onBeforeUnmount(() => {
         </div>
         <figure class="hero-visual reveal d2">
           <LandingLaptop class="hero-laptop">
+            <!-- Hidden at phone widths, where a blank source keeps the desktop capture from loading. -->
             <picture>
-              <source :media="heroPreview.phone.media" :srcset="heroPreview.phone.src" :width="heroPreview.phone.width" :height="heroPreview.phone.height">
+              <source media="(max-width: 520px)" srcset="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==">
               <img :src="heroPreview.src" :alt="heroPreview.alt" :width="heroPreview.width" :height="heroPreview.height" fetchpriority="high">
             </picture>
           </LandingLaptop>
@@ -325,7 +338,7 @@ onBeforeUnmount(() => {
 
       <section id="timeline" class="chapter-section tone-b">
         <div class="wrap">
-          <h2 class="title reveal d1">Your life, <span class="accent">in chapters.</span></h2>
+          <h2 class="title reveal d1">Your life, <span class="accent">remembered.</span></h2>
           <p class="lede reveal d1">
             Phases, milestones and ordinary days, arranged across the years with the photos that make them yours.
           </p>
@@ -335,9 +348,9 @@ onBeforeUnmount(() => {
 
       <section id="home" class="chapter-section tone-a">
         <div class="wrap">
-          <h2 class="title reveal d1">Your memories are everywhere.<br><span class="accent">Give them one home.</span></h2>
+          <h2 class="title reveal d1">Your data is everywhere.<br><span class="accent">Give them one home.</span></h2>
           <p class="lede lede-home reveal d1">
-            <span>Photos in one app, notes in another, milestones nowhere at all.</span>
+            <span>Photos in one app, habits in another, milestones nowhere at all.</span>
             <span>All My Days keeps them as one coherent story.</span>
           </p>
 
@@ -381,9 +394,10 @@ onBeforeUnmount(() => {
               </div>
             </div>
 
-            <div class="gather-arrow" aria-hidden="true">
-              <UIcon name="i-solar-arrow-right-linear" />
-            </div>
+            <!-- Lucide's arrow-big-right, drawn inline so it can be filled (owner, 2026-11-11). -->
+            <svg class="gather-arrow" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M11 9a1 1 0 0 0 1-1V5.061a1 1 0 0 1 1.811-.75l6.836 6.836a1.207 1.207 0 0 1 0 1.707l-6.836 6.835a1 1 0 0 1-1.811-.75V16a1 1 0 0 0-1-1H5a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1z" />
+            </svg>
 
             <div class="gather-side">
               <p class="gather-label">
@@ -393,7 +407,7 @@ onBeforeUnmount(() => {
                 <li v-for="phase in storyPhases" :key="phase.title" class="story-phase" :class="phase.toneClass">
                   <div class="phase-card">
                     <p class="phase-title">{{ phase.title }}</p>
-                    <p class="story-date">{{ phase.dates }}</p>
+                    <p class="phase-dates">{{ phase.dates }}</p>
                   </div>
                   <i class="story-spine" aria-hidden="true" />
                   <ol class="story-memories">
@@ -401,18 +415,23 @@ onBeforeUnmount(() => {
                       v-for="(memory, index) in phase.memories"
                       :key="memory.title"
                       class="memory-card"
-                      :class="index % 2 ? 'story-right' : 'story-left'"
+                      :class="[memory.toneClass, index % 2 ? 'story-right' : 'story-left']"
                       :style="{ gridRow: `${index + 1} / span ${index === phase.memories.length - 1 ? 1 : 2}` }"
                     >
-                      <img v-if="memory.photo" :src="memory.photo" alt="" width="240" height="72" loading="lazy">
+                      <!-- The app's photo band: the photo whole, over a blurred, dimmed copy of itself. -->
+                      <div v-if="memory.photo" class="memory-photo">
+                        <img :src="memory.photo" alt="" class="memory-photo-fill" width="240" height="96" loading="lazy">
+                        <img :src="memory.photo" alt="" width="240" height="96" loading="lazy">
+                      </div>
                       <div class="memory-body">
                         <p class="memory-head">
                           <span class="memory-name">
                             <UIcon v-if="memory.achievement" name="i-noto-sports-medal" class="memory-medal" aria-hidden="true" />
                             {{ memory.title }}
                           </span>
-                          <span class="story-date">{{ memory.date }}</span>
+                          <span class="memory-date">{{ memory.date }}</span>
                         </p>
+                        <p v-if="memory.note" class="memory-note">{{ memory.note }}</p>
                       </div>
                     </li>
                   </ol>
@@ -438,8 +457,18 @@ onBeforeUnmount(() => {
                 :label="moment.media.label"
               />
               <div v-else-if="moment.media.kind === 'pending'" class="media-pending" aria-hidden="true" />
-              <figure v-else class="still-card">
-                <img :src="moment.media.src" :alt="moment.media.alt" :width="moment.media.width" :height="moment.media.height" loading="lazy" decoding="async">
+              <figure v-else class="still-cards">
+                <img
+                  v-for="card in [moment.media.front, moment.media.back]"
+                  :key="card.src"
+                  :src="card.src"
+                  :alt="card.alt"
+                  :width="card.width"
+                  :height="card.height"
+                  :class="card === moment.media.front ? 'card-front' : 'card-back'"
+                  loading="lazy"
+                  decoding="async"
+                >
               </figure>
             </div>
           </article>
@@ -716,15 +745,42 @@ onBeforeUnmount(() => {
   background: radial-gradient(120% 80% at 50% 0%, rgba(59, 130, 246, 0.06), transparent 60%), var(--lp-surface);
 }
 
-/* The card as the app draws it (Home's "From your journey"), its corners rounded to the card's own radius, lifted
-   on a warm glow like the hero's. */
-.still-card {
+/* Rediscover: two "From your journey" cards as the app draws them, at an angle to each other with a small overlap
+   (owner, 2026-11-11): the habit milestone behind at the upper right, the journal memory in front at the lower left,
+   offset only a little in height so they overlap at one edge, lifted on a warm glow like the hero's. Sizes and
+   offsets are fractions of the pair's width. */
+.still-cards {
   position: relative;
-  width: min(100%, 440px);
+  display: grid;
+  width: min(100%, 540px);
   margin: 0;
 }
 
-.still-card::before {
+.still-cards img {
+  grid-area: 1 / 1;
+  display: block;
+  height: auto;
+}
+
+.card-front {
+  z-index: 1;
+  width: 55%;
+  margin-top: 22%;
+  border-radius: 3.6% / 3.1%;
+  box-shadow: 0 40px 100px rgba(0, 0, 0, 0.6), 0 0 0 1px var(--lp-line-2);
+  transform: rotate(-4deg);
+}
+
+/* Its own transparent corners, so its shadow follows the card's outline. */
+.card-back {
+  justify-self: end;
+  width: 60%;
+  margin-top: 2%;
+  filter: drop-shadow(0 30px 50px rgba(0, 0, 0, 0.55));
+  transform: rotate(5deg);
+}
+
+.still-cards::before {
   content: '';
   position: absolute;
   z-index: -1;
@@ -732,14 +788,6 @@ onBeforeUnmount(() => {
   background: radial-gradient(closest-side, rgba(59, 130, 246, 0.22), transparent), radial-gradient(45% 50% at 70% 70%, rgba(230, 162, 60, 0.1), transparent);
   filter: blur(40px);
   pointer-events: none;
-}
-
-.still-card img {
-  display: block;
-  width: 100%;
-  height: auto;
-  border-radius: 3.6% / 3.1%;
-  box-shadow: 0 40px 100px rgba(0, 0, 0, 0.55), 0 0 0 1px var(--lp-line-2);
 }
 
 /* One home: fragments on the left, the same life kept in order on the right. */
@@ -780,13 +828,16 @@ onBeforeUnmount(() => {
   flex-shrink: 0;
 }
 
-/* The turn from scattered to kept: one accent mark between the halves, pointing down once they stack. */
+/* The turn from scattered to kept: one filled primary arrow between the halves, pointing down once they stack. */
 .gather-arrow {
-  display: grid;
   align-self: center;
-  place-items: center;
-  color: var(--lp-accent-text);
-  font-size: 32px;
+  width: 40px;
+  height: 40px;
+  fill: var(--lp-primary);
+  stroke: var(--lp-primary);
+  stroke-linejoin: round;
+  stroke-width: 2;
+  filter: drop-shadow(0 6px 18px rgba(59, 130, 246, 0.35));
 }
 
 .scatter {
@@ -1035,28 +1086,29 @@ onBeforeUnmount(() => {
   grid-column: 2;
   grid-row: 1 / 3;
   justify-self: center;
-  width: 3px;
-  background: color-mix(in srgb, var(--tone) 70%, transparent);
+  width: 4px;
+  background: color-mix(in srgb, var(--tone) 85%, transparent);
 }
 
 .story-phase:first-child .story-spine {
-  border-radius: 3px 3px 0 0;
+  border-radius: 4px 4px 0 0;
 }
 
 .story-phase:last-child .story-spine {
-  border-radius: 0 0 3px 3px;
+  border-radius: 0 0 4px 4px;
 }
 
+/* A phase as the app's phase card, tinted by its colour. */
 .phase-card {
   z-index: 1;
   grid-column: 1 / -1;
   grid-row: 1;
   justify-self: center;
   margin: 0 0 16px;
-  padding: 10px 22px;
-  border: 1px solid color-mix(in srgb, var(--tone) 40%, transparent);
-  border-radius: 14px;
-  background: color-mix(in srgb, var(--tone) 20%, #141418);
+  padding: 9px 22px 10px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--tone) 30%, #1b1b1f);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
   text-align: center;
 }
 
@@ -1067,24 +1119,19 @@ onBeforeUnmount(() => {
 .phase-title {
   color: var(--lp-t1);
   font-family: var(--lp-display);
-  font-size: 16px;
+  font-size: 15.5px;
   font-weight: 600;
-  letter-spacing: -0.02em;
-  line-height: 1.2;
+  letter-spacing: -0.01em;
+  line-height: 1.3;
 }
 
-.story-date {
-  color: rgba(255, 255, 255, 0.62);
-  font-family: var(--lp-display);
-  font-size: 10.5px;
-  font-weight: 600;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+.phase-dates {
+  margin-top: 2px;
+  color: rgba(255, 255, 255, 0.7);
+  font-size: 11.5px;
+  letter-spacing: 0.03em;
+  line-height: 1.3;
   white-space: nowrap;
-}
-
-.phase-card .story-date {
-  margin-top: 4px;
 }
 
 /* Each memory spans two rows starting one row after the previous, so the two sides interleave like a zigzag. */
@@ -1103,38 +1150,64 @@ onBeforeUnmount(() => {
 .story-left { grid-column: 1; }
 .story-right { grid-column: 3; margin-top: 40px; }
 
+/* A memory as the app draws it: a solid card in the memory's own colour. */
 .memory-card {
   position: relative;
-  border: 1px solid color-mix(in srgb, var(--tone) 30%, transparent);
-  border-radius: 14px;
-  background: color-mix(in srgb, var(--tone) 24%, #141418);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--tone) 48%, #141418);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
 }
 
-/* The ring where the memory meets the spine. */
+/* Its dot on the spine, in its colour. */
 .memory-card::after {
   content: '';
   position: absolute;
-  top: 18px;
-  width: 11px;
-  height: 11px;
-  border: 2px solid var(--tone);
+  top: 16px;
+  width: 14px;
+  height: 14px;
+  border: 3px solid var(--lp-bg);
   border-radius: 50%;
-  background: var(--lp-bg);
+  background: var(--tone);
 }
 
-.memory-card.story-left::after { right: -20px; }
-.memory-card.story-right::after { left: -20px; }
+.memory-card.story-left::after { right: -21px; }
+.memory-card.story-right::after { left: -21px; }
 
-.memory-card img {
+.memory-photo {
+  display: grid;
+  height: 92px;
+  overflow: hidden;
+  place-items: center;
+  border-radius: 10px 10px 0 0;
+  background: #0e0e10;
+}
+
+.memory-photo img {
+  position: relative;
+  z-index: 1;
+  grid-area: 1 / 1;
   display: block;
-  width: 100%;
-  height: 72px;
-  border-radius: 13px 13px 0 0;
+  width: auto;
+  max-width: calc(100% - 24px);
+  height: calc(100% - 14px);
+  border-radius: 6px;
   object-fit: cover;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.4);
+}
+
+.memory-photo img.memory-photo-fill {
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  z-index: 0;
+  border-radius: 0;
+  box-shadow: none;
+  filter: blur(12px) brightness(0.45);
+  transform: scale(1.25);
 }
 
 .memory-body {
-  padding: 10px 12px 12px;
+  padding: 9px 12px 11px;
 }
 
 .memory-head {
@@ -1148,10 +1221,29 @@ onBeforeUnmount(() => {
 .memory-name {
   color: var(--lp-t1);
   font-family: var(--lp-display);
-  font-size: 14.5px;
+  font-size: 14px;
   font-weight: 600;
   letter-spacing: -0.01em;
   line-height: 1.25;
+}
+
+.memory-date {
+  color: rgba(255, 255, 255, 0.85);
+  font-family: var(--lp-display);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.memory-note {
+  margin-top: 7px;
+  padding-top: 7px;
+  border-top: 1px solid rgba(255, 255, 255, 0.16);
+  color: rgba(255, 255, 255, 0.8);
+  font-size: 13px;
+  line-height: 1.45;
 }
 
 .memory-medal {
@@ -1301,33 +1393,27 @@ onBeforeUnmount(() => {
 }
 
 @media (max-width: 520px) {
-  /* Phones see the native screen alone (the picture's phone source), not the composite. */
-  .hero-phone {
-    display: none;
+  /* Phones see the phone alone, its upper part rising from the hero's lower edge (the header and the first two
+     memories), so the hero stays short (owner, 2026-11-11). Only the bottom is clipped, keeping the side shadows. */
+  .hero {
+    padding-bottom: 0;
   }
 
-  /* Phones see the native My Story crop plainly: the laptop's chrome is set aside. */
   .hero-laptop {
-    width: 100%;
-    margin: 0;
-  }
-
-  .hero-laptop :deep(.laptop-lid),
-  .hero-laptop :deep(.laptop-bezel) {
-    padding: 0;
-    background: none;
-    box-shadow: none;
-  }
-
-  .hero-laptop :deep(.laptop-camera),
-  .hero-laptop :deep(.laptop-base) {
     display: none;
   }
 
-  .hero-laptop :deep(.laptop-screen) {
-    border: 1px solid var(--lp-line-2);
-    border-radius: 22px;
-    box-shadow: 0 40px 120px rgba(0, 0, 0, 0.6);
+  .hero-visual {
+    --phone-screen: min(300px, 100vw - 2 * var(--lp-gutter) - 48px);
+    height: calc(var(--phone-screen) * 1.5);
+    clip-path: inset(-120px -120px 0 -120px);
+  }
+
+  .hero-phone {
+    --phone-screen: inherit;
+    align-self: start;
+    justify-self: center;
+    margin: 0;
   }
 
   /* The subtext's two set lines would each wrap here, so it flows as one balanced paragraph instead. */

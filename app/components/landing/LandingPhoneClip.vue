@@ -1,10 +1,10 @@
 <script setup lang="ts">
-// Invariants: a short, muted, looping demonstration of the native app in LandingPhone (T0044; owner, 2026-11-11: loop,
-// no visible control). The source attaches only when the clip may play: when most of it is in view, never taking
-// over from another video that is playing (the film), and not on its own under reduced motion or a data-saving
-// preference (the poster then waits for a tap). It pauses when scrolled away or the tab is hidden and resumes on
-// return or once the other video stops. Tapping the phone pauses or plays it (the pause mechanism moving content
-// needs); a visitor's pause holds until they tap again.
+// Invariants: a short, muted, looping demonstration of the native app in LandingPhone (T0044; owner, 2026-11-11: loop
+// as soon as in view, no visible control). The source attaches once most of the clip is in view and it plays then,
+// reduced motion included (the owner's call: muted, short, and tap to pause), unless the visitor asked to save data
+// (the poster then waits for a tap) or a video with sound is playing (the film; muted clips may play together). It
+// pauses when scrolled away or the tab is hidden and resumes on return or once the film stops. Tapping the phone
+// pauses or plays it (the pause mechanism moving content needs); a visitor's pause holds until they tap again.
 const props = defineProps<{
   src: string
   poster: string
@@ -17,23 +17,28 @@ const shown = ref(false) // the video covers the poster once it has a frame
 const root = ref<HTMLElement | null>(null)
 const video = ref<HTMLVideoElement | null>(null)
 
-let autoplay = false // false under reduced motion or a data-saving preference, until the visitor plays it
+let autoplay = false // false under a data-saving preference, until the visitor plays it
 let userPaused = false
 let inView = false
 let observer: IntersectionObserver | null = null
 
-const otherVideoPlaying = () =>
-  Array.from(document.querySelectorAll('video')).some(el => el !== video.value && !el.paused && !el.ended)
+const soundPlaying = () =>
+  Array.from(document.querySelectorAll('video')).some(el => el !== video.value && !el.muted && !el.paused && !el.ended)
 
 const play = async () => {
   attached.value = true
   await nextTick()
-  video.value?.play().catch(() => {})
+  const el = video.value
+  if (!el) return
+  // The attribute as well as the property: some mobile browsers check the attribute before allowing muted playback.
+  el.muted = true
+  el.setAttribute('muted', '')
+  el.play().catch(() => {})
 }
 
-// Automatic playback never takes over from another playing video; only the visitor's tap does.
+// Automatic playback never takes over from a video with sound; only the visitor's tap does.
 const autoPlayIfFree = () => {
-  if (!inView || document.hidden || playing.value || !autoplay || userPaused || otherVideoPlaying()) return
+  if (!inView || document.hidden || playing.value || !autoplay || userPaused || soundPlaying()) return
   void play()
 }
 
@@ -48,7 +53,7 @@ const toggle = () => {
   void play()
 }
 
-// A clip waiting in view gets its turn when another video stops.
+// A clip waiting in view gets its turn when the film stops.
 const onOtherStopped = (event: Event) => {
   if (event.target !== video.value) autoPlayIfFree()
 }
@@ -59,9 +64,7 @@ const onVisibility = () => {
 }
 
 onMounted(() => {
-  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  const saveData = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData === true
-  autoplay = !reducedMotion && !saveData
+  autoplay = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData !== true
   if (!root.value || !('IntersectionObserver' in window)) return
   // A batch can hold several records for the clip (a smooth scroll, the reveal's transform); the last is current.
   observer = new IntersectionObserver((entries) => {
