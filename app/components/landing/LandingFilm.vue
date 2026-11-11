@@ -175,6 +175,12 @@ defineExpose({ start, length: FILM.length })
   object-fit: cover;
 }
 
+/* The film is fitted, never cropped: inline its 16:9 matches the frame, and fullscreen on a phone's screen shape
+   letterboxes it rather than cutting the edges (owner, 2026-11-11). */
+video.film-media {
+  object-fit: contain;
+}
+
 .film-start {
   position: absolute;
   inset: 0;
