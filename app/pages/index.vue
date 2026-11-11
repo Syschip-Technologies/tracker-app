@@ -583,7 +583,7 @@ onBeforeUnmount(() => {
 }
 
 .hero-sub {
-  margin: 28px auto 0;
+  margin: 34px auto 0;
   color: var(--lp-t2);
   font-size: clamp(18px, 1.6vw, 21px);
   line-height: 1.5;
@@ -598,12 +598,13 @@ onBeforeUnmount(() => {
   flex-direction: column;
   align-items: center;
   gap: 14px;
-  margin-top: 72px;
+  margin-top: 88px;
 }
 
+/* Vertical rhythm between the hero's groups raised about 25% (owner, 2026-11-11). */
 .hero-visual {
   width: min(100%, 1040px);
-  margin: clamp(56px, 8vw, 96px) 0 0;
+  margin: clamp(70px, 10vw, 120px) 0 0;
 }
 
 /* Light rising behind the product: cool from the accent, a little warmth to one side. */
@@ -637,7 +638,7 @@ onBeforeUnmount(() => {
   align-items: center;
   justify-content: center;
   gap: 12px;
-  margin-bottom: 8px; /* a little more air above the trial note than between the notes */
+  margin-bottom: 10px; /* a little more air above the trial note than between the notes */
 }
 
 /* Desktop My Story in a 16:9 laptop with the phone beside it at its lower-right corner, in front, standing on the
@@ -677,16 +678,16 @@ onBeforeUnmount(() => {
   }
 
   .hero-sub {
-    margin-top: 22px;
+    margin-top: 28px;
   }
 
   .hero-actions {
-    margin-top: 30px;
+    margin-top: 38px;
   }
 
   .hero-visual {
     width: min(100%, 1100px);
-    margin-top: 40px;
+    margin-top: 50px;
   }
 }
 
