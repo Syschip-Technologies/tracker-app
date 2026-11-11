@@ -18,6 +18,11 @@ const routeNativeLaunch = () => {
 
 watch([nativeAuthReady, nativeUser, nativeSession], routeNativeLaunch, { immediate: true })
 
+// Store listings (T0046, T0044). The page launches with the apps (owner, 2026-11-09): set both links when the
+// listings are public, and the hero and FAQ switch from "coming soon" to links together.
+const STORE_LINKS: { ios: string | null, android: string | null } = { ios: null, android: null }
+const appsLive = Boolean(STORE_LINKS.ios && STORE_LINKS.android)
+
 const TRIAL_DAYS = TRIAL_DURATION_DAYS
 const trialNote = `${TRIAL_DAYS} days of Pro free. No card needed.`
 const heroDescription = [
@@ -42,13 +47,16 @@ const pageEl = ref<HTMLElement | null>(null)
 
 let revealObserver: IntersectionObserver | null = null
 
-// Phones get a crop of the same capture (the first memory and the spine), so its text stays readable at their width.
+// The demo account's My Story on the web with the native app's own My Story in a phone over its lower-right edge
+// (web and phones at a glance; design/video/capture/landing-media.sh). At phone widths only the native screen shows,
+// cropped from its header, so its text stays readable.
+const heroPhone = { src: '/landing/hero-phone.webp', alt: 'My Story in the All My Days iPhone app', width: 480, height: 1038 } as const
 const heroPreview = {
-  src: '/landing/hero-app-preview.webp',
-  alt: 'My Story timeline in All My Days, opening on a graduation memory',
-  width: 1097,
-  height: 946,
-  phone: { src: '/landing/hero-app-preview-phone.webp', width: 540, height: 600, media: '(max-width: 520px)' }
+  src: '/landing/hero-story.webp',
+  alt: 'My Story in All My Days on the web: Clara\'s memories with their photos along a timeline, beside her current chapter, Joseph and Clara',
+  width: 2080,
+  height: 1170,
+  phone: { src: '/landing/hero-story-phone.webp', width: 720, height: 802, media: '(max-width: 520px)' }
 } as const
 
 // Hero backdrop: a life in weeks, as a faint dot grid (one dot per 20px cell, centred on the page). Lit days are
@@ -130,9 +138,13 @@ const storyPhases = [
   }
 ]
 
-// The three demo moments (docs/landing-strategy.md): start, keep today, rediscover.
-// `preview` labels the frame until the demo-account capture replaces it.
-const moments = [
+// The three demo moments (docs/landing-strategy.md): start, keep today, rediscover, each shown by real captures of
+// the demo account (design/video/capture/landing-media.sh): Begin and Keep as short phone clips, Rediscover as the
+// resurfaced card itself.
+type MomentMedia =
+  | { kind: 'clip', src: string, poster: string, label: string }
+  | { kind: 'card', src: string, alt: string, width: number, height: number }
+const moments: { id: string, numeral: string, chapter: string, title: string, accent: string, desc: string, media: MomentMedia }[] = [
   {
     id: 'start',
     numeral: 'III',
@@ -140,7 +152,12 @@ const moments = [
     title: 'Start with',
     accent: 'a few memories.',
     desc: 'Speak or type a few moments, review them, and your first chapters are in place.',
-    preview: 'First timeline, from a few spoken memories'
+    media: {
+      kind: 'clip',
+      src: '/landing/begin.mp4',
+      poster: '/landing/begin-poster.webp',
+      label: 'Life Setup on iPhone: eight drafted memories are reviewed and added, and My Story opens with "Your story has begun"'
+    }
   },
   {
     id: 'today',
@@ -148,8 +165,14 @@ const moments = [
     chapter: 'Keep',
     title: 'Keep',
     accent: 'today.',
-    desc: 'A line, a photo, how the day felt. Save the days worth keeping to your story.',
-    preview: 'A journal day, saved to the story'
+    // Not "save it to your story" until T0050 ships (docs/landing-strategy.md, Days into the story).
+    desc: 'A line, a photo, how the day felt. Keep the little details of an ordinary day.',
+    media: {
+      kind: 'clip',
+      src: '/landing/keep.mp4',
+      poster: '/landing/keep-poster.webp',
+      label: 'The journal on iPhone: a month of days with moods and tags, then 31 October opened with its summary, photo and entry'
+    }
   },
   {
     id: 'rediscover',
@@ -158,7 +181,13 @@ const moments = [
     title: 'Rediscover',
     accent: 'what mattered.',
     desc: 'Memories from a year ago, or the day a chapter began, return on ordinary days.',
-    preview: 'A memory from a year ago, resurfaced'
+    media: {
+      kind: 'card',
+      src: '/landing/rediscover-card.webp',
+      alt: '"From your journey" on the Home screen: a photo of three friends on a beach, "Florida, day one: beach, fries and zero plans", from 5 November 2025, 1 year ago',
+      width: 880,
+      height: 1012
+    }
   }
 ]
 
@@ -181,8 +210,9 @@ const faqs = [
   },
   {
     q: 'Where can I use it?',
-    // Update with the native store routing once the apps are live (T0044).
-    a: 'On the web now. iPhone and Android apps are coming soon, with one archive that stays in sync across all of them.'
+    a: appsLive
+      ? 'On the web, iPhone and Android, with one archive that stays in sync across all of them.'
+      : 'On the web now. iPhone and Android apps are coming soon, with one archive that stays in sync across all of them.'
   }
 ]
 
@@ -213,12 +243,31 @@ const setupRevealObserver = () => {
   pageEl.value.querySelectorAll('.reveal').forEach((el) => revealObserver?.observe(el))
 }
 
+// "Watch the film" in the hero: bring the film into view and start it (a user gesture, so it plays with sound).
+const film = ref<{ start: () => Promise<void>, $el: HTMLElement } | null>(null)
+const watchFilm = () => {
+  film.value?.$el.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  void film.value?.start()
+}
+
+// One video plays at a time: whichever starts pauses the rest (the film over a demonstration, or the reverse).
+const pauseOtherVideos = (event: Event) => {
+  if (!(event.target instanceof HTMLVideoElement)) return
+  pageEl.value?.querySelectorAll('video').forEach((video) => {
+    if (video !== event.target && !video.paused) video.pause()
+  })
+}
+
 onMounted(() => {
   routeNativeLaunch()
   setupRevealObserver()
+  pageEl.value?.addEventListener('play', pauseOtherVideos, true)
 })
 
-onBeforeUnmount(() => revealObserver?.disconnect())
+onBeforeUnmount(() => {
+  revealObserver?.disconnect()
+  pageEl.value?.removeEventListener('play', pauseOtherVideos, true)
+})
 </script>
 
 <template>
@@ -235,10 +284,21 @@ onBeforeUnmount(() => revealObserver?.disconnect())
             <span v-for="line in heroDescription" :key="line">{{ `${line} ` }}</span>
           </p>
           <div class="hero-actions reveal d2">
-            <NuxtLink to="/login?tab=signup" class="btn-solid">Start your free trial</NuxtLink>
+            <div class="hero-cta-row">
+              <NuxtLink to="/login?tab=signup" class="btn-solid">Start your free trial</NuxtLink>
+              <button type="button" class="hero-watch" @click="watchFilm">
+                <UIcon name="i-lucide-play" aria-hidden="true" />
+                <span>Watch the film · 1:05</span>
+              </button>
+            </div>
             <p class="fine">{{ trialNote }}</p>
-            <!-- Native app routing on phones is pending until the store listings are live (T0044). -->
-            <p class="fine hero-platforms">
+            <p v-if="appsLive" class="fine hero-platforms">
+              <span>Also on</span>
+              <a :href="STORE_LINKS.ios!" class="hero-store"><UIcon name="i-simple-icons-apple" aria-hidden="true" />iPhone</a>
+              <span>and</span>
+              <a :href="STORE_LINKS.android!" class="hero-store"><UIcon name="i-simple-icons-android" aria-hidden="true" />Android</a>
+            </p>
+            <p v-else class="fine hero-platforms">
               <UIcon name="i-simple-icons-apple" aria-hidden="true" />
               <span>iPhone and</span>
               <UIcon name="i-simple-icons-android" aria-hidden="true" />
@@ -247,10 +307,15 @@ onBeforeUnmount(() => revealObserver?.disconnect())
           </div>
         </div>
         <figure class="hero-visual reveal d2">
-          <picture>
-            <source :media="heroPreview.phone.media" :srcset="heroPreview.phone.src" :width="heroPreview.phone.width" :height="heroPreview.phone.height">
-            <img :src="heroPreview.src" :alt="heroPreview.alt" :width="heroPreview.width" :height="heroPreview.height" fetchpriority="high">
-          </picture>
+          <LandingLaptop class="hero-laptop">
+            <picture>
+              <source :media="heroPreview.phone.media" :srcset="heroPreview.phone.src" :width="heroPreview.phone.width" :height="heroPreview.phone.height">
+              <img :src="heroPreview.src" :alt="heroPreview.alt" :width="heroPreview.width" :height="heroPreview.height" fetchpriority="high">
+            </picture>
+          </LandingLaptop>
+          <LandingPhone class="hero-phone">
+            <img :src="heroPhone.src" :alt="heroPhone.alt" :width="heroPhone.width" :height="heroPhone.height" decoding="async">
+          </LandingPhone>
         </figure>
       </section>
 
@@ -261,9 +326,7 @@ onBeforeUnmount(() => revealObserver?.disconnect())
           <p class="lede reveal d1">
             Phases, milestones and ordinary days, arranged across the years with the photos that make them yours.
           </p>
-          <div class="frame frame-wide reveal d2">
-            <span class="frame-note">Timeline · example account · capture pending</span>
-          </div>
+          <LandingFilm ref="film" class="reveal d2" />
         </div>
       </section>
 
@@ -366,8 +429,16 @@ onBeforeUnmount(() => revealObserver?.disconnect())
               <h2 class="title title-left">{{ moment.title }} <span class="accent">{{ moment.accent }}</span></h2>
               <p class="lede lede-left">{{ moment.desc }}</p>
             </div>
-            <div class="frame frame-scene reveal d1">
-              <span class="frame-note">{{ moment.preview }} · capture pending</span>
+            <div class="scene-media reveal d1">
+              <LandingPhoneClip
+                v-if="moment.media.kind === 'clip'"
+                :src="moment.media.src"
+                :poster="moment.media.poster"
+                :label="moment.media.label"
+              />
+              <figure v-else class="still-card">
+                <img :src="moment.media.src" :alt="moment.media.alt" :width="moment.media.width" :height="moment.media.height" loading="lazy" decoding="async">
+              </figure>
             </div>
           </article>
         </div>
@@ -535,17 +606,94 @@ onBeforeUnmount(() => revealObserver?.disconnect())
   pointer-events: none;
 }
 
-.hero-visual picture {
-  display: block;
+
+.hero-store {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--lp-primary-b);
 }
 
-.hero-visual img {
-  display: block;
-  width: 100%;
-  height: auto;
-  border: 1px solid var(--lp-line-2);
-  border-radius: 22px;
-  box-shadow: 0 40px 120px rgba(0, 0, 0, 0.6), 0 0 0 8px rgba(255, 255, 255, 0.015);
+.hero-store:hover {
+  color: var(--lp-t1);
+}
+
+.hero-cta-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px 20px;
+}
+
+.hero-watch {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 13px 4px;
+  color: var(--lp-primary-b);
+  font-family: var(--lp-display);
+  font-size: 15px;
+  cursor: pointer;
+  transition: color 0.2s;
+}
+
+.hero-watch:hover {
+  color: var(--lp-t1);
+}
+
+/* Desktop My Story in a 16:9 laptop with the phone at its lower-right corner, in front of it (about a third of the
+   phone over the laptop) and standing on the same baseline as the laptop's base, as product pages usually stage a
+   laptop and a phone together. */
+.hero-visual {
+  display: grid;
+}
+
+.hero-laptop,
+.hero-phone {
+  grid-area: 1 / 1;
+}
+
+.hero-laptop {
+  width: 86%;
+  margin-left: 2.5%;
+}
+
+.hero-phone {
+  --phone-screen: calc(min(100vw - 2 * var(--lp-gutter), 1100px) * 0.155);
+  position: relative;
+  z-index: 1;
+  align-self: end;
+  justify-self: end;
+  margin-right: 1%;
+}
+
+/* Compact on desktop (Astra, 2026-11-11): the CTA around 350-400px and the product from about 500px at 1440x900. */
+@media (min-width: 901px) {
+  .hero {
+    padding-top: 120px;
+  }
+
+  .hero-title {
+    font-size: min(74px, 100cqi / 10.7);
+  }
+
+  .hero-sub {
+    margin-top: 22px;
+  }
+
+  .hero-actions {
+    margin-top: 30px;
+  }
+
+  .hero-visual {
+    width: min(100%, 1100px);
+    margin-top: 40px;
+  }
+}
+
+.hero-phone img {
+  object-fit: cover;
 }
 
 .hero-platforms {
@@ -565,34 +713,36 @@ onBeforeUnmount(() => revealObserver?.disconnect())
   display: block;
 }
 
-/* Product frames: placeholders until the demo-account captures land. */
-.frame {
+/* III-V media: phone clips (LandingPhoneClip) and the resurfaced card, centred in their half. */
+.scene-media {
   display: flex;
-  align-items: flex-end;
-  justify-content: flex-start;
-  padding: 18px 22px;
-  border: 1px solid var(--lp-line-2);
-  border-radius: 22px;
-  background:
-    radial-gradient(120% 80% at 50% 0%, rgba(59, 130, 246, 0.06), transparent 60%),
-    var(--lp-surface);
+  justify-content: center;
 }
 
-.frame-wide {
-  aspect-ratio: 16 / 9;
-  margin-top: clamp(48px, 7vw, 80px);
+/* The card as the app draws it (Home's "From your journey"), its corners rounded to the card's own radius, lifted
+   on a warm glow like the hero's. */
+.still-card {
+  position: relative;
+  width: min(100%, 440px);
+  margin: 0;
 }
 
-.frame-scene {
-  aspect-ratio: 4 / 3;
+.still-card::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 8% -6% 16%;
+  background: radial-gradient(closest-side, rgba(59, 130, 246, 0.22), transparent), radial-gradient(45% 50% at 70% 70%, rgba(230, 162, 60, 0.1), transparent);
+  filter: blur(40px);
+  pointer-events: none;
 }
 
-.frame-note {
-  color: var(--lp-t3);
-  font-family: var(--lp-display);
-  font-size: 12px;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+.still-card img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 3.6% / 3.1%;
+  box-shadow: 0 40px 100px rgba(0, 0, 0, 0.55), 0 0 0 1px var(--lp-line-2);
 }
 
 /* II · One home: fragments on the left, the same life kept in order on the right. */
@@ -1164,6 +1314,35 @@ onBeforeUnmount(() => revealObserver?.disconnect())
 }
 
 @media (max-width: 520px) {
+  /* Phones see the native screen alone (the picture's phone source), not the composite. */
+  .hero-phone {
+    display: none;
+  }
+
+  /* Phones see the native My Story crop plainly: the laptop's chrome is set aside. */
+  .hero-laptop {
+    width: 100%;
+    margin: 0;
+  }
+
+  .hero-laptop :deep(.laptop-lid),
+  .hero-laptop :deep(.laptop-bezel) {
+    padding: 0;
+    background: none;
+    box-shadow: none;
+  }
+
+  .hero-laptop :deep(.laptop-camera),
+  .hero-laptop :deep(.laptop-base) {
+    display: none;
+  }
+
+  .hero-laptop :deep(.laptop-screen) {
+    border: 1px solid var(--lp-line-2);
+    border-radius: 22px;
+    box-shadow: 0 40px 120px rgba(0, 0, 0, 0.6);
+  }
+
   /* The subtext's two set lines would each wrap here, so it flows as one balanced paragraph instead. */
   .hero-sub {
     text-wrap: balance;
