@@ -26,6 +26,7 @@ Read a doc only when its trigger applies. Code, tests and `Invariants:` comments
 | [backup-recovery.md](backup-recovery.md) | Enabling backups, restoring D1/Auth, or adding a store that holds user data |
 | [notification-retention-runbook.md](notification-retention-runbook.md) | Deploying or operating reminders and retention |
 | [mobile-capacitor.md](mobile-capacitor.md) | Native environment, Firebase/push setup, iOS/Android builds |
+| [payglocal-uat.md](payglocal-uat.md) | Integrating or testing PayGlocal (keys, request envelope, endpoints, payloads, UAT test sequence) |
 | [web-billing-operations.md](web-billing-operations.md) | Enabling, operating or recovering Cashfree web subscriptions and the RevenueCat bridge |
 | [email-operations.md](email-operations.md) | Enabling, rotating or debugging transactional email (auth hook, outbox) |
 | [observability.md](observability.md) | Configuring Sentry, source maps or alerts |
