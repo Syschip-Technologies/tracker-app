@@ -19,7 +19,7 @@ _As of 2026-11-11._ Not started. Astra reviewed the plan (session 01a1cae0, 2026
 
 UAT evidence is in T0041 "PayGlocal UAT results".
 
-Webhook URL for the UAT MID: `https://preview.allmydays.co/api/billing/webhooks/payglocal`. The production URL is sent at go-live.
+Webhook URL for the UAT MID: `https://preview.allmydays.co/api/billing/webhooks/payglocal`. Production URL `https://allmydays.co/api/billing/webhooks/payglocal` is requested in the same email (owner, 2026-11-11, to minimise emails). It returns 404 until Phase 2 ships, which is harmless while there are no production transactions; check before go-live that PayGlocal doesn't disable a URL after failed deliveries.
 
 ## User Summary
 
@@ -49,7 +49,7 @@ Webhook URL for the UAT MID: `https://preview.allmydays.co/api/billing/webhooks/
   - **Structure:** phased, in one ticket linked from T0041. Phase 1 lands and completes on its own.
   - **Test depth:** focused unit tests, PayGlocal HTTP-contract tests built on recorded response fixtures, a check that the JWE/JWS envelope works in the Worker runtime, and one scripted UAT run (signup, renewal, failed renewal, cancellation, refund).
   - **Browser verification:** `runtime` (checkout, then PayGlocal's page, then the return, with no runtime errors).
-  - **Webhook URLs:** one per PayGlocal MID; UAT gets preview and production gets production. PayGlocal registers each on request.
+  - **Webhook URLs:** one per PayGlocal MID; UAT gets preview and production gets production. PayGlocal registers each on request. Both are requested now, along with production enablement of the same features, in a single email (owner, 2026-11-11).
   - **Domestic cards:** needed (owner, 2026-11-11). PayGlocal says domestic recurring is UPI only, so whether INR subscriptions also accept Indian cards depends on its reply.
 - Open, for PayGlocal's reply; these block the Phase 2 design:
   - Which INR rails exist (UPI only, or also domestic card SI)?
