@@ -41,12 +41,10 @@ defineExpose({ start, length: FILM.length })
       >
         <track kind="captions" srclang="en" label="English" :src="FILM.captions">
       </video>
-      <button v-else type="button" class="film-start" @click="start">
+      <button v-else type="button" class="film-start" :aria-label="`Play the film “${FILM.title}” (${FILM.length}, with sound)`" @click="start">
         <img class="film-media" :src="FILM.poster" alt="" width="1280" height="720" loading="lazy" decoding="async">
-        <span class="film-play">
-          <UIcon name="i-lucide-play" class="film-play-icon" aria-hidden="true" />
-          <span>Watch “{{ FILM.title }}”</span>
-          <span class="film-length">{{ FILM.length }}</span>
+        <span class="film-play" aria-hidden="true">
+          <UIcon name="i-solar-play-bold" class="film-play-icon" />
         </span>
       </button>
     </div>
@@ -83,30 +81,27 @@ defineExpose({ start, length: FILM.length })
   cursor: pointer;
 }
 
-/* Below the poster's question, never over it. */
+/* A round play button below the poster's question, never over it. */
 .film-play {
   position: absolute;
   left: 50%;
-  top: 74%;
-  display: inline-flex;
-  align-items: center;
-  gap: 12px;
-  padding: 12px 22px 12px 16px;
-  border-radius: 999px;
+  top: 76%;
+  display: grid;
+  width: 76px;
+  height: 76px;
+  place-items: center;
+  border-radius: 50%;
   background: var(--lp-primary);
   color: #fff;
-  font-family: var(--lp-display);
-  font-size: 16px;
-  font-weight: 500;
-  white-space: nowrap;
   box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
   transform: translate(-50%, -50%);
-  transition: background 0.2s;
+  transition: background 0.2s, transform 0.2s var(--lp-ease);
 }
 
 .film-start:hover .film-play,
 .film-start:focus-visible .film-play {
   background: var(--lp-primary-b);
+  transform: translate(-50%, -50%) scale(1.06);
 }
 
 .film-start:focus-visible {
@@ -116,13 +111,9 @@ defineExpose({ start, length: FILM.length })
 }
 
 .film-play-icon {
-  width: 18px;
-  height: 18px;
-}
-
-.film-length {
-  color: rgba(255, 255, 255, 0.72);
-  font-variant-numeric: tabular-nums;
+  width: 30px;
+  height: 30px;
+  margin-left: 4px; /* optical centre of the triangle */
 }
 
 @media (max-width: 520px) {
@@ -133,9 +124,14 @@ defineExpose({ start, length: FILM.length })
 
   .film-play {
     top: 80%;
-    gap: 8px;
-    padding: 9px 16px 9px 12px;
-    font-size: 14px;
+    width: 52px;
+    height: 52px;
+  }
+
+  .film-play-icon {
+    width: 22px;
+    height: 22px;
+    margin-left: 3px;
   }
 }
 </style>
