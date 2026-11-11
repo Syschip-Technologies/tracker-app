@@ -178,17 +178,28 @@ onBeforeUnmount(() => window.removeEventListener('scroll', handleScroll))
   }
 }
 
+/* Phones (owner, 2026-11-11): the full brand, one action (the trial; sign-in stays one tap away on its page), and
+   twice the desktop's edge inset. */
 @media (max-width: 520px) {
   .nav {
     height: 67px;
+    padding: 0 var(--lp-gutter);
   }
 
-  .nav-actions {
-    gap: 12px;
+  .nav-signin {
+    display: none;
+  }
+
+  .nav .brand {
+    gap: 8px;
+  }
+
+  .nav .brand-mark {
+    height: 26px;
   }
 
   .nav .brand-word {
-    display: none;
+    height: 15px;
   }
 }
 </style>
