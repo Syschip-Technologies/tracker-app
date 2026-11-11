@@ -706,21 +706,22 @@ onBeforeUnmount(() => {
 }
 
 /* Desktop My Story in a 16:9 laptop and the native My Story in a phone beside it, side by side with no overlap and
-   centred on one line (owner, 2026-11-11: the laptop at about 0.9x). */
+   centred on one line (owner, 2026-11-11): the phone about 97% of the laptop's height (laptop height = 0.5987 x its
+   width, phone height = 2.2308 x its screen width), 7% apart. */
 .hero-visual {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 3.5%;
+  gap: 7%;
 }
 
 .hero-laptop {
   flex: none;
-  width: 70%;
+  width: 72%;
 }
 
 .hero-phone {
-  --phone-screen: calc(min(100vw - 2 * var(--lp-gutter), 1100px) * 0.2);
+  --phone-screen: calc(min(100vw - 2 * var(--lp-gutter), 1100px) * 0.1874);
   flex: none;
 }
 
