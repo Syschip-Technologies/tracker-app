@@ -56,10 +56,7 @@ Webhook URL for the UAT MID: `https://preview.allmydays.co/api/billing/webhooks/
   - **Webhooks:** event coverage, signing, whether the signature covers the body, retries, and a test delivery.
   - **UPI on-demand:** who sends the pre-debit notice, and with what lead time. Does mandate registration also collect the first payment? How long can a mandate stay PENDING?
   - **Card SI:** confirm hosted PayCollect card SI; which endpoints apply (`inreach` or `/payments/si/*`); that Auto Debit is off.
-  - **Duplicates:** how initiate, sale and refund handle a repeated request, and how we look one up by merchant reference.
-  - **Hosted checkout:** its lifetime, and whether it can be expired or cancelled so it can't be paid later.
   - **DCC:** can it be turned off; how it affects renewals and refunds.
-  - **Disputes:** how we're notified, and how we reconcile them.
 
 ### Owners and contracts
 
@@ -93,6 +90,16 @@ Webhook URL for the UAT MID: `https://preview.allmydays.co/api/billing/webhooks/
 4. **Payment validation.** Grant a period only when the captured amount and currency match the order: never pair the order `Amount` with the charged `txnCurrency`. `SENT_FOR_CAPTURE` counts as captured; `AUTHORIZED` is not final. Keep transaction, mandate and API-envelope states separate.
 5. **Webhooks and the return.** Both only resolve a known reference, check the provider and environment, and mark the subscription due. Never fetch a `statusUrl` supplied in a webhook; build the status request against the configured host. The return keeps `?ref=` (check that PayGlocal preserves the query) and stays UX-only.
 6. **Polling.** Reconcile only unresolved attempts, with backoff and a maximum unresolved age, rather than rereading every transaction on each sync.
+
+### Answered from docs and UAT (2026-11-11)
+
+- **Duplicates and recovery:** a repeated `merchantUniqueId` on initiate is refused with HTTP 429 "Too many request with same merchantUniqueId", so no second order is created. Get Status accepts the `merchantUniqueId` in place of the GID (`GET /gl/v1/payments/{merchantUniqueId}/status`, verified). Recovering an initiate that was accepted but not recorded is therefore: resend, then look the order up by reference. Sale and refund behaviour is still to be checked once SI is enabled.
+- **Abandonment:** unpaid hosted orders turn `ABANDONED` within about 2 hours. One was still `INPROGRESS` at 42 minutes. The status enum also has `EXPIRED`, `CUSTOMER_CANCELLED` and `PRE_PAYNOW_ABANDONED`. Still to test: whether an `ABANDONED` link can be paid.
+- **First payment:** SI registration has `mode: REGISTER | PAYREGISTER` (openapi `SIData`). Use `PAYREGISTER` to collect the first period with the mandate.
+- **On-demand SI:** on-demand SI is a MID setting. Its request takes `maxAmount`, `amount`, `numberOfPayments` and `frequency`, and must not send `startDate`/`endDate`, which are auto debit only. The probe's card SI cases need `amount` added back.
+- **DCC:** PayCollect has a request flag `dcc_indicator` (boolean). UAT test pending: is DCC still offered with `false`?
+- **Webhooks:** `merchant/webhooks.mdx` documents a per-transaction JSON payload (`gid`, `merchantTxnId`, `status`, `amount`, `currency`, `country` as a card-country name, `paymentMethod`, `cardBrand`), retried when we answer slowly. Signing is undocumented, and Phase 1 shows it.
+- **Disputes:** shown in the GCC dashboard; no API or event is documented. Plan for manual reconciliation.
 
 ### Acceptance criteria
 
