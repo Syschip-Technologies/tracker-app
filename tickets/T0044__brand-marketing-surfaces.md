@@ -5,14 +5,16 @@ Created: 2026-10-14 12:40
 
 ## Status
 
-_As of 2026-11-05._
+_As of 2026-11-11._
 - **A1 in progress** on `agent/T0023` (second PR to `dev`). Strategy: `docs/landing-strategy.md`.
 - **Done in this landing:** dark public-site shell (landing, pricing, legal); new hero; pricing rebuilt on T0051's constants; Terms and Privacy merged; dark auth pages; signup links work on any device.
-- **Demo:** Clara fixture (`design/landing/`), cleaned Stocksy photos; accounts `rohit85.mm+demo-archive@` and `+demo-beginning@gmail.com` confirmed on preview (credentials in `_ops/demo/accounts.json`). iPhone shots 1–3 and 7 stills captured Nov 5 on `archive-1105` and ingested (status bar covered); desktop recaptured the same day.
-- **Film (owner, 2026-11-05):** `design/video/FILM-PLAN.md` approved: "A year ago today", AI narrator from a free service, ~34 s master (replaces "no voice-over"). One master serves web, social and Google Play; the App Store gets a captures-only re-edit. Next: voice auditions, animatic. Music ≤$20, owner picks.
-- **Blocks launch:** the hero and four "capture pending" frames wait on those captures.
+- **Demo:** Clara fixture (`design/landing/`), Stocksy photos; credentials in `_ops/demo/accounts.json`; all captures ingested.
+- **Film:** "A year ago today" (`design/video/FILM-PLAN.md`): production set and App Store preview approved.
+- **Landing media in:** laptop + phone hero, muted film preview, Begin/Keep looping clips, Rediscover cards; no Habits scene.
+- **Launch gate:** the film says "Available on web, iOS and Android": set `STORE_LINKS` (index.vue) when the listings are live, and then make phone CTAs store badges (owner, later).
 - **Owner:** confirm regular prices (₹399/₹2,799 assumed); counsel review of the liability cap (K22).
 - **Depends on:** T0046 store accounts (Play waits on D-U-N-S, K21); Cashfree dashboard access.
+- **App bugs seen in captures:** iOS first recording starts paused; a light hairline under the status area.
 - **Decisions needed:** copy deck (Checkpoint 1); counter migration and privacy-policy line; store screenshot framing (A3).
 
 ## User Summary

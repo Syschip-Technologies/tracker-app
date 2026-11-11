@@ -6,12 +6,18 @@ import { LEGAL_DOCUMENTS } from '~/utils/legalDocuments'
 const isNativeRuntime = computed(() => isCapacitorNativeRuntime())
 const currentYear = useState<number>('landing.current-year', () => new Date().getFullYear())
 const isScrolled = ref(false)
+// The footer continues the page's alternating section grounds: a page whose last section is tone-b sets
+// definePageMeta({ footerTone: 'a' }).
+const route = useRoute()
+const footerTone = computed(() => route.meta.footerTone === 'a' ? 'tone-a' : 'tone-b')
 // Seeds the visitor's checkout currency during server render, so /pricing shows it even after client navigation.
 useVisitorCurrency()
 
+// In page order, named for what each section shows (owner, 2026-11-11).
 const navLinks = [
-  { label: 'Timeline', to: '/#timeline' },
-  { label: 'How it starts', to: '/#start' },
+  { label: 'Intro', to: '/#intro' },
+  { label: 'One home', to: '/#home' },
+  { label: 'How it works', to: '/#start' },
   { label: 'Privacy', to: '/#privacy' },
   { label: 'Pricing', to: '/pricing' }
 ]
@@ -46,7 +52,7 @@ onBeforeUnmount(() => window.removeEventListener('scroll', handleScroll))
 
     <slot />
 
-    <footer v-if="!isNativeRuntime" class="footer tone-b">
+    <footer v-if="!isNativeRuntime" class="footer" :class="footerTone">
       <div class="wrap footer-inner">
         <NuxtLink to="/" class="brand" aria-label="All My Days home">
           <Logo class="brand-mark" />
@@ -178,17 +184,28 @@ onBeforeUnmount(() => window.removeEventListener('scroll', handleScroll))
   }
 }
 
+/* Phones (owner, 2026-11-11): the full brand, one action (the trial; sign-in stays one tap away on its page), and
+   twice the desktop's edge inset. */
 @media (max-width: 520px) {
   .nav {
     height: 67px;
+    padding: 0 var(--lp-gutter);
   }
 
-  .nav-actions {
-    gap: 12px;
+  .nav-signin {
+    display: none;
+  }
+
+  .nav .brand {
+    gap: 8px;
+  }
+
+  .nav .brand-mark {
+    height: 26px;
   }
 
   .nav .brand-word {
-    display: none;
+    height: 15px;
   }
 }
 </style>

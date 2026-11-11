@@ -10,15 +10,16 @@ type Props = {
   // For tall stills: scroll from `scroll[0]` to `scroll[1]` (fractions of the scrollable distance) over the sequence.
   scroll?: [number, number];
   startFrom?: number; // seconds into a video source
+  playbackRate?: number;
 };
 
 // One shot inside a fixed box: a video (trimmed), a still (optionally cropped or scrolled), or a labelled slate.
-export const Media = ({ shot, boxWidth, boxHeight, scroll, startFrom = 0 }: Props) => {
+export const Media = ({ shot, boxWidth, boxHeight, scroll, startFrom = 0, playbackRate = 1 }: Props) => {
   const frame = useCurrentFrame();
   const { durationInFrames, fps } = useVideoConfig();
   if (!shot.src) return <Slate label={shot.label} />;
   if (shot.kind === 'video' && /\.(mov|mp4|m4v|webm)$/i.test(shot.src)) {
-    return <Video src={staticFile(shot.src)} trimBefore={Math.round(startFrom * fps)} muted style={{ width: boxWidth, height: boxHeight, objectFit: 'cover' }} />;
+    return <Video src={staticFile(shot.src)} trimBefore={Math.round(startFrom * fps)} playbackRate={playbackRate} muted style={{ width: boxWidth, height: boxHeight, objectFit: 'cover' }} />;
   }
   const crop = shot.crop ?? { x: 0, y: 0, w: 1, h: 1 };
   const scale = boxWidth / (shot.width * crop.w);

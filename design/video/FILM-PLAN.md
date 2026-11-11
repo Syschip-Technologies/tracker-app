@@ -1,8 +1,39 @@
 # Launch film: creative plan (T0044, draft for owner approval)
 
-Status (owner, 2026-11-05): concept A, an AI narrator and a ~34 s master are approved; this replaces the 2026-11-03
-"music only, no voice-over" decision. The voice must come from a free or free-credit service. Next: voice auditions,
-then the animatic. The native Life Setup take is optional (section 7).
+Status (2026-11-09): concept A, ~34 s master, narrator Kokoro af_heart (owner, 2026-11-09; Clara is af_bella with a
+phone EQ). Built: `src/YearAgoFilm.tsx` (FilmWide, FilmTall, FilmWideStore), voice from `vo/generate.py`, scenes timed
+from the voice. Hook cuts built. Music: Mixkit "Discover" (section 9); master 33.9 s. App Store preview built 2026-11-09 from the film's native edits.
+Revision 2 (owner feedback and Astra, 2026-11-09), FilmWide only until the owner signs it off: no calendar date (the
+viewer's "today" varies), no on-screen disclosures (owner places them elsewhere), music under the whole film, one
+persistent phone, the card lifted out of the phone, and an end card that holds. Revision 3 (owner, 2026-11-09): a
+calmer track, narrator slowed to 0.88 and even pauses between scenes, Life Setup shown through
+"Add" and "Adding to your story..." to "Your story has begun", and time to read each journal tab. Revision 4: the owner's track
+aligned to the cuts, and each product scene's final screen held longer. Revision 5: phone footage at natural speed,
+no longer timed to the narrator (Life Setup shows recording, stop, processing, review, add, "Adding to your story"
+and the new timeline), slower dissolves, and a staggered recede-and-rise into the end card. Revision 6: longer timeline and journal holds, the year-ago
+line "And the beautiful moments of your life, are never lost.", an end card built on allmydays.co and iOS/Android
+(no trial offer). Revision 7: "Visit allmydays.co", larger brand, Apple/Android glyphs, and no music join at the end
+card. Revision 8 (approved by the owner for the production set): end card parts arrive one by one with the narrator,
+"Available on web, iOS and Android". Production set: FilmWide (64.5 s), FilmTall, FilmWideStore, HookA-C (37.8-39.9 s)
+and the landing encode, with the phone as large as each frame allows (9:16 kept some vertical padding). Life Setup
+opens with the narrator's lead-in over the idle Record screen, then Clara as recording starts, a pause, and the rest
+of the narration placed on the UI (owner). App Store preview (`AppStorePreview`, 886x1920, 29.5 s, H.264 30 fps,
+stereo AAC 256 kbps), v2 directed with Astra after the owner rejected v1 (scenes too short, timeline without context,
+weak ending): three beats with time to absorb each. The held, settled timeline then one slow scroll (6 s); Life Setup
+as recording, the drafted list to review, the Add tap and "Your story has begun" (14.5 s); the Home year-ago card held
+to the end (9 s). Design v4 after the owner's v3 review (the blue panel too bright, the
+logo wanted above the caption, the recording beat's header cropped away): copy above the app (reading order, and clear
+of the playback controls iOS lays over the lower edge) on a dark navy ground from the app's palette; a constant logo
+lockup over the caption (Outfit 60 px, set line breaks, accent words in light blue); an iPhone (owner, v5 review: a generic body with metal
+rim, side buttons and Dynamic Island, no maker's marks) with equal gaps to a two-line caption above and the frame edge
+below, its 696x1506 screen showing the whole recording with a drawn 9:41 status bar and home indicator over the
+recordings' blank system strips; the disclosure as a warm off-white card, without the logo, wider than the phone,
+springing in over the app's tab bar for the last 3 s, so it reads as an overlay, not app UI.
+The footage is one plate built from the
+recordings by `capture/appstore-plate.sh`, holds included, so held and playing frames match. Music only, its main lift on the card. Poster frame about 1 s in. Astra also suggested
+"Sequence shortened" and "Example account" labels; left out per the owner's choice for the film, for the owner to
+decide. The storyboard below
+predates these; the code is current.
 
 ## 1. Diagnosis of the current cut
 
@@ -25,8 +56,8 @@ That is also its weakness.
   day (resurfacing).
 - **Tone:** warm, unhurried, a little wry. A friend who kept the receipts, not an announcer. Never saccharine, never
   "unlock your potential".
-- **Mandatories:** trial line ("7 days of Pro free. No card needed."), "Example account with fictional entries",
-  "Waits shortened" when a wait is cut, allmydays.co.
+- **Mandatories:** trial line ("7 days of Pro free. No card needed."), allmydays.co. The example-account and
+  "Waits shortened" disclosures go beside the film (post text, landing caption), not in it (owner, 2026-11-09).
 - **Never** (launch playbook): entries joining the timeline automatically; leading with "AI builds your timeline";
   "anonymous" AI or provider names; competitor comparisons; privacy beyond "we don't sell your data".
 
@@ -106,7 +137,7 @@ feels finished rather than listed.
 | Master 16:9 | 1920×1080, 30 fps, about 34 s | Voice-over, music, sound effects |
 | Master 9:16 | 1080×1920; captions and supers kept out of the bottom 20 % and right 15 % (feed UI) | Same |
 | Landing encode | 16:9, muted autoplay with an unmute control, supers instead of captions, ≤4 MB | Voice-over available on unmute |
-| 3 hook cuts, 9:16, 15–20 s | A "a year ago today", B "the ramble", C "the people"; same body and CTA, only the first 3 s differ, so the hooks are a clean test | Voice-over plus captions |
+| 3 hook cuts, 9:16, about 21 s (`HookA`–`HookC`) | Openings (owner, 2026-11-09): A "What were you doing a year ago today?"; B "Talk for a minute. Get the first draft of your life story." over a recording waveform; C "Thousands of photos of the people you love. Almost none of the story." over the photo wall as it blurs. Shared body: Clara's input and the Life Setup draft ("Say what you remember. Review the draft, and add it to your story."), the year-ago card, the CTA | Voice-over plus captions |
 | Google Play promo | The 16:9 master on YouTube (unlisted), store end card: no price, trial line or web address (Play's payments rules) | Voice-over, music |
 | App Store preview | A re-edit of the master, not a new production: iPhone screen captures only (no device frame, desktop, photo grid or logo animation), 886×1920, 25–30 s, captions; no price, trial line or web address; the voice-over is optional because previews autoplay muted | Music (voice-over optional) |
 | Creator kit | Clean sequences, no-voice and no-music stems, the script | — |
@@ -124,11 +155,20 @@ feels finished rather than listed.
 
 ## 9. Sound and mix
 
-- **Music:** one licensed instrumental (≤$20, Pixabay or AudioJungle Music Standard; owner picks).
+- **Music:** the owner's pick, "Upbeat Piano" (atlasaudio; source and licence in `music.json`), after "Discover"
+  (too energetic, violin-led) and "Home". It cycles C F Am G in 8-bar phrases; the film keeps that harmony intact. Its
+  first lift lands on the cut into My Story and its main lift as the year-ago card lands; whole chord pairs repeat where
+  the film's run-up is longer than the track's. Under the end card the take simply continues, held at its ducked level from
+  the year-ago line, and fades over the last 4 s. Two earlier versions joined the track's closing bars instead; that
+  dropped its bass and read as a cut however the join was made (Astra measured it). Repeat joins are short equal-power
+  overlaps just ahead of the downbeat.
+  Scene tails in `filmTimeline.ts` carry the alignment; re-check `music.json`'s map if a line or footage changes.
+  Levels matched by measurement (body -16.5 LUFS before ducking; an opening louder than -25 LUFS is brought down).
   - Choose it *to the voice-over*: 85–100 BPM, piano, plucks or soft pulse, little melody in the voice's range, with
     a clear lift we can land at 0:15 and a drop before the card.
   - Ducked under the voice by frame-level volume curves in Remotion (deterministic, no sidechain guesswork).
-- **Sound effects:** a handful only (tick, paper flutter, roller, button), from a royalty-free library with provenance kept.
+- **Sound effects:** two only, synthesized by `vo/sfx.py`: a soft breath of air as the card leaves the phone and a muted
+  button pop. Cut sounds were dropped (owner: the scene-change whoosh was too aggressive); the music carries the cuts.
 - **Master:** ffmpeg `loudnorm` to −14 LUFS integrated, −1 dBTP for social; the landing encode the same; creator stems
   unprocessed.
 
@@ -162,5 +202,6 @@ About 2–3 agent days after the take arrives, plus owner reviews at steps 1–3
 ## 12. Owner decisions
 
 1. Settled 2026-11-05: concept A, an AI narrator (free or trial credits), a ~34 s master.
-2. Open: voice pick from the auditions; whether to record the native Life Setup take for the App Store preview (5
-   minutes; without it, that preview drops the Life Setup beat; the master film doesn't need it).
+2. Settled 2026-11-09: narrator Kokoro af_heart. App Store preview edits postponed.
+3. Settled 2026-11-09: hook cut body and openings (section 7); free music with a lift and a drop.
+4. Owner check by ear: "Discover" or one of the three auditions (`renders/audition/`).

@@ -63,5 +63,7 @@ export default defineEventHandler(async (event) => {
   } else {
     target = { path: '/app' }
   }
+  // A deleted target opens Today without a message (owner, 2026-11-08): a section root would only look empty.
+  if (unavailable) target = { path: '/app' }
   return { occurrenceId: row.id, target, unavailable }
 })
