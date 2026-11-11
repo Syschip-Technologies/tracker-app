@@ -1,9 +1,9 @@
 <script setup lang="ts">
 // Invariants: the approved launch film "A year ago today" (T0044), unchanged, 16:9 at every width. Once most of it is
 // in view it previews muted from the start (owner, 2026-11-11; the film burns its narration in as captions), pausing
-// when scrolled away or the tab is hidden, and stops on its end card rather than looping. "Play with sound" (or the
-// hero's "Watch intro", via start()) restarts it from the beginning with sound, native controls and an English caption
-// track. Under a data-saving preference it stays a poster with a play button until the visitor starts it. Like the
+// when scrolled away or the tab is hidden, and stops on its end card rather than looping. "Play with sound" turns the
+// sound on where the preview is (from the start once it has ended), with native controls and an English caption track;
+// the hero's "Watch intro" (start(true)) plays it from the beginning. Under a data-saving preference it stays a poster with a play button until the visitor starts it. Like the
 // demonstration clips it previews under reduced motion too (the owner's call); the button and tapping it stop the
 // preview for the full film, whose controls pause it.
 const FILM = {
@@ -34,12 +34,12 @@ const playPreview = async () => {
   el.play().catch(() => {})
 }
 
-const start = async () => {
+const start = async (fromStart = false) => {
   mode.value = 'full'
   await nextTick()
   const el = videoEl.value
   if (!el) return
-  el.currentTime = 0
+  if (fromStart || el.ended) el.currentTime = 0
   el.muted = false
   el.removeAttribute('muted')
   el.focus()
@@ -99,7 +99,7 @@ defineExpose({ start, length: FILM.length })
         class="film-start"
         :class="{ previewing: mode === 'preview' }"
         :aria-label="`Play the film “${FILM.title}” (${FILM.length}, with sound)`"
-        @click="start"
+        @click="start()"
       >
         <span v-if="mode === 'preview'" class="film-sound" aria-hidden="true">
           <UIcon name="i-solar-volume-loud-bold" />Play with sound
@@ -114,7 +114,7 @@ defineExpose({ start, length: FILM.length })
 
 <style scoped>
 .film {
-  margin: clamp(40px, 6vw, 64px) 0 0;
+  margin: 0;
 }
 
 .film-frame {

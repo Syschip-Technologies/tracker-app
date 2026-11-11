@@ -262,11 +262,11 @@ const setupRevealObserver = () => {
   pageEl.value.querySelectorAll('.reveal').forEach((el) => revealObserver?.observe(el))
 }
 
-// "Watch the film" in the hero: bring the film into view and start it (a user gesture, so it plays with sound).
-const film = ref<{ start: () => Promise<void>, $el: HTMLElement } | null>(null)
+// "Watch intro" in the hero: bring the film into view and play it from the beginning (a user gesture, so it plays with sound).
+const film = ref<{ start: (fromStart?: boolean) => Promise<void>, $el: HTMLElement } | null>(null)
 const watchFilm = () => {
   film.value?.$el.scrollIntoView({ behavior: 'smooth', block: 'center' })
-  void film.value?.start()
+  void film.value?.start(true)
 }
 
 // The film plays alone: when it starts it pauses the muted demonstrations, and a demonstration the visitor starts
@@ -341,12 +341,10 @@ onBeforeUnmount(() => {
         </figure>
       </section>
 
-      <section id="timeline" class="chapter-section tone-b">
+      <section id="intro" class="chapter-section tone-b">
+        <!-- The film alone: no title or subtext (owner, 2026-11-11). -->
         <div class="wrap">
-          <p class="lede reveal d1">
-            Phases, milestones and ordinary days, arranged across the years with the photos that make them yours.
-          </p>
-          <LandingFilm ref="film" class="reveal d2" />
+          <LandingFilm ref="film" class="reveal" />
         </div>
       </section>
 
@@ -649,7 +647,7 @@ onBeforeUnmount(() => {
 }
 
 .hero-sub {
-  margin: 44px auto 0;
+  margin: 34px auto 0;
   color: var(--lp-t2);
   font-size: clamp(18px, 1.6vw, 21px);
   line-height: 1.5;
@@ -667,10 +665,10 @@ onBeforeUnmount(() => {
   margin-top: 88px;
 }
 
-/* Vertical rhythm between the hero's groups raised twice (owner, 2026-11-11: about 25%, then about 30%). */
+/* Phones keep the first rhythm increase (owner, 2026-11-11); the desktop block below sets its own. */
 .hero-visual {
   width: min(100%, 1040px);
-  margin: clamp(90px, 13vw, 156px) 0 0;
+  margin: clamp(70px, 10vw, 120px) 0 0;
 }
 
 /* Light rising behind the product: cool from the accent, a little warmth to one side. */
@@ -707,36 +705,30 @@ onBeforeUnmount(() => {
   margin-bottom: 10px; /* a little more air above the trial note than between the notes */
 }
 
-/* Desktop My Story in a 16:9 laptop with the phone beside it at its lower-right corner, in front, standing on the
-   same baseline as the laptop's base and overlapping only the laptop's frame, so the whole desktop screen (its
-   right sidebar too) stays visible (owner, 2026-11-11). */
+/* Desktop My Story in a 16:9 laptop and the native My Story in a phone beside it, side by side with no overlap and
+   centred on one line (owner, 2026-11-11: the laptop at about 0.9x). */
 .hero-visual {
-  display: grid;
-}
-
-.hero-laptop,
-.hero-phone {
-  grid-area: 1 / 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3.5%;
 }
 
 .hero-laptop {
-  width: 78%;
-  margin-left: 0.5%;
+  flex: none;
+  width: 70%;
 }
 
 .hero-phone {
   --phone-screen: calc(min(100vw - 2 * var(--lp-gutter), 1100px) * 0.2);
-  position: relative;
-  z-index: 1;
-  align-self: end;
-  justify-self: end;
-  margin-right: 1%;
+  flex: none;
 }
 
-/* Compact on desktop (Astra, 2026-11-11): the CTA around 350-400px and the product from about 500px at 1440x900. */
 @media (min-width: 901px) {
+  /* Airy and symmetric (owner, 2026-11-11): equal air above the headline (below the 74px nav) and below the
+     subhead, and the product starting low enough that a 1440x900 window shows only its top edge (from about 750px). */
   .hero {
-    padding-top: 120px;
+    padding-top: calc(74px + 96px);
   }
 
   .hero-title {
@@ -744,16 +736,19 @@ onBeforeUnmount(() => {
   }
 
   .hero-sub {
-    margin-top: 36px;
+    margin-top: 40px;
+    color: color-mix(in srgb, var(--lp-t1) 80%, var(--lp-bg));
+    font-size: 22px;
+    line-height: 1.55;
   }
 
   .hero-actions {
-    margin-top: 50px;
+    margin-top: 96px;
   }
 
   .hero-visual {
     width: min(100%, 1100px);
-    margin-top: 66px;
+    margin-top: 96px;
   }
 }
 
@@ -1827,14 +1822,12 @@ onBeforeUnmount(() => {
   .hero-visual {
     --phone-screen: min(300px, 100vw - 2 * var(--lp-gutter) - 48px);
     height: calc(var(--phone-screen) * 1.5);
+    align-items: flex-start;
     clip-path: inset(-120px -120px 0 -120px);
   }
 
   .hero-phone {
     --phone-screen: inherit;
-    align-self: start;
-    justify-self: center;
-    margin: 0;
   }
 
   /* The subtext's two set lines would each wrap here, so it flows as one balanced paragraph instead. */
