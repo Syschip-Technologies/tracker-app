@@ -68,6 +68,10 @@ SI sale (email):
 ```
 It returns `SENT_FOR_CAPTURE`; the final state (AUTHORIZED, ISSUER_DECLINE, …) comes from Get Status.
 
+## Get Status fields worth reading
+
+`Currency` is the order currency. `txnCurrency` is the currency the card was actually charged in, which differs when the customer accepted DCC on the hosted page. `Country` is the card's country, written as a currency code (e.g. `GBP`). `CardBrand`, `CardType` and `authApprovalCode` are also present. The converted amount isn't reported.
+
 ## Test cards (docs `reference/test-cards.mdx`; UAT only)
 
 | Card | Outcome |
