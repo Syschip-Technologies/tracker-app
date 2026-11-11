@@ -191,7 +191,7 @@ const moments: { id: string, title: string, accent: string, desc: string, media:
     id: 'rediscover',
     title: 'Rediscover',
     accent: 'what mattered.',
-    desc: 'All My Days reminds you of your favourite moments, chapters in your life, and milestones you achieved.',
+    desc: 'Rediscover favourite memories, chapters of your life, and milestones from the habits you keep.',
     media: {
       kind: 'cards',
       front: {
@@ -203,8 +203,8 @@ const moments: { id: string, title: string, accent: string, desc: string, media:
       back: {
         src: '/landing/habit-milestone-card.webp',
         alt: '"From your journey": a habit achievement, 2,000 minutes logged in the Jogging habit',
-        width: 900,
-        height: 704
+        width: 1080,
+        height: 844
       }
     }
   }
@@ -811,12 +811,14 @@ onBeforeUnmount(() => {
   transform: rotate(-4deg);
 }
 
-/* Its own transparent corners, so its shadow follows the card's outline. */
+/* Rounded to the capture's own corners (48 of 2356 x 1842 px) so an ordinary shadow follows its outline; a filter
+   shadow on a turned image renders it soft. */
 .card-back {
   justify-self: end;
-  width: 60%;
+  width: 64%;
   margin-top: 2%;
-  filter: drop-shadow(0 30px 50px rgba(0, 0, 0, 0.55));
+  border-radius: 2.04% / 2.6%;
+  box-shadow: 0 30px 70px rgba(0, 0, 0, 0.55), 0 0 0 1px var(--lp-line-2);
   transform: rotate(5deg);
 }
 

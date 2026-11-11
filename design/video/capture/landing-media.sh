@@ -27,7 +27,8 @@ webp() { ff -i "$1" -vf "$2" -c:v libwebp -quality "$3" -compression_level 6 "$T
 webp "$F/archive/web/desktop-story.png" "crop=2440:1372:440:140,scale=2080:1170:flags=lanczos" 80 hero-story.webp
 webp "$F/archive/iphone/stills/story-top.png" "split[p][q];[q]crop=1170:2:0:150,scale=1170:148:flags=neighbor[r];[p][r]overlay=0:0,scale=780:1688:flags=lanczos" 82 hero-phone.webp
 webp "$F/archive/iphone/stills/home.png" "crop=1110:1276:30:368,scale=880:-2:flags=lanczos" 84 rediscover-card.webp
-webp "$F/archive/iphone/stills/habit-milestone.png" "scale=900:-2:flags=lanczos,format=yuva420p" 84 habit-milestone-card.webp
+# The card's flat green gradient bands at ordinary quality, so it gets more pixels and a higher setting.
+webp "$F/archive/iphone/stills/habit-milestone.png" "scale=1080:-2:flags=lanczos,format=yuva420p" 94 habit-milestone-card.webp
 
 # Phone clips. seg <input> <from> <to> <speed> <row> <rows> -> one filter chain on input <input>.
 fill() { echo "format=yuv420p,split[p$1][q$1];[q$1]crop=1170:2:0:$2,scale=1170:$3:flags=neighbor[r$1];[p$1][r$1]overlay=0:0:format=yuv420"; }
