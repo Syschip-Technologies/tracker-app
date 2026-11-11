@@ -144,6 +144,9 @@ const storyPhases = [
 type MomentMedia =
   | { kind: 'clip', src: string, poster: string, label: string }
   | { kind: 'card', src: string, alt: string, width: number, height: number }
+  | { kind: 'pending' } // an empty frame until the owner supplies the capture
+// VI (owner, 2026-11-11): habits in the same alternating style; its capture (the Habits page or a habit's chart) is
+// still to come from the owner, so the frame stays empty.
 const moments: { id: string, numeral: string, chapter: string, title: string, accent: string, desc: string, media: MomentMedia }[] = [
   {
     id: 'start',
@@ -188,6 +191,15 @@ const moments: { id: string, numeral: string, chapter: string, title: string, ac
       width: 880,
       height: 1012
     }
+  },
+  {
+    id: 'habits',
+    numeral: 'VI',
+    chapter: 'Grow',
+    title: 'Keep the habits',
+    accent: 'that shape you.',
+    desc: 'Track the small things you do each day, with streaks and a history for every habit.',
+    media: { kind: 'pending' }
   }
 ]
 
@@ -286,9 +298,9 @@ onBeforeUnmount(() => {
           <div class="hero-actions reveal d2">
             <div class="hero-cta-row">
               <NuxtLink to="/login?tab=signup" class="btn-solid">Start your free trial</NuxtLink>
-              <button type="button" class="hero-watch" @click="watchFilm">
-                <UIcon name="i-lucide-play" aria-hidden="true" />
-                <span>Watch the film · 1:05</span>
+              <button type="button" class="btn-outline" @click="watchFilm">
+                <UIcon name="i-solar-play-bold" aria-hidden="true" />
+                <span>Watch intro</span>
               </button>
             </div>
             <p class="fine">{{ trialNote }}</p>
@@ -436,6 +448,7 @@ onBeforeUnmount(() => {
                 :poster="moment.media.poster"
                 :label="moment.media.label"
               />
+              <div v-else-if="moment.media.kind === 'pending'" class="media-pending" aria-hidden="true" />
               <figure v-else class="still-card">
                 <img :src="moment.media.src" :alt="moment.media.alt" :width="moment.media.width" :height="moment.media.height" loading="lazy" decoding="async">
               </figure>
@@ -623,28 +636,13 @@ onBeforeUnmount(() => {
   flex-wrap: wrap;
   align-items: center;
   justify-content: center;
-  gap: 8px 20px;
+  gap: 12px;
+  margin-bottom: 8px; /* a little more air above the trial note than between the notes */
 }
 
-.hero-watch {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 13px 4px;
-  color: var(--lp-primary-b);
-  font-family: var(--lp-display);
-  font-size: 15px;
-  cursor: pointer;
-  transition: color 0.2s;
-}
-
-.hero-watch:hover {
-  color: var(--lp-t1);
-}
-
-/* Desktop My Story in a 16:9 laptop with the phone at its lower-right corner, in front of it (about 40% of the
-   phone over the laptop) and standing on the same baseline as the laptop's base, as product pages usually stage a
-   laptop and a phone together. */
+/* Desktop My Story in a 16:9 laptop with the phone beside it at its lower-right corner, in front, standing on the
+   same baseline as the laptop's base and overlapping only the laptop's frame, so the whole desktop screen (its
+   right sidebar too) stays visible (owner, 2026-11-11). */
 .hero-visual {
   display: grid;
 }
@@ -655,8 +653,8 @@ onBeforeUnmount(() => {
 }
 
 .hero-laptop {
-  width: 84%;
-  margin-left: 2.5%;
+  width: 78%;
+  margin-left: 0.5%;
 }
 
 .hero-phone {
@@ -717,6 +715,15 @@ onBeforeUnmount(() => {
 .scene-media {
   display: flex;
   justify-content: center;
+}
+
+/* VI's frame until its capture arrives. */
+.media-pending {
+  width: min(100%, 460px);
+  aspect-ratio: 4 / 3;
+  border: 1px solid var(--lp-line-2);
+  border-radius: 22px;
+  background: radial-gradient(120% 80% at 50% 0%, rgba(59, 130, 246, 0.06), transparent 60%), var(--lp-surface);
 }
 
 /* The card as the app draws it (Home's "From your journey"), its corners rounded to the card's own radius, lifted
@@ -786,16 +793,10 @@ onBeforeUnmount(() => {
 /* The turn from scattered to kept: one accent mark between the halves, pointing down once they stack. */
 .gather-arrow {
   display: grid;
-  width: 52px;
-  height: 52px;
   align-self: center;
   place-items: center;
-  border: 1px solid color-mix(in srgb, var(--lp-accent-text) 35%, transparent);
-  border-radius: 50%;
-  background: rgba(59, 130, 246, 0.1);
-  box-shadow: 0 0 40px rgba(59, 130, 246, 0.2);
   color: var(--lp-accent-text);
-  font-size: 24px;
+  font-size: 32px;
 }
 
 .scatter {
