@@ -32,6 +32,9 @@ const heroDescription = [
 ]
 const siteDescription = heroDescription.join(' ')
 
+// Trial buttons carry the visit's entry and their own placement into signup (consent-free totals).
+const { signupLink } = usePublicFunnel()
+
 useHead({
   title: 'All My Days — Your private life archive',
   meta: [
@@ -306,7 +309,7 @@ onBeforeUnmount(() => {
           </p>
           <div class="hero-actions reveal d2">
             <div class="hero-cta-row">
-              <NuxtLink to="/login?tab=signup" class="btn-solid">Start your free trial</NuxtLink>
+              <NuxtLink :to="signupLink('landing', 'hero')" class="btn-solid">Start your free trial</NuxtLink>
               <button type="button" class="btn-outline" @click="watchFilm">
                 <UIcon name="i-solar-play-bold" aria-hidden="true" />
                 <span>Watch intro</span>
@@ -554,7 +557,7 @@ onBeforeUnmount(() => {
         <h2 class="closing-title reveal">Begin your <span class="accent">timeline.</span></h2>
         <p class="fine reveal d1">{{ trialNote }}</p>
         <div class="closing-actions reveal d2">
-          <NuxtLink to="/login?tab=signup" class="btn-solid">Start your free trial</NuxtLink>
+          <NuxtLink :to="signupLink('landing', 'closing')" class="btn-solid">Start your free trial</NuxtLink>
           <NuxtLink to="/pricing" class="btn-quiet">See pricing</NuxtLink>
         </div>
       </section>

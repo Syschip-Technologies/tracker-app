@@ -9,6 +9,7 @@ const isScrolled = ref(false)
 // The footer continues the page's alternating section grounds: a page whose last section is tone-b sets
 // definePageMeta({ footerTone: 'a' }).
 const route = useRoute()
+const { signupLink } = usePublicFunnel()
 const footerTone = computed(() => route.meta.footerTone === 'a' ? 'tone-a' : 'tone-b')
 // Seeds the visitor's checkout currency during server render, so /pricing shows it even after client navigation.
 useVisitorCurrency()
@@ -46,7 +47,7 @@ onBeforeUnmount(() => window.removeEventListener('scroll', handleScroll))
       </div>
       <div class="nav-actions">
         <NuxtLink to="/login" class="nav-signin">Sign in</NuxtLink>
-        <NuxtLink to="/login?tab=signup" class="btn-solid btn-small">Start free trial</NuxtLink>
+        <NuxtLink :to="signupLink(publicPageForPath(route.path), 'nav')" class="btn-solid btn-small">Start free trial</NuxtLink>
       </div>
     </nav>
 

@@ -1,0 +1,136 @@
+// Invariants: consent-free aggregate counts for the public site (owner, 2026-11-13; docs/landing-strategy.md,
+// Measurement). Entries are external-entry document requests to a public page; signups are first observed
+// completions of recently created accounts. Both are daily totals keyed only by the bounded dimensions below,
+// never by a person; every dimension is a bounded slug or an explicit sentinel. The same rules classify the
+// request (server middleware) and validate what signup links carry, so a value the server would not count is
+// never accepted from a URL either.
+import type { AnalyticsPropertyPolicy } from './analytics'
+
+/** Public pages counted on entry, by pathname. */
+export const PUBLIC_ENTRY_PAGES = { '/': 'landing', '/pricing': 'pricing' } as const
+export type PublicPage = typeof PUBLIC_ENTRY_PAGES[keyof typeof PUBLIC_ENTRY_PAGES]
+
+/**
+ * Page versions, oldest first; the last is current. Bump (append) when a page changes enough to compare, and
+ * keep older values: confirmation links minted under them still arrive after a release.
+ */
+export const PUBLIC_PAGE_VERSIONS: Record<PublicPage, readonly string[]> = {
+  landing: ['2026-11-11'],
+  pricing: ['2026-11-03']
+}
+
+/** Where a signup button sits. `nav` is the shared site header, so the page it was clicked on is kept separately. */
+export const PUBLIC_CTA_PLACEMENTS = ['nav', 'hero', 'closing', 'plan'] as const
+export type PublicCtaPlacement = typeof PUBLIC_CTA_PLACEMENTS[number]
+
+export const UNKNOWN = 'unknown'
+export const NONE = 'none'
+
+export type PublicSource = { source: string; medium: string; campaign: string }
+export type PublicEntry = PublicSource & { page: PublicPage; version: string }
+export type PublicSignupAttribution = PublicSource & {
+  entryPage: string
+  entryVersion: string
+  ctaPage: string
+  ctaPlacement: string
+}
+
+const SLUG = /^[A-Za-z0-9_.:-]{1,96}$/
+
+export function currentPageVersion(page: PublicPage) {
+  const versions = PUBLIC_PAGE_VERSIONS[page]
+  return versions[versions.length - 1]!
+}
+
+function referrerMap(value: unknown): Record<string, string> {
+  try {
+    const parsed = JSON.parse(String(value || '{}'))
+    return parsed && typeof parsed === 'object' ? parsed as Record<string, string> : {}
+  } catch {
+    return {}
+  }
+}
+
+/**
+ * Traffic source of an entry, mirroring the consented first-touch classifier (useAnalyticsAcquisition):
+ * an allowlisted utm_source, else 'other'; with no utm_source, a mapped referring host, else 'other'; no
+ * referrer is 'direct'. Returns null for a same-origin referrer: that is a reload or internal hop, not an entry.
+ */
+export function classifyPublicSource(input: {
+  utmSource?: string | null
+  utmMedium?: string | null
+  utmCampaign?: string | null
+  referrer?: string | null
+  ownHost: string
+}, policy: AnalyticsPropertyPolicy, referrerMapValue: unknown): PublicSource | null {
+  const medium = input.utmMedium && policy.media?.has(input.utmMedium) ? input.utmMedium : UNKNOWN
+  const campaign = input.utmCampaign && policy.campaigns?.has(input.utmCampaign) ? input.utmCampaign : UNKNOWN
+  if (input.utmSource) {
+    return { source: policy.sources?.has(input.utmSource) ? input.utmSource : 'other', medium, campaign }
+  }
+  if (!input.referrer) return { source: 'direct', medium, campaign }
+  let host: string
+  try {
+    host = new URL(input.referrer).hostname.toLowerCase()
+  } catch {
+    return { source: 'other', medium, campaign }
+  }
+  if (host === input.ownHost.toLowerCase()) return null
+  const mapped = referrerMap(referrerMapValue)[host]
+  return { source: mapped && policy.sources?.has(mapped) ? mapped : 'other', medium, campaign }
+}
+
+/** Whether a request looks like an automated fetch rather than a person opening the page (a rough filter). */
+export function isLikelyAutomatedRequest(headers: { userAgent?: string | null; purpose?: string | null }) {
+  if (headers.purpose && /prefetch|prerender|preview/i.test(headers.purpose)) return true
+  const ua = headers.userAgent || ''
+  if (!ua) return true
+  return /bot|crawl|spider|slurp|preview|facebookexternalhit|embedly|headless|lighthouse|pingdom|uptime|monitor|curl|wget|python|httpclient|go-http|node-fetch|axios/i.test(ua)
+}
+
+const SEPARATOR = '~'
+
+/** The signup attribution a public CTA link carries in one `af` query value, through email and OAuth returns. */
+export function encodeSignupAttribution(value: PublicSignupAttribution) {
+  return [value.entryPage, value.entryVersion, value.source, value.medium, value.campaign, value.ctaPage, value.ctaPlacement]
+    .join(SEPARATOR)
+}
+
+export const UNATTRIBUTED_SIGNUP: PublicSignupAttribution = {
+  entryPage: UNKNOWN, entryVersion: UNKNOWN, source: UNKNOWN, medium: UNKNOWN, campaign: UNKNOWN,
+  ctaPage: NONE, ctaPlacement: NONE
+}
+
+const PAGES = new Set<string>(Object.values(PUBLIC_ENTRY_PAGES))
+const PLACEMENTS = new Set<string>(PUBLIC_CTA_PLACEMENTS)
+
+/**
+ * Validates an `af` value against the same allowlists the server counts with. A missing or malformed value is
+ * unattributed (unknown), never 'direct': a dropped parameter must not look like direct traffic.
+ */
+export function parseSignupAttribution(raw: unknown, policy: AnalyticsPropertyPolicy): PublicSignupAttribution {
+  if (typeof raw !== 'string' || raw.length > 600) return UNATTRIBUTED_SIGNUP
+  const parts = raw.split(SEPARATOR)
+  if (parts.length !== 7 || !parts.every(part => SLUG.test(part))) return UNATTRIBUTED_SIGNUP
+  const [entryPage, entryVersion, source, medium, campaign, ctaPage, ctaPlacement] = parts as [
+    string, string, string, string, string, string, string]
+  const knownEntry = PAGES.has(entryPage) && PUBLIC_PAGE_VERSIONS[entryPage as PublicPage].includes(entryVersion)
+  const knownSource = ['direct', 'other', UNKNOWN].includes(source) || Boolean(policy.sources?.has(source))
+  return {
+    entryPage: knownEntry ? entryPage : UNKNOWN,
+    entryVersion: knownEntry ? entryVersion : UNKNOWN,
+    source: knownEntry && knownSource ? source : UNKNOWN,
+    medium: knownEntry && (medium === UNKNOWN || policy.media?.has(medium)) ? medium : UNKNOWN,
+    campaign: knownEntry && (campaign === UNKNOWN || policy.campaigns?.has(campaign)) ? campaign : UNKNOWN,
+    ctaPage: PAGES.has(ctaPage) ? ctaPage : NONE,
+    ctaPlacement: PAGES.has(ctaPage) && PLACEMENTS.has(ctaPlacement) ? ctaPlacement : NONE
+  }
+}
+
+/** UTC calendar day for a daily total. */
+export function countDay(now = new Date()) {
+  return now.toISOString().slice(0, 10)
+}
+
+/** How long after account creation a first completion still counts as that account's signup. */
+export const SIGNUP_COUNT_WINDOW_MS = 7 * 24 * 60 * 60_000

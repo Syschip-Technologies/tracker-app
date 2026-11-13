@@ -627,6 +627,31 @@ export const expectedSchema = {
       PRIMARY KEY (environment, user_id)
     )`
   },
+  // Consent-free public funnel totals (0061; lib/domain/publicFunnel.ts). No account identifiers.
+  public_funnel_counts: {
+    columns: ['day', 'kind', 'entry_page', 'entry_version', 'source', 'medium', 'campaign', 'cta_page', 'cta_placement', 'count'],
+    createSql: `CREATE TABLE public_funnel_counts (
+      day TEXT NOT NULL,
+      kind TEXT NOT NULL CHECK (kind IN ('entry', 'signup')),
+      entry_page TEXT NOT NULL,
+      entry_version TEXT NOT NULL,
+      source TEXT NOT NULL,
+      medium TEXT NOT NULL,
+      campaign TEXT NOT NULL,
+      cta_page TEXT NOT NULL,
+      cta_placement TEXT NOT NULL,
+      count INTEGER NOT NULL DEFAULT 0 CHECK (count >= 0),
+      PRIMARY KEY (day, kind, entry_page, entry_version, source, medium, campaign, cta_page, cta_placement)
+    )`
+  },
+  // One counted-once marker per account for the public signup total; no attribution. Deleted with the account.
+  public_signup_receipts: {
+    columns: ['user_id', 'counted_on'],
+    createSql: `CREATE TABLE public_signup_receipts (
+      user_id TEXT PRIMARY KEY NOT NULL,
+      counted_on TEXT NOT NULL
+    )`
+  },
   // T0051: the account's one free trial per billing environment. Dates are written once and never
   // moved; reminder/ended stamps make the scheduled notices idempotent. Deleted with the account.
   account_trials: {
@@ -1164,7 +1189,7 @@ const accountProducerInsertGuardTables = [
   'home_resurfacing_daily_cache', 'home_resurfacing_history', 'home_resurfacing_seen', 'home_resurfacing_suppressions',
   'billing_analytics_outbox', 'retention_activity_state', 'retention_activity_intents',
   'retention_source_exposures', 'analytics_consent', 'account_analytics_measurement', 'apple_sign_in_credentials',
-  'billing_sandbox_approvals', 'account_trials'
+  'billing_sandbox_approvals', 'account_trials', 'public_signup_receipts'
 ] as const;
 
 const accountProducerInsertGuards = accountProducerInsertGuardTables.map((table) => (
