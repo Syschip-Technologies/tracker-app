@@ -7,7 +7,7 @@ Created: 2026-11-13 13:05
 
 _As of 2026-11-13._ **Parked (owner): to consider later; nothing is approved to build yet.** Revisit at the K29 review, about four weeks after public release, once there are roughly 100 or more active users.
 
-From the owner's 2026-11-13 idea of a low-friction site where people propose and vote on features, without a sign-in step, and with votes from non-users, free/trial users and paying users kept apart. My advice:
+The owner's idea (2026-11-13): a low-friction site to propose and vote on features, with no sign-in and votes segmented by user type. Advice:
 
 - **Support stays email** (`operator-10@example.invalid`). A forum or GitHub Issues adds little until there's volume. GitHub also needs an account, and its issues are public, so journal users may post private content.
 - **Votes measure how popular a request is, not willingness to pay.** At launch volume a board is either empty or dominated by a few loud voices. Ask at decision moments first.
