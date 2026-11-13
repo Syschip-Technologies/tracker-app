@@ -11,7 +11,7 @@ The owner's idea (2026-11-13): a low-friction site to propose and vote on featur
 
 - **Support stays email** (`operator-10@example.invalid`). A forum or GitHub Issues adds little until there's volume. GitHub also needs an account, and its issues are public, so journal users may post private content.
 - **Votes measure how popular a request is, not willingness to pay.** At launch volume a board is either empty or dominated by a few loud voices. Ask at decision moments first.
-- **Buy a hosted board, don't build one:** Canny, Featurebase or Frill, or Fider self-hosted. Hosted tools bring search, duplicate merging, sign-in through our own app, anonymous votes and a roadmap.
+- **Buy a hosted board** (Canny, Featurebase, Frill, or Fider self-hosted), don't build one: they bring search, duplicate merging and roadmaps.
 - **Cookies alone can't tell paying users from visitors.** Signed-in voters are identified through their existing app session (no extra sign-in); visitors vote with an anonymous cookie, counted separately as a hint only.
 
 **Decisions needed at revisit:** which parts to do (A–C below), the vendor and its privacy-policy entry, and whether the board is public or in-app only.
