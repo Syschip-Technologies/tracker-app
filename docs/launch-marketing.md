@@ -88,11 +88,11 @@ Cash isn't MRR: $3K MRR means about 720 active annual subscribers.
   2. **Screenshot kit:** the reveal, the Story timeline, a journal day, a rediscovered memory. Reused for the store listings (T0044).
   3. **Creator kit:** a one-page brief (what it is, the three moments, the trial and price, their tracked link, what we ask), the raw demo clip and the three hooks.
   4. **Launch message:** short, with the trial and price shown, for warm contacts and testers.
-  5. **Search pages (owner, 2026-11-13):**
-     - **Roundups, aimed at search and clicks:** a few "best of 2026" posts, e.g. best journaling apps, best private diary apps, best apps to remember your life, Day One alternatives. Each lists the real top apps with their strengths, and All My Days among them, saying plainly that we make it.
-     - **Direct comparisons ("All My Days vs X"), only where one is worth it:** a big audience with the same job, plus real search or switching talk. Start with **Day One** (the leading paid journal, active switching threads), **Apple Journal** (on every iPhone; free), **Journey** (the cross-platform paid journal) and **LifeCharted** (the closest life-timeline rival). Daylio, Diarium and Reflectly only appear in roundups, unless search data or testers show people weigh them against us.
-     - **Fair by rule:** current plans and prices with dated sources, each rival's real strengths, and our own gaps, notably no end-to-end encryption, which Day One has by default. No "only we", no implied affiliation, and no import claim until the importer ships ([T0052](../tickets/T0052__day-one-importer-pilot.md)). The Day One page may invite people to an honestly labelled import pilot.
-     - **Upkeep:** "2026" titles get refreshed each year. The site needs a small section for these pages, built once the first drafts are approved.
+  5. **Comparison pages, staged (owner, 2026-11-13; Astra consulted; [T0054](../tickets/T0054__comparison-pages-and-search-basics.md)):** SEO is a cheap side channel here, not an engine (base case about 12 buyers in 6 months), so there's no content pipeline before launch.
+     - **Before launch, once the beta's objections are known:** search basics (sitemap, canonical URLs, Search Console) plus `/compare` with two pages only, **Day One** and **Apple Journal**. They're written from real tester objections and double as sales material for creators and conversations.
+     - **At the K29 review (about 4 weeks after launch):** continue only on evidence, i.e. Search Console impressions for comparison searches, page visits, the trials and purchases they produced, or creators using them. Next come Journey and LifeCharted, then one guide on remembering your life (journals, timelines and photo archives on the same memories).
+     - **Deferred, maybe never:** generic "best journaling apps" roundups (crowded, and pitching existing roundups reaches readers sooner) and "best private diary apps" (privacy is Day One's strongest claim, not ours). No years in URLs; show a reviewed date.
+     - **Fair by rule:** current prices with dated sources, each rival's real strengths, and our own gaps, notably no end-to-end encryption, which Day One has by default. No "only we", no implied affiliation, and no import claim until the importer ships ([T0052](../tickets/T0052__day-one-importer-pilot.md)); the Day One page may invite people to an honestly labelled import pilot.
      - Agents draft them; you check every claim against the competitors' live pages.
 - **Done when:** all five are approved.
 
@@ -122,9 +122,9 @@ Dates assume launch around 3 December. Shift the later weeks if launch moves.
 | --- | --- |
 | Oct 27–Nov 2 | Lock the offer and the trial (T0051). Agents shortlist 20 creators, 10 workbook sellers and 10 listicle authors. Recruit testers. |
 | Nov 3–9 | Record the demo after the first-run screens are final; cut the three hooks; draft the creator kit. Set up funnel tracking (Step 2). |
-| Nov 10–16 | Send creator and workbook pitches. Draft the roundup posts, the first "vs" pages and the store keywords. |
+| Nov 10–16 | Send creator and workbook pitches. Draft the store keywords. |
 | Nov 17–23 | Tester beta (T0045): objections, signs of people coming back, testimonials. |
-| Nov 24–30 | Final screenshots. Book the paid creator test for launch week. Write the launch message. Confirm purchases and refunds on every channel. |
+| Nov 24–30 | Write the Day One and Apple Journal comparison pages from the beta's objections (T0054). Final screenshots. Book the paid creator test for launch week. Write the launch message. Confirm purchases and refunds on every channel. |
 | Launch week | Warm-network launch, creator demo, launch post, Apple nomination. |
 | Launch + 14 days | Checkpoint 1. |
 | Dec 24–30 | "Keep your 2027 memories" push, using only the assets that worked; workbook bundles at their peak. |
