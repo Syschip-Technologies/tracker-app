@@ -35,6 +35,7 @@ Owner-maintained. Tickets in a section run in parallel; the ⛔ line must be don
 
 ## Later (not v1)
 - T0052 Day One importer pilot: after public release; 3 qualified switchers, 10-day cap
+- T0053 user feedback: decision-moment questions, in-app support, hosted voting board (parked; revisit at K29)
 - T0050 journal to Story: save a journal moment + show it in Story
 - T0033 voice dictation: revisit the unlanded w4 branch
 - T0048 social: profiles + avatar and banner kit
