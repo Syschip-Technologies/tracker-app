@@ -63,7 +63,11 @@ Cash isn't MRR: $3K MRR means about 720 active annual subscribers.
 ### Step 1. Prove strangers can start and pay
 - **Why:** traffic into a broken first run or checkout is wasted money, and a missing purchase can't be told apart from a missing buyer.
 - **Do:**
-  1. Run the tester beta (T0045) with 10–20 people who have seen the price (Step 6 recruits them).
+  1. Run the tester beta (T0045) with 10–20 people who have seen the price (the warm-network channel recruits them). Screen each one with a few questions; the answers also decide the importer pilot (T0052):
+     - Do you keep a journal now? In which app (or on paper), and for how long?
+     - Roughly how many entries and photos are in it?
+     - Have you switched journal apps before, or tried to? What made you leave, or stopped you?
+     - Would you need your old entries in All My Days before paying for it? What would you refuse to lose?
   2. Watch at least 5 complete Life Setup unaided, and confirm a real purchase on web, iOS and Android.
   3. Write down every objection in their own words.
 - **Done when:** strangers finish Life Setup without help, purchases and refunds work on every channel, and the top three objections are fixed or answered in the copy.
@@ -84,7 +88,12 @@ Cash isn't MRR: $3K MRR means about 720 active annual subscribers.
   2. **Screenshot kit:** the reveal, the Story timeline, a journal day, a rediscovered memory. Reused for the store listings (T0044).
   3. **Creator kit:** a one-page brief (what it is, the three moments, the trial and price, their tracked link, what we ask), the raw demo clip and the three hooks.
   4. **Launch message:** short, with the trial and price shown, for warm contacts and testers.
-  5. **Two comparison pages:** "Day One alternative" and "All My Days vs LifeCharted". Agents draft them; you check every claim against the competitors' live pages.
+  5. **Search pages (owner, 2026-11-13):**
+     - **Roundups, aimed at search and clicks:** a few "best of 2026" posts, e.g. best journaling apps, best private diary apps, best apps to remember your life, Day One alternatives. Each lists the real top apps with their strengths, and All My Days among them, saying plainly that we make it.
+     - **Direct comparisons ("All My Days vs X"), only where one is worth it:** a big audience with the same job, plus real search or switching talk. Start with **Day One** (the leading paid journal, active switching threads), **Apple Journal** (on every iPhone; free), **Journey** (the cross-platform paid journal) and **LifeCharted** (the closest life-timeline rival). Daylio, Diarium and Reflectly only appear in roundups, unless search data or testers show people weigh them against us.
+     - **Fair by rule:** current plans and prices with dated sources, each rival's real strengths, and our own gaps, notably no end-to-end encryption, which Day One has by default. No "only we", no implied affiliation, and no import claim until the importer ships ([T0052](../tickets/T0052__day-one-importer-pilot.md)). The Day One page may invite people to an honestly labelled import pilot.
+     - **Upkeep:** "2026" titles get refreshed each year. The site needs a small section for these pages, built once the first drafts are approved.
+     - Agents draft them; you check every claim against the competitors' live pages.
 - **Done when:** all five are approved.
 
 ### Step 4. Store and site hygiene (about 4 hours, time-boxed)
@@ -113,7 +122,7 @@ Dates assume launch around 3 December. Shift the later weeks if launch moves.
 | --- | --- |
 | Oct 27–Nov 2 | Lock the offer and the trial (T0051). Agents shortlist 20 creators, 10 workbook sellers and 10 listicle authors. Recruit testers. |
 | Nov 3–9 | Record the demo after the first-run screens are final; cut the three hooks; draft the creator kit. Set up funnel tracking (Step 2). |
-| Nov 10–16 | Send creator and workbook pitches. Draft the comparison pages and store keywords. |
+| Nov 10–16 | Send creator and workbook pitches. Draft the roundup posts, the first "vs" pages and the store keywords. |
 | Nov 17–23 | Tester beta (T0045): objections, signs of people coming back, testimonials. |
 | Nov 24–30 | Final screenshots. Book the paid creator test for launch week. Write the launch message. Confirm purchases and refunds on every channel. |
 | Launch week | Warm-network launch, creator demo, launch post, Apple nomination. |

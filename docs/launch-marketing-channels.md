@@ -39,7 +39,7 @@ Run them in this order of priority. Each has a cap and a stop rule.
 
 ## F. Listicles and the launch post
 - **Why:** low effort; a placement is a bonus, not part of the plan.
-- **Do:** pitch the authors of 10 "best journaling apps" articles to add All My Days. Publish the launch post in launch week.
+- **Do:** pitch the authors of 10 "best journaling apps" articles to add All My Days. Our own roundups and "vs" pages (playbook Step 3) are the owned half of this channel. Publish the launch post in launch week.
 
 ## Not doing
 - **Apple Search Ads or cold paid traffic:** about $50–200 per paying user.
