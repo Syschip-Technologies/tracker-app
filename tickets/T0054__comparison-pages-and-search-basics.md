@@ -9,15 +9,14 @@ _As of 2026-11-13._ **Not started; staged by decision (owner, 2026-11-13; Astra 
 
 - **Phase 1 (before launch):** search basics, plus `/compare` with two pages, Day One and Apple Journal.
   - Start once the tester beta (T0045) has surfaced its top objections and the copy can answer them.
-  - Basics can land earlier; they cost agent time only.
 - **Phase 2 (decide at the K29 review, about 4 weeks after launch):** continue only on evidence. That means Search Console impressions for comparison searches, page visits, trials or purchases from the pages, or creators using them.
   - Next would be Journey and LifeCharted, then one guide on remembering your life.
 - **Phase 3 (gated):** one capped Google Search test, $100–150 in one country. It runs only when web checkout works and the consent-free counters are live.
-  - The counters are still pending: the owner must approve the migration and the privacy-policy line (`docs/landing-strategy.md`).
+  - The consent-free totals are built (2026-11-13; migration 0061 on preview, production at release). They count visits and signups per source, not purchases.
 
-**Decisions needed:** approval of the consent-free counters (before Phase 3).
+**Decisions needed:** how a paid test's purchases are attributed (before Phase 3).
 
-Research: `_ops/research/2026-11-13-astra-seo-site-paid-strategy.md`, `2026-11-13-competitor-exports.md`. Plan: `docs/launch-marketing.md` Step 3.
+Research: `_ops/research/2026-11-13-*`. Plan: `docs/launch-marketing.md` Step 3.
 
 ## User Summary
 

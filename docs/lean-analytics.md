@@ -44,6 +44,18 @@ Activation is emitted once when all of these are true within 168 elapsed UTC hou
 
 The state row preserves the earliest threshold, qualifying action, and qualifying view timestamps. Conditions other than the required post-threshold view may occur in either order. Concurrent callbacks use conditional writes and outbox uniqueness. Later content deletion does not undo historical activation; account deletion removes the state.
 
+## Consent-free public totals
+
+Owned by `lib/domain/publicFunnel.ts` (rules) and `public_funnel_counts` (daily totals; meaning in `docs/landing-strategy.md`, Measurement). They cover every visitor, unlike the consented PostHog funnel; never divide one by the other. Allowlists come from `NUXT_PUBLIC_ANALYTICS_SOURCES`, `_MEDIA`, `_CAMPAIGNS` and `_REFERRER_MAP`: a creator or ad code missing there lands in `other`/`unknown`, so add it before the link goes out. Weekly read (preview or production, read-only):
+
+```sql
+SELECT kind, source, medium, campaign, entry_page, cta_page, cta_placement, SUM(count) AS total
+FROM public_funnel_counts WHERE day BETWEEN '2026-12-01' AND '2026-12-07'
+GROUP BY kind, source, medium, campaign, entry_page, cta_page, cta_placement ORDER BY source, kind;
+```
+
+Signups per entry for a source is `signup` total ÷ `entry` total over the same days. Purchases are not in these totals: judge paid tests on billing records with a per-channel code or the consented pipeline.
+
 ## Six saved-report recipes
 
 Every insight must show numerator, denominator, opt-in coverage, acquisition-unknown count, and maturity cutoff. Segment by platform/acquisition only with denominator counts. Hide percentages for cohorts below 20 accounts; show “insufficient cohort” instead. Never render an immature D7/D30 cohort as zero.

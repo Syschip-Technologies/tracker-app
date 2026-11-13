@@ -31,6 +31,7 @@
     "billing_acquisition_offers": "delete-derived",
     "billing_analytics_outbox": "delete-telemetry",
     "billing_sandbox_approvals": "delete-operator-grant",
+    "public_signup_receipts": "delete-telemetry",
     "account_trials": "delete-derived",
     "analytics_consent": "export-delete",
     "account_analytics_measurement": "delete-derived",
@@ -59,6 +60,7 @@
     "billing_web_payments": "retain-financial-record"
   },
   "globalTables": [
+    "public_funnel_counts",
     "billing_plan_limits",
     "billing_runtime_state",
     "account_runtime_state"

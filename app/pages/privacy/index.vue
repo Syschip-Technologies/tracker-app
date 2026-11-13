@@ -137,6 +137,7 @@ const providers = [
         <li>To provide All My Days: storing and syncing your content, sign-in, reminders, export, deletion and managing your subscription. We need this to perform our agreement with you.</li>
         <li>To keep the billing and tax records the law requires (legal obligation).</li>
         <li>To keep the service secure and working: preventing abuse and fixing errors. These are our legitimate interests, kept narrow.</li>
+        <li>To understand which of our pages and links bring people to All My Days: daily visit and sign-up totals (see <a href="#analytics">Visit and sign-up totals</a>). This is our legitimate interest, kept narrow.</li>
         <li>With your consent: optional analytics, Life Setup and push notifications. You can withdraw consent at any time, without affecting what was done before.</li>
         <li>To send account, security, billing, support and important service or legal notices, and occasional news about All My Days. You can unsubscribe from news emails at any time; where the law requires your consent first, we ask for it.</li>
       </ul>
@@ -150,6 +151,7 @@ const providers = [
     <LegalSection v-bind="s.analytics">
       <p>Optional usage analytics is off until you choose Accept. If enabled, All My Days sends deliberate, content-free product events to PostHog to understand signup, activation, retention and paid conversion. These events can include a random account or browser identifier, platform, how you found us, your plan and subscription events, notification interactions, broad outcomes and bounded counts or durations. They are designed to exclude journal text, Story titles or dates, habit names, media, uploaded-file names, search terms, private URLs, email addresses, prompts, transcripts or precise location.</p>
       <p>You can change this at any time in Settings → Privacy. Choosing Deny, Not now or turning it off does not affect features or your subscription. Turning it off stops new collection on that device straight away and, once saved, for your account; it cannot recall events already sent. Session recording, autocapture, automatic page views and heatmaps are disabled.</p>
+      <p><strong>Visit and sign-up totals.</strong> Separately from optional analytics, and without cookies or anything stored on your device, our server counts visits to the home and pricing pages and completed web sign-ups in daily totals. Each total is broken down only by page version, which sign-up button was used, and where the visit came from: the campaign code in the link (such as a creator's or an ad's) or the website that linked to us. To count a sign-up only once, we keep a marker on your account that holds nothing else; it is deleted with your account. The totals contain no account identifiers, IP addresses or device details, and we don't use them to identify anyone.</p>
     </LegalSection>
 
     <LegalSection v-bind="s.essentialServices">
