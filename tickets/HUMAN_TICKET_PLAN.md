@@ -31,6 +31,7 @@ Owner-maintained. Tickets in a section run in parallel; the ⛔ line must be don
 ## Public
 ⛔ Beta build verified
 - T0044 brand: landing refresh + store screenshots and text + checkout branding
+- T0054 comparison pages: search basics + /compare (Day One, Apple Journal) from beta objections; more only on evidence at K29
 - T0045 stage 5: App Store submission + Play promotion + observe production
 
 ## Later (not v1)
