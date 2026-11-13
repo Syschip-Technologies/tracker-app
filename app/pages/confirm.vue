@@ -31,7 +31,9 @@ const goToSignUp = () => {
       tab: 'signup',
       ...(authRedirectTarget.value === '/app'
         ? {}
-        : { redirect: authRedirectTarget.value })
+        : { redirect: authRedirectTarget.value }),
+      // Correcting the signup keeps the trial button's attribution.
+      ...(signupAf ? { af: signupAf } : {})
     }
   });
 };
@@ -493,7 +495,8 @@ onMounted(async () => {
         tab: 'signup',
         ...(authRedirectTarget.value !== '/app'
           ? { redirect: authRedirectTarget.value }
-          : {})
+          : {}),
+        ...(signupAf ? { af: signupAf } : {})
       }
     });
   }
