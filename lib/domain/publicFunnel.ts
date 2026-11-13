@@ -54,7 +54,8 @@ function referrerMap(value: unknown): Record<string, string> {
 /**
  * Traffic source of an entry, mirroring the consented first-touch classifier (useAnalyticsAcquisition):
  * an allowlisted utm_source, else 'other'; with no utm_source, a mapped referring host, else 'other'; no
- * referrer is 'direct'. Returns null for a same-origin referrer: that is a reload or internal hop, not an entry.
+ * referrer is 'direct'. Returns null for a same-origin referrer, campaign codes or not: that is a reload or an
+ * internal hop, not an entry.
  */
 export function classifyPublicSource(input: {
   utmSource?: string | null
@@ -63,20 +64,22 @@ export function classifyPublicSource(input: {
   referrer?: string | null
   ownHost: string
 }, policy: AnalyticsPropertyPolicy, referrerMapValue: unknown): PublicSource | null {
+  let host: string | null = null
+  if (input.referrer) {
+    try {
+      host = new URL(input.referrer).hostname.toLowerCase()
+    } catch {
+      host = ''
+    }
+  }
+  if (host === input.ownHost.toLowerCase()) return null
   const medium = input.utmMedium && policy.media?.has(input.utmMedium) ? input.utmMedium : UNKNOWN
   const campaign = input.utmCampaign && policy.campaigns?.has(input.utmCampaign) ? input.utmCampaign : UNKNOWN
   if (input.utmSource) {
     return { source: policy.sources?.has(input.utmSource) ? input.utmSource : 'other', medium, campaign }
   }
-  if (!input.referrer) return { source: 'direct', medium, campaign }
-  let host: string
-  try {
-    host = new URL(input.referrer).hostname.toLowerCase()
-  } catch {
-    return { source: 'other', medium, campaign }
-  }
-  if (host === input.ownHost.toLowerCase()) return null
-  const mapped = referrerMap(referrerMapValue)[host]
+  if (host === null) return { source: 'direct', medium, campaign }
+  const mapped = host ? referrerMap(referrerMapValue)[host] : undefined
   return { source: mapped && policy.sources?.has(mapped) ? mapped : 'other', medium, campaign }
 }
 

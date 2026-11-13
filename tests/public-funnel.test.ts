@@ -60,6 +60,10 @@ test('classifies entries like the consented first-touch classifier', () => {
     { source: 'direct', medium: 'unknown', campaign: 'unknown' });
   // A reload or same-site hop is not an entry.
   assert.equal(classifyPublicSource({ referrer: 'https://allmydays.co/pricing', ownHost: own }, policy, referrerMap), null);
+  // ...even when the internal link still carries campaign codes.
+  assert.equal(classifyPublicSource({ utmSource: 'creator-asha', referrer: 'https://allmydays.co/', ownHost: own }, policy, referrerMap), null);
+  assert.deepEqual(classifyPublicSource({ referrer: 'not a url', ownHost: own }, policy, referrerMap),
+    { source: 'other', medium: 'unknown', campaign: 'unknown' });
 });
 
 test('filters obvious automated fetches only', () => {
