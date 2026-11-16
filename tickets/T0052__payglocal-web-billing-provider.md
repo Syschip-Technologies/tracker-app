@@ -5,16 +5,15 @@ Created: 2026-11-11 18:05
 
 ## Status
 
-_As of 2026-11-11._ Not started. Astra reviewed the plan (session 01a1cae0, 2026-11-11), and the review is folded in below.
+_As of 2026-11-16._ Not started. Astra reviewed the plan (session 01a1cae0, 2026-11-11), and the review is folded in below.
 
-**Phase 1, ready:** a preview-only PayGlocal webhook observer, to learn the webhook format and its signing.
+**Phase 1, ready:** a preview-only PayGlocal webhook observer, to learn the webhook format and its signing. It must be live on preview before PayGlocal sends its test delivery.
 
 **Phase 2, BLOCKED:** the full PayGlocal provider, replacing Cashfree.
 - Unblock gates (owner: PayGlocal, via the owner's email of 2026-11-11):
-  - G1: card SI. A UAT card mandate is captured, then a `/si/sale` debit against it reaches a captured state.
-  - G2: UPI AutoPay. A UAT mandate reaches ACTIVE, then a debit is captured.
-  - Initiation returning 200 proves neither.
-- Today, every SI initiation fails with GL-400-001.
+  - G1: card SI. **Met for international cards (UAT, 2026-11-16):** a USD mandate on a UK card went ACTIVE and a `/payments/si/sale` debit was captured.
+  - G2: UPI AutoPay. Open: UPI isn't offered on the hosted page.
+- Still open with PayGlocal: Indian cards (declined one-off; "not supported for recurring"), INR orders accept foreign cards, DCC still on, webhooks, UPI test VPA.
 - Phase 2 also needs a design pass first: renewal timing, provider references and checkout expiry are under "Phase 2 design" below.
 
 UAT evidence is in T0041 "PayGlocal UAT results".
@@ -100,6 +99,20 @@ Webhook URL for the UAT MID: `https://preview.allmydays.co/api/billing/webhooks/
 - **DCC:** PayCollect has a request flag `dcc_indicator` (boolean). With `dcc_indicator: false`, the hosted page still switched a UK card to GBP as soon as the card was entered, and the change-currency option stayed. So the flag doesn't turn DCC off on PayCollect; PayGlocal must disable it on the MID (asked in the 2026-11-11 email).
 - **Webhooks:** `merchant/webhooks.mdx` documents a per-transaction JSON payload (`gid`, `merchantTxnId`, `status`, `amount`, `currency`, `country` as a card-country name, `paymentMethod`, `cardBrand`), retried when we answer slowly. Signing is undocumented, and Phase 1 shows it.
 - **Disputes:** shown in the GCC dashboard; no API or event is documented. Plan for manual reconciliation.
+
+### UAT results (2026-11-16)
+
+SI initiation now returns 200 with a `mandateId` for USD card, INR card and UPI cases (previously GL-400-001).
+- **USD card SI with 4242 (UK card):**
+  - The first payment was captured in USD, `siStatus: SUCCESS`, and `si-status` returned `mandateStatus: ACTIVE`.
+  - `POST /gl/v1/payments/si/sale` for 7.99 USD returned `SENT_FOR_CAPTURE`, which Get Status confirmed.
+  - A second sale the same day through `/gl/v1/inreach/si/sale` got 400 GL-400-001, "Sale transaction already scheduled for scheduled date for given mandate ID". Use the `/payments/si/*` flavour, and allow one sale per mandate per day.
+- **INR card SI with 5497 (Indian card):** the hosted page says "Indian cards are not supported for recurring payment plans".
+- **UPI SI:** the hosted page offers no UPI option.
+- **Unchanged:**
+  - The USD one-off still switches to GBP with a UK card (DCC).
+  - The INR one-off with 5497 is declined.
+  - The INR one-off with a UK card goes through.
 
 ### Acceptance criteria
 
