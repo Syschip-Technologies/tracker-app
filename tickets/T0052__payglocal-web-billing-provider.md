@@ -7,7 +7,11 @@ Created: 2026-11-11 18:05
 
 _As of 2026-11-16._ Not started. Astra reviewed the plan (session 01a1cae0, 2026-11-11), and the review is folded in below.
 
-**Phase 1, ready:** a preview-only PayGlocal webhook observer, to learn the webhook format and its signing. It must be live on preview before PayGlocal sends its test delivery.
+**Phase 1, in progress (2026-11-16):**
+- A PayGlocal webhook observer, behind a flag, to learn the webhook format and its signing.
+- Preview first, so PayGlocal's UAT test delivery can be received.
+- Production follows, via a hotfix to main that the owner has approved in principle; the path is still open, see Decisions.
+- Astra reviewed it (session 01a1e3d6).
 
 **Phase 2, BLOCKED:** the full PayGlocal provider, replacing Cashfree.
 - Unblock gates (owner: PayGlocal, via the owner's email of 2026-11-11):
@@ -29,7 +33,11 @@ Webhook URL for the UAT MID: `https://preview.allmydays.co/api/billing/webhooks/
 
 ### Scope
 
-- In, Phase 1: `POST /api/billing/webhooks/payglocal`, active only in the `staging` billing environment. It observes only: no billing writes and no outbound requests.
+- In, Phase 1: `POST /api/billing/webhooks/payglocal`, active only when `NUXT_PAYGLOCAL_WEBHOOK_OBSERVE=true`.
+  - Default off everywhere; on in preview, and in production for the agreed observation window.
+  - It observes only: no billing writes and no outbound requests.
+  - Production availability of the observer is in scope. Production payment-provider enablement is not.
+  - It must be replaced explicitly by the Phase 2 handler, never kept as a fallback, and it must not receive real payment traffic while it discards events.
 - In, Phase 2: everything below, once the "Phase 2 design" is agreed and expanded into criteria:
   - the PayGlocal `ProviderGateway`;
   - the provider-neutral fixes it needs;
@@ -50,6 +58,10 @@ Webhook URL for the UAT MID: `https://preview.allmydays.co/api/billing/webhooks/
   - **Browser verification:** `runtime` (checkout, then PayGlocal's page, then the return, with no runtime errors).
   - **Webhook URLs:** one per PayGlocal MID; UAT gets preview and production gets production. PayGlocal registers each on request. Both are requested now, along with production enablement of the same features, in a single email (owner, 2026-11-11).
   - **Domestic cards:** needed (owner, 2026-11-11). PayGlocal says domestic recurring is UPI only, so whether INR subscriptions also accept Indian cards depends on its reply.
+- **Phase 1 production path** (owner, 2026-11-16): a hotfix with only the observer, not a full dev release.
+  - Astra found `origin/main` (8681852f, 2026-10-30) is 3,895 commits behind `origin/dev`. It lacks `boundedRequestBody.ts` and the release tooling (`scripts/release.mjs`, `release:*` commands).
+  - So a main-based hotfix is an exception to `docs/releasing.md`. It must be self-contained, and its own source tree must be qualified on preview.
+  - The owner decides the exception and approves the production deploy step.
 - Open, for PayGlocal's reply; these block the Phase 2 design:
   - Which INR rails exist (UPI only, or also domestic card SI)?
   - **Webhooks:** event coverage, signing, whether the signature covers the body, retries, and a test delivery.
@@ -127,7 +139,8 @@ Phase 1:
   - whether the token binds the body (`verified`, `failed`, `unknown`).
 
   No raw header names, JSON keys, `kid`, ids or other request-supplied text are logged.
-- [ ] A2: Outside `staging` the route returns 404 and does nothing. An oversized body gets 413. A malformed body gets 200 with kind `unparseable`. Parsing and verification work is capped, and imported keys are cached.
+- [ ] A2: With the flag off, the route returns 404 before reading the body, importing keys or logging.
+- [ ] A2 continued: bounded outcomes `missing_key`, `invalid_key`, `invalid_signature`, `unsupported` and `budget_skipped`. At most 2 token candidates × 2 keys, budgeted before any crypto. Import promises, including failures, are cached. Signature validity and body binding are reported separately; only original bytes are hashed. An invalid `Content-Length` keeps the shared reader's 400. An oversized body gets 413. A malformed body gets 200 with kind `unparseable`. Parsing and verification work is capped, and imported keys are cached.
 - [ ] A3: At least one real PayGlocal delivery is observed on preview, and its facts and the resulting verification rule are recorded here. This is separate from A1/A2. Synthetic tests don't satisfy it.
 
 Phase 2: expand from the design above when unblocked. At minimum it covers:
