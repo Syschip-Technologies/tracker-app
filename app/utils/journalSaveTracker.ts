@@ -22,6 +22,10 @@ export function createJournalSaveTracker() {
       expected = fields;
       generation += 1;
     },
+    /** The fields the server has confirmed for this draft's day. */
+    confirmed(): JournalDayFields {
+      return confirmed;
+    },
     /** True when the draft holds something not yet sent. */
     hasPending(draft: JournalDayFields) {
       return Object.keys(changedJournalDayFields(expected, draft)).length > 0;

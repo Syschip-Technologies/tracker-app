@@ -5,17 +5,16 @@ Created: 2026-11-14 18:40
 
 ## Status
 
-_As of 2026-11-16._ **Not started. Found by the pre-launch review (`_ops/research/2026-11-14-prelaunch-review.md`, finding 2); fix revised after Astra's review (2026-11-16). Severity: high. Blocks the beta.**
+_As of 2026-11-16._ **Done (commits 9eba95cfc and the T0058 commit, slot w2, not yet landed).** Every journal editor now sends only the fields changed since its confirmed baseline:
+- The mobile editor and the web modal share `app/utils/journalSaveTracker.ts`. The web modal now learns whether a save succeeded through a `saveEntry` callback.
+- Today sends only the summary and statuses, and passes its baseline to the journal modal (`baseEntry`).
+- The server's save response is built from the committed row.
 
-Every journal editor sends all of a day's fields on each save, including the ones the user did not touch. The server overwrites whatever it receives. A phone or browser tab that still shows an older copy of a day therefore wipes text written on another device as soon as the user changes anything on that day, even a tag.
+Evidence:
+- `pnpm -s test:day-writes`: the T0056 tests (stale editor, edits and undo during a save, failure, explicit clear, Today, handoff, committed response) pass.
+- Browser check on the w2 dev server (29/29; 28/28 twice before the reconnect check was added): the web modal and Today never resend another device's journal text, and an undo during an in-flight save reaches the server.
 
-This is worse than K32 records. K32 covers two devices editing the same field at once. Here one device changes a different field, minutes or hours later, and the other device's writing is gone with no history.
-
-Verified by reading the code path (below). Not reproduced in a browser.
-
-**Size:** medium, 1–2 days. A diff helper alone is not enough; each editor needs a confirmed baseline and a save acknowledgement.
-
-**Decisions needed:** browser verification mode (proposed: runtime).
+Still open: two devices editing the **same** field remain last-write-wins (K32).
 
 ## User Summary
 
@@ -70,21 +69,21 @@ Verified by reading the code path (below). Not reproduced in a browser.
 
 ### Acceptance criteria
 
-- [ ] A1: Given a day whose journal text changed on the server after an editor loaded it, when the user changes only a tag, status or summary in that editor, then the request does not contain `journalEntry`, and the server text is unchanged. This holds for the mobile editor, the web modal and Today.
-- [ ] A2: A save sends exactly the fields that differ from the editor's confirmed baseline. Changing nothing sends no request.
-- [ ] A3: Clearing a field on purpose sends that field with its empty value.
-- [ ] A4: Edits made while a save is in flight are sent afterwards, including an edit that reverts the in-flight value. A failure keeps the baseline and every pending change.
-- [ ] A5: Text and statuses changed on Today and then opened in the journal modal are still saved from the modal.
-- [ ] A6: The save response reflects the committed row, so the client cache does not take a stale value for a field another device changed.
+- [x] A1: Given a day whose journal text changed on the server after an editor loaded it, when the user changes only a tag, status or summary in that editor, then the request does not contain `journalEntry`, and the server text is unchanged. This holds for the mobile editor, the web modal and Today.
+- [x] A2: A save sends exactly the fields that differ from the editor's confirmed baseline. Changing nothing sends no request.
+- [x] A3: Clearing a field on purpose sends that field with its empty value.
+- [x] A4: Edits made while a save is in flight are sent afterwards, including an edit that reverts the in-flight value. A failure keeps the baseline and every pending change.
+- [x] A5: Text and statuses changed on Today and then opened in the journal modal are still saved from the modal.
+- [x] A6: The save response reflects the committed row, so the client cache does not take a stale value for a field another device changed.
 
 ### Verification and evidence
 
 | Criteria | Check and expected result | Actual evidence |
 | --- | --- | --- |
-| A2, A3, A4 | Component or composable tests:<br>• stale prop refresh<br>• an edit during an outstanding save<br>• a revert during that save<br>• a failure, then an edit to another field<br>• an explicit clear | Pending |
-| A5 | Test or browser check of the Today → modal handoff: change summary and mood on Today, open details, change a tag; the PUT carries summary, statuses and tags | Pending |
-| A6 | Repository test: interleave an update of `journal_entry` before the save batch; the returned `journalEntry` is the committed one | Pending |
-| A1 | Two sessions of one account, the triggering steps above, PUT body read in the network panel | Pending |
+| A2, A3, A4 | Component or composable tests:<br>• stale prop refresh<br>• an edit during an outstanding save<br>• a revert during that save<br>• a failure, then an edit to another field<br>• an explicit clear | Passed 2026-11-16: `tests/day-writes.test.ts` "T0056 A1"–"T0056 A5" tracker tests and the Today/normalisation cases |
+| A5 | Test or browser check of the Today → modal handoff: change summary and mood on Today, open details, change a tag; the PUT carries summary, statuses and tags | Passed 2026-11-16: "T0056 A5" (handoff text is pending against the confirmed day); the modal schedules a save for it on open |
+| A6 | Repository test: interleave an update of `journal_entry` before the save batch; the returned `journalEntry` is the committed one | Passed 2026-11-16: "T0056 A6" (tags-only save returns the other device's committed journal text) |
+| A1 | Two sessions of one account, the triggering steps above, PUT body read in the network panel | Passed 2026-11-16, runtime check `_ops/artifacts/prelaunch-review/verify-journal.mjs` on the w2 dev server, scratch account, 28/28 twice, then 29/29 with the reconnect check: web modal PUT body `{"text":…}` only and the laptop's journal text survives; Today PUT bodies carry no `journalEntry` and the long entry survives; mobile restore leaves the other device's long entry untouched |
 
 ### Proposed fix
 

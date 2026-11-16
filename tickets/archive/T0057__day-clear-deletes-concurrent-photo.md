@@ -5,15 +5,9 @@ Created: 2026-11-14 18:40
 
 ## Status
 
-_As of 2026-11-16._ **Not started. Found by the pre-launch review (`_ops/research/2026-11-14-prelaunch-review.md`, finding 3); fix revised after Astra's review (2026-11-16). Severity: medium (rare, but the photo is gone for good and nothing tells the user). Blocks the beta: a confirmed upload can disappear silently.**
+_As of 2026-11-16._ **Done (commit 9eba95cfc, slot w2, not yet landed).** A day is deleted only if it is still empty in the same batch that applies the clear, so a photo, habit tick or other field saved meanwhile keeps its day. A photo upload now creates its day in the same batch as its link, so a clear can no longer make the upload fail. One definition of an empty day (`buildEmptyDayDeleteStatement`, `server/db/repositories/media.ts`) serves both paths. Evidence: `pnpm -s test:day-writes` (T0057 A1–A5 and a plain clear) passes; account-data, notification-retention, media-upload, billing and security-privacy suites unchanged and passing.
 
-When a journal save leaves a day empty, the server deletes the day. It decides "empty" from rows it read a moment earlier, and the delete has no condition. A photo attached between the read and the delete loses its link to the day. The nightly cleanup then removes the photo's row and its file. Habit ticks saved in that window are lost the same way.
-
-The reverse order fails too. A photo upload creates the day in a separate step before linking the photo. If the day is deleted in between, the link fails and the app removes the just-uploaded files, so the upload fails.
-
-Reproduced with a test that fails on the current code (below).
-
-**Decisions needed:** none.
+Behaviour a client can notice: a clearing save can now answer 200 with the surviving day instead of 204.
 
 ## User Summary
 
@@ -123,19 +117,19 @@ test('clearing a day must not delete a photo attached while the request was runn
 
 ### Acceptance criteria
 
-- [ ] A1: The test above passes.
-- [ ] A2: Given a day with only text and no media, when a save clears the text, then the day row is deleted and the response is 204, as today.
-- [ ] A3: Given a save that clears only `text`, and another request that sets `journal_entry` in between, the day row survives with that journal text. (A clear that itself sends `journalEntry: ''` still wins over a concurrent write to the same field; that is K32.)
-- [ ] A4: A habit tick saved between the read and the delete survives.
-- [ ] A5: A photo attach that interleaves with a day-clearing save never fails because its day disappeared.
+- [x] A1: The test above passes.
+- [x] A2: Given a day with only text and no media, when a save clears the text, then the day row is deleted and the response is 204, as today.
+- [x] A3: Given a save that clears only `text`, and another request that sets `journal_entry` in between, the day row survives with that journal text. (A clear that itself sends `journalEntry: ''` still wins over a concurrent write to the same field; that is K32.)
+- [x] A4: A habit tick saved between the read and the delete survives.
+- [x] A5: A photo attach that interleaves with a day-clearing save never fails because its day disappeared.
 
 ### Verification and evidence
 
 | Criteria | Check and expected result | Actual evidence |
 | --- | --- | --- |
-| A1, A3, A4 | The test file, plus cases that interleave an `UPDATE days SET journal_entry='x'` and an `INSERT INTO day_habits` instead of the attach | Pending |
-| A2 | A case without interleaving: the row is gone and `value` is `null` | Pending |
-| A5 | A case that runs the clear between the old `ensureDayExists` step and the link batch; after the fix there is no separate step, so check that the link and day commit together | Pending |
+| A1, A3, A4 | The test file, plus cases that interleave an `UPDATE days SET journal_entry='x'` and an `INSERT INTO day_habits` instead of the attach | Passed 2026-11-16: `tests/day-writes.test.ts` "T0057 A1", "T0057 A3", "T0057 A4", plus legacy-colour and `completedHabits: []` cases |
+| A2 | A case without interleaving: the row is gone and `value` is `null` | Passed 2026-11-16: "T0057 A2" (row deleted, `value: null`) |
+| A5 | A case that runs the clear between the old `ensureDayExists` step and the link batch; after the fix there is no separate step, so check that the link and day commit together | Passed 2026-11-16: "T0057 A5" (one batch, day insert first; attach succeeds after a mid-request delete; failed on the old code with `SQLITE_CONSTRAINT_FOREIGNKEY`) |
 
 ### Proposed fix
 

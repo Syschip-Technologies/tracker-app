@@ -1,7 +1,8 @@
 import type { AuthError } from '@supabase/supabase-js';
 import { AuthApiError, AuthSessionMissingError } from '@supabase/supabase-js'
 import { useToast } from '@nuxt/ui/composables/useToast'
-import { useSupabaseClient } from '#imports'
+import { useSupabaseClient, useSupabaseUser } from '#imports'
+import { hasJournalDrafts } from '~/utils/journalDraftStore'
 
 type SignOutOutcome = 'success' | 'noop' | 'error' | 'unsynced'
 
@@ -93,16 +94,23 @@ export const useSignOut = () => {
   // Opens the single unsynced-changes confirmation (SignOutUnsyncedDialog in app.vue).
   const unsyncedConfirmOpen = useState<boolean>('auth.signout-unsynced', () => false)
   const preferences = useUserPreferences()
+  const supabaseUser = useSupabaseUser()
+  // Unsaved journal drafts stay on this device for this account (T0058, owner 2026-11-16): warn, never delete.
+  const hasUnsavedJournal = () => {
+    const user = supabaseUser.value as { id?: string; sub?: string } | null
+    const userId = user?.id || user?.sub
+    return Boolean(userId && hasJournalDrafts(userId))
+  }
 
   // Background sync stays silent; sign-out is the one moment it can strand changes. Unsynced
-  // preferences are kept per account on this device, so they only reach the server when this
-  // account signs in here again. Try to sync first and ask only if that fails.
+  // preferences and journal drafts are kept per account on this device, so they only reach the
+  // server when this account signs in here again. Try to sync first and ask only if that fails.
   const flushPendingChanges = async () => {
-    if (!preferences.pendingSync.value) return true
+    if (!preferences.pendingSync.value) return !hasUnsavedJournal()
     try {
       await withTimeout(preferences.persistNow(), UNSYNCED_FLUSH_TIMEOUT_MS)
     } catch { /* fall through to the check */ }
-    return !preferences.pendingSync.value
+    return !preferences.pendingSync.value && !hasUnsavedJournal()
   }
 
   const loginTarget = () => isCapacitorNativeRuntime() ? '/native-launch' : '/login'

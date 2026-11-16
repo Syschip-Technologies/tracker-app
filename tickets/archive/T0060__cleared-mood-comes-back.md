@@ -5,15 +5,7 @@ Created: 2026-11-16 10:30
 
 ## Status
 
-_As of 2026-11-16._ **Not started. Found while checking Astra's review of T0057 (2026-11-16). Severity: medium. A core journal action does not stick, and nothing tells the user.**
-
-When someone removes the mood from a day that still has text, the save looks fine. On the next load the old mood is back.
-
-The day's mood is stored twice: in the status selections and in an older `color` column. A save updates the statuses but leaves the colour, and reading the day rebuilds the mood from the leftover colour.
-
-Reproduced with a test that fails on the current code (below).
-
-**Decisions needed:** none.
+_As of 2026-11-16._ **Done (commit 9eba95cfc, slot w2, not yet landed).** A save that changes statuses or colour now writes both columns, and a save that changes neither leaves both alone, so a cleared mood stays cleared and a concurrent mood change elsewhere survives. Old colour-only rows still read as their mood. Evidence: `pnpm -s test:day-writes` T0060 A1–A4 pass (A1 failed before the fix).
 
 ## User Summary
 
@@ -87,16 +79,16 @@ test('clearing a mood while the day keeps its text stays cleared', async () => {
 
 ### Acceptance criteria
 
-- [ ] A1: The test above passes.
-- [ ] A2: Changing a mood from "great" to "okay" stores `color='yellow'`, and it reads back as "okay".
-- [ ] A3: An old row with `color='red'` and no statuses still reads as mood "challenging", and a save that changes only its text leaves both columns as they were.
-- [ ] A4: A save that changes only `tagIds` or `text` does not overwrite a mood changed concurrently by another request.
+- [x] A1: The test above passes.
+- [x] A2: Changing a mood from "great" to "okay" stores `color='yellow'`, and it reads back as "okay".
+- [x] A3: An old row with `color='red'` and no statuses still reads as mood "challenging", and a save that changes only its text leaves both columns as they were.
+- [x] A4: A save that changes only `tagIds` or `text` does not overwrite a mood changed concurrently by another request.
 
 ### Verification and evidence
 
 | Criteria | Check and expected result | Actual evidence |
 | --- | --- | --- |
-| A1–A4 | Repository tests in the same file; A4 interleaves an `UPDATE days SET status_selections_json=…` before the save batch | Pending |
+| A1–A4 | Repository tests in the same file; A4 interleaves an `UPDATE days SET status_selections_json=…` before the save batch | Passed 2026-11-16: `tests/day-writes.test.ts` "T0060 A1"–"T0060 A4" |
 
 ### Proposed fix
 
