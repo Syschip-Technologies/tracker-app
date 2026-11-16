@@ -5,17 +5,19 @@ Created: 2026-11-14 18:40
 
 ## Status
 
-_As of 2026-11-14._ **Not started. Found by the pre-launch review (`_ops/research/2026-11-14-prelaunch-review.md`, finding 4). Severity: medium to high for a journaling app on phones.**
+_As of 2026-11-16._ **Not started. Found by the pre-launch review (`_ops/research/2026-11-14-prelaunch-review.md`, finding 4); requirements tightened after Astra's review (2026-11-16). Severity: medium to high for a journaling app on phones.**
 
-Journal text exists only in the editor's memory until the server confirms it. With no connection, the phone app shows "not saved" with a Retry button and refuses to close the entry. If the person leaves the app and the system ends it, or they swipe it away, the text is gone. Nothing is written to the device.
+Journal text exists only in the editor's memory until the server confirms it. With no connection, the phone app shows "not saved" with a Retry button and refuses to close the entry. If the person leaves the app and the system ends it, or they swipe it away, the text is gone. Nothing is written to the device. A brief network error or the app being ended before a save finishes has the same effect.
 
 The repository has an offline queue, but no code calls it. Two docs say offline captures are kept on the device, which is not true today.
 
 Verified by reading the code path (below). Not reproduced on a device.
 
 **Decisions needed (owner):**
-1. When unsaved text is restored on reopening, show a short notice or restore silently? Proposed: a one-line notice.
-2. Browser verification mode (proposed: runtime, mobile shell preview with the network switched off).
+1. A restored draft meets a newer server version of the same field: which wins?
+2. What happens to an account's unsaved drafts at sign-out?
+3. Does this block the external beta?
+4. Browser verification mode (proposed: runtime, mobile shell preview with the network switched off).
 
 ## User Summary
 
@@ -34,8 +36,11 @@ Verified by reading the code path (below). Not reproduced on a device.
 
 ### Decisions and dependencies
 
-- Open: restore notice — owner — A2.
+- Open: overwrite policy for a restored draft against a newer server value of the same field — owner — A2. T0056's changed-fields patch protects other fields, not newer text in the same field. Storing `updatedAt` alone does not decide this.
+- Open: drafts at sign-out — owner — A3.
+- Open: beta gating — owner — the external beta (T0045). Testers' data carries over into launch, so their writing is not disposable.
 - Open: browser verification — runtime proposed — developer.
+- Settled: a one-line notice when text is restored. Routine wording.
 - Prerequisite: T0056. Restoring a draft must save only the fields the person changed, or a restored draft could overwrite newer text from another device.
 
 ### Owners and contracts
@@ -62,6 +67,10 @@ Verified by reading the code path (below). Not reproduced on a device.
 - [ ] A2: The restored text is saved as a change to its own fields only (T0056), and the stored copy is removed after the server confirms it.
 - [ ] A3: A stored draft belongs to one account and one date. Another account on the same device never sees it, and account deletion on the device removes it.
 - [ ] A4: The docs no longer say more than the app does about offline captures.
+- [ ] A5: A save confirmation removes only the stored revision it saved; newer edits stay stored.
+- [ ] A6: If the device cannot store the draft (storage full, storage unavailable, or the draft is too large), the person is told and the entry stays open. Leaving the entry with a failed save is allowed only once the draft is stored.
+- [ ] A7: While the entry is open, a failed save is retried when the connection returns, without a tap.
+- [ ] A8: A draft the server can never accept (the 64 KB request limit, `server/api/day/[date].put.ts:33` → 413) shows a clear message instead of retrying forever.
 
 ### Verification and evidence
 
@@ -73,16 +82,17 @@ Verified by reading the code path (below). Not reproduced on a device.
 
 ### Proposed fix
 
-1. In `MobileJournalEntryModal.vue`, on every `scheduleSave`, write the changed fields (T0056's helper) under a key such as `tracker.journal.unsaved.v1.<userId>.<dateKey>`, with the day's `updatedAt` as loaded. Skip writes above about 200 KB.
-2. Remove the key when the save for that revision succeeds.
-3. In `syncFromEntry`, if a stored draft exists for this account and date, apply its fields to the draft and schedule a save.
-4. Let the person leave the entry while a save has failed, now that the text is kept. Keep the banner.
-5. Add the key prefix to `app/utils/accountDeletionClient.ts`.
-6. Correct the two doc lines, or remove the unused queue in a separate ticket.
+1. In `MobileJournalEntryModal.vue`, on every `scheduleSave`, write the changed fields (T0056's helper) under a key such as `tracker.journal.unsaved.v1.<userId>.<dateKey>`, with the draft revision and the baseline's `updatedAt`. Catch storage errors and show them (A6). Never skip a write silently.
+2. When the save for revision N succeeds, remove the stored draft only if its revision is still N.
+3. In `syncFromEntry`, if a stored draft exists for this account and date, apply it by the owner's overwrite policy, show the notice and schedule a save.
+4. Let the person leave the entry while a save has failed, once the draft is stored. Keep the banner.
+5. Retry on reconnection with `useNativeNetworkState().reconnectTick` while the entry is open. Treat 413 as final (A8).
+6. Sign-out: apply the owner's choice. Add the key prefix to `app/utils/accountDeletionClient.ts`.
+7. Correct the two doc lines, or remove the unused queue in a separate ticket.
 
 **Alternatives rejected:**
 - Wiring the generic offline queue for journal, status and habit actions: it needs replay ordering and conflict rules; too large before launch.
 - Writing unconfirmed text into the journal cache: other screens would show unsaved text as saved, which the cache's contract forbids.
 - Background sync through a service worker: not available in the iOS web view the app runs in.
 
-**Size:** medium, one to two days with the device checks. After T0056.
+**Size:** medium, two days with the device checks. After T0056.

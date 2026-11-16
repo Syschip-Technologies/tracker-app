@@ -5,9 +5,11 @@ Created: 2026-11-14 18:40
 
 ## Status
 
-_As of 2026-11-14._ **Not started. Found by the pre-launch review (`_ops/research/2026-11-14-prelaunch-review.md`, finding 3). Severity: medium (rare, but the photo is gone for good and nothing tells the user).**
+_As of 2026-11-16._ **Not started. Found by the pre-launch review (`_ops/research/2026-11-14-prelaunch-review.md`, finding 3); fix revised after Astra's review (2026-11-16). Severity: medium (rare, but the photo is gone for good and nothing tells the user). Blocks the beta: a confirmed upload can disappear silently.**
 
-When a journal save leaves a day empty, the server deletes the day. It decides "empty" from rows it read a moment earlier, and the delete has no condition. A photo attached between the read and the delete loses its link to the day. The nightly cleanup then removes the photo's row and its file.
+When a journal save leaves a day empty, the server deletes the day. It decides "empty" from rows it read a moment earlier, and the delete has no condition. A photo attached between the read and the delete loses its link to the day. The nightly cleanup then removes the photo's row and its file. Habit ticks saved in that window are lost the same way.
+
+The reverse order fails too. A photo upload creates the day in a separate step before linking the photo. If the day is deleted in between, the link fails and the app removes the just-uploaded files, so the upload fails.
 
 Reproduced with a test that fails on the current code (below).
 
@@ -22,16 +24,18 @@ Reproduced with a test that fails on the current code (below).
 
 ### Scope
 
-- In: the "day became empty" branch of `upsertDayEntryWithOutcome`.
+- In:
+  - The "day became empty" branch of `upsertDayEntryWithOutcome`.
+  - Day creation in `attachMediaToDay`: move it into the same batch as the link.
 - Out:
   - A revision check on day rows (K32).
-  - `ensureDayExists` running outside the attach batch (`media.ts:196`); noted in the review as a smaller, self-healing race.
   - Client changes.
 
 ### Decisions and dependencies
 
 - Settled: reuse the emptiness condition that `maybeDeleteEmptyDay` already uses (`server/db/repositories/media.ts:256-267`), so there is one definition of an empty day.
-- Order: independent of the other review tickets.
+- Settled (Astra, 2026-11-16): the clear path writes colour and statuses by T0060's rule. Do not force `color='neutral'`: an old colour-only row still has a mood.
+- Order: together with T0056 and T0060, which change the same server function.
 
 ### Owners and contracts
 
@@ -121,28 +125,33 @@ test('clearing a day must not delete a photo attached while the request was runn
 
 - [ ] A1: The test above passes.
 - [ ] A2: Given a day with only text and no media, when a save clears the text, then the day row is deleted and the response is 204, as today.
-- [ ] A3: Given the clearing save and a text save from another request interleaved the same way, the day row survives with the other request's text.
+- [ ] A3: Given a save that clears only `text`, and another request that sets `journal_entry` in between, the day row survives with that journal text. (A clear that itself sends `journalEntry: ''` still wins over a concurrent write to the same field; that is K32.)
+- [ ] A4: A habit tick saved between the read and the delete survives.
+- [ ] A5: A photo attach that interleaves with a day-clearing save never fails because its day disappeared.
 
 ### Verification and evidence
 
 | Criteria | Check and expected result | Actual evidence |
 | --- | --- | --- |
-| A1, A3 | The test file, with a second case that interleaves an `UPDATE days SET journal_entry='x'` instead of the attach | Pending |
-| A2 | A third case without interleaving: the row is gone and `value` is `null` | Pending |
+| A1, A3, A4 | The test file, plus cases that interleave an `UPDATE days SET journal_entry='x'` and an `INSERT INTO day_habits` instead of the attach | Pending |
+| A2 | A case without interleaving: the row is gone and `value` is `null` | Pending |
+| A5 | A case that runs the clear between the old `ensureDayExists` step and the link batch; after the fix there is no separate step, so check that the link and day commit together | Pending |
 
 ### Proposed fix
 
 In `server/db/repositories/appData.ts`, replace the batch at 540-543 with one batch of:
 
-1. `UPDATE days SET …` for the fields present in the patch only (the same `set` object as the upsert at 571-580), plus `color = 'neutral'`. Today's code treats a leftover colour as empty, so this keeps that behaviour.
+1. `UPDATE days SET …` for the fields present in the patch only: the same `set` object as the upsert at 571-580, with colour and statuses written together by T0060's rule.
 2. `DELETE FROM day_habits …`, only when `patch.completedHabits` is an array.
 3. The conditional delete from `maybeDeleteEmptyDay`. Move its statement into an exported builder in `media.ts`, for example `emptyDayDeleteStatement(userId, date)`, and use it in both places.
 
-After the batch, read the day row. If it still exists, return it the way a normal save does. If not, return `value: null` as today.
+After the batch, read the day row. If it still exists, return it the way a normal save does (T0056 A6 also builds that response from the committed row). If not, return `value: null` as today.
+
+In `attachMediaToDay` (`media.ts:191-242`), replace the separate `ensureDayExists` call with an `INSERT … ON CONFLICT DO NOTHING` into `days` as the first statement of the link batch at 234.
 
 **Alternatives rejected:**
 - A revision column on `days` with compare-and-set: larger, and it belongs to K32.
 - Wrapping the read and the delete in a transaction: D1 has no interactive transactions; a batch is the only atomic unit.
 - Excluding recently unlinked media from the nightly cleanup: it hides the loss for a while but the link is still gone.
 
-**Size:** small, half a day including the three test cases.
+**Size:** small to medium, most of a day including the five test cases.
