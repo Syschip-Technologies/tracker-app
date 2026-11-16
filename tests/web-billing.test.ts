@@ -15,6 +15,10 @@ import { processRcOutbox, setWebProviderGatewayForTesting, syncWebSubscription }
 import { setRevenueCatExternalFetchForTesting } from '../server/utils/billing/revenueCatExternal';
 import { disputeOutcome, normalizePayments, verifyWebhook } from '../server/utils/billing/providers/cashfree';
 import crypto from 'node:crypto';
+import { EventEmitter } from 'node:events';
+import { createEvent as createH3Event } from 'h3';
+import payglocalWebhook from '../server/api/billing/webhooks/payglocal.post';
+import { probePayglocalWebhook, resetPayglocalProbeForTesting } from '../server/utils/billing/providers/payglocalWebhookProbe';
 
 const context = (now: string) => ({ now: new Date(now), amountMinor: 799, environment: 'sandbox' as const, productId: 'pro_monthly' });
 
@@ -400,4 +404,177 @@ test('migrations create the same web billing contract as the reset schema', asyn
   } finally {
     client.close();
   }
+});
+
+// T0052 Phase 1: PayGlocal webhook observer.
+const CANARY = 'canary7Q9zX';
+const rsaKey = () => crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
+const publicPem = (pair: crypto.KeyPairKeyObjectResult) => pair.publicKey.export({ type: 'spki', format: 'pem' }).toString();
+const b64url = (value: string | Buffer) => Buffer.from(value).toString('base64url');
+function signJws(pair: crypto.KeyPairKeyObjectResult, payload: string, header: Record<string, unknown> = { alg: 'RS256', kid: CANARY }) {
+  const input = `${b64url(JSON.stringify(header))}.${b64url(payload)}`;
+  return `${input}.${b64url(crypto.sign('sha256', Buffer.from(input), pair.privateKey))}`;
+}
+
+function payglocalEvent(body: string | Uint8Array, headers: Record<string, string> = {}) {
+  const request = new EventEmitter() as any;
+  Object.assign(request, { method: 'POST', url: '/api/billing/webhooks/payglocal', headers });
+  const event = createH3Event(request, new EventEmitter() as any);
+  (event as any)._requestBody = typeof body === 'string' ? new TextEncoder().encode(body) : body;
+  return event;
+}
+
+async function observe(event: ReturnType<typeof payglocalEvent>, concurrent: Array<ReturnType<typeof payglocalEvent>> = []) {
+  const logs: unknown[][] = [];
+  const original = { info: console.info, warn: console.warn };
+  console.info = (...args: unknown[]) => { logs.push(args); };
+  console.warn = (...args: unknown[]) => { logs.push(args); };
+  try {
+    const [result] = await Promise.all([event, ...concurrent].map(item => payglocalWebhook(item).then(value => ({ value }), error => ({ error }))));
+    return { ...result, logs } as { value?: unknown; error?: any; logs: unknown[][] };
+  } finally {
+    Object.assign(console, original);
+  }
+}
+
+async function withPayglocalEnv(env: Record<string, string | undefined>, run: () => Promise<void>) {
+  const names = ['NUXT_PAYGLOCAL_WEBHOOK_OBSERVE', 'NUXT_PAYGLOCAL_PUBLIC_KEY_COMMON', 'NUXT_PAYGLOCAL_PUBLIC_KEY_WEBHOOK'];
+  const previous = Object.fromEntries(names.map(name => [name, process.env[name]]));
+  const subtle = globalThis.crypto.subtle as any;
+  const importKey = subtle.importKey;
+  let imports = 0;
+  subtle.importKey = function (...args: unknown[]) { imports++; return importKey.apply(this, args); };
+  resetPayglocalProbeForTesting();
+  for (const name of names) { if (env[name] === undefined) Reflect.deleteProperty(process.env, name); else process.env[name] = env[name]; }
+  try {
+    (globalThis as any).payglocalImports = () => imports;
+    await run();
+  } finally {
+    delete subtle.importKey;
+    for (const name of names) { if (previous[name] === undefined) Reflect.deleteProperty(process.env, name); else process.env[name] = previous[name]; }
+  }
+}
+const importCount = () => (globalThis as any).payglocalImports() as number;
+
+const probeLine = (facts: Record<string, unknown>) => [['[billing] payglocal_webhook_probe', {
+  size: 0, kind: 'unparseable', contentType: 'none', glHeader: false, tokenHeader: false, tokenField: false,
+  gid: false, gidHash: null, status: null, tokens: [], extraTokens: false, ...facts
+}]];
+
+test('payglocal observer: flag off is a 404 before the body, keys or logs', async () => {
+  for (const flag of [undefined, 'false', '1']) {
+    await withPayglocalEnv({ NUXT_PAYGLOCAL_WEBHOOK_OBSERVE: flag, NUXT_PAYGLOCAL_PUBLIC_KEY_COMMON: publicPem(rsaKey()) }, async () => {
+      const event = payglocalEvent('{}');
+      let bodyReads = 0;
+      Object.defineProperty(event, '_requestBody', { get() { bodyReads++; return new Uint8Array(); } });
+      const { error, logs } = await observe(event);
+      assert.equal(error?.statusCode, 404);
+      assert.deepEqual([bodyReads, importCount(), logs.length], [0, 0, 0]);
+    });
+  }
+});
+
+test('payglocal observer: body cap, invalid length and malformed bodies', async () => {
+  await withPayglocalEnv({ NUXT_PAYGLOCAL_WEBHOOK_OBSERVE: 'true' }, async () => {
+    const atCap = await observe(payglocalEvent('a'.repeat(128 * 1024)));
+    assert.deepEqual(atCap.value, { received: true });
+    assert.deepEqual(atCap.logs, probeLine({ size: 128 * 1024 }));
+    const overCap = await observe(payglocalEvent('a'.repeat(128 * 1024 + 1)));
+    assert.equal(overCap.error?.statusCode, 413);
+    assert.deepEqual(overCap.logs, [['[billing] payglocal_webhook_rejected', { reason: 'too_large' }]]);
+    const declared = await observe(payglocalEvent('', { 'content-length': String(128 * 1024 + 1) }));
+    assert.equal(declared.error?.statusCode, 413);
+    const invalid = await observe(payglocalEvent('{}', { 'content-length': 'nope' }));
+    assert.equal(invalid.error?.statusCode, 400);
+    const garbage = await observe(payglocalEvent(new Uint8Array([0xff, 0xfe, 0x00, 0x7b]), { 'content-type': `${CANARY}/x` }));
+    assert.deepEqual(garbage.value, { received: true });
+    assert.deepEqual(garbage.logs, probeLine({ size: 4, contentType: 'other' }));
+    const brokenJson = await observe(payglocalEvent(`{"gid":"${CANARY}"`, { 'content-type': 'application/json; charset=utf-8' }));
+    assert.deepEqual(brokenJson.logs, probeLine({ size: `{"gid":"${CANARY}"`.length, contentType: 'application/json' }));
+  });
+});
+
+test('payglocal observer: JSON and form facts are fixed and carry no request text', async () => {
+  await withPayglocalEnv({ NUXT_PAYGLOCAL_WEBHOOK_OBSERVE: 'true' }, async () => {
+    const gid = 'gl_o-962a1d4c4e9b0a2b0eKX0w1R2';
+    const gidHash = crypto.createHash('sha256').update(gid).digest('hex').slice(0, 12);
+    const json = JSON.stringify({ gid, status: 'SENT_FOR_CAPTURE', merchantTxnId: CANARY, [CANARY]: CANARY, signature: CANARY });
+    const jsonRun = await observe(payglocalEvent(json, { 'content-type': 'application/json', 'x-gl-token': CANARY, [`x-gl-${CANARY}`]: '1' }));
+    assert.deepEqual(jsonRun.logs, probeLine({ size: json.length, kind: 'json', contentType: 'application/json', glHeader: true,
+      tokenHeader: true, tokenField: true, gid: true, gidHash, status: 'SENT_FOR_CAPTURE' }));
+
+    const form = `gid=${CANARY}&gid=${gid}&status=${CANARY}&x-gl-token=${CANARY}`;
+    const formRun = await observe(payglocalEvent(form, { 'content-type': 'application/x-www-form-urlencoded' }));
+    assert.deepEqual(formRun.logs, probeLine({ size: form.length, kind: 'form', contentType: 'application/x-www-form-urlencoded',
+      tokenField: true, gid: true, status: 'other' }), 'the first duplicate wins; a malformed GID is not hashed');
+    assert.equal(JSON.stringify([jsonRun.logs, formRun.logs]).includes(CANARY), false);
+  });
+});
+
+test('payglocal observer: RS256 verification, key attribution and body binding', async () => {
+  const webhookKey = rsaKey(), commonKey = rsaKey(), strangerKey = rsaKey();
+  await withPayglocalEnv({ NUXT_PAYGLOCAL_WEBHOOK_OBSERVE: 'true', NUXT_PAYGLOCAL_PUBLIC_KEY_COMMON: publicPem(commonKey),
+    NUXT_PAYGLOCAL_PUBLIC_KEY_WEBHOOK: publicPem(webhookKey) }, async () => {
+    const body = JSON.stringify({ gid: 'gl_o-123456789abc', status: 'CAPTURED' });
+    const digest = crypto.createHash('sha256').update(body).digest('base64');
+    const token = signJws(webhookKey, JSON.stringify({ digest, kId: CANARY }));
+    const header = (tokens: unknown[]) => ({ size: body.length, kind: 'json', contentType: 'application/json', glHeader: true, tokenHeader: true,
+      gid: true, gidHash: crypto.createHash('sha256').update('gl_o-123456789abc').digest('hex').slice(0, 12), status: 'CAPTURED', tokens });
+
+    const bound = await observe(payglocalEvent(body, { 'content-type': 'application/json', 'x-gl-token': token }));
+    assert.deepEqual(bound.logs, probeLine(header([{ source: 'header', alg: 'RS256', key: 'webhook', signature: 'verified', binding: 'verified' }])));
+
+    const altered = body.replace('CAPTURED', 'REFUNDED');
+    const alteredRun = await observe(payglocalEvent(altered, { 'content-type': 'application/json', 'x-gl-token': token }));
+    assert.deepEqual((alteredRun.logs[0]![1] as any).tokens, [{ source: 'header', alg: 'RS256', key: 'webhook', signature: 'verified', binding: 'failed' }]);
+
+    const unbound = await observe(payglocalEvent(body, { 'content-type': 'application/json', 'x-gl-token': signJws(commonKey, '{"exp":1}') }));
+    assert.deepEqual((unbound.logs[0]![1] as any).tokens, [{ source: 'header', alg: 'RS256', key: 'common', signature: 'verified', binding: 'unknown' }]);
+
+    const stranger = await observe(payglocalEvent(body, { 'content-type': 'application/json', 'x-gl-token': signJws(strangerKey, JSON.stringify({ digest })) }));
+    assert.deepEqual((stranger.logs[0]![1] as any).tokens, [{ source: 'header', alg: 'RS256', key: 'none', signature: 'invalid_signature', binding: 'unknown' }]);
+
+    const hmac = await observe(payglocalEvent(body, { 'x-gl-token': signJws(webhookKey, '{}', { alg: 'HS256' }) }));
+    assert.deepEqual((hmac.logs[0]![1] as any).tokens, [{ source: 'header', alg: 'HS256', key: 'none', signature: 'unsupported', binding: 'unknown' }]);
+
+    const [h, p, sig] = signJws(webhookKey, body).split('.');
+    const detached = await observe(payglocalEvent(body, { 'x-gl-token': `${h}..${sig}` }));
+    assert.deepEqual((detached.logs[0]![1] as any).tokens, [{ source: 'header', alg: 'RS256', key: 'webhook', signature: 'verified', binding: 'verified' }]);
+    const payloadIsBody = await observe(payglocalEvent(body, { 'x-gl-token': `${h}.${p}.${sig}` }));
+    assert.equal((payloadIsBody.logs[0]![1] as any).tokens[0].binding, 'verified');
+
+    const jwsBody = signJws(webhookKey, body);
+    const jwsRun = await observe(payglocalEvent(jwsBody, { 'content-type': 'application/jose' }));
+    assert.deepEqual(jwsRun.logs, probeLine({ ...header([{ source: 'body', alg: 'RS256', key: 'webhook', signature: 'verified', binding: 'verified' }]),
+      size: jwsBody.length, kind: 'jws', contentType: 'application/jose', glHeader: false, tokenHeader: false }));
+
+    const many = await observe(payglocalEvent(body, { 'x-gl-token': token, 'x-signature': token, 'x-token': token }));
+    assert.equal((many.logs[0]![1] as any).tokens.length, 2);
+    assert.equal((many.logs[0]![1] as any).extraTokens, true);
+    assert.equal(importCount(), 2, 'each configured key is imported once');
+    assert.equal(JSON.stringify([bound, alteredRun, unbound, stranger, hmac, jwsRun, many].map(run => run.logs)).includes(CANARY), false);
+  });
+});
+
+test('payglocal observer: missing and malformed keys, cached imports and the verify budget', async () => {
+  const signer = rsaKey();
+  const token = signJws(signer, '{}');
+  await withPayglocalEnv({ NUXT_PAYGLOCAL_WEBHOOK_OBSERVE: 'true' }, async () => {
+    const run = await observe(payglocalEvent('{}', { 'x-gl-token': token }));
+    assert.deepEqual((run.logs[0]![1] as any).tokens, [{ source: 'header', alg: 'RS256', key: 'none', signature: 'missing_key', binding: 'unknown' }]);
+  });
+  await withPayglocalEnv({ NUXT_PAYGLOCAL_WEBHOOK_OBSERVE: 'true', NUXT_PAYGLOCAL_PUBLIC_KEY_COMMON: '-----BEGIN PUBLIC KEY-----\nAAAA\n-----END PUBLIC KEY-----' }, async () => {
+    // Concurrent deliveries share one console capture; each logs one line.
+    const { logs } = await observe(payglocalEvent('{}', { 'x-gl-token': token }), [1, 2].map(() => payglocalEvent('{}', { 'x-gl-token': token })));
+    assert.deepEqual(logs.map(line => (line[1] as any).tokens[0].signature), ['invalid_key', 'invalid_key', 'invalid_key']);
+    assert.equal(importCount(), 1, 'a failed import is cached, including for concurrent requests');
+  });
+  await withPayglocalEnv({}, async () => {
+    const keys = { common: publicPem(rsaKey()), webhook: publicPem(signer) };
+    const outcomes: string[] = [];
+    for (let index = 0; index < 21; index++) {
+      outcomes.push((await probePayglocalWebhook(new TextEncoder().encode('{}'), { 'x-gl-token': token }, keys)).tokens[0]!.signature);
+    }
+    assert.deepEqual([outcomes.slice(0, 20).every(outcome => outcome === 'verified'), outcomes[20]], [true, 'budget_skipped']);
+  });
 });
