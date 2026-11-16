@@ -551,7 +551,7 @@ export type JournalDayFieldPatch = Partial<JournalDayFields>;
 
 const JOURNAL_DAY_FIELD_KEYS = ['text', 'journalEntry', 'statusSelections', 'tagIds'] as const;
 
-/** The four editable fields of a day, normalised; a legacy colour-only mood becomes its status selection. */
+/** The four editable fields of a day, normalised as the server stores them; a legacy colour-only mood becomes its status selection. */
 export function journalDayFields(value: {
   text?: string | null;
   journalEntry?: string | null;
@@ -560,9 +560,11 @@ export function journalDayFields(value: {
   tagIds?: unknown;
 } | null | undefined): JournalDayFields {
   const metadata = normalizeJournalDayMetadata(value ?? {});
+  // The server stores both texts trimmed (appData.ts upsertDayEntryWithOutcome): compare in that form, so a saved value
+  // and what the server returns for it are never mistaken for two different versions.
   return {
-    text: value?.text ?? '',
-    journalEntry: value?.journalEntry ?? '',
+    text: (value?.text ?? '').trim(),
+    journalEntry: (value?.journalEntry ?? '').trim(),
     statusSelections: { ...metadata.statusSelections },
     tagIds: [...metadata.tagIds]
   };

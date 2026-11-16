@@ -129,3 +129,36 @@ export function restoreJournalDraft(stored: StoredJournalDraft, server: JournalD
   }
   return { apply: apply as JournalDayFieldPatch, dropped: dropped as JournalDayFieldPatch };
 }
+
+/**
+ * The editor's fields once a restored draft has been checked against the server's current day (review
+ * r20261116083331-9dr F1). Per field: an edit made after the restore stands; a restored edit stands unless the server
+ * changed that field since the draft's baseline (then the server's value wins and the edit is `dropped`); every
+ * other field takes the server's value, never the possibly older cached copy the editor opened with.
+ */
+export function reconcileRestoredDraft(input: {
+  stored: StoredJournalDraft;
+  /** What the editor opened with (the device cache), before the draft was put back. */
+  loaded: JournalDayFields;
+  /** The draft edits put back into the editor. */
+  applied: JournalDayFieldPatch;
+  /** The editor now. */
+  current: JournalDayFields;
+  /** The day as the server holds it now. */
+  server: JournalDayFields;
+}): { fields: JournalDayFields; dropped: JournalDayFieldPatch } {
+  const restored = { ...input.loaded, ...input.applied } as JournalDayFields;
+  const editedSinceRestore = changedJournalDayFields(restored, input.current);
+  const { dropped } = restoreJournalDraft(input.stored, input.server);
+  const fields: Record<string, unknown> = {};
+  const lost: Record<string, unknown> = {};
+  for (const key of ['text', 'journalEntry', 'statusSelections', 'tagIds'] as const) {
+    if (key in editedSinceRestore) fields[key] = input.current[key];
+    else if (key in input.applied && !(key in dropped)) fields[key] = input.current[key];
+    else {
+      fields[key] = input.server[key];
+      if (key in input.applied && key in dropped) lost[key] = input.applied[key];
+    }
+  }
+  return { fields: journalDayFields(fields as JournalDayFields), dropped: lost as JournalDayFieldPatch };
+}

@@ -11,7 +11,7 @@ import { attachMediaToDay, buildMediaAllocationStatement } from '../server/db/re
 import { changedJournalDayFields, journalDayFields } from '../lib/domain/journal';
 import { createJournalSaveTracker } from '../app/utils/journalSaveTracker';
 import {
-  hasJournalDrafts, readJournalDraft, restoreJournalDraft, settleJournalDraft, writeJournalDraft
+  hasJournalDrafts, readJournalDraft, reconcileRestoredDraft, restoreJournalDraft, settleJournalDraft, writeJournalDraft
 } from '../app/utils/journalDraftStore';
 
 const DAY = '2026-11-10';
@@ -475,4 +475,76 @@ test('T0058: a draft with nothing unsaved removes its record', () => {
   writeJournalDraft({ userId: 'u1', dateKey: DAY, revision: 1, baseline: fields(null), draft: fields({ text: 'a' }) }, storage);
   writeJournalDraft({ userId: 'u1', dateKey: DAY, revision: 2, baseline: fields(null), draft: fields(null) }, storage);
   assert.equal(readJournalDraft('u1', DAY, storage), null);
+});
+
+// ---- Completion review r20261116083331-9dr ----
+test('review F1: a restored summary sends only the summary and keeps the newer body from the server', () => {
+  const stored = {
+    v: 1 as const, userId: 'u1', dateKey: DAY, revision: 2,
+    baseline: fields({ text: 'old summary', journalEntry: '<p>old journal</p>' }),
+    draft: fields({ text: 'offline summary', journalEntry: '<p>old journal</p>' })
+  };
+  // The phone opened the day from an older cached copy; the laptop has since rewritten the body.
+  const loaded = fields({ text: 'old summary', journalEntry: '<p>old journal</p>' });
+  const server = fields({ text: 'old summary', journalEntry: '<p>newer journal from the laptop</p>' });
+  const { apply } = restoreJournalDraft(stored, loaded);
+  const current = { ...loaded, ...apply };
+  const { fields: editor, dropped } = reconcileRestoredDraft({ stored, loaded, applied: apply, current, server });
+  assert.equal(editor.journalEntry, '<p>newer journal from the laptop</p>');
+  assert.equal(editor.text, 'offline summary');
+  assert.deepEqual(dropped, {});
+  const tracker = createJournalSaveTracker();
+  tracker.reset(server);
+  assert.deepEqual(tracker.begin(editor)?.patch, { text: 'offline summary' });
+});
+
+test('review F1: an edit made after the restore stands; a restored edit the server overrode is reported', () => {
+  const stored = {
+    v: 1 as const, userId: 'u1', dateKey: DAY, revision: 2,
+    baseline: fields({ text: 'old', tagIds: [] }), draft: fields({ text: 'offline', tagIds: ['t1'] })
+  };
+  const loaded = fields({ text: 'old', tagIds: [] });
+  const server = fields({ text: 'laptop', tagIds: [] });
+  const { apply } = restoreJournalDraft(stored, loaded);
+  const current = { ...loaded, ...apply, tagIds: ['t1', 't2'] };
+  const { fields: editor, dropped } = reconcileRestoredDraft({ stored, loaded, applied: apply, current, server });
+  assert.equal(editor.text, 'laptop');
+  assert.deepEqual(editor.tagIds, ['t1', 't2']);
+  assert.deepEqual(dropped, { text: 'offline' });
+});
+
+test('review F2: a saved trailing space is not mistaken for another device\'s change', () => {
+  const storage = memoryStorage();
+  const tracker = createJournalSaveTracker();
+  tracker.reset(fields({ text: '' }));
+  const first = tracker.begin(fields({ text: 'first ' }));
+  first!.confirm();
+  // Offline after that save: the continuation is stored against the confirmed baseline.
+  writeJournalDraft({ userId: 'u1', dateKey: DAY, revision: 2, baseline: tracker.confirmed(), draft: fields({ text: 'first next' }) }, storage);
+  const stored = readJournalDraft('u1', DAY, storage)!;
+  // The server stores the first save trimmed.
+  const { apply, dropped } = restoreJournalDraft(stored, fields({ text: 'first' }));
+  assert.deepEqual(apply, { text: 'first next' });
+  assert.deepEqual(dropped, {});
+});
+
+test('review F3: a failed save followed by a successful one still sends a later undo', () => {
+  const tracker = createJournalSaveTracker();
+  tracker.reset(fields({ text: 'a' }));
+  const first = tracker.begin(fields({ text: 'b' }));
+  const second = tracker.begin(fields({ text: 'c' }));
+  first!.fail();
+  second!.confirm();
+  assert.deepEqual(tracker.begin(fields({ text: 'a' }))?.patch, { text: 'a' });
+});
+
+test('review F3: a failed save\'s other fields stay unsent while a later save is in flight', () => {
+  const tracker = createJournalSaveTracker();
+  tracker.reset(fields({ text: 'a', tagIds: [] }));
+  const first = tracker.begin(fields({ text: 'a', tagIds: ['t1'] }));
+  const second = tracker.begin(fields({ text: 'b', tagIds: ['t1'] }));
+  assert.deepEqual(second?.patch, { text: 'b' });
+  first!.fail();
+  second!.confirm();
+  assert.deepEqual(tracker.begin(fields({ text: 'b', tagIds: ['t1'] }))?.patch, { tagIds: ['t1'] });
 });

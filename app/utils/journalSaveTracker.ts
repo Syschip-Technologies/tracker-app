@@ -13,12 +13,20 @@ import {
  */
 export function createJournalSaveTracker() {
   let confirmed: JournalDayFields = journalDayFields(null);
+  // Saves sent and not yet answered, oldest first. `expected` is always confirmed + these, so a failed save makes
+  // only its own fields unsent again while later saves still in flight keep counting (review r20261116083331-9dr F3).
+  let pending: Array<{ id: number; patch: JournalDayFieldPatch }> = [];
   let expected: JournalDayFields = confirmed;
   let generation = 0;
+  let nextId = 0;
+  const rebuild = () => {
+    expected = pending.reduce((fields, save) => applyJournalDayFieldPatch(fields, save.patch), confirmed);
+  };
 
   return {
     reset(fields: JournalDayFields) {
       confirmed = fields;
+      pending = [];
       expected = fields;
       generation += 1;
     },
@@ -34,17 +42,17 @@ export function createJournalSaveTracker() {
     begin(draft: JournalDayFields): { patch: JournalDayFieldPatch; confirm: () => void; fail: () => void } | null {
       const patch = changedJournalDayFields(expected, draft);
       if (!Object.keys(patch).length) return null;
-      expected = applyJournalDayFieldPatch(expected, patch);
+      const id = nextId += 1;
       const startedIn = generation;
-      return {
-        patch,
-        confirm: () => {
-          if (startedIn === generation) confirmed = applyJournalDayFieldPatch(confirmed, patch);
-        },
-        fail: () => {
-          if (startedIn === generation) expected = confirmed;
-        }
+      pending.push({ id, patch });
+      rebuild();
+      const settle = (saved: boolean) => {
+        if (startedIn !== generation || !pending.some(save => save.id === id)) return;
+        pending = pending.filter(save => save.id !== id);
+        if (saved) confirmed = applyJournalDayFieldPatch(confirmed, patch);
+        rebuild();
       };
+      return { patch, confirm: () => settle(true), fail: () => settle(false) };
     }
   };
 }
