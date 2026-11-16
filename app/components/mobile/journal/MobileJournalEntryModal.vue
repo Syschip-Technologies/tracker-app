@@ -15,12 +15,12 @@ import type { MediaKind, MediaOriginalNormalization } from '~~/lib/domain/media'
 import { MAX_DAY_MEDIA_ITEMS, MediaSizeLimitError, formatMediaDuration } from '~~/lib/domain/media'
 import type { JournalDayFieldPatch, JournalDayFields, JournalStatusSelections, JournalTag } from '~~/lib/domain/journal'
 import {
-  changedJournalDayFields, findJournalStatusOption, getEnabledJournalStatusSeries, journalDayFields, resolveJournalTags,
+  findJournalStatusOption, getEnabledJournalStatusSeries, journalDayFields, resolveJournalTags,
   semanticJournalPlainText
 } from '~~/lib/domain/journal'
 import { createJournalSaveTracker } from '~/utils/journalSaveTracker'
 import {
-  readJournalDraft, removeJournalDraft, restoreJournalDraft, settleJournalDraft, writeJournalDraft,
+  readJournalDraft, reconcileRestoredDraft, removeJournalDraft, restoreJournalDraft, settleJournalDraft, writeJournalDraft,
   type JournalDraftWriteResult, type StoredJournalDraft
 } from '~/utils/journalDraftStore'
 import { useToast } from '@nuxt/ui/composables/useToast'
@@ -479,7 +479,7 @@ const syncFromEntry = async () => {
 // draft was written keeps the server's value (owner, 2026-11-16); the unapplied text can be copied from a toast.
 // The stored draft put back into the editor, until its first save has checked it against the server's current day:
 // the editor's entry comes from the device cache, which can be older than what another device saved.
-let unverifiedRestore: { draft: StoredJournalDraft; applied: JournalDayFieldPatch } | null = null
+let unverifiedRestore: { draft: StoredJournalDraft; loaded: JournalDayFields; applied: JournalDayFieldPatch } | null = null
 
 function applyDraftFields(patch: JournalDayFieldPatch) {
   if (patch.text !== undefined) summary.value = patch.text
@@ -494,6 +494,7 @@ function restoreStoredDraft(confirmedFields: JournalDayFields) {
   if (!userId || props.example || readOnly.value) return
   const stored = readJournalDraft(userId, props.dateKey)
   if (!stored) return
+  const loaded = draftFields()
   const { apply, dropped } = restoreJournalDraft(stored, confirmedFields)
   applyDraftFields(apply)
   notifyDroppedDraft(dropped)
@@ -502,7 +503,7 @@ function restoreStoredDraft(confirmedFields: JournalDayFields) {
     removeJournalDraft(userId, props.dateKey)
     return
   }
-  unverifiedRestore = { draft: stored, applied: apply }
+  unverifiedRestore = { draft: stored, loaded, applied: apply }
   toast.add({
     id: `journal-draft-restored-${props.dateKey}`,
     title: 'Unsaved changes restored',
@@ -521,24 +522,18 @@ async function verifyRestoredDraft() {
   const data = await appApi.fetchApi<{ days?: DayEntry[] }>(`/api/app-data?from=${dateKey}&to=${dateKey}`)
   if (unverifiedRestore !== pending || props.dateKey !== dateKey) return
   const server = journalDayFields(data.days?.find(day => day.date === dateKey) ?? null)
-  const { dropped } = restoreJournalDraft(pending.draft, server)
-  const current = draftFields()
-  const revert: JournalDayFieldPatch = {}
-  for (const key of Object.keys(dropped) as Array<keyof JournalDayFields>) {
-    // Still showing the restored value: the server's newer value wins. Edited since: the person's new text stands.
-    if (!(key in changedJournalDayFields(journalDayFields({ ...current, ...pending.applied }), current))) {
-      (revert as Record<string, unknown>)[key] = server[key]
-    }
-  }
+  const { fields, dropped } = reconcileRestoredDraft({
+    stored: pending.draft, loaded: pending.loaded, applied: pending.applied, current: draftFields(), server
+  })
   syncDraft = true
-  applyDraftFields(revert)
+  applyDraftFields(fields)
   await nextTick()
   syncDraft = false
   saveTracker.reset(server)
   unverifiedRestore = null
   // Every restored change lost to a newer server value: there is nothing restored left to announce.
-  if (Object.keys(pending.applied).every(key => key in revert)) toast.remove(`journal-draft-restored-${dateKey}`)
-  notifyDroppedDraft(Object.fromEntries(Object.keys(revert).map(key => [key, (dropped as Record<string, unknown>)[key]])) as JournalDayFieldPatch)
+  if (Object.keys(pending.applied).every(key => key in dropped)) toast.remove(`journal-draft-restored-${dateKey}`)
+  notifyDroppedDraft(dropped)
   storeDraft()
 }
 

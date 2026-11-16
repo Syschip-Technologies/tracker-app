@@ -11,7 +11,9 @@ _As of 2026-11-16._ **Done (slot w2, not yet landed); one owner confirmation ope
 - **Retry:** a failed save is retried when the connection returns. An entry the server refuses as too large says so and stops retrying.
 - **Sign-out:** warns and keeps the drafts.
 
-Evidence: `pnpm -s test:day-writes` (draft store) passes, and a browser check on the w2 dev server in the phone layout passes 29/29 (28/28 twice before the reconnect check was added). It covered offline typing, closing, reopening, the conflict, the too-large entry and the sign-out warning.
+Evidence: `pnpm -s test:day-writes` (draft store) passes, and a browser check on the w2 dev server in the phone layout passes 33/33 twice after the completion-review fixes. It covered offline typing, closing, reopening, the conflict, the too-large entry and the sign-out warning.
+
+Known consequence of newer-wins: an offline edit made on a day the phone showed from an older cached copy counts as conflicting and is dropped with the Copy-text toast. Seen in the browser check.
 
 **Owner to confirm:** keep the Copy-text toast offered for a dropped offline edit (implemented as recommended), or remove it.
 
