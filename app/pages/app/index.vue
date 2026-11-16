@@ -4,7 +4,9 @@ import { exampleResurfacingSourceDate } from '~~/lib/domain/firstLoadExamples';
 import type { Habit } from '~~/lib/domain/habits';
 import type { HomeHabitSummaryItem, HomeHabitsSummary, ResurfacingCardPayload } from '~~/lib/domain/home';
 import type { JournalStatusSelections } from '~~/lib/domain/journal';
-import { getEnabledJournalStatusSeries, mergeJournalDayMetadata } from '~~/lib/domain/journal';
+import {
+  changedJournalDayFields, getEnabledJournalStatusSeries, journalDayFields, mergeJournalDayMetadata
+} from '~~/lib/domain/journal';
 import { toOnThisDayAnalyticsProperties } from '~~/lib/domain/analytics';
 import { billingMutationProblem } from '~~/lib/domain/billingErrors';
 import { getHomeHabitStatusSummary, toHomeHabitSummaryItem } from '~~/lib/domain/homeHabits';
@@ -73,6 +75,10 @@ const statusSelectionsDraft = ref<JournalStatusSelections>(initialHomeJournalDra
 const journalDraftInitialized = ref(initialHomeJournalDraft.initialized);
 const journalDraftTouched = ref(false);
 let quickJournalAutosaveTimer: ReturnType<typeof setTimeout> | null = null;
+// T0056: the confirmed summary and statuses the Today draft started from. A save sends only what differs from it,
+// so a stale card never overwrites what another device saved; it moves only by what a successful save sent.
+type QuickJournalBaseline = { dateKey: string; text: string; statusSelections: JournalStatusSelections };
+let quickJournalBaseline: QuickJournalBaseline | null = null;
 let removeNativeResumeListener: (() => void) | null = null;
 let homePageUnmounted = false;
 const habitDayModalOpen = ref(false);
@@ -277,7 +283,7 @@ watch(
       // A pending autosave belongs to the previous day: save it there before the draft resets.
       if (quickJournalAutosaveTimer) {
         resetQuickJournalAutosave();
-        saveRolledOverDraft(prevForDate, summaryDraft.value, { ...statusSelectionsDraft.value });
+        saveRolledOverDraft(prevForDate, summaryDraft.value, { ...statusSelectionsDraft.value }, quickJournalBaselineFor(prevForDate));
       }
       journalDraftInitialized.value = false;
     }
@@ -287,6 +293,7 @@ watch(
       statusSelectionsDraft.value = { ...persistedJournalStatusSelections.value };
       journalDraftInitialized.value = true;
       journalDraftTouched.value = false;
+      quickJournalBaseline = { dateKey: forDate, text: summary, statusSelections: { ...persistedJournalStatusSelections.value } };
     }
   },
   { immediate: true }
@@ -549,11 +556,40 @@ const handleStatusSelect = (seriesId: string, optionId: string | null) => {
   journalDraftTouched.value = true;
 };
 
+// The baseline a Today save of `dateKey` diffs against: the draft's own, else what is confirmed for that day.
+function quickJournalBaselineFor(dateKey: string): QuickJournalBaseline {
+  if (quickJournalBaseline?.dateKey === dateKey) return quickJournalBaseline;
+  const day = getDay(dateKey);
+  if (day) return { dateKey, text: day.text ?? '', statusSelections: { ...day.statusSelections } };
+  const journal = homePayload.value?.forDate === dateKey ? homePayload.value.journal : undefined;
+  return { dateKey, text: journal?.summary ?? '', statusSelections: { ...(journal?.statusSelections ?? {}) } };
+}
+
+// Today edits only the summary and statuses: never send the long entry or tags it merely displays.
+function quickJournalPatch(baseline: QuickJournalBaseline, text: string, statusSelections: JournalStatusSelections) {
+  return changedJournalDayFields(
+    journalDayFields({ text: baseline.text, statusSelections: baseline.statusSelections }),
+    journalDayFields({ text, statusSelections }),
+    ['text', 'statusSelections']
+  );
+}
+
+function advanceQuickJournalBaseline(dateKey: string, patch: ReturnType<typeof quickJournalPatch>) {
+  if (quickJournalBaseline?.dateKey !== dateKey) return;
+  quickJournalBaseline = {
+    dateKey,
+    text: patch.text ?? quickJournalBaseline.text,
+    statusSelections: patch.statusSelections ? { ...patch.statusSelections } : quickJournalBaseline.statusSelections
+  };
+}
+
 // The day-change flush: written straight to its own day, whether or not that day is cached and even while another
 // Today save runs (day writes are ordered per date). A failure keeps the text in a persistent Retry toast.
-function saveRolledOverDraft(dateKey: string, text: string, statusSelections: JournalStatusSelections) {
+function saveRolledOverDraft(dateKey: string, text: string, statusSelections: JournalStatusSelections, baseline: QuickJournalBaseline) {
   const metadata = mergeJournalDayMetadata(getDay(dateKey) ?? {}, { statusSelections });
-  const write = upsertDay(dateKey, { text, statusSelections: metadata.statusSelections });
+  const patch = quickJournalPatch(baseline, text, metadata.statusSelections);
+  if (!Object.keys(patch).length) return;
+  const write = upsertDay(dateKey, patch);
   const isLatest = latestWriteGuard(dateKey);
   write.catch((error) => {
     if (billingMutationProblem(error)?.code === 'access_archived' || !isLatest()) return;
@@ -563,7 +599,7 @@ function saveRolledOverDraft(dateKey: string, text: string, statusSelections: Jo
       description: `Your entry for ${dateKey} could not be saved. Check your connection and try again.`,
       color: 'error',
       duration: 0,
-      actions: [{ label: 'Retry', onClick: () => { if (isLatest()) saveRolledOverDraft(dateKey, text, statusSelections); } }]
+      actions: [{ label: 'Retry', onClick: () => { if (isLatest()) saveRolledOverDraft(dateKey, text, statusSelections, baseline); } }]
     });
   });
 }
@@ -575,17 +611,17 @@ const persistQuickJournal = async (next: { text: string; statusSelections: Journ
   const current = getDay(dateKey) ?? (homePayload.value?.forDate === dateKey ? homePayload.value.journal : undefined);
   if (!current || quickJournalPending.value) return true;
 
-  quickJournalPending.value = true;
-  quickJournalAutosaveQueued.value = false;
   const metadata = mergeJournalDayMetadata(current, {
     statusSelections: next.statusSelections
   });
+  const patch = quickJournalPatch(quickJournalBaselineFor(dateKey), next.text, metadata.statusSelections);
+  if (!Object.keys(patch).length) return true;
+
+  quickJournalPending.value = true;
+  quickJournalAutosaveQueued.value = false;
   try {
-    await upsertDay(dateKey, {
-      text: next.text,
-      journalEntry: current.journalEntry,
-      statusSelections: metadata.statusSelections
-    });
+    await upsertDay(dateKey, patch);
+    advanceQuickJournalBaseline(dateKey, patch);
     void contextualReminderOffer.checkAfterMeaningfulAction('journal');
     if (homePayload.value?.forDate === dateKey) patchHomeJournal({
       summary: next.text,
@@ -643,7 +679,10 @@ const openJournalDetails = async () => {
     color: draftMetadata.color,
     statusSelections: draftMetadata.statusSelections,
     tagIds: journalDayEntry.value?.tagIds ?? homePayload.value?.journal.tagIds ?? [],
-    journalEntry: journalDayEntry.value?.journalEntry ?? homePayload.value?.journal.journalEntry ?? null
+    journalEntry: journalDayEntry.value?.journalEntry ?? homePayload.value?.journal.journalEntry ?? null,
+    baseline: (({ text, statusSelections }) => ({ text, statusSelections: { ...statusSelections } }))(
+      quickJournalBaselineFor(journalDateKey.value)
+    )
   });
 
   await navigateTo({

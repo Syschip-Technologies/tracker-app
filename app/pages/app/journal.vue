@@ -330,6 +330,21 @@ const modalEntry = computed<DayEntry | undefined>(() => {
   };
 });
 
+// T0056: when Today handed over unsaved text, the editors diff against what was confirmed, so that text is still saved.
+const modalBaseEntry = computed<DayEntry | undefined>(() => {
+  const draft = journalDetailsDraft.value;
+  const entry = modalEntry.value;
+  if (!entry || isSelectedEntryExample.value || !draft || draft.dateKey !== selectedEntry.value) return undefined;
+  const existing = getDay(draft.dateKey);
+  return {
+    ...entry,
+    text: draft.baseline?.text ?? existing?.text ?? '',
+    statusSelections: { ...(draft.baseline?.statusSelections ?? existing?.statusSelections ?? {}) },
+    // Colour only restates a mood; neutral keeps the baseline's statuses as they are.
+    color: 'neutral'
+  };
+});
+
 const openDayFromSidebar = (dateKey: string) => {
   const normalized = dateKey.trim();
   if (!normalized) {
@@ -1080,7 +1095,8 @@ const handleModalClose = () => {
 // because the trial ended is answered by the app-wide archive offer instead.
 const toast = useToast();
 
-const saveModalPatch = async (dateKey: string, patch: Partial<DayEntry>) => {
+// Resolves true once the server confirmed the patch; the modal advances its baseline only then (T0056).
+const saveModalPatch = async (dateKey: string, patch: Partial<DayEntry>): Promise<boolean> => {
   const toastId = `journal-save-failed-${dateKey}`;
   const write = upsertDay(dateKey, patch);
   const isLatest = latestWriteGuard(dateKey);
@@ -1089,10 +1105,11 @@ const saveModalPatch = async (dateKey: string, patch: Partial<DayEntry>) => {
     if (isLatest()) toast.remove(toastId);
     clearJournalDetailsDraft();
     void contextualReminderOffer.checkAfterMeaningfulAction('journal');
+    return true;
   } catch (error) {
-    if (billingMutationProblem(error)?.code === 'access_archived') return;
+    if (billingMutationProblem(error)?.code === 'access_archived') return false;
     console.error('[journal] save_failed');
-    if (!isLatest()) return;
+    if (!isLatest()) return false;
     toast.add({
       id: toastId,
       title: 'Journal entry not saved',
@@ -1106,14 +1123,13 @@ const saveModalPatch = async (dateKey: string, patch: Partial<DayEntry>) => {
         }
       }]
     });
+    return false;
   }
 };
 
-const handleModalSave = async (patch: Partial<DayEntry>, dateKey: string) => {
-  if (!dateKey || isSelectedEntryExample.value) {
-    return;
-  }
-  await saveModalPatch(dateKey, patch);
+const handleModalSave = async (patch: Partial<DayEntry>, dateKey: string): Promise<boolean> => {
+  if (!dateKey || isSelectedEntryExample.value) return false;
+  return await saveModalPatch(dateKey, patch);
 };
 
 const saveMobileEntry = async (patch: Partial<DayEntry>) => {
@@ -1452,11 +1468,12 @@ const handleModalMediaCountChange = (payload: {
         :example="isSelectedEntryExample"
         :example-media="journalExample?.media ?? []"
         :initial-panel="webInitialPanel"
+        :base-entry="modalBaseEntry"
+        :save-entry="handleModalSave"
         @close="handleModalClose"
         @create-entry="openTodayEntry"
         @clear-example="clearJournalExample"
         @media-count-change="handleModalMediaCountChange"
-        @save="handleModalSave"
       />
       </template>
 
@@ -1466,6 +1483,7 @@ const handleModalMediaCountChange = (payload: {
         :open="mobileEntryOpen"
         :date-key="selectedEntry || today"
         :entry="modalEntry"
+        :base-entry="modalBaseEntry"
         :example="isSelectedEntryExample"
         :loading="mobileEntryLoading"
         :example-media="journalExample?.media ?? []"

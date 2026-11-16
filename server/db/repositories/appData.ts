@@ -18,6 +18,7 @@ import {
 } from '~~/lib/domain/journal';
 import { getInternalCache, invalidateInternalCachePrefix, setInternalCache } from '~~/server/utils/internalCache';
 import { latestTodayKey } from '~~/server/utils/accountToday';
+import { buildEmptyDayDeleteStatement } from './media';
 
 const nowIso = () => new Date().toISOString();
 const isDateKey = (value: unknown): value is string => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value);
@@ -536,21 +537,53 @@ export async function upsertDayEntryWithOutcome(userId: string, dateKey: string,
   // T0051: clearing a day is its deletion, which the archive allows; any other result is an add or edit.
   if (hasContent) await assertContentWriteAccess(userId);
 
-  if (!hasContent) {
-    await executeD1Batch([
-      db.delete(dayHabits).where(and(eq(dayHabits.dayDate, dateKey), eq(dayHabits.userId, userId))).toSQL(),
-      db.delete(days).where(and(eq(days.date, dateKey), eq(days.userId, userId))).toSQL()
-    ]);
-    invalidateAppDataCache(userId);
-    invalidateJournalMetaCache(userId);
-    return { value: null, meaningfulJournalChanged: false, existed: !!existingDay };
-  }
-
   const createdAtValue = existingDay?.createdAt ?? now;
   const updatedAtValue = patch.updatedAt ?? now;
+  const dayWhere = and(eq(days.date, dateKey), eq(days.userId, userId));
 
-  // One batch: the day row and its habit links commit together, and one INSERT per
-  // link keeps every statement under D1's bound-parameter limit.
+  // Only fields present in the patch are overwritten, so concurrent edits of different
+  // fields from two devices do not undo each other. Colour and statuses hold one mood
+  // stored twice: written together when the patch sets either, otherwise neither (T0060).
+  const patchedFields = {
+    ...(patch.text !== undefined ? { text: textValue } : {}),
+    ...(patch.journalEntry !== undefined ? { journalEntry: journalValue || null } : {}),
+    ...(patch.statusSelections !== undefined || patch.color !== undefined
+      ? { color: metadata.color, statusSelectionsJson: serializeStatusSelections(metadata.statusSelections) }
+      : {}),
+    ...(patch.tagIds !== undefined ? { tagIdsJson: serializeTagIds(metadata.tagIds) } : {}),
+    updatedAt: updatedAtValue
+  };
+
+  // Habit links are rewritten only when the patch carries them; re-inserting the links
+  // read above would resurrect one another device just removed. One INSERT per link keeps
+  // every statement under D1's bound-parameter limit.
+  const habitLinkStatements = Array.isArray(patch.completedHabits)
+    ? [
+        db.delete(dayHabits).where(and(eq(dayHabits.dayDate, dateKey), eq(dayHabits.userId, userId))).toSQL(),
+        ...completedHabitsFinal.map((habitId) => db.insert(dayHabits)
+          .values({ dayDate: dateKey, habitId, userId })
+          .onConflictDoNothing({ target: [dayHabits.userId, dayHabits.dayDate, dayHabits.habitId] })
+          .toSQL())
+      ]
+    : [];
+
+  if (!hasContent) {
+    // The emptiness above comes from a read that may be stale. Apply the clear, then delete
+    // the day only if it is still empty in the same batch, so content another request added
+    // meanwhile (a photo, a habit tick, another field) keeps its day (T0057).
+    if (existingDay) {
+      await executeD1Batch([
+        db.update(days).set(patchedFields).where(dayWhere).toSQL(),
+        ...habitLinkStatements,
+        buildEmptyDayDeleteStatement(userId, dateKey)
+      ]);
+    }
+    invalidateAppDataCache(userId);
+    invalidateJournalMetaCache(userId);
+    return { value: await readCommittedDayEntry(userId, dateKey), meaningfulJournalChanged: false, existed: !!existingDay };
+  }
+
+  // One batch: the day row and its habit links commit together.
   await executeD1Batch([
     db.insert(days)
       .values({
@@ -564,55 +597,49 @@ export async function upsertDayEntryWithOutcome(userId: string, dateKey: string,
         updatedAt: updatedAtValue,
         userId
       })
-      // Only fields present in the patch are overwritten, so concurrent edits of
-      // different fields from two devices do not undo each other.
-      .onConflictDoUpdate({
-        target: [days.userId, days.date],
-        set: {
-          ...(patch.text !== undefined ? { text: textValue } : {}),
-          ...(patch.journalEntry !== undefined ? { journalEntry: journalValue || null } : {}),
-          ...(patch.color !== undefined ? { color: metadata.color } : {}),
-          ...(patch.statusSelections !== undefined
-            ? { statusSelectionsJson: serializeStatusSelections(metadata.statusSelections) }
-            : {}),
-          ...(patch.tagIds !== undefined ? { tagIdsJson: serializeTagIds(metadata.tagIds) } : {}),
-          updatedAt: updatedAtValue
-        }
-      })
+      .onConflictDoUpdate({ target: [days.userId, days.date], set: patchedFields })
       .toSQL(),
-    // Habit links are rewritten only when the patch carries them; re-inserting the
-    // links read above would resurrect one another device just removed.
-    ...(Array.isArray(patch.completedHabits)
-      ? [
-          db.delete(dayHabits).where(and(eq(dayHabits.dayDate, dateKey), eq(dayHabits.userId, userId))).toSQL(),
-          ...completedHabitsFinal.map((habitId) => db.insert(dayHabits)
-            .values({ dayDate: dateKey, habitId, userId })
-            .onConflictDoNothing({ target: [dayHabits.userId, dayHabits.dayDate, dayHabits.habitId] })
-            .toSQL())
-        ]
-      : [])
+    ...habitLinkStatements
   ]);
 
   invalidateAppDataCache(userId);
   invalidateJournalMetaCache(userId);
-  const mediaSummary = await resolveDayMediaSummary(userId, dateKey);
-  return { value: dayEntrySchema.parse({
-    date: dateKey,
-    text: textValue,
-    journalEntry: journalValue || null,
+  // The response is the committed row, not the pre-write read, so a field another device
+  // changed meanwhile does not reach the client cache stale (T0056 A6).
+  return { value: await readCommittedDayEntry(userId, dateKey), meaningfulJournalChanged, existed: !!existingDay };
+}
+
+/** The day as committed, shaped like fetchAppData's entries; null when the row is gone. */
+async function readCommittedDayEntry(userId: string, dateKey: string) {
+  const db = getDb();
+  const [dayRow, habitLinkResult, mediaSummary] = await Promise.all([
+    db.select().from(days).where(and(eq(days.date, dateKey), eq(days.userId, userId))).get(),
+    db
+      .select({ habitId: dayHabits.habitId })
+      .from(dayHabits)
+      .where(and(eq(dayHabits.dayDate, dateKey), eq(dayHabits.userId, userId)))
+      .all(),
+    resolveDayMediaSummary(userId, dateKey)
+  ]);
+  const row = dayRow as DayRow | undefined;
+  if (!row) return null;
+  const metadata = normalizeJournalDayMetadata({
+    color: normalizeStoredDayColor(row.color),
+    statusSelections: parseJsonColumn(row.statusSelectionsJson),
+    tagIds: parseJsonColumn(row.tagIdsJson)
+  });
+  return dayEntrySchema.parse({
+    date: row.date,
+    text: row.text,
+    journalEntry: row.journalEntry,
     color: metadata.color,
     statusSelections: metadata.statusSelections,
     tagIds: metadata.tagIds,
-    completedHabits: completedHabitsFinal,
-    mediaCount: mediaSummary.mediaCount,
-    mediaThumbUrl: mediaSummary.mediaThumbUrl,
-    mediaThumbKind: mediaSummary.mediaThumbKind,
-    mediaThumbWidth: mediaSummary.mediaThumbWidth,
-    mediaThumbHeight: mediaSummary.mediaThumbHeight,
-    mediaThumbDurationMs: mediaSummary.mediaThumbDurationMs,
-    createdAt: createdAtValue,
-    updatedAt: updatedAtValue
-  }), meaningfulJournalChanged, existed: !!existingDay };
+    completedHabits: unwrapRows<{ habitId: string }>(habitLinkResult).map((link) => link.habitId),
+    ...mediaSummary,
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt
+  });
 }
 
 export async function removeJournalMetadataReferences(

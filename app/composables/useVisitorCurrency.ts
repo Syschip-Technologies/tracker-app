@@ -12,7 +12,7 @@ export function useVisitorCurrency() {
     : null)
   if (import.meta.client && !currency.value) {
     currency.value = 'USD'
-    $fetch<{ currency: WebCurrencyCode }>('/api/billing/web/currency')
+    useAppApi().fetchApi<{ currency: WebCurrencyCode }>('/api/billing/web/currency')
       .then(response => { currency.value = response.currency })
       .catch(() => {})
   }

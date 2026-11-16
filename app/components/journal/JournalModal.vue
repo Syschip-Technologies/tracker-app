@@ -5,6 +5,7 @@
   T0051 archive (trial ended, no purchase): isReadOnly also covers it, so editing, uploads and reordering stop and a one-line notice opens the Pro offer; removing media stays available (deletes are always allowed).
   Writing font/size apply to the whole long-form entry: 10-24px, default 16px (lib/domain/userPreferences.ts), web line height 1.6; padding after the document and the editor scroll inset keep the active line above the modal edge. Font menu is the fixed JOURNAL_FONT_OPTIONS list (utils/journalTypography.ts); typography triggers size from their longest label (JournalFontSelect/JournalFontSizeSelect).
   Upload progress handed to MediaUploadProgress is a high-water mark: it never moves backwards within a batch.
+  Saves go through the saveEntry callback and carry only the fields changed since the confirmed baseline (baseEntry when Today handed over unsaved text, else entry); the baseline moves only by what the server confirmed (T0056).
 -->
 <script setup lang="ts">
 import type { EditorToolbarItem } from '@nuxt/ui';
@@ -13,15 +14,18 @@ import type { DayEntry } from '../../../lib/domain/appData';
 import type { ExampleMedia } from '~~/lib/domain/firstLoadExamples';
 import { MAX_DAY_MEDIA_ITEMS, formatMediaDuration, type MediaKind, type MediaOriginalNormalization } from '~~/lib/domain/media';
 import { mediaItemLimitMessage, mediaSelectionLimitMessage } from '~/utils/mediaItemLimit';
+import { createJournalSaveTracker } from '~/utils/journalSaveTracker';
 import type { JournalFont, JournalFontSize } from '~~/lib/domain/userPreferences';
-import type { JournalStatusOption, JournalStatusSelections, JournalStatusSeries, JournalSwatch, JournalTag } from '~~/lib/domain/journal';
+import type {
+  JournalDayFields, JournalStatusOption, JournalStatusSelections, JournalStatusSeries, JournalSwatch, JournalTag
+} from '~~/lib/domain/journal';
 import {
   JOURNAL_STATUS_MAX_OPTIONS,
   cloneJournalStatusSeries,
   cloneJournalTags,
   findJournalStatusOption,
   getEnabledJournalStatusSeries,
-  mergeJournalDayMetadata,
+  journalDayFields,
   normalizeJournalDayMetadata,
   pickAutoJournalTagSwatch,
   resolveJournalTags
@@ -49,9 +53,13 @@ const props = defineProps<{
   isOpen: boolean;
   dateKey: string;
   entry?: DayEntry;
+  /** The confirmed day when `entry` carries unsaved text handed over from Today (T0056); otherwise `entry` is confirmed. */
+  baseEntry?: DayEntry;
   example?: boolean;
   exampleMedia?: ExampleMedia[];
   initialPanel?: 'overview' | 'journal' | 'memories' | null;
+  /** Saves the changed fields of a day; resolves true once the server confirmed them, false otherwise. */
+  saveEntry?: (patch: Partial<DayEntry>, dateKey: string) => Promise<boolean>;
 }>();
 
 const emit = defineEmits<{
@@ -59,7 +67,6 @@ const emit = defineEmits<{
   close: [];
   createEntry: [];
   clearExample: [];
-  save: [patch: Partial<DayEntry>, dateKey: string];
   'media-count-change': [payload: {
     count: number;
     firstThumbUrl: string | null;
@@ -242,7 +249,8 @@ const desktopPicker = ref<HTMLInputElement | null>(null);
 let autosaveTimer: ReturnType<typeof setTimeout> | null = null;
 let syncingFromEntry = false;
 const draftTouched = ref(false);
-const lastEmittedSignature = ref('');
+// T0056: saves carry only the fields changed since the confirmed baseline (app/utils/journalSaveTracker.ts).
+const saveTracker = createJournalSaveTracker();
 // The day the current draft belongs to: saves carry it, so a flush after the date prop changed never lands on the new day.
 const draftDateKey = ref(props.dateKey);
 const initialPanelSelectionDateKey = ref<string | null>(null);
@@ -664,41 +672,19 @@ const phoneSessionExpired = computed(() => {
   return now >= s.expiresAt;
 });
 
-const draftSignature = () => JSON.stringify({
+const draftFields = (): JournalDayFields => journalDayFields({
   text: summary.value,
   journalEntry: journalEntry.value,
   statusSelections: statusSelections.value,
   tagIds: tagIds.value
 });
 
-const hasChanges = () => {
-  const entry = props.entry;
-  const baseText = entry?.text ?? '';
-  const baseJournal = entry?.journalEntry ?? '';
-  const baseMetadata = normalizeJournalDayMetadata(entry ?? {});
-
-  return summary.value !== baseText
-    || journalEntry.value !== baseJournal
-    || JSON.stringify(statusSelections.value) !== JSON.stringify(baseMetadata.statusSelections)
-    || JSON.stringify(tagIds.value) !== JSON.stringify(baseMetadata.tagIds);
-};
-
 const emitSaveIfChanged = () => {
-  if (isReadOnly.value) return;
-  if (!hasChanges()) return;
-  const signature = draftSignature();
-  if (signature === lastEmittedSignature.value) return;
-  const metadata = mergeJournalDayMetadata(props.entry ?? {}, {
-    statusSelections: statusSelections.value,
-    tagIds: tagIds.value
-  });
-  lastEmittedSignature.value = signature;
-  emit('save', {
-    text: summary.value,
-    journalEntry: journalEntry.value,
-    statusSelections: metadata.statusSelections,
-    tagIds: metadata.tagIds
-  }, draftDateKey.value);
+  if (isReadOnly.value || !props.saveEntry) return;
+  const save = saveTracker.begin(draftFields());
+  if (!save) return;
+  // Not saved: those fields count as unsent again, so the next save carries them (the page keeps a Retry toast).
+  void props.saveEntry(save.patch, draftDateKey.value).then(saved => (saved ? save.confirm() : save.fail()));
 };
 
 const clearAutosaveTimer = () => {
@@ -736,9 +722,11 @@ const syncDraftFromEntry = (entry?: DayEntry, opts: { resetPanelShell?: boolean 
     panelLeaving.value = false;
   }
   draftTouched.value = false;
-  lastEmittedSignature.value = draftSignature();
+  saveTracker.reset(journalDayFields(props.baseEntry ?? entry));
   queueMicrotask(() => {
     syncingFromEntry = false;
+    // Text handed over unsaved from Today is a pending change: save it like an edit.
+    if (saveTracker.hasPending(draftFields())) scheduleAutosave();
   });
 };
 
