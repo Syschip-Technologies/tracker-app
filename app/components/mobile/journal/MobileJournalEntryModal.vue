@@ -13,11 +13,17 @@ import type { DayEntry } from '~~/lib/domain/appData'
 import type { ExampleMedia } from '~~/lib/domain/firstLoadExamples'
 import type { MediaKind, MediaOriginalNormalization } from '~~/lib/domain/media'
 import { MAX_DAY_MEDIA_ITEMS, MediaSizeLimitError, formatMediaDuration } from '~~/lib/domain/media'
-import type { JournalDayFields, JournalStatusSelections, JournalTag } from '~~/lib/domain/journal'
+import type { JournalDayFieldPatch, JournalDayFields, JournalStatusSelections, JournalTag } from '~~/lib/domain/journal'
 import {
-  findJournalStatusOption, getEnabledJournalStatusSeries, journalDayFields, resolveJournalTags
+  changedJournalDayFields, findJournalStatusOption, getEnabledJournalStatusSeries, journalDayFields, resolveJournalTags,
+  semanticJournalPlainText
 } from '~~/lib/domain/journal'
 import { createJournalSaveTracker } from '~/utils/journalSaveTracker'
+import {
+  readJournalDraft, removeJournalDraft, restoreJournalDraft, settleJournalDraft, writeJournalDraft,
+  type JournalDraftWriteResult, type StoredJournalDraft
+} from '~/utils/journalDraftStore'
+import { useToast } from '@nuxt/ui/composables/useToast'
 import type { JournalFont, JournalFontSize } from '~~/lib/domain/userPreferences'
 import { extForType, MEDIA_UPLOAD_ACCEPT, normalizeMediaFile } from '~/utils/mediaClient'
 import { chooseAndroidMediaFiles, usesAndroidNativeMediaPicker } from '~/utils/nativeMediaPicker'
@@ -364,31 +370,68 @@ const editorToolbarItems = [
 const saveTracker = createJournalSaveTracker()
 const draftFields = (): JournalDayFields => journalDayFields({ text: summary.value, journalEntry: journalEntry.value, statusSelections: statusSelections.value, tagIds: tagIds.value })
 
+// T0058: unsaved text is kept on the device per account and day (app/utils/journalDraftStore.ts) until a save confirms it.
+const toast = useToast()
+const draftStorage = ref<JournalDraftWriteResult | null>(null)
+// The server refuses this entry as too large (413): retrying cannot help until it is shortened.
+const saveTooLarge = ref(false)
+const draftOwner = () => {
+  const user = supabaseUser.value as { id?: string; sub?: string } | null
+  return user?.id || user?.sub || null
+}
+const storeDraft = () => {
+  const userId = draftOwner()
+  if (!userId || props.example || readOnly.value) return
+  draftStorage.value = writeJournalDraft({
+    userId, dateKey: props.dateKey, revision: draftRevision, baseline: saveTracker.confirmed(), draft: draftFields()
+  })
+}
+const errorStatus = (cause: unknown) => {
+  const value = cause as { statusCode?: number; status?: number; response?: { status?: number } } | null
+  return value?.statusCode ?? value?.status ?? value?.response?.status
+}
+
 const persistDraft = async () => {
   if (readOnly.value || savedRevision >= draftRevision) return
   if (savePromise) return savePromise
   const revision = draftRevision
-  const save = saveTracker.begin(draftFields())
-  if (!save) {
+  const dateKey = props.dateKey
+  const userId = draftOwner()
+  if (!unverifiedRestore && !saveTracker.hasPending(draftFields())) {
     // Edited back to what is saved: nothing to send, and the drain in prepareForDateChange must end.
     savedRevision = Math.max(savedRevision, revision)
     saveState.value = null
+    if (userId) settleJournalDraft({ userId, dateKey, revision, confirmed: saveTracker.confirmed() })
     return
   }
+  let activeSave: ReturnType<typeof saveTracker.begin> = null
   let failed = false
   saveState.value = 'saving'
-  savePromise = props.saveEntry(save.patch)
+  // A restored draft is checked against the server's current day before its first save (T0058).
+  savePromise = verifyRestoredDraft()
     .then(() => {
-      save.confirm()
+      const checked = saveTracker.begin(draftFields())
+      if (!checked) return null
+      activeSave = checked
+      return props.saveEntry(checked.patch).then(() => checked)
+    })
+    .then((sent) => {
+      activeSave = null
+      sent?.confirm()
       savedRevision = Math.max(savedRevision, revision)
       saveState.value = null
       saveError.value = ''
+      saveTooLarge.value = false
+      if (userId) settleJournalDraft({ userId, dateKey, revision, confirmed: saveTracker.confirmed() })
     })
     .catch((cause) => {
-      save.fail()
+      activeSave?.fail()
       failed = true
       saveState.value = 'failed'
-      saveError.value = cause instanceof Error ? cause.message : 'Your changes could not be saved.'
+      saveTooLarge.value = errorStatus(cause) === 413
+      saveError.value = saveTooLarge.value
+        ? 'This entry is too long to save. Shorten it, then try again.'
+        : cause instanceof Error ? cause.message : 'Your changes could not be saved.'
       throw cause
     })
     .finally(() => { savePromise = null })
@@ -400,6 +443,8 @@ const persistDraft = async () => {
 const scheduleSave = () => {
   if (syncDraft || props.example) return
   draftRevision += 1
+  saveTooLarge.value = false
+  storeDraft()
   if (autosaveTimer) clearTimeout(autosaveTimer)
   autosaveTimer = setTimeout(() => void persistDraft().catch(() => undefined), 650)
 }
@@ -419,13 +464,109 @@ const syncFromEntry = async () => {
   saveError.value = ''
   draftRevision = 0
   savedRevision = 0
-  saveTracker.reset(journalDayFields(props.baseEntry ?? props.entry))
+  draftStorage.value = null
+  saveTooLarge.value = false
+  const confirmedFields = journalDayFields(props.baseEntry ?? props.entry)
+  saveTracker.reset(confirmedFields)
+  restoreStoredDraft(confirmedFields)
   await nextTick()
   scheduleSummaryResize()
   syncDraft = false
   // Text handed over unsaved from Today is a pending change: save it like an edit.
   if (!props.example && saveTracker.hasPending(draftFields())) scheduleSave()
 }
+// T0058: a draft kept on this device for this day goes back into the editor. A field the server changed since the
+// draft was written keeps the server's value (owner, 2026-11-16); the unapplied text can be copied from a toast.
+// The stored draft put back into the editor, until its first save has checked it against the server's current day:
+// the editor's entry comes from the device cache, which can be older than what another device saved.
+let unverifiedRestore: { draft: StoredJournalDraft; applied: JournalDayFieldPatch } | null = null
+
+function applyDraftFields(patch: JournalDayFieldPatch) {
+  if (patch.text !== undefined) summary.value = patch.text
+  if (patch.journalEntry !== undefined) journalEntry.value = patch.journalEntry
+  if (patch.statusSelections) statusSelections.value = { ...patch.statusSelections }
+  if (patch.tagIds) tagIds.value = [...patch.tagIds]
+}
+
+function restoreStoredDraft(confirmedFields: JournalDayFields) {
+  unverifiedRestore = null
+  const userId = draftOwner()
+  if (!userId || props.example || readOnly.value) return
+  const stored = readJournalDraft(userId, props.dateKey)
+  if (!stored) return
+  const { apply, dropped } = restoreJournalDraft(stored, confirmedFields)
+  applyDraftFields(apply)
+  notifyDroppedDraft(dropped)
+  // Nothing left to put back: the record has done its job.
+  if (!Object.keys(apply).length) {
+    removeJournalDraft(userId, props.dateKey)
+    return
+  }
+  unverifiedRestore = { draft: stored, applied: apply }
+  toast.add({
+    id: `journal-draft-restored-${props.dateKey}`,
+    title: 'Unsaved changes restored',
+    description: 'Your changes from last time are back and will save once checked.',
+    icon: 'i-lucide-history'
+  })
+}
+
+// Re-reads the day from the server and keeps its value for every field it changed since the draft was written
+// (owner, 2026-11-16), unless the person edited that field again after the restore. Throws when the server cannot
+// be reached, so the save fails and the draft stays stored.
+async function verifyRestoredDraft() {
+  const pending = unverifiedRestore
+  if (!pending) return
+  const dateKey = props.dateKey
+  const data = await appApi.fetchApi<{ days?: DayEntry[] }>(`/api/app-data?from=${dateKey}&to=${dateKey}`)
+  if (unverifiedRestore !== pending || props.dateKey !== dateKey) return
+  const server = journalDayFields(data.days?.find(day => day.date === dateKey) ?? null)
+  const { dropped } = restoreJournalDraft(pending.draft, server)
+  const current = draftFields()
+  const revert: JournalDayFieldPatch = {}
+  for (const key of Object.keys(dropped) as Array<keyof JournalDayFields>) {
+    // Still showing the restored value: the server's newer value wins. Edited since: the person's new text stands.
+    if (!(key in changedJournalDayFields(journalDayFields({ ...current, ...pending.applied }), current))) {
+      (revert as Record<string, unknown>)[key] = server[key]
+    }
+  }
+  syncDraft = true
+  applyDraftFields(revert)
+  await nextTick()
+  syncDraft = false
+  saveTracker.reset(server)
+  unverifiedRestore = null
+  // Every restored change lost to a newer server value: there is nothing restored left to announce.
+  if (Object.keys(pending.applied).every(key => key in revert)) toast.remove(`journal-draft-restored-${dateKey}`)
+  notifyDroppedDraft(Object.fromEntries(Object.keys(revert).map(key => [key, (dropped as Record<string, unknown>)[key]])) as JournalDayFieldPatch)
+  storeDraft()
+}
+
+function notifyDroppedDraft(dropped: JournalDayFieldPatch) {
+  if (!Object.keys(dropped).length) return
+  const droppedText = [dropped.text, semanticJournalPlainText(dropped.journalEntry)].filter(Boolean).join('\n\n')
+  toast.add({
+    id: `journal-draft-dropped-${props.dateKey}`,
+    title: 'An offline edit was not applied',
+    description: 'This entry changed on another device, so that version was kept.',
+    color: 'warning',
+    duration: 0,
+    actions: droppedText && navigator.clipboard
+      ? [{ label: 'Copy text', onClick: () => { void navigator.clipboard.writeText(droppedText).catch(() => undefined) } }]
+      : []
+  })
+}
+
+// T0058: a failed save is retried when the connection returns while the entry is open.
+const retryAfterReconnect = () => {
+  if (!props.open || readOnly.value || saveState.value !== 'failed' || saveTooLarge.value) return
+  void persistDraft().catch(() => undefined)
+}
+const { reconnectTick } = useNativeNetworkState()
+watch(reconnectTick, retryAfterReconnect)
+onMounted(() => window.addEventListener('online', retryAfterReconnect))
+onBeforeUnmount(() => window.removeEventListener('online', retryAfterReconnect))
+
 const loadMedia = async () => {
   const revision = ++mediaLoadRevision
   if (!props.open || props.example) {
@@ -472,7 +613,8 @@ const prepareForDateChange = async () => {
   while (!readOnly.value && saveState.value !== 'failed' && (savePromise || savedRevision < draftRevision)) {
     await (savePromise ?? persistDraft()).catch(() => undefined)
   }
-  return saveState.value !== 'failed'
+  // T0058: a failed save may be left once its text is kept on this device; it saves when the day is opened again.
+  return saveState.value !== 'failed' || draftStorage.value === 'stored'
 }
 defineExpose({ prepareForDateChange })
 
@@ -1353,7 +1495,11 @@ watch(exampleGuide, (element) => {
 
     <div v-if="saveState === 'failed'" class="flex items-center gap-3 border-b border-error/20 bg-error/10 px-[var(--mobile-page-x)] py-2 text-xs text-error">
       <UIcon name="i-lucide-cloud-alert" class="size-4 shrink-0" />
-      <span class="min-w-0 flex-1">{{ saveError }}</span>
+      <span class="min-w-0 flex-1">
+        {{ saveError }}
+        <template v-if="draftStorage === 'stored' && !saveTooLarge"> Kept on this device until it saves.</template>
+        <template v-else-if="draftStorage && draftStorage !== 'stored'"> This device couldn't keep a copy, so keep this entry open until it saves.</template>
+      </span>
       <UButton
         label="Retry"
         size="xs"

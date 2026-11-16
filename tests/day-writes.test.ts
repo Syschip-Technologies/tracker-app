@@ -10,6 +10,9 @@ import { fetchAppData, invalidateAppDataCache, upsertDayEntryWithOutcome } from 
 import { attachMediaToDay, buildMediaAllocationStatement } from '../server/db/repositories/media';
 import { changedJournalDayFields, journalDayFields } from '../lib/domain/journal';
 import { createJournalSaveTracker } from '../app/utils/journalSaveTracker';
+import {
+  hasJournalDrafts, readJournalDraft, restoreJournalDraft, settleJournalDraft, writeJournalDraft
+} from '../app/utils/journalDraftStore';
 
 const DAY = '2026-11-10';
 const NOW = '2026-11-10T10:00:00.000Z';
@@ -387,4 +390,89 @@ test('T0056: status order and a legacy colour-only mood compare as equal values'
     fields({ statusSelections: { mood: 'great', a: '1' } })
   ), {});
   assert.deepEqual(changedJournalDayFields(fields({ color: 'green' }), fields({ statusSelections: { mood: 'great' } })), {});
+});
+
+// ---- T0058: unsaved journal text kept on the device (app/utils/journalDraftStore.ts) ----
+function memoryStorage(options: { failWrites?: boolean } = {}) {
+  const map = new Map<string, string>();
+  return {
+    map,
+    get length() { return map.size; },
+    key: (index: number) => [...map.keys()][index] ?? null,
+    getItem: (key: string) => map.get(key) ?? null,
+    setItem: (key: string, value: string) => {
+      if (options.failWrites) throw new Error('QuotaExceededError');
+      map.set(key, value);
+    },
+    removeItem: (key: string) => { map.delete(key); }
+  };
+}
+
+test('T0058 A3: a draft belongs to one account and one day', () => {
+  const storage = memoryStorage();
+  const baseline = fields({ text: '' });
+  assert.equal(writeJournalDraft({ userId: 'u1', dateKey: DAY, revision: 1, baseline, draft: fields({ text: 'offline words' }) }, storage), 'stored');
+  assert.equal(readJournalDraft('u1', DAY, storage)?.draft.text, 'offline words');
+  assert.equal(readJournalDraft('u2', DAY, storage), null);
+  assert.equal(readJournalDraft('u1', '2026-11-11', storage), null);
+  assert.equal(hasJournalDrafts('u1', storage), true);
+  assert.equal(hasJournalDrafts('u2', storage), false);
+  // Account deletion on the device removes every key that contains the account id.
+  assert.ok([...storage.map.keys()].every(key => key.includes('u1')));
+});
+
+test('T0058 A5: a confirmed save removes only the revision it sent; newer edits stay with a moved baseline', () => {
+  const storage = memoryStorage();
+  const baseline = fields({ text: '' });
+  writeJournalDraft({ userId: 'u1', dateKey: DAY, revision: 3, baseline, draft: fields({ text: 'abc' }) }, storage);
+  // The save of revision 2 ('ab') confirms after revision 3 was stored.
+  settleJournalDraft({ userId: 'u1', dateKey: DAY, revision: 2, confirmed: fields({ text: 'ab' }) }, storage);
+  const kept = readJournalDraft('u1', DAY, storage);
+  assert.equal(kept?.draft.text, 'abc');
+  assert.equal(kept?.baseline.text, 'ab');
+  settleJournalDraft({ userId: 'u1', dateKey: DAY, revision: 3, confirmed: fields({ text: 'abc' }) }, storage);
+  assert.equal(readJournalDraft('u1', DAY, storage), null);
+});
+
+test('T0058 A6: a draft the device cannot store is reported, never skipped silently', () => {
+  const result = writeJournalDraft(
+    { userId: 'u1', dateKey: DAY, revision: 1, baseline: fields(null), draft: fields({ text: 'words' }) },
+    memoryStorage({ failWrites: true })
+  );
+  assert.equal(result, 'unavailable');
+  assert.equal(writeJournalDraft(
+    { userId: 'u1', dateKey: DAY, revision: 1, baseline: fields(null), draft: fields({ text: 'x'.repeat(1_100_000) }) },
+    memoryStorage()
+  ), 'too_large');
+  assert.equal(writeJournalDraft(
+    { userId: 'u1', dateKey: DAY, revision: 1, baseline: fields(null), draft: fields({ text: 'words' }) }, null
+  ), 'unavailable');
+});
+
+test('T0058 A9: on restore, a field changed on another device keeps the server value and the edit is dropped', () => {
+  const stored = {
+    v: 1 as const, userId: 'u1', dateKey: DAY, revision: 4,
+    baseline: fields({ text: 'old', journalEntry: '<p>old</p>', tagIds: [] }),
+    draft: fields({ text: 'phone summary', journalEntry: '<p>phone text</p>', tagIds: ['t1'] })
+  };
+  // The laptop rewrote the journal text meanwhile; summary and tags are untouched on the server.
+  const server = fields({ text: 'old', journalEntry: '<p>laptop text</p>', tagIds: [] });
+  const { apply, dropped } = restoreJournalDraft(stored, server);
+  assert.deepEqual(apply, { text: 'phone summary', tagIds: ['t1'] });
+  assert.deepEqual(dropped, { journalEntry: '<p>phone text</p>' });
+});
+
+test('T0058: an edit the server already holds is neither re-applied nor reported as dropped', () => {
+  const stored = {
+    v: 1 as const, userId: 'u1', dateKey: DAY, revision: 2,
+    baseline: fields({ text: 'old' }), draft: fields({ text: 'saved already' })
+  };
+  assert.deepEqual(restoreJournalDraft(stored, fields({ text: 'saved already' })), { apply: {}, dropped: {} });
+});
+
+test('T0058: a draft with nothing unsaved removes its record', () => {
+  const storage = memoryStorage();
+  writeJournalDraft({ userId: 'u1', dateKey: DAY, revision: 1, baseline: fields(null), draft: fields({ text: 'a' }) }, storage);
+  writeJournalDraft({ userId: 'u1', dateKey: DAY, revision: 2, baseline: fields(null), draft: fields(null) }, storage);
+  assert.equal(readJournalDraft('u1', DAY, storage), null);
 });

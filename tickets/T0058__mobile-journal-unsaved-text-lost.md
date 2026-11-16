@@ -5,22 +5,15 @@ Created: 2026-11-14 18:40
 
 ## Status
 
-_As of 2026-11-16._ **Not started. Found by the pre-launch review (`_ops/research/2026-11-14-prelaunch-review.md`, finding 4); requirements tightened after Astra's review (2026-11-16). Severity: medium to high for a journaling app on phones.**
+_As of 2026-11-16._ **Done (slot w2, not yet landed); one owner confirmation open.** Unsaved phone journal text is kept on the device per account and day (`app/utils/journalDraftStore.ts`):
+- **Leaving and restoring:** the entry may be left once its text is stored. Reopening the day restores the text and saves it.
+- **Newer wins:** before a restored draft's first save, the day is re-read from the server, and any field another device changed keeps that newer value.
+- **Retry:** a failed save is retried when the connection returns. An entry the server refuses as too large says so and stops retrying.
+- **Sign-out:** warns and keeps the drafts.
 
-Journal text exists only in the editor's memory until the server confirms it. With no connection, the phone app shows "not saved" with a Retry button and refuses to close the entry. If the person leaves the app and the system ends it, or they swipe it away, the text is gone. Nothing is written to the device. A brief network error or the app being ended before a save finishes has the same effect.
+Evidence: `pnpm -s test:day-writes` (draft store) passes, and a browser check on the w2 dev server in the phone layout passes 29/29 (28/28 twice before the reconnect check was added). It covered offline typing, closing, reopening, the conflict, the too-large entry and the sign-out warning.
 
-The repository has an offline queue, but no code calls it. Two docs say offline captures are kept on the device, which is not true today.
-
-Verified by reading the code path (below). Not reproduced on a device.
-
-**Decided (owner, 2026-11-16):**
-- The newer server value wins.
-- Sign-out warns and keeps drafts per account.
-- This blocks the external beta.
-
-**Decisions needed:**
-1. Confirm the Copy-text toast for a discarded draft (recommended; the owner leaned towards no copy).
-2. Browser verification mode (proposed: runtime, mobile shell preview with the network switched off).
+**Owner to confirm:** keep the Copy-text toast offered for a dropped offline edit (implemented as recommended), or remove it.
 
 ## User Summary
 
@@ -67,24 +60,28 @@ Verified by reading the code path (below). Not reproduced on a device.
 
 ### Acceptance criteria
 
-- [ ] A1: Given a save that failed or has not finished, when the app is closed and reopened and that day is opened, then the editor shows the unsaved text and saves it once a connection exists.
-- [ ] A2: The restored text is saved as a change to its own fields only (T0056), and the stored copy is removed after the server confirms it.
-- [ ] A3: A stored draft belongs to one account and one date. Another account on the same device never sees it, and account deletion on the device removes it.
-- [ ] A4: The docs no longer say more than the app does about offline captures.
-- [ ] A5: A save confirmation removes only the stored revision it saved; newer edits stay stored.
-- [ ] A9: When the server's value of a field differs from the draft's stored baseline, the server value is kept and that draft field is not sent. If the toast is confirmed, it appears with Copy text.
-- [ ] A10: Sign-out with unsaved journal text warns first. After signing back in to the same account, the text is restored and saved.
-- [ ] A6: If the device cannot store the draft (storage full, storage unavailable, or the draft is too large), the person is told and the entry stays open. Leaving the entry with a failed save is allowed only once the draft is stored.
-- [ ] A7: While the entry is open, a failed save is retried when the connection returns, without a tap.
-- [ ] A8: A draft the server can never accept (the 64 KB request limit, `server/api/day/[date].put.ts:33` → 413) shows a clear message instead of retrying forever.
+- [x] A1: Given a save that failed or has not finished, when the app is closed and reopened and that day is opened, then the editor shows the unsaved text and saves it once a connection exists.
+- [x] A2: The restored text is saved as a change to its own fields only (T0056), and the stored copy is removed after the server confirms it.
+- [x] A3: A stored draft belongs to one account and one date. Another account on the same device never sees it, and account deletion on the device removes it.
+- [x] A4: The docs no longer say more than the app does about offline captures.
+- [x] A5: A save confirmation removes only the stored revision it saved; newer edits stay stored.
+- [x] A9: When the server's value of a field differs from the draft's stored baseline, the server value is kept and that draft field is not sent. If the toast is confirmed, it appears with Copy text.
+- [x] A10: Sign-out with unsaved journal text warns first. After signing back in to the same account, the text is restored and saved.
+- [x] A6: If the device cannot store the draft (storage full, storage unavailable, or the draft is too large), the person is told and the entry stays open. Leaving the entry with a failed save is allowed only once the draft is stored.
+- [x] A7: While the entry is open, a failed save is retried when the connection returns, without a tap.
+- [x] A8: A draft the server can never accept (the 64 KB request limit, `server/api/day/[date].put.ts:33` → 413) shows a clear message instead of retrying forever.
 
 ### Verification and evidence
 
 | Criteria | Check and expected result | Actual evidence |
 | --- | --- | --- |
-| A1, A2 | Mobile shell preview, DevTools network offline: type, reload the page, reopen the day, go online; the text is there and one PUT with only the changed fields succeeds; the storage key is gone afterwards | Pending |
-| A3 | Sign in as a second account on the same browser: the day is empty; run the device cleanup used by account deletion and check the key is removed | Pending |
-| A4 | Diff of the two doc lines | Pending |
+| A1, A2 | Mobile shell preview, DevTools network offline: type, reload the page, reopen the day, go online; the text is there and one PUT with only the changed fields succeeds; the storage key is gone afterwards | Passed 2026-11-16, runtime check `_ops/artifacts/prelaunch-review/verify-journal.mjs` on the w2 dev server, scratch account, 28/28 twice, then 29/29 with the reconnect check: offline banner says the text is kept; one record stored; after closing and reopening online the text is back, saved, and the record is removed |
+| A3 | Sign in as a second account on the same browser: the day is empty; run the device cleanup used by account deletion and check the key is removed | Passed 2026-11-16 by test: "T0058 A3" (another account and another day read nothing; every key contains the account id, which `shouldPurgeAccountStorageKey` removes on deletion) |
+| A4 | Diff of the two doc lines | Passed 2026-11-16: `docs/account-data-ownership.md` and `docs/mobile-capacitor.md` now say the queue is unused and where drafts live |
+| A5, A6 | Unit tests | Passed 2026-11-16: "T0058 A5" (revision-scoped settle, baseline moves on) and "T0058 A6" (storage failure and oversize reported) |
+| A7, A8 | Browser check | Passed 2026-11-16, runtime check `_ops/artifacts/prelaunch-review/verify-journal.mjs` on the w2 dev server, scratch account, 28/28 twice, then 29/29 with the reconnect check: a 70 KB entry shows "too long to save" and sends no further PUTs; with the entry left open, going back online saves the offline text by itself |
+| A9 | Unit test and browser check | Passed 2026-11-16: "T0058 A9"; browser: the laptop's newer summary is kept on the server and in the editor, and the toast offers Copy text |
+| A10 | Browser check | Passed 2026-11-16, runtime check `_ops/artifacts/prelaunch-review/verify-journal.mjs` on the w2 dev server, scratch account, 28/28 twice, then 29/29 with the reconnect check: with a stored draft, Settings → Sign out shows "Some changes haven't synced yet" and nothing is signed out before confirming |
 
 ### Proposed fix
 

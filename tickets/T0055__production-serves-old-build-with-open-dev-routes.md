@@ -5,19 +5,16 @@ Created: 2026-11-14 18:40
 
 ## Status
 
-_As of 2026-11-16._ **Not started. Found by the pre-launch review (`_ops/research/2026-11-14-prelaunch-review.md`, finding 1). Severity: confirmed exposure today; potentially critical. Astra reviewed it on 2026-11-16 and agrees containment comes first.**
+_As of 2026-11-16._ **In-repo part done (commit 9eba95cfc, slot w2, not yet landed); owner dashboard steps open (below).** Both Wrangler configs now set `workers_dev: false` and `preview_urls: false`, and the release smoke in `docs/releasing.md` checks that `/api/dev/whoami` answers 404 on every production hostname. The current code already returns 404 for developer routes (preview checked 2026-11-14).
 
-`https://allmydays.co` serves an old build, most likely from between October 2025 and January 2026 (page title "Tracker App"). Two of its developer routes answer anyone without sign-in.
+The old production build still answers two developer routes without sign-in (confirmed 2026-11-14), and an unguarded "drop every table" route is suspected in it. The old database is disposable (owner, 2026-11-16).
 
-The source of that period also has an unguarded route that drops every table. Whether the deployed build really contains it is **suspected, not confirmed**: nobody has read the deployed code, and the route must never be called to find out.
+**BLOCKED (owner):**
+- A1, the zone block rule.
+- A2, the list of deployments and hostnames.
+- A3's "ran on the first production release".
 
-The current code is safe: on `https://preview.allmydays.co` every developer route returns 404.
-
-**BLOCKED:** every step changes a provider setting or a production deployment, so each needs the owner's approval.
-
-**Decided (owner, 2026-11-16):** the old production database is disposable test data (K2). No backup. Production starts on a fresh database (T0035 A2).
-
-**Owner action now:** add the Cloudflare rule blocking `/api/dev/*`. It is reversible.
+The steps are under "Owner steps" below.
 
 ## User Summary
 
@@ -79,9 +76,9 @@ All commands are read-only and were run on 2026-11-14.
 
 | Criteria | Check and expected result | Actual evidence |
 | --- | --- | --- |
-| A1 | The two `curl` commands above against each hostname from A2; expect 403 or 404 | Pending |
-| A2 | Cloudflare dashboard: Workers & Pages list, each project's Domains & Routes and bindings; record the list in this ticket | Pending |
-| A3 | `docs/releasing.md` diff, and the recorded result in the release ticket | Pending |
+| A1 | The two `curl` commands above against each hostname from A2; expect 403 or 404 | Pending: owner step 1 |
+| A2 | Cloudflare dashboard: Workers & Pages list, each project's Domains & Routes and bindings; record the list in this ticket | Pending: owner step 2 |
+| A3 | `docs/releasing.md` diff, and the recorded result in the release ticket | Doc part done 2026-11-16 (`docs/releasing.md` step 10); run pending the first production release |
 
 ### Development plan
 
@@ -100,3 +97,22 @@ All commands are read-only and were run on 2026-11-14.
 - **Rejected — test the reset route:** destroys data.
 - **Size:** 30 minutes of owner time plus a one-line doc change.
 - **Order:** first. Nothing else depends on it.
+
+### Owner steps (dashboard, about 30 minutes)
+
+1. **Block the developer routes now** (reversible):
+   1. Cloudflare dashboard → choose the `allmydays.co` site → Security → WAF → Custom rules → Create rule.
+   2. Name: `Block /api/dev`.
+   3. Field `URI Path`, operator `starts with`, value `/api/dev/`.
+   4. Action: `Block`. Deploy.
+   5. Check from any terminal: `curl -s -o /dev/null -w '%{http_code}\n' https://allmydays.co/api/dev/whoami`. Expect `403`. Repeat for `https://www.allmydays.co/api/dev/whoami` if that hostname exists.
+2. **Find every deployment that serves the app:**
+   1. Workers & Pages → for each project (for example `tracker-app`, `tracker-app-preview` and any older one), open Settings → Domains & Routes.
+   2. Note each custom domain, route, `*.workers.dev` address and `*.pages.dev` address.
+   3. Paste the list into this ticket under A2.
+   4. For each project, also note under Bindings which D1 database, R2 bucket and KV namespace it uses.
+3. **Turn off the addresses the zone rule does not cover:** on any project that is not the current release, turn off its `workers.dev` and Preview URLs toggles in the same Domains & Routes page. The current two projects pick this up from the config change on their next deploy.
+4. **After the next preview deploy** (any push that lands on `dev`):
+   1. Check `https://preview.allmydays.co/` still loads. The custom domain is set in the dashboard, not in the config, and Wrangler keeps it, but confirm it once.
+   2. If it does not load, re-add the custom domain under Domains & Routes, or tell the agent, and the two settings can be reverted.
+5. **At the production release (T0035/T0047):** deploy the current release over the old build on a fresh database (K2). Then run the smoke check from `docs/releasing.md` step 10 and record the result under A3.

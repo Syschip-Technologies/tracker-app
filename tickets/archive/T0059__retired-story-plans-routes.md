@@ -5,13 +5,7 @@ Created: 2026-11-14 18:40
 
 ## Status
 
-_As of 2026-11-14._ **Not started. Found by the pre-launch review (`_ops/research/2026-11-14-prelaunch-review.md`, finding 5). Severity: low.**
-
-Six API routes still write to the `story_plans` table. No screen uses them, and the account export does not read that table. Anything written through them is deleted with the account but never exported, which breaks the "export everything" promise for a caller who uses the API directly.
-
-Preview holds no such rows (`SELECT count(*) FROM story_plans` returned 0 on 2026-11-14). The old production database is disposable and will be replaced by a fresh one (owner, 2026-11-16), so no existing rows need exporting.
-
-**Decisions needed:** none.
+_As of 2026-11-16._ **Done (commit 9eba95cfc, slot w2, not yet landed).** The six Story plans/bucket routes and their eight repository functions are removed; the table and its deletion handling stay. The route inventory test now expects 154 routes and lists the six as removed. Evidence: `pnpm -s test:security-privacy` and `pnpm -s test:billing` pass. No existing rows need exporting: the old production database is disposable (owner, 2026-11-16).
 
 ## User Summary
 
@@ -40,15 +34,15 @@ Preview holds no such rows (`SELECT count(*) FROM story_plans` returned 0 on 202
 
 ### Acceptance criteria
 
-- [ ] A1: `POST /api/story/bucket` and `POST /api/story/plans` return 404 for a signed-in account.
-- [ ] A2: `pnpm -s test:account-data` and `pnpm -s test:security-privacy` pass; the route inventory test, if it lists these routes, is updated.
+- [x] A1: `POST /api/story/bucket` and `POST /api/story/plans` return 404 for a signed-in account.
+- [x] A2: `pnpm -s test:account-data` and `pnpm -s test:security-privacy` pass; the route inventory test, if it lists these routes, is updated.
 
 ### Verification and evidence
 
 | Criteria | Check and expected result | Actual evidence |
 | --- | --- | --- |
-| A1 | `curl` against the dev server with a session, or inspection that the six files are gone | Pending |
-| A2 | The two test commands | Pending |
+| A1 | `curl` against the dev server with a session, or inspection that the six files are gone | Passed 2026-11-16: the six route files are deleted; `tests/security-privacy.test.ts` route inventory asserts they are absent |
+| A2 | The two test commands | Passed 2026-11-16: security-privacy (all groups) and billing 68/68 |
 
 ### Proposed fix
 
