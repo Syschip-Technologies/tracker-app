@@ -5,21 +5,23 @@ Created: 2026-11-14 18:40
 
 ## Status
 
-_As of 2026-11-14._ **Not started. Found by the pre-launch review (`_ops/research/2026-11-14-prelaunch-review.md`, finding 1). Severity: critical, and it applies today, before any launch.**
+_As of 2026-11-16._ **Not started. Found by the pre-launch review (`_ops/research/2026-11-14-prelaunch-review.md`, finding 1). Severity: confirmed exposure today; potentially critical. Astra reviewed it on 2026-11-16 and agrees containment comes first.**
 
-`https://allmydays.co` still serves a build from late 2025 (page title "Tracker App"). Two of its developer routes answer anyone without sign-in. The same build's source contains a route that drops and recreates every table, with no guard. The reviewer did not call that route, so its presence on production is inferred from the source, not executed.
+`https://allmydays.co` serves an old build, most likely from between October 2025 and January 2026 (page title "Tracker App"). Two of its developer routes answer anyone without sign-in.
+
+The source of that period also has an unguarded route that drops every table. Whether the deployed build really contains it is **suspected, not confirmed**: nobody has read the deployed code, and the route must never be called to find out.
 
 The current code is safe: on `https://preview.allmydays.co` every developer route returns 404.
 
 **BLOCKED:** every step changes a provider setting or a production deployment, so each needs the owner's approval.
 
 **Decisions needed (owner):**
-1. Approve a Cloudflare rule that blocks `/api/dev/*` on the production hostnames now.
-2. Say whether the old production database is disposable (K2). If not, take a backup before anything else.
+1. Add a Cloudflare rule that blocks `/api/dev/*` now. It is reversible and does not wait for anything else.
+2. Afterwards, say whether the old production database is disposable (K2). If not, back it up before replacing or deleting anything.
 
 ## User Summary
 
-- Anyone on the internet can probably wipe the production database with one request, and can read its table layout.
+- Anyone on the internet can read the production table layout today. The live site may also accept a request that wipes its database (suspected, not confirmed).
 - After this ticket, developer routes return 404 on every hostname that serves the app, and each release checks it.
 
 ## Worker Instructions
@@ -61,8 +63,11 @@ All commands are read-only and were run on 2026-11-14.
 | `curl -s https://preview.allmydays.co/api/dev/whoami` | 404 (current code) |
 
 - **Build age:** `whoami` was added 2025-10-15 (`123356c15`) and `sql` on 2026-01-05, so production runs a build from between those dates.
-- **The destructive route:** `git show fa39a8a92:server/api/dev/schema-reset.post.ts` is the only version of that file before 2026-07-06. It is `defineEventHandler(async () => { … for (const statement of dropStatements) await db.prepare(statement).run(); … })` with no sign-in and no environment check. It was added in the same commit as `schema-status`, which answers on production today.
-- **Not verified:** that `POST /api/dev/schema-reset` exists on production. Checking would destroy the data. The owner can settle it without risk by reading the deployed Worker's code in the Cloudflare dashboard.
+- **The destructive route:** both versions of `server/api/dev/schema-reset.post.ts` before the guard (2026-07-06) run every drop statement with no sign-in and no environment check:
+  - `fa39a8a92`, 2025-10-06: `defineEventHandler(async () => { … for (const statement of dropStatements) await db.prepare(statement).run(); … })`.
+  - `17ce2b596`, 2026-01-21.
+  The build window above contains only the first. It was added in the same commit as `schema-status`, which answers on production today.
+- **Not verified:** the exact build, and whether `POST /api/dev/schema-reset` exists on production. Never call it to find out. The owner can settle it without risk by reading the deployed Worker's code and bindings in the Cloudflare dashboard.
 
 ### Acceptance criteria
 
@@ -80,14 +85,17 @@ All commands are read-only and were run on 2026-11-14.
 
 ### Development plan
 
-1. **Owner, now (reversible):** Cloudflare dashboard → the `allmydays.co` zone → Security → WAF → Custom rules → block when `http.request.uri.path` starts with `/api/dev/`. This covers hostnames on the zone only.
-2. **Owner:** find the old deployment (Workers & Pages). Disable its `*.workers.dev` or `*.pages.dev` address, which the zone rule does not cover. After the K2 decision, delete it or replace it with the current release.
-3. **Worker:** record the hostname list and the `curl` results here.
-4. **Worker:** in `docs/releasing.md`, add to the smoke step: "`/api/dev/whoami` returns 404 on every production hostname". No code change.
+1. **Owner, now (reversible):** Cloudflare dashboard → the `allmydays.co` zone → Security → WAF → Custom rules → block when `http.request.uri.path` starts with `/api/dev/`. This covers hostnames on the zone only. It does not wait for the backup decision.
+2. **Owner:** find the old deployment (Workers & Pages).
+   - Disable the addresses the zone rule does not cover: `*.workers.dev`, `*.pages.dev` and version preview URLs.
+   - After the K2 decision, back up the database if it is kept, then replace the deployment with the current release or delete it.
+3. **Worker:** make the address settings part of the deployment config, so the next deploy cannot turn them back on. Set `workers_dev: false` and `preview_urls: false` in `wrangler.jsonc` and `wrangler.staging.jsonc`, unless the owner uses one of them on purpose.
+4. **Worker:** record the hostname list and the `curl` results here.
+5. **Worker:** in `docs/releasing.md`, add to the smoke step: "`/api/dev/whoami` returns 404 on every production hostname".
 
 ### Proposed fix, alternatives and size
 
-- **Fix:** steps 1–4. No product code changes.
+- **Fix:** steps 1–5. The only file changes are two Wrangler settings and one doc line.
 - **Rejected — wait for the production release:** the release date depends on billing and store work, and the exposure exists now.
 - **Rejected — test the reset route:** destroys data.
 - **Size:** 30 minutes of owner time plus a one-line doc change.

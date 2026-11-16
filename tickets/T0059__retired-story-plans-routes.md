@@ -9,9 +9,9 @@ _As of 2026-11-14._ **Not started. Found by the pre-launch review (`_ops/researc
 
 Six API routes still write to the `story_plans` table. No screen uses them, and the account export does not read that table. Anything written through them is deleted with the account but never exported, which breaks the "export everything" promise for a caller who uses the API directly.
 
-Preview holds no such rows (`SELECT count(*) FROM story_plans` returned 0 on 2026-11-14).
+Preview holds no such rows (`SELECT count(*) FROM story_plans` returned 0 on 2026-11-14). Production has not been checked. Removing the routes stops new writes but does not export rows that already exist.
 
-**Decisions needed:** none, unless plans are meant to come back; then export them instead.
+**Decisions needed (owner):** if production has rows (check after T0055 and the K2 decision), keep them out of the export, or export them? If production is replaced by a fresh database (K2), the question goes away.
 
 ## User Summary
 
