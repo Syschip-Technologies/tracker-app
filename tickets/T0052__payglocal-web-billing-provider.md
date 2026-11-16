@@ -159,8 +159,8 @@ Phase 2: expand from the design above when unblocked. At minimum it covers:
 
 | Criteria | Check and expected result | Actual evidence |
 | --- | --- | --- |
-| A1 | Unit tests with JSON, form and JWS bodies (disposable keys: valid, invalid, digest-bound and unbound) assert the exact log object. After deploy, a synthetic POST shows one probe line in preview Workers Logs. | Pending |
-| A2 | Unit tests: non-staging gives 404; oversized gives 413; garbage gives `unparseable`; caps hold; keys are cached. | Pending |
+| A1 | Unit tests with JSON, form and JWS bodies (disposable keys: valid, invalid, digest-bound and unbound) assert the exact log object. After deploy, a synthetic POST shows one probe line in preview Workers Logs. | PR #96 (merged to dev, b43be425): `pnpm test:web-billing` 23 pass, `pnpm -s gate --dev` passes. On preview: plain and signed POSTs return 200 and an oversized one returns 413 (2026-11-16). The log line itself hasn't been checked yet, because wrangler has no Cloudflare token here; check it in Workers Logs. |
+| A2 | Unit tests: non-staging gives 404; oversized gives 413; garbage gives `unparseable`; caps hold; keys are cached. | Covered by PR #96's tests. Production hotfix: PR #97 to main (a self-contained copy, no keys, no flag; revert to turn it off). It passes the build and a wrangler dry run, and it waits for the owner's go before merging. |
 | A3 | Workers Logs line from a PayGlocal delivery (owner confirms registration and requests a test delivery). | Pending |
 | Phase 2 | Defined when the design is agreed. | Blocked |
 
