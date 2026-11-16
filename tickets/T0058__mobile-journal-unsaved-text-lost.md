@@ -13,11 +13,14 @@ The repository has an offline queue, but no code calls it. Two docs say offline 
 
 Verified by reading the code path (below). Not reproduced on a device.
 
-**Decisions needed (owner):**
-1. A restored draft meets a newer server version of the same field: which wins?
-2. What happens to an account's unsaved drafts at sign-out?
-3. Does this block the external beta?
-4. Browser verification mode (proposed: runtime, mobile shell preview with the network switched off).
+**Decided (owner, 2026-11-16):**
+- The newer server value wins.
+- Sign-out warns and keeps drafts per account.
+- This blocks the external beta.
+
+**Decisions needed:**
+1. Confirm the Copy-text toast for a discarded draft (recommended; the owner leaned towards no copy).
+2. Browser verification mode (proposed: runtime, mobile shell preview with the network switched off).
 
 ## User Summary
 
@@ -36,9 +39,10 @@ Verified by reading the code path (below). Not reproduced on a device.
 
 ### Decisions and dependencies
 
-- Open: overwrite policy for a restored draft against a newer server value of the same field — owner — A2. T0056's changed-fields patch protects other fields, not newer text in the same field. Storing `updatedAt` alone does not decide this.
-- Open: drafts at sign-out — owner — A3.
-- Open: beta gating — owner — the external beta (T0045). Testers' data carries over into launch, so their writing is not disposable.
+- Settled (owner, 2026-11-16): **the newer server value wins.** A restored draft field is applied only if the server's value for that field still equals the draft's stored baseline value. Otherwise that field is dropped and the other fields still apply.
+- Open, recommended: never drop a field silently. Show the existing persistent error toast: "Your offline edit for <date> wasn't applied because the entry changed on another device", with a **Copy text** action. It reuses the toast pattern of `journal.vue:1096-1108`, so no new screen. The owner leaned towards no copy, and the reviewer pushed back: without it, offline writing can still vanish without a word.
+- Settled (owner, 2026-11-16): at sign-out, warn about unsaved journal text (as for unsynced preferences, `app/composables/useSignOut.ts`). Drafts stay tied to that account on the device and sync when it signs in again. Account deletion removes them.
+- Settled (owner, 2026-11-16): **this ticket blocks the external beta** (T0045 stage 4).
 - Open: browser verification — runtime proposed — developer.
 - Settled: a one-line notice when text is restored. Routine wording.
 - Prerequisite: T0056. Restoring a draft must save only the fields the person changed, or a restored draft could overwrite newer text from another device.
@@ -68,6 +72,8 @@ Verified by reading the code path (below). Not reproduced on a device.
 - [ ] A3: A stored draft belongs to one account and one date. Another account on the same device never sees it, and account deletion on the device removes it.
 - [ ] A4: The docs no longer say more than the app does about offline captures.
 - [ ] A5: A save confirmation removes only the stored revision it saved; newer edits stay stored.
+- [ ] A9: When the server's value of a field differs from the draft's stored baseline, the server value is kept and that draft field is not sent. If the toast is confirmed, it appears with Copy text.
+- [ ] A10: Sign-out with unsaved journal text warns first. After signing back in to the same account, the text is restored and saved.
 - [ ] A6: If the device cannot store the draft (storage full, storage unavailable, or the draft is too large), the person is told and the entry stays open. Leaving the entry with a failed save is allowed only once the draft is stored.
 - [ ] A7: While the entry is open, a failed save is retried when the connection returns, without a tap.
 - [ ] A8: A draft the server can never accept (the 64 KB request limit, `server/api/day/[date].put.ts:33` → 413) shows a clear message instead of retrying forever.
@@ -84,10 +90,13 @@ Verified by reading the code path (below). Not reproduced on a device.
 
 1. In `MobileJournalEntryModal.vue`, on every `scheduleSave`, write the changed fields (T0056's helper) under a key such as `tracker.journal.unsaved.v1.<userId>.<dateKey>`, with the draft revision and the baseline's `updatedAt`. Catch storage errors and show them (A6). Never skip a write silently.
 2. When the save for revision N succeeds, remove the stored draft only if its revision is still N.
-3. In `syncFromEntry`, if a stored draft exists for this account and date, apply it by the owner's overwrite policy, show the notice and schedule a save.
+3. In `syncFromEntry`, if a stored draft exists for this account and date:
+   - apply each field whose server value still equals the draft's baseline;
+   - drop the others, with the toast if confirmed;
+   - show the notice and schedule a save.
 4. Let the person leave the entry while a save has failed, once the draft is stored. Keep the banner.
 5. Retry on reconnection with `useNativeNetworkState().reconnectTick` while the entry is open. Treat 413 as final (A8).
-6. Sign-out: apply the owner's choice. Add the key prefix to `app/utils/accountDeletionClient.ts`.
+6. Sign-out: add unsaved journal drafts to the existing unsynced-changes check in `useSignOut` (`flushPendingChanges`), so the same dialog warns. Keep the keys. Add the key prefix to `app/utils/accountDeletionClient.ts`.
 7. Correct the two doc lines, or remove the unused queue in a separate ticket.
 
 **Alternatives rejected:**

@@ -15,9 +15,9 @@ The current code is safe: on `https://preview.allmydays.co` every developer rout
 
 **BLOCKED:** every step changes a provider setting or a production deployment, so each needs the owner's approval.
 
-**Decisions needed (owner):**
-1. Add a Cloudflare rule that blocks `/api/dev/*` now. It is reversible and does not wait for anything else.
-2. Afterwards, say whether the old production database is disposable (K2). If not, back it up before replacing or deleting anything.
+**Decided (owner, 2026-11-16):** the old production database is disposable test data (K2). No backup. Production starts on a fresh database (T0035 A2).
+
+**Owner action now:** add the Cloudflare rule blocking `/api/dev/*`. It is reversible.
 
 ## User Summary
 
@@ -39,7 +39,7 @@ The current code is safe: on `https://preview.allmydays.co` every developer rout
 
 ### Decisions and dependencies
 
-- Open: is the data in the old production D1 needed? — owner — step 1 order. If yes, export it first (`docs/backup-recovery.md`).
+- Settled (owner, 2026-11-16): the old production D1 is disposable test data. No backup before replacing the deployment.
 - Open: keep the old site online behind the block, or take it offline until the release? — owner — step 2.
 - Prerequisite: Cloudflare dashboard access — owner — the worker cannot do steps 1–3 alone.
 - Related: K2 and T0035 A2 (fresh production D1, old target preserved). A preserved old database stays wipeable for as long as the old Worker can reach it.
@@ -88,7 +88,7 @@ All commands are read-only and were run on 2026-11-14.
 1. **Owner, now (reversible):** Cloudflare dashboard → the `allmydays.co` zone → Security → WAF → Custom rules → block when `http.request.uri.path` starts with `/api/dev/`. This covers hostnames on the zone only. It does not wait for the backup decision.
 2. **Owner:** find the old deployment (Workers & Pages).
    - Disable the addresses the zone rule does not cover: `*.workers.dev`, `*.pages.dev` and version preview URLs.
-   - After the K2 decision, back up the database if it is kept, then replace the deployment with the current release or delete it.
+   - Then replace the deployment with the current release on a fresh database, or delete it. The old database is disposable (owner, 2026-11-16).
 3. **Worker:** make the address settings part of the deployment config, so the next deploy cannot turn them back on. Set `workers_dev: false` and `preview_urls: false` in `wrangler.jsonc` and `wrangler.staging.jsonc`, unless the owner uses one of them on purpose.
 4. **Worker:** record the hostname list and the `curl` results here.
 5. **Worker:** in `docs/releasing.md`, add to the smoke step: "`/api/dev/whoami` returns 404 on every production hostname".
