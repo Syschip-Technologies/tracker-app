@@ -2,7 +2,7 @@
   Invariants:
   T0051 archive (trial ended, no purchase): readOnly covers examples and the archive; editing, uploads and reordering stop, a one-line notice opens the Pro offer, and removing media stays available.
   Owns the header-only drawer/page gesture (journal content never expands or collapses the drawer).
-  Autosave is revisioned: one save in flight, a follow-up save if edits arrived meanwhile; syncDraft from the stored entry never triggers a save. prepareForDateChange refuses while an upload runs, flushes the draft first and blocks if that save failed.
+  Autosave is revisioned: one save in flight, a follow-up save if edits arrived meanwhile; syncDraft from the stored entry never triggers a save, except for text handed over unsaved from Today (baseEntry). Saves carry only the fields changed since the confirmed baseline, which moves only by what a successful save sent (T0056). prepareForDateChange refuses while an upload runs, flushes the draft first and blocks if that save failed.
   Writing font/size apply to the whole entry: 10-24px, default 16px, mobile line height 1.5; padding after the document (incl. safe area) and the editor scroll inset keep the active line above the lower edge. Font menu is the fixed JOURNAL_FONT_OPTIONS list; triggers size from their longest label.
   The formatting bar (incl. font and size) is one horizontally touch-scrollable row with a transient scrollbar; never split it vertically. Portaled controls layer above the journal surface.
 -->
@@ -13,8 +13,11 @@ import type { DayEntry } from '~~/lib/domain/appData'
 import type { ExampleMedia } from '~~/lib/domain/firstLoadExamples'
 import type { MediaKind, MediaOriginalNormalization } from '~~/lib/domain/media'
 import { MAX_DAY_MEDIA_ITEMS, MediaSizeLimitError, formatMediaDuration } from '~~/lib/domain/media'
-import type { JournalStatusSelections, JournalTag } from '~~/lib/domain/journal'
-import { findJournalStatusOption, getEnabledJournalStatusSeries, resolveJournalTags } from '~~/lib/domain/journal'
+import type { JournalDayFields, JournalStatusSelections, JournalTag } from '~~/lib/domain/journal'
+import {
+  findJournalStatusOption, getEnabledJournalStatusSeries, journalDayFields, resolveJournalTags
+} from '~~/lib/domain/journal'
+import { createJournalSaveTracker } from '~/utils/journalSaveTracker'
 import type { JournalFont, JournalFontSize } from '~~/lib/domain/userPreferences'
 import { extForType, MEDIA_UPLOAD_ACCEPT, normalizeMediaFile } from '~/utils/mediaClient'
 import { chooseAndroidMediaFiles, usesAndroidNativeMediaPicker } from '~/utils/nativeMediaPicker'
@@ -97,6 +100,8 @@ const props = defineProps<{
   open: boolean
   dateKey: string
   entry?: DayEntry
+  /** The confirmed day when `entry` carries unsaved text handed over from Today (T0056); otherwise `entry` is confirmed. */
+  baseEntry?: DayEntry
   example?: boolean
   exampleMedia?: ExampleMedia[]
   loading?: boolean
@@ -355,17 +360,37 @@ const editorToolbarItems = [
   ]
 ] satisfies EditorToolbarItem[][]
 
-const draftPatch = (): Partial<DayEntry> => ({ text: summary.value, journalEntry: journalEntry.value, statusSelections: { ...statusSelections.value }, tagIds: [...tagIds.value] })
+// T0056: a save sends only what changed since the confirmed baseline (app/utils/journalSaveTracker.ts).
+const saveTracker = createJournalSaveTracker()
+const draftFields = (): JournalDayFields => journalDayFields({ text: summary.value, journalEntry: journalEntry.value, statusSelections: statusSelections.value, tagIds: tagIds.value })
 
 const persistDraft = async () => {
   if (readOnly.value || savedRevision >= draftRevision) return
   if (savePromise) return savePromise
   const revision = draftRevision
+  const save = saveTracker.begin(draftFields())
+  if (!save) {
+    // Edited back to what is saved: nothing to send, and the drain in prepareForDateChange must end.
+    savedRevision = Math.max(savedRevision, revision)
+    saveState.value = null
+    return
+  }
   let failed = false
   saveState.value = 'saving'
-  savePromise = props.saveEntry(draftPatch())
-    .then(() => { savedRevision = Math.max(savedRevision, revision); saveState.value = null; saveError.value = '' })
-    .catch((cause) => { failed = true; saveState.value = 'failed'; saveError.value = cause instanceof Error ? cause.message : 'Your changes could not be saved.'; throw cause })
+  savePromise = props.saveEntry(save.patch)
+    .then(() => {
+      save.confirm()
+      savedRevision = Math.max(savedRevision, revision)
+      saveState.value = null
+      saveError.value = ''
+    })
+    .catch((cause) => {
+      save.fail()
+      failed = true
+      saveState.value = 'failed'
+      saveError.value = cause instanceof Error ? cause.message : 'Your changes could not be saved.'
+      throw cause
+    })
     .finally(() => { savePromise = null })
   try { await savePromise } finally {
     // The follow-up's failure shows as the failed state; it must not escape as an unhandled rejection.
@@ -394,9 +419,12 @@ const syncFromEntry = async () => {
   saveError.value = ''
   draftRevision = 0
   savedRevision = 0
+  saveTracker.reset(journalDayFields(props.baseEntry ?? props.entry))
   await nextTick()
   scheduleSummaryResize()
   syncDraft = false
+  // Text handed over unsaved from Today is a pending change: save it like an edit.
+  if (!props.example && saveTracker.hasPending(draftFields())) scheduleSave()
 }
 const loadMedia = async () => {
   const revision = ++mediaLoadRevision

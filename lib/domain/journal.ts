@@ -534,3 +534,72 @@ export type JournalStatusOption = z.infer<typeof journalStatusOptionSchema>;
 export type JournalStatusSeries = z.infer<typeof journalStatusSeriesSchema>;
 export type JournalTag = z.infer<typeof journalTagSchema>;
 export type JournalStatusSelections = z.infer<typeof journalStatusSelectionsSchema>;
+
+/**
+ * Invariants (T0056): a day save sends only the fields the user changed since the editor's confirmed baseline,
+ * so a device holding an older copy of a day never overwrites what another device saved in other fields.
+ * The baseline is set from confirmed data when a draft loads, and moves forward only by the values a successful
+ * save submitted. Comparison is on normalised values; an explicit clear is a change like any other.
+ */
+export type JournalDayFields = {
+  text: string;
+  journalEntry: string;
+  statusSelections: JournalStatusSelections;
+  tagIds: string[];
+};
+export type JournalDayFieldPatch = Partial<JournalDayFields>;
+
+const JOURNAL_DAY_FIELD_KEYS = ['text', 'journalEntry', 'statusSelections', 'tagIds'] as const;
+
+/** The four editable fields of a day, normalised; a legacy colour-only mood becomes its status selection. */
+export function journalDayFields(value: {
+  text?: string | null;
+  journalEntry?: string | null;
+  color?: DayColor | null;
+  statusSelections?: unknown;
+  tagIds?: unknown;
+} | null | undefined): JournalDayFields {
+  const metadata = normalizeJournalDayMetadata(value ?? {});
+  return {
+    text: value?.text ?? '',
+    journalEntry: value?.journalEntry ?? '',
+    statusSelections: { ...metadata.statusSelections },
+    tagIds: [...metadata.tagIds]
+  };
+}
+
+const statusSignature = (value: JournalStatusSelections) => JSON.stringify(
+  Object.keys(value).sort().map((key) => [key, value[key]])
+);
+
+function sameJournalDayField(key: keyof JournalDayFields, left: JournalDayFields, right: JournalDayFields) {
+  if (key === 'statusSelections') return statusSignature(left.statusSelections) === statusSignature(right.statusSelections);
+  if (key === 'tagIds') return JSON.stringify(left.tagIds) === JSON.stringify(right.tagIds);
+  return left[key] === right[key];
+}
+
+/** The fields of `draft` that differ from `baseline`, restricted to `keys` (all four by default). */
+export function changedJournalDayFields(
+  baseline: JournalDayFields,
+  draft: JournalDayFields,
+  keys: readonly (keyof JournalDayFields)[] = JOURNAL_DAY_FIELD_KEYS
+): JournalDayFieldPatch {
+  const patch: JournalDayFieldPatch = {};
+  for (const key of keys) {
+    if (sameJournalDayField(key, baseline, draft)) continue;
+    if (key === 'statusSelections') patch.statusSelections = { ...draft.statusSelections };
+    else if (key === 'tagIds') patch.tagIds = [...draft.tagIds];
+    else patch[key] = draft[key];
+  }
+  return patch;
+}
+
+/** The baseline after a save of `patch` succeeded. */
+export function applyJournalDayFieldPatch(baseline: JournalDayFields, patch: JournalDayFieldPatch): JournalDayFields {
+  return {
+    text: patch.text ?? baseline.text,
+    journalEntry: patch.journalEntry ?? baseline.journalEntry,
+    statusSelections: patch.statusSelections ? { ...patch.statusSelections } : { ...baseline.statusSelections },
+    tagIds: patch.tagIds ? [...patch.tagIds] : [...baseline.tagIds]
+  };
+}

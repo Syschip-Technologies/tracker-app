@@ -106,6 +106,9 @@ identified in review, including tests not included in these critical suites.
 10. Let the configured Cloudflare owner deploy, or use `pnpm deploy:prod` from clean
    main with full Git history. Confirm the deployed SHA/Worker ID, run the production
    smoke, observe 10-15 minutes including several cron executions, and record results.
+   The smoke includes `curl -s -o /dev/null -w '%{http_code}' https://<host>/api/dev/whoami`
+   returning 404 on every production hostname. The Workers & Pages list must hold no
+   other deployment bound to production D1, R2 or KV (T0055).
    Stop rollout and use the reviewed recovery plan for new errors/data failures.
 
 ## Minimum Qualification

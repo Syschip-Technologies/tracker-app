@@ -172,7 +172,7 @@ test('route inventory is exhaustive and removed/dev-only surfaces stay closed', 
     ['retention', /^retention\//], ['search', /^search\//],
     ['story-ingestions', /^story\/ingestions\//], ['story', /^story\/(?!ingestions\/)/]
   ]
-  assert.equal(routes.length, 157)
+  assert.equal(routes.length, 154)
   for (const route of routes) {
     assert.equal(families.filter(([, matcher]) => matcher.test(route)).length, 1, `unclassified or ambiguous route: ${route}`)
   }
@@ -187,7 +187,10 @@ test('route inventory is exhaustive and removed/dev-only surfaces stay closed', 
     // Clients could mark themselves converted; conversion comes only from verified billing events.
     'billing/offers/convert.post.ts',
     // Unflagged whole-account dump with no cooldown or rate limit; exports go through account/exports.
-    'account/export.get.ts'
+    'account/export.get.ts',
+    // Retired Story plans: they wrote a table the account export leaves out (T0059).
+    'story/bucket/index.post.ts', 'story/bucket/[id]/index.put.ts', 'story/bucket/[id]/index.delete.ts',
+    'story/plans/index.post.ts', 'story/plans/[id]/index.put.ts', 'story/plans/[id]/index.delete.ts'
   ]) assert.equal(routes.includes(removed), false)
   assert.equal(existsSync(resolve(projectRoot, 'server/utils/demo.ts')), false)
   assert.equal(existsSync(resolve(projectRoot, 'server/middleware/redirects.ts')), false)
@@ -367,8 +370,9 @@ test('burst limiter uses opaque trusted keys and fails safe only for protected h
 })
 
 test('app API calls go through useAppApi so native builds reach the API origin with bearer auth', () => {
-  // Browser-only pages are exempt: the phone-upload page (u/[token]) and developer tools.
-  const exempt = new Set(['pages/u/[token].vue', 'pages/sentry-example-page.vue'])
+  // Browser-only code is exempt: the phone-upload page (u/[token]), developer tools, and the public signup count
+  // (usePublicFunnel: web only, returns early on native, and needs a keepalive request that useAppApi cannot make).
+  const exempt = new Set(['pages/u/[token].vue', 'pages/sentry-example-page.vue', 'composables/usePublicFunnel.ts'])
   const appRoot = resolve(projectRoot, 'app')
   const offenders = filesBelow(appRoot)
     .map(path => path.slice(appRoot.length + 1).replaceAll('\\', '/'))
