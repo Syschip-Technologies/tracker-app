@@ -49,6 +49,7 @@ import { updatePhase, updateEvent, listMediaForEventDraft, attachEventDraftMedia
 import { createStoryIngestionDraft, getStoryIngestionDraft, patchStoryIngestionDraft } from '../server/db/repositories/storyIngestion'
 import { getMediaRow, detachMediaFromDay, reorderMediaForDay } from '../server/db/repositories/media'
 import { createMediaUploadReservation, completeMediaUploadReservation } from '../server/db/repositories/usage'
+import landingVideo from '../server/api/landing/video/[name].get'
 
 const projectRoot = process.cwd()
 
@@ -1085,4 +1086,43 @@ test('Sentry tunnel rebuilds one bounded event and always targets the configured
     setBurstRateLimitTestBindings(null)
     setRuntimeConfigForTesting(null)
   }
+})
+
+test('landing videos are served as byte ranges through the Worker ASSETS binding, and only the listed files', async () => {
+  const { EventEmitter } = await import('node:events')
+  const { createEvent } = await import('h3')
+  const file = Uint8Array.from({ length: 1000 }, (_, index) => index % 251)
+  const fetched: string[] = []
+  let lastResponse: any
+  const assets = { fetch: async (url: string) => { fetched.push(url); return new Response(file, { headers: { etag: '"v1"' } }) } }
+  const call = async (name: string, headers: Record<string, string> = {}, env: object | null = { ASSETS: assets }) => {
+    const request = Object.assign(new EventEmitter() as any, { method: 'GET', url: `/api/landing/video/${name}`, headers: { host: 'preview.example.test', ...headers } })
+    const response = Object.assign(new EventEmitter() as any, {
+      headers: {} as Record<string, string>, setHeader(key: string, value: string) { this.headers[key.toLowerCase()] = value },
+      getHeader() {}, removeHeader() {}, end() {}
+    })
+    lastResponse = response
+    const event = createEvent(request, response)
+    event.context.params = { name }
+    // Where Nitro's cloudflare-module handler puts the Worker env for a request.
+    if (env) event.context._platform = { cloudflare: { env } }
+    return landingVideo(event)
+  }
+
+  const partial = await call('a-year-ago-today.mp4', { range: 'bytes=100-199' }) as Response
+  assert.equal(partial.status, 206)
+  assert.equal(partial.headers.get('content-range'), 'bytes 100-199/1000')
+  assert.deepEqual(new Uint8Array(await partial.arrayBuffer()), file.slice(100, 200))
+  assert.equal(fetched[0], 'http://preview.example.test/landing/film/a-year-ago-today.mp4')
+  const whole = await call('keep.mp4') as Response
+  assert.equal(whole.status, 200)
+  assert.equal(whole.headers.get('accept-ranges'), 'bytes')
+  assert.equal((await call('keep.mp4', { range: 'bytes=5000-' }) as Response).status, 416)
+  // A range for another copy than the client holds gets the whole file.
+  assert.equal((await call('keep.mp4', { range: 'bytes=0-9', 'if-range': '"old"' }) as Response).status, 200)
+  await assert.rejects(call('nuxt.config.ts'), (error: any) => error.statusCode === 404)
+  // Without the binding the static file is still reachable, unseekable.
+  await call('keep.mp4', {}, null)
+  assert.equal(lastResponse.statusCode, 302)
+  assert.equal(lastResponse.headers.location, '/landing/keep.mp4')
 })
