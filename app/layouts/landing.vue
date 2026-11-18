@@ -106,8 +106,8 @@ onBeforeUnmount(() => window.removeEventListener('scroll', handleScroll))
 .nav.scrolled {
   border-bottom-color: var(--lp-line);
   background: rgba(10, 10, 12, 0.78);
+  /* Standard property only: the build adds -webkit-, and a hand-written pair loses the standard half when minified. */
   backdrop-filter: blur(18px) saturate(1.4);
-  -webkit-backdrop-filter: blur(18px) saturate(1.4);
 }
 
 .nav-links {

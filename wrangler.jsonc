@@ -6,7 +6,7 @@
 
   // Nuxt/Nitro (cloudflare-module) output
   "main": ".output/server/index.mjs",
-  "assets": { "directory": ".output/public" },
+  "assets": { "directory": ".output/public", "binding": "ASSETS" },
   "observability": {
     "enabled": true,
     "logs": { "enabled": true, "head_sampling_rate": 1, "persist": true, "invocation_logs": false },

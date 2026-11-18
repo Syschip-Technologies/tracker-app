@@ -172,7 +172,7 @@ const moments: { id: string, title: string, accent: string, desc: string, media:
     desc: 'Speak or type a few moments, review them, and your first memories are in place.',
     media: {
       kind: 'clip',
-      src: '/landing/begin.mp4',
+      src: '/api/landing/video/begin.mp4',
       poster: '/landing/begin-poster.webp',
       label: 'Life Setup on iPhone: eight drafted memories are reviewed and added, and My Story opens with "Your story has begun"'
     }
@@ -185,7 +185,7 @@ const moments: { id: string, title: string, accent: string, desc: string, media:
     desc: 'A line, a photo, how the day felt. Keep the little details of an ordinary day.',
     media: {
       kind: 'clip',
-      src: '/landing/keep.mp4',
+      src: '/api/landing/video/keep.mp4',
       poster: '/landing/keep-poster.webp',
       label: 'The journal on iPhone: a month of days with moods and tags, then 31 October opened with its summary, photo and entry'
     }

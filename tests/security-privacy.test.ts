@@ -166,13 +166,13 @@ test('route inventory is exhaustive and removed/dev-only surfaces stay closed', 
     ['account', /^account\//], ['analytics', /^analytics\//], ['app-data', /^app-data\//], ['auth', /^auth\//],
     ['billing-webhooks', /^billing\/webhooks\//], ['billing', /^billing\/(?!webhooks\/)/], ['bridge', /^bridge\//], ['day', /^day\//],
     ['dev', /^dev\//], ['habits', /^habits\//], ['home', /^home\//],
-    ['internal-account', /^internal\/account-data\//], ['internal-billing', /^internal\/billing\//], ['internal-email', /^internal\/email\//], ['journal', /^journal\//],
+    ['internal-account', /^internal\/account-data\//], ['internal-billing', /^internal\/billing\//], ['internal-email', /^internal\/email\//], ['journal', /^journal\//], ['landing', /^landing\//],
     ['qr-media', /^media\/upload-session\/\[token\]\//], ['media', /^media\/(?!upload-session\/\[token\]\/)/], ['native', /^native\//],
     ['notifications', /^notifications\//], ['preferences', /^preferences\//], ['reminders', /^reminders\//],
     ['retention', /^retention\//], ['search', /^search\//],
     ['story-ingestions', /^story\/ingestions\//], ['story', /^story\/(?!ingestions\/)/]
   ]
-  assert.equal(routes.length, 154)
+  assert.equal(routes.length, 155)
   for (const route of routes) {
     assert.equal(families.filter(([, matcher]) => matcher.test(route)).length, 1, `unclassified or ambiguous route: ${route}`)
   }
