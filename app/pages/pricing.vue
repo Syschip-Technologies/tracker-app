@@ -12,6 +12,7 @@ useSeoMeta({
 const TRIAL_DAYS = TRIAL_DURATION_DAYS
 const TRIAL_MEDIA = `${Math.round(PLAN_LIMITS.trial.maxStorageBytes / 1e9)} GB`
 const trialNote = `${TRIAL_DAYS} days of Pro free. No card needed.`
+const { signupLink } = usePublicFunnel()
 
 type Cadence = 'monthly' | 'annual'
 // Monthly is the first tab, yearly the default (owner, 2026-10-30).
@@ -85,7 +86,6 @@ const featureSections: { title: string, toneClass: string, rows: FeatureRow[] }[
     toneClass: 'tone-rose',
     rows: [
       { label: 'A daily journal with photos' },
-      { label: 'Save the days that matter to your story' },
       { label: 'Mood and energy, seen over time' },
       { label: 'Habits with streaks and history' },
       { label: 'Reminders on your phone' },
@@ -138,7 +138,7 @@ const faqs = [
             <p class="plan-amount">{{ price.amount }} <span>{{ price.per }}</span></p>
           </div>
           <p class="plan-note">{{ price.note }}</p>
-          <NuxtLink to="/login?tab=signup" class="btn-solid plan-cta">Start your free trial</NuxtLink>
+          <NuxtLink :to="signupLink('pricing', 'plan')" class="btn-solid plan-cta">Start your free trial</NuxtLink>
           <p class="fine">{{ trialNote }}</p>
           <ul class="plan-highlights">
             <li v-for="item in highlights" :key="item">
@@ -210,7 +210,7 @@ const faqs = [
       <h2 class="closing-title">Begin your <span class="accent">timeline.</span></h2>
       <p class="fine">{{ trialNote }}</p>
       <div class="closing-actions">
-        <NuxtLink to="/login?tab=signup" class="btn-solid">Start your free trial</NuxtLink>
+        <NuxtLink :to="signupLink('pricing', 'closing')" class="btn-solid">Start your free trial</NuxtLink>
         <NuxtLink :to="upgradeTo" class="btn-quiet">Already trying it? Upgrade</NuxtLink>
       </div>
     </section>

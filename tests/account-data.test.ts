@@ -2542,7 +2542,7 @@ test('ownership inventory classifies every user-scoped reset table', () => {
     [...classified].filter(name => name in expectedSchema && !expected.includes(name)).sort(),
     ['account_export_artifacts', 'account_export_entries', 'account_export_generations', 'account_export_parts']
   );
-  assert.deepEqual([...inventory.globalTables].sort(), ['account_runtime_state', 'billing_plan_limits', 'billing_runtime_state']);
+  assert.deepEqual([...inventory.globalTables].sort(), ['account_runtime_state', 'billing_plan_limits', 'billing_runtime_state', 'public_funnel_counts']);
   const deletionOwned = new Set<string>(ACCOUNT_DELETION_DATABASE_TABLES);
   const separatelyOwned = new Set([
     'account_lifecycle', 'account_deletion_jobs', 'account_storage_producers', 'media_storage_objects', 'media_upload_reservations',

@@ -18,7 +18,7 @@ import { setDevelopmentBillingPlan } from '../server/db/repositories/billingDeve
 import { createHabit, createHabitEntryWithOutcome, getHabit, updateHabit } from '../server/db/repositories/habits';
 import { getHabitPeriodStatus } from '../lib/domain/habitProgress';
 import { getHabitStreak } from '../lib/domain/homeHabits';
-import { createEvent, createPhase, updateEvent, deleteEvent, createBucketItem } from '../server/db/repositories/story';
+import { createEvent, createPhase, updateEvent, deleteEvent } from '../server/db/repositories/story';
 import { ensureAccountTrial, getAccountTrial } from '../server/db/repositories/accountTrials';
 import { processTrialNotices, trialReminderStillDue } from '../server/utils/trialNotices';
 import { upsertUserPreferences } from '../server/db/repositories/userPreferences';
@@ -2503,7 +2503,6 @@ test('the archive blocks every content write, keeps deletes and archiving, and n
     await assert.rejects(updateHabit('a', created.id, { title: 'Renamed' }), archived);
     await assert.rejects(createEvent('a', { title: 'New memory', eventDate: '2026-01-02' }), archived);
     await assert.rejects(updateEvent('a', event.id, { title: 'Edited' }), archived);
-    await assert.rejects(createBucketItem('a', { title: 'Someday' }), archived);
     await assert.rejects(createMediaUploadReservation({
       userId: 'a', mediaId: 'archived-media', expectedBytes: 1_000,
       contentType: 'image/jpeg', allowedPathnames: ['users/a/media/archived-media/original.jpg']

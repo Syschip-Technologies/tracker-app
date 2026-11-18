@@ -39,10 +39,10 @@ Run them in this order of priority. Each has a cap and a stop rule.
 
 ## F. Listicles and the launch post
 - **Why:** low effort; a placement is a bonus, not part of the plan.
-- **Do:** pitch the authors of 10 "best journaling apps" articles to add All My Days. Publish the launch post in launch week.
+- **Do:** pitch the authors of 10 "best journaling apps" articles to add All My Days. Our own comparison pages (playbook Step 3) are the owned half of this channel. Publish the launch post in launch week.
 
 ## Not doing
-- **Apple Search Ads or cold paid traffic:** about $50–200 per paying user.
+- **Cold paid traffic at scale.** Exception (owner, 2026-11-13): small capped search-ad tests, run one at a time from the ₹50k ceiling, only once web checkout works and the consent-free counters are live, so purchases can be traced ([T0054](../tickets/T0054__comparison-pages-and-search-basics.md)). Google Search comes first; Apple Search Ads waits for a live listing.
 - **A cheap Meta "diagnostic":** cheap Indian clicks can't tell whether overseas buyers will pay.
 - **Boosting posts for views.**
 - **Celebrity-timeline or prompt SEO, and directory tours:** weak buyer intent.

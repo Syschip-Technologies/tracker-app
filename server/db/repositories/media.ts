@@ -41,10 +41,10 @@ const normalizeDuration = (value: number | null | undefined) => (
   typeof value === 'number' && Number.isFinite(value) && value >= 0 ? Math.round(value) : null
 );
 
-export async function ensureDayExists(userId: string, dayDate: string) {
-  const db = getDb();
-  const now = nowIso();
-  await db.insert(days)
+/** Creates an empty day row if none exists. Runs inside the caller's batch, so the day
+ * cannot be deleted by a concurrent clear between its creation and what links to it. */
+function buildEnsureDayStatement(userId: string, dayDate: string, now: string): D1BatchStatement {
+  return getDb().insert(days)
     .values({
       userId,
       date: dayDate,
@@ -55,7 +55,7 @@ export async function ensureDayExists(userId: string, dayDate: string) {
       updatedAt: now
     })
     .onConflictDoNothing({ target: [days.userId, days.date] })
-    .run();
+    .toSQL();
 }
 
 export async function listMediaForDay(userId: string, dayDate: string): Promise<DayMediaItem[]> {
@@ -193,8 +193,6 @@ export async function attachMediaToDay(userId: string, dayDate: string, input: A
   const db = getDb();
   const now = nowIso();
 
-  await ensureDayExists(userId, dayDate);
-
   const [existingLink, countRow] = await Promise.all([
     db.select({ mediaId: dayMedia.mediaId })
       .from(dayMedia)
@@ -232,6 +230,7 @@ export async function attachMediaToDay(userId: string, dayDate: string, input: A
     thumbBytes: input.thumbBytes
   });
   await executeD1Batch([
+    buildEnsureDayStatement(userId, dayDate, now),
     buildMediaAllocationStatement(userId, input, now),
     {
       sql: `INSERT OR IGNORE INTO day_media (user_id, day_date, media_id, sort_order, created_at)
@@ -251,10 +250,12 @@ export async function getMediaRow(userId: string, mediaId: string) {
   return (row as any) ?? null;
 }
 
-// One conditional statement, so a concurrent edit that adds content (text, color,
-// statuses, tags, habits or media) is never deleted by a stale emptiness check.
-export async function maybeDeleteEmptyDay(userId: string, dayDate: string) {
-  await executeD1Batch([{
+/** The one definition of an empty day, as a conditional delete: a concurrent edit that adds
+ * content (text, color, statuses, tags, habits or media) is never deleted by a stale
+ * emptiness check. A non-neutral legacy color is the day's mood, so it counts as content.
+ * Used alone here and as the last statement of a clearing save (appData.ts). */
+export function buildEmptyDayDeleteStatement(userId: string, dayDate: string): D1BatchStatement {
+  return {
     sql: `DELETE FROM days WHERE user_id=? AND date=?
       AND trim(coalesce(summary, ''))='' AND trim(coalesce(journal_entry, ''))=''
       AND coalesce(color, 'neutral')='neutral'
@@ -263,7 +264,11 @@ export async function maybeDeleteEmptyDay(userId: string, dayDate: string) {
       AND NOT EXISTS (SELECT 1 FROM day_media WHERE user_id=? AND day_date=?)
       AND NOT EXISTS (SELECT 1 FROM day_habits WHERE user_id=? AND day_date=?)`,
     params: [userId, dayDate, userId, dayDate, userId, dayDate]
-  }]);
+  };
+}
+
+export async function maybeDeleteEmptyDay(userId: string, dayDate: string) {
+  await executeD1Batch([buildEmptyDayDeleteStatement(userId, dayDate)]);
 }
 
 export async function detachMediaFromDay(userId: string, dayDate: string, mediaId: string) {

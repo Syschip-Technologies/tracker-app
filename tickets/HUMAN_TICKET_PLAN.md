@@ -3,8 +3,7 @@
 Owner-maintained. Tickets in a section run in parallel; the ⛔ line must be done before the section starts.
 
 ## Now
-- T0050 journal to Story: save a journal moment + show it in Story (other slot)
-- T0051 7-day trial: lands after T0050 + preview migrations 0058/0059 (other slot)
+- T0051 7-day trial: lands after preview migrations 0058/0059 (other slot)
 - T0036 iOS checks: TestFlight push + cold-start taps + opt-out and account switch
 - T0044 prep: landing copy approval + demo account + iOS screenshots
 - T0029, T0029_part2: archive them; their remaining checks live in T0034
@@ -32,8 +31,12 @@ Owner-maintained. Tickets in a section run in parallel; the ⛔ line must be don
 ## Public
 ⛔ Beta build verified
 - T0044 brand: landing refresh + store screenshots and text + checkout branding
+- T0054 comparison pages: search basics + /compare (Day One, Apple Journal) from beta objections; more only on evidence at K29
 - T0045 stage 5: App Store submission + Play promotion + observe production
 
 ## Later (not v1)
+- T0052 Day One importer pilot: after public release; 3 qualified switchers, 10-day cap
+- T0053 user feedback: decision-moment questions, in-app support, hosted voting board (parked; revisit at K29)
+- T0050 journal to Story: save a journal moment + show it in Story
 - T0033 voice dictation: revisit the unlanded w4 branch
 - T0048 social: profiles + avatar and banner kit

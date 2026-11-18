@@ -46,6 +46,8 @@ const legalLink = useLegalLink();
 const OAUTH_POPUP_SIGNAL_KEY = 'tracker.auth.oauth.result';
 const NATIVE_AUTH_CALLBACK_URL = 'allmydays://auth/callback';
 const authRedirectTarget = computed(() => sanitizeAuthRedirect(route.query.redirect));
+// A public trial button's attribution (usePublicFunnel), carried through confirmation and the OAuth return.
+const signupAf = computed(() => signupAttributionFromQuery(route.query.af));
 
 const nativeOAuthCompleting = ref(false);
 const isNativeRuntime = computed(() => isCapacitorNativeRuntime());
@@ -97,6 +99,7 @@ const activeTab = ref(0);
 const runtimePlatform = ref<'ios' | 'android' | 'web' | 'unknown'>('unknown');
 
 const trackSignupCandidate = async (userId: string | null | undefined) => {
+  if (userId) void reportPublicSignup(signupAf.value);
   // Session synchronization owns identity and the measurement handshake.
   if (!userId || analyticsConsent.ownerId.value !== userId) return;
   await analyticsConsent.adoptAnonymousChoiceForSignup();
@@ -290,6 +293,8 @@ const handleOAuthResult = (payload?: { type?: string; status?: string; message?:
   }
 
   if (payload.status === 'success') {
+    // The opener outlives the popup and shares its session: count here too (once per account, server-side).
+    void reportPublicSignup(signupAf.value);
     // The provider button keeps spinning until the app replaces this page.
     void navigateTo(authRedirectTarget.value, { replace: true });
     return;
@@ -515,11 +520,13 @@ const handleSignUp = async (event: AuthFormSubmitEvent) => {
     if (authRedirectTarget.value !== '/app') {
       confirmationUrl.searchParams.set('redirect', authRedirectTarget.value);
     }
+    if (signupAf.value) confirmationUrl.searchParams.set('af', signupAf.value);
     const confirmationQuery = {
       source: 'signup',
       ...(authRedirectTarget.value !== '/app'
         ? { redirect: authRedirectTarget.value }
-        : {})
+        : {}),
+      ...(signupAf.value ? { af: signupAf.value } : {})
     };
 
     const { data: signUpData, error: signUpError } = await supabase.auth.signUp({
@@ -629,6 +636,8 @@ const handleOAuthSignIn = async (provider: OAuthProvider) => {
     if (authRedirectTarget.value !== '/app') {
       callbackUrl.searchParams.set('redirect', authRedirectTarget.value);
     }
+    // On either tab: an OAuth sign-in can create the account; the server decides whether it is new.
+    if (signupAf.value) callbackUrl.searchParams.set('af', signupAf.value);
     const redirectTo = callbackUrl.toString();
     const { data, error: oauthError } = await supabase.auth.signInWithOAuth({
       provider,

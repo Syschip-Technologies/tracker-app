@@ -8,7 +8,7 @@
 // (the owner's call), so the preview has its own pause button (sound stays off); a visitor's pause holds through
 // scrolling away and back and hiding the tab, until they resume. On phones, starting it with sound goes fullscreen.
 const FILM = {
-  src: '/landing/film/a-year-ago-today.mp4',
+  src: '/api/landing/video/a-year-ago-today.mp4',
   poster: '/landing/film/a-year-ago-today-poster.webp',
   captions: '/landing/film/a-year-ago-today.en.vtt',
   title: 'A year ago today',
