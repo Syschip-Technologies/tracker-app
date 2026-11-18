@@ -5,16 +5,14 @@ Created: 2026-11-14 18:40
 
 ## Status
 
-_As of 2026-11-16._ **In-repo part done (commit 9eba95cfc, slot w2, not yet landed); owner dashboard steps open (below).** Both Wrangler configs now set `workers_dev: false` and `preview_urls: false`, and the release smoke in `docs/releasing.md` checks that `/api/dev/whoami` answers 404 on every production hostname. The current code already returns 404 for developer routes (preview checked 2026-11-14).
+_As of 2026-11-18._ **Done.** Developer routes answer 403 on every hostname that serves the app, checked 2026-11-18:
+- The owner's zone WAF rule covers `allmydays.co`, `preview.allmydays.co` and `www.allmydays.co`; www redirects to the apex, which answers 403.
+- `workers.dev` and version preview addresses are off for both Workers (error 1042).
+- Both Wrangler configs keep them off on every deploy (commit 9eba95cfc).
 
-The old production build still answers two developer routes without sign-in (confirmed 2026-11-14), and an unguarded "drop every table" route is suspected in it. The old database is disposable (owner, 2026-11-16).
+The old production build stays online behind the block until the release.
 
-**BLOCKED (owner):**
-- A1, the zone block rule.
-- A2, the list of deployments and hostnames.
-- A3's "ran on the first production release".
-
-The steps are under "Owner steps" below.
+**Moved to the production release:** the release smoke in `docs/releasing.md` step 10 checks the developer routes and that no other deployment is bound to production D1, R2 or KV ([T0035](../T0035__launch-readiness-and-production-release.md)). The old production D1, R2 and KV are disposable (owner, 2026-11-16 and 2026-11-18).
 
 ## User Summary
 
@@ -68,17 +66,17 @@ All commands are read-only and were run on 2026-11-14.
 
 ### Acceptance criteria
 
-- [ ] A1: `GET /api/dev/whoami` and `GET /api/dev/schema-status` return 403 or 404 on `allmydays.co`, `www.allmydays.co` and every other hostname that serves any deployment of the app.
-- [ ] A2: The owner has listed every Worker and Pages project bound to the production D1, R2 and KV, with its hostnames. Each is either on the current code or cannot be reached.
-- [ ] A3: The release steps contain the developer-route check, and it ran on the first production release.
+- [x] A1: `GET /api/dev/whoami` and `GET /api/dev/schema-status` return 403 or 404 on `allmydays.co`, `www.allmydays.co` and every other hostname that serves any deployment of the app.
+- [x] A2: The owner has listed every Worker and Pages project bound to the production D1, R2 and KV, with its hostnames. Each is either on the current code or cannot be reached.
+- [x] A3: The release steps contain the developer-route check. Running it belongs to the production release (owner, 2026-11-18).
 
 ### Verification and evidence
 
 | Criteria | Check and expected result | Actual evidence |
 | --- | --- | --- |
-| A1 | The two `curl` commands above against each hostname from A2; expect 403 or 404 | Pending: owner step 1 |
-| A2 | Cloudflare dashboard: Workers & Pages list, each project's Domains & Routes and bindings; record the list in this ticket | Pending: owner step 2 |
-| A3 | `docs/releasing.md` diff, and the recorded result in the release ticket | Doc part done 2026-11-16 (`docs/releasing.md` step 10); run pending the first production release |
+| A1 | The two `curl` commands above against each hostname from A2; expect 403 or 404 | Passed 2026-11-18: `whoami` and `schema-status` answer 403 on `allmydays.co` and `preview.allmydays.co`; `www.allmydays.co` answers 301 to the apex, then 403. `tracker-app.rohitsathish.workers.dev`, `tracker-app-preview.rohitsathish.workers.dev` and the current version preview addresses answer error 1042 (not reachable on workers.dev) |
+| A2 | Cloudflare dashboard: Workers & Pages list, each project's Domains & Routes and bindings; record the list in this ticket | Passed 2026-11-18 (`wrangler` read-only; owner turned off the workers.dev and preview addresses). No Pages projects. Workers: `tracker-app` (production; serves `allmydays.co`, `www` redirects; version `eddd5a00`, deployed 2026-10-30 from `main`'s old code; D1 `tracker-app` 2607bf3f, R2 `tracker-app`, KV 2a8e6d08 and 0542395) and `tracker-app-preview` (`preview.allmydays.co`; D1 `tracker-app-preview`, R2 `tracker-app-preview`, its own KV). `syschip-website` is unrelated. R2 `allmydays-production` exists, unbound. Each deployment is reachable only behind the WAF block |
+| A3 | `docs/releasing.md` diff | Passed 2026-11-16: `docs/releasing.md` step 10; the run is part of the production release (T0035) |
 
 ### Development plan
 
@@ -98,7 +96,7 @@ All commands are read-only and were run on 2026-11-14.
 - **Size:** 30 minutes of owner time plus a one-line doc change.
 - **Order:** first. Nothing else depends on it.
 
-### Owner steps (dashboard, about 30 minutes)
+### Owner steps (done 2026-11-18, except step 5, which is part of the production release)
 
 1. **Block the developer routes now** (reversible):
    1. Cloudflare dashboard → choose the `allmydays.co` site → Security → WAF → Custom rules → Create rule.

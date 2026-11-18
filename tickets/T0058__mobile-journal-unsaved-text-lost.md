@@ -5,17 +5,19 @@ Created: 2026-11-14 18:40
 
 ## Status
 
-_As of 2026-11-16._ **Done (slot w2, not yet landed); one owner confirmation open.** Unsaved phone journal text is kept on the device per account and day (`app/utils/journalDraftStore.ts`):
+_As of 2026-11-18._ **Implemented (slot w2, not yet landed); left for testing (owner, 2026-11-18).** Unsaved phone journal text is kept on the device per account and day (`app/utils/journalDraftStore.ts`):
 - **Leaving and restoring:** the entry may be left once its text is stored. Reopening the day restores the text and saves it.
 - **Newer wins:** before a restored draft's first save, the day is re-read from the server, and any field another device changed keeps that newer value.
 - **Retry:** a failed save is retried when the connection returns. An entry the server refuses as too large says so and stops retrying.
 - **Sign-out:** warns and keeps the drafts.
 
-Evidence: `pnpm -s test:day-writes` (draft store) passes, and a browser check on the w2 dev server in the phone layout passes 33/33 twice after the completion-review fixes. It covered offline typing, closing, reopening, the conflict, the too-large entry and the sign-out warning.
+Evidence: `pnpm -s test:day-writes` (draft store) passes, and a browser check on the w2 dev server in the phone layout passes 33/33 twice after the completion-review fixes. It covered offline typing, reopening, conflicts, a too-large entry and sign-out.
 
 Known consequence of newer-wins: an offline edit made against an older cached copy of the day is dropped, with the Copy-text toast.
 
-**Owner to confirm:** keep the Copy-text toast offered for a dropped offline edit (implemented as recommended), or remove it.
+**Left for testing:**
+- the offline paths on real phones, including the system ending the app;
+- whether to keep the Copy-text toast for a dropped offline edit (implemented as recommended).
 
 ## User Summary
 
@@ -35,7 +37,7 @@ Known consequence of newer-wins: an offline edit made against an older cached co
 ### Decisions and dependencies
 
 - Settled (owner, 2026-11-16): **the newer server value wins.** A restored draft field is applied only if the server's value for that field still equals the draft's stored baseline value. Otherwise that field is dropped and the other fields still apply.
-- Open, recommended: never drop a field silently. Show the existing persistent error toast: "Your offline edit for <date> wasn't applied because the entry changed on another device", with a **Copy text** action. It reuses the toast pattern of `journal.vue:1096-1108`, so no new screen. The owner leaned towards no copy, and the reviewer pushed back: without it, offline writing can still vanish without a word.
+- Implemented, judged in testing (owner, 2026-11-18): never drop a field silently. Show the existing persistent error toast: "Your offline edit for <date> wasn't applied because the entry changed on another device", with a **Copy text** action. It reuses the toast pattern of `journal.vue:1096-1108`, so no new screen. The owner leaned towards no copy, and the reviewer pushed back: without it, offline writing can still vanish without a word.
 - Settled (owner, 2026-11-16): at sign-out, warn about unsaved journal text (as for unsynced preferences, `app/composables/useSignOut.ts`). Drafts stay tied to that account on the device and sync when it signs in again. Account deletion removes them.
 - Settled (owner, 2026-11-16): **this ticket blocks the external beta** (T0045 stage 4).
 - Open: browser verification — runtime proposed — developer.
