@@ -628,6 +628,27 @@ export const billingSandboxApprovals = sqliteTable('billing_sandbox_approvals', 
   pk: primaryKey({ columns: [table.environment, table.userId] })
 }));
 
+export const publicFunnelCounts = sqliteTable('public_funnel_counts', {
+  day: text('day').notNull(),
+  kind: text('kind').notNull(),
+  entryPage: text('entry_page').notNull(),
+  entryVersion: text('entry_version').notNull(),
+  source: text('source').notNull(),
+  medium: text('medium').notNull(),
+  campaign: text('campaign').notNull(),
+  ctaPage: text('cta_page').notNull(),
+  ctaPlacement: text('cta_placement').notNull(),
+  count: integer('count').notNull().default(0)
+}, (table) => ({
+  pk: primaryKey({ columns: [table.day, table.kind, table.entryPage, table.entryVersion, table.source, table.medium,
+    table.campaign, table.ctaPage, table.ctaPlacement] })
+}));
+
+export const publicSignupReceipts = sqliteTable('public_signup_receipts', {
+  userId: text('user_id').primaryKey().notNull(),
+  countedOn: text('counted_on').notNull()
+});
+
 export const accountTrials = sqliteTable('account_trials', {
   userId: text('user_id').notNull(),
   environment: text('environment').notNull(),

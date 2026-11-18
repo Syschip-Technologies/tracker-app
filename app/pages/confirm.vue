@@ -31,7 +31,9 @@ const goToSignUp = () => {
       tab: 'signup',
       ...(authRedirectTarget.value === '/app'
         ? {}
-        : { redirect: authRedirectTarget.value })
+        : { redirect: authRedirectTarget.value }),
+      // Correcting the signup keeps the trial button's attribution.
+      ...(signupAf ? { af: signupAf } : {})
     }
   });
 };
@@ -141,7 +143,12 @@ const recoveryRedirectTarget = computed(() =>
   (route.query.redirectTo as string) || '/update-password'
 );
 
+// A public trial button's attribution (usePublicFunnel), read before any redirect drops the query.
+const signupAf = signupAttributionFromQuery(route.query.af);
+
 const trackSignupCompleted = async (userId: string | null | undefined) => {
+  // Started first, so it is under way before an OAuth popup closes; the server counts new accounts once.
+  if (userId) void reportPublicSignup(signupAf);
   if (!userId || analyticsConsent.ownerId.value !== userId) return;
   await analyticsConsent.adoptAnonymousChoiceForSignup();
 };
@@ -255,7 +262,7 @@ const resendVerification = async () => {
   try {
     await appApi.fetchApi('/api/auth/resend-verification', {
       method: 'POST',
-      body: { email: email.value }
+      body: { email: email.value, ...(signupAf ? { af: signupAf } : {}) }
     });
     resendMessage.value = 'Sent. Check your inbox.';
     startResendTimer();
@@ -488,7 +495,8 @@ onMounted(async () => {
         tab: 'signup',
         ...(authRedirectTarget.value !== '/app'
           ? { redirect: authRedirectTarget.value }
-          : {})
+          : {}),
+        ...(signupAf ? { af: signupAf } : {})
       }
     });
   }

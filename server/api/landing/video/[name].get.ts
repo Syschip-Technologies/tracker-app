@@ -1,0 +1,52 @@
+import type { H3Event } from 'h3'
+import { parseSingleByteRange } from '~~/lib/http/singleByteRange'
+
+// Workers Static Assets answer a Range request with the whole file (200, no Accept-Ranges), so a browser cannot seek
+// in a public video and Safari may refuse to play it. The landing videos are served here with byte ranges instead,
+// Cloudflare's documented pattern: read the asset through the ASSETS binding and return 206 with the requested bytes.
+const VIDEOS: Record<string, string> = {
+  'a-year-ago-today.mp4': '/landing/film/a-year-ago-today.mp4',
+  'begin.mp4': '/landing/begin.mp4',
+  'keep.mp4': '/landing/keep.mp4'
+}
+
+type AssetsBinding = { fetch: (input: string) => Promise<Response> }
+
+async function readVideo(event: H3Event, path: string) {
+  if (import.meta.dev) {
+    const { readFile } = await import('node:fs/promises')
+    const bytes = await readFile(`${process.cwd()}/public${path}`).catch(() => null)
+    return bytes ? { bytes: new Uint8Array(bytes), etag: null } : null
+  }
+  const context = event.context as { cloudflare?: { env?: { ASSETS?: AssetsBinding } } }
+  const assets = context.cloudflare?.env?.ASSETS
+  if (!assets) return null
+  const response = await assets.fetch(new URL(path, getRequestURL(event)).toString())
+  if (!response.ok) return null
+  return { bytes: new Uint8Array(await response.arrayBuffer()), etag: response.headers.get('etag') }
+}
+
+export default defineEventHandler(async (event) => {
+  const path = VIDEOS[getRouterParam(event, 'name') ?? '']
+  const video = path ? await readVideo(event, path) : null
+  if (!video) throw createError({ statusCode: 404, statusMessage: 'Not found' })
+
+  const total = video.bytes.byteLength
+  const headers = new Headers({ 'Content-Type': 'video/mp4', 'Accept-Ranges': 'bytes', 'Cache-Control': 'public, max-age=3600' })
+  if (video.etag) headers.set('ETag', video.etag)
+  // A range applies only to the copy the client already holds (If-Range); an unparsable range gets the whole file.
+  const ifRange = getHeader(event, 'if-range')
+  const range = ifRange && ifRange !== video.etag ? '' : String(getHeader(event, 'range') || '')
+  if (!range && video.etag && getHeader(event, 'if-none-match')?.split(',').some(tag => tag.trim() === video.etag)) {
+    return new Response(null, { status: 304, headers })
+  }
+  const parsed = parseSingleByteRange(range, total) ?? parseSingleByteRange('', total)!
+  if ('unsatisfiable' in parsed) {
+    headers.set('Content-Range', `bytes */${total}`)
+    return new Response(null, { status: 416, headers })
+  }
+  headers.set('Content-Length', String(parsed.end - parsed.start + 1))
+  if (parsed.partial) headers.set('Content-Range', `bytes ${parsed.start}-${parsed.end}/${total}`)
+  const body = event.method === 'HEAD' ? null : video.bytes.slice(parsed.start, parsed.end + 1)
+  return new Response(body, { status: parsed.partial ? 206 : 200, headers })
+})

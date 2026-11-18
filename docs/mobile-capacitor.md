@@ -47,7 +47,7 @@ Native requests attach `Authorization: Bearer <supabase access token>`. The serv
 ## Native rules
 
 - Native-only calls no-op in the browser. Notification permission is never requested on first launch; call `useNativeCapabilities().requestAndRegisterPushDevice()` only from an explicit user action.
-- Feature code uses the native composables in `app/composables/useMobileNativeContracts.ts` (`useNativeNetworkState`, `useNativeKeyboardState`, `useNativeHaptics`, `usePushRegistration`, `useNativeLifecycle`, `useOfflineCaptureQueue`, `useNotificationPreferences`) instead of importing Capacitor plugins, unless its ticket owns that platform integration.
+- Feature code uses the native composables in `app/composables/useMobileNativeContracts.ts` (`useNativeNetworkState`, `useNativeKeyboardState`, `useNativeHaptics`, `usePushRegistration`, `useNativeLifecycle`, `useOfflineCaptureQueue` (not used by any screen yet), `useNotificationPreferences`) instead of importing Capacitor plugins, unless its ticket owns that platform integration.
 - Native Supabase sessions live in secure device storage via `app/plugins/native-auth-storage.client.ts`; nothing else stores access/refresh tokens.
 
 ## Push Setup

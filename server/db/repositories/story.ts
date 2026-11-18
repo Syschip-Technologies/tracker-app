@@ -5,11 +5,8 @@ import { executeD1Batch, getDb } from '../client';
 import { selectInChunks } from '../utils';
 import { buildMediaAllocationStatement } from './media';
 import { recordStoredMediaItem, unlinkAndMarkOrphanMedia } from './usage';
-import { media, storyBucketItems, storyEventMedia, storyEventMediaDrafts, storyEvents, storyPhaseMedia, storyPhases } from '../schema';
+import { media, storyEventMedia, storyEventMediaDrafts, storyEvents, storyPhaseMedia, storyPhases } from '../schema';
 import {
-  storyBucketItemCreateSchema,
-  storyBucketItemSchema,
-  storyBucketItemUpdateSchema,
   storyEventCreateSchema,
   storyEventMediaItemSchema,
   storyEventSchema,
@@ -17,12 +14,6 @@ import {
   storyPhaseCreateSchema,
   storyPhaseSchema,
   storyPhaseUpdateSchema,
-  storyPlanCreateSchema,
-  storyPlanSchema,
-  storyPlanUpdateSchema,
-  type StoryBucketItem,
-  type StoryBucketItemCreateInput,
-  type StoryBucketItemUpdateInput,
   type StoryEvent,
   type StoryEventCreateInput,
   type StoryEventMediaItem,
@@ -30,9 +21,6 @@ import {
   type StoryPhase,
   type StoryPhaseCreateInput,
   type StoryPhaseUpdateInput,
-  type StoryPlan,
-  type StoryPlanCreateInput,
-  type StoryPlanUpdateInput
 } from '~~/lib/domain/story';
 import { MAX_DAY_MEDIA_ITEMS, type MediaKind } from '~~/lib/domain/media';
 import { evaluateStoryPhaseRules } from '~~/lib/domain/storyPhaseRules';
@@ -42,7 +30,6 @@ import { assertQuotaAvailable, mapQuotaError, assertContentWriteAccess } from '~
 
 type StoryPhaseRow = InferSelectModel<typeof storyPhases>;
 type StoryEventRow = InferSelectModel<typeof storyEvents>;
-type StoryBucketItemRow = InferSelectModel<typeof storyBucketItems>;
 
 const nowIso = () => new Date().toISOString();
 
@@ -148,19 +135,6 @@ function mapEvent(row: StoryEventRow, mediaItems: StoryEventMediaItem[] = []): S
     detailPromptDismissed: Boolean(row.detailPromptDismissed),
     media: mediaItems,
     revision: row.revision ?? 1,
-    createdAt: row.createdAt,
-    updatedAt: row.updatedAt
-  });
-}
-
-function mapBucketItem(row: StoryBucketItemRow): StoryBucketItem {
-  return storyBucketItemSchema.parse({
-    id: row.id,
-    title: row.title,
-    targetDate: row.targetDate ?? null,
-    status: row.status ?? 'planned',
-    colorKey: row.colorKey ?? 'violet',
-    description: row.description ?? null,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt
   });
@@ -1312,109 +1286,4 @@ export async function deleteEvent(userId: string, eventId: string): Promise<NonN
     db.delete(storyEvents).where(and(eq(storyEvents.userId, userId), eq(storyEvents.id, eventId))).toSQL()
   ]);
   return cleanup.filter((value): value is NonNullable<DeletedMediaPaths> => value !== null);
-}
-
-export async function listBucketItems(userId: string): Promise<StoryBucketItem[]> {
-  const db = getDb();
-  const rows = (await db
-    .select()
-    .from(storyBucketItems)
-    .where(eq(storyBucketItems.userId, userId))
-    .orderBy(asc(storyBucketItems.targetDate), asc(storyBucketItems.title))
-    .all()) as StoryBucketItemRow[];
-
-  return rows.map(mapBucketItem);
-}
-
-export async function createBucketItem(userId: string, input: StoryBucketItemCreateInput): Promise<StoryBucketItem> {
-  await assertContentWriteAccess(userId);
-  const payload = storyBucketItemCreateSchema.parse(input ?? {});
-  const title = payload.title;
-
-  const createdAt = nowIso();
-  const updatedAt = createdAt;
-  const id = crypto.randomUUID();
-
-  const insert = {
-    id,
-    userId,
-    title,
-    targetDate: payload.targetDate ?? null,
-    status: payload.status ?? 'planned',
-    colorKey: payload.colorKey ?? 'violet',
-    description: payload.description ?? null,
-    createdAt,
-    updatedAt
-  } satisfies typeof storyBucketItems.$inferInsert;
-
-  const db = getDb();
-  await db.insert(storyBucketItems).values(insert).run();
-
-  return mapBucketItem(insert as unknown as StoryBucketItemRow);
-}
-
-export async function updateBucketItem(userId: string, itemId: string, patch: StoryBucketItemUpdateInput): Promise<StoryBucketItem> {
-  await assertContentWriteAccess(userId);
-  const payload = storyBucketItemUpdateSchema.parse(patch ?? {});
-  if (Object.keys(payload).length === 0) {
-    throw createError({ statusCode: 400, statusMessage: 'No fields to update' });
-  }
-
-  const db = getDb();
-  const updatedAt = nowIso();
-
-  await db
-    .update(storyBucketItems)
-    .set({
-      title: payload.title,
-      targetDate: payload.targetDate === undefined ? undefined : (payload.targetDate ?? null),
-      status: payload.status,
-      colorKey: payload.colorKey === undefined ? undefined : payload.colorKey,
-      description: payload.description === undefined ? undefined : (payload.description ?? null),
-      updatedAt
-    })
-    .where(and(eq(storyBucketItems.userId, userId), eq(storyBucketItems.id, itemId)))
-    .run();
-
-  const row = (await db
-    .select()
-    .from(storyBucketItems)
-    .where(and(eq(storyBucketItems.userId, userId), eq(storyBucketItems.id, itemId)))
-    .get()) as StoryBucketItemRow | undefined;
-
-  if (!row) {
-    throw createError({ statusCode: 404, statusMessage: 'Bucket item not found' });
-  }
-
-  return mapBucketItem(row);
-}
-
-export async function deleteBucketItem(userId: string, itemId: string): Promise<void> {
-  const db = getDb();
-  await db
-    .delete(storyBucketItems)
-    .where(and(eq(storyBucketItems.userId, userId), eq(storyBucketItems.id, itemId)))
-    .run();
-}
-
-// Plans are the renamed bucket-items concept.
-export async function listPlans(userId: string): Promise<StoryPlan[]> {
-  const items = await listBucketItems(userId);
-  return items.map((it) => storyPlanSchema.parse(it));
-}
-
-export async function createPlan(userId: string, input: StoryPlanCreateInput): Promise<StoryPlan> {
-  const payload = storyPlanCreateSchema.parse(input ?? {});
-  const created = await createBucketItem(userId, payload);
-  return storyPlanSchema.parse(created);
-}
-
-export async function updatePlan(userId: string, planId: string, patch: StoryPlanUpdateInput): Promise<StoryPlan> {
-  const payload = storyPlanUpdateSchema.parse(patch ?? {});
-  const updated = await updateBucketItem(userId, planId, payload);
-  return storyPlanSchema.parse(updated);
-}
-
-export async function deletePlan(userId: string, planId: string): Promise<void> {
-  await deleteBucketItem(userId, planId);
 }

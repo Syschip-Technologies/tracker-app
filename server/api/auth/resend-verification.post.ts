@@ -6,7 +6,9 @@ import { configuredWebOrigin } from '~~/server/utils/mutationOrigin'
 import { notifyExistingAccountSignup } from '~~/server/utils/email/existingAccountNotice'
 
 const resendVerificationSchema = z.object({
-  email: z.string().trim().email()
+  email: z.string().trim().email(),
+  // A public trial button's attribution, kept on the resent link like the first one (lib/domain/publicFunnel.ts).
+  af: z.string().regex(/^[A-Za-z0-9_.:~-]{1,600}$/).optional()
 })
 
 export default defineEventHandler(async (event) => {
@@ -20,7 +22,7 @@ export default defineEventHandler(async (event) => {
     type: 'signup',
     email: body.email,
     options: {
-      emailRedirectTo: `${origin}/confirm?source=signup`
+      emailRedirectTo: `${origin}/confirm?source=signup${body.af ? `&af=${encodeURIComponent(body.af)}` : ''}`
     }
   })
 
