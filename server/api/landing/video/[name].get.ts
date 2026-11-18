@@ -1,4 +1,4 @@
-import type { H3Event } from 'h3'
+import { createError, defineEventHandler, getHeader, getRequestURL, getRouterParam, sendRedirect, type H3Event } from 'h3'
 import { parseSingleByteRange } from '~~/lib/http/singleByteRange'
 
 // Workers Static Assets answer a Range request with the whole file (200, no Accept-Ranges), so a browser cannot seek
@@ -18,8 +18,11 @@ async function readVideo(event: H3Event, path: string) {
     const bytes = await readFile(`${process.cwd()}/public${path}`).catch(() => null)
     return bytes ? { bytes: new Uint8Array(bytes), etag: null } : null
   }
-  const context = event.context as { cloudflare?: { env?: { ASSETS?: AssetsBinding } } }
-  const assets = context.cloudflare?.env?.ASSETS
+  // Nitro hands the Worker env to requests as event.context._platform.cloudflare.env (as burstRateLimit reads it).
+  type Env = { ASSETS?: AssetsBinding }
+  const context = event.context as { _platform?: { cloudflare?: { env?: Env } }; cloudflare?: { env?: Env } }
+  const assets = (context._platform?.cloudflare?.env ?? context.cloudflare?.env
+    ?? (globalThis as { __env__?: Env }).__env__)?.ASSETS
   if (!assets) return null
   const response = await assets.fetch(new URL(path, getRequestURL(event)).toString())
   if (!response.ok) return null
@@ -28,8 +31,10 @@ async function readVideo(event: H3Event, path: string) {
 
 export default defineEventHandler(async (event) => {
   const path = VIDEOS[getRouterParam(event, 'name') ?? '']
-  const video = path ? await readVideo(event, path) : null
-  if (!video) throw createError({ statusCode: 404, statusMessage: 'Not found' })
+  if (!path) throw createError({ statusCode: 404, statusMessage: 'Not found' })
+  const video = await readVideo(event, path)
+  // Without the binding the static file still plays (unseekable) rather than leaving the landing without its film.
+  if (!video) return sendRedirect(event, path, 302)
 
   const total = video.bytes.byteLength
   const headers = new Headers({ 'Content-Type': 'video/mp4', 'Accept-Ranges': 'bytes', 'Cache-Control': 'public, max-age=3600' })
