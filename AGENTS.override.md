@@ -46,7 +46,7 @@ Agent tooling is the shared kit in `~/projects/agent-kit` (human guide there: `H
 
 ## Consult an advisor
 
-On "Consult", get a second opinion before deciding; you own the decision. Two advisors, both at high effort: **Sol** (`gpt-6.1-sol`) and **Astra** (`gpt-6-astra`). "Consult Astra" means Astra (`--advisor astra`); "Consult Sol", a plain "consult" or an unprompted consultation means Sol, the default. Advisors investigate, run tests and search the web, but never change the project.
+On "Consult", get a second opinion before deciding; you own the decision. Two advisors, both at high effort: **Sol** (`gpt-6.2-sol`) and **Astra** (`gpt-6.2-astra`). "Consult Astra" means Astra (`--advisor astra`); "Consult Sol", a plain "consult" or an unprompted consultation means Sol, the default. Advisors investigate, run tests and search the web, but never change the project.
 
 * Brief it after your own investigation: goal, context, where to look, your position, 2–5 questions; include inconvenient evidence.
 * Ask with `./agent consult ask`; at most 3 follow-ups with `consult reply`, which keeps the session's advisor (see Commands). Calls have no time limit, so run them in the background. Transcripts go to `_ops/<advisor>/`.
