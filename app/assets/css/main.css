@@ -2021,7 +2021,6 @@ body.app-fullscreen-viewport-lock {
   right: calc(0px - var(--scrollbar-width, 0px));
   background: var(--app-modal-overlay-bg);
   backdrop-filter: blur(var(--app-modal-overlay-blur));
-  -webkit-backdrop-filter: blur(var(--app-modal-overlay-blur));
   pointer-events: none;
   z-index: 0;
 }
