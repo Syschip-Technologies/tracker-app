@@ -126,6 +126,13 @@ SI initiation now returns 200 with a `mandateId` for USD card, INR card and UPI 
   - The INR one-off with 5497 is declined.
   - The INR one-off with a UK card goes through.
 
+### Currency behaviour per the PayGlocal team (2026-11-19; test before Phase 2)
+
+- **DCC stays on in production.** It can't be disabled.
+- **Choices on the hosted page:** the customer chooses between our order currency and their card's currency, nothing else.
+- **What to test:** for USD and for INR orders, try a foreign card and an Indian card. Confirm that only those two currencies are offered. Record which currency each renewal (`si/sale`) is charged in after the customer picked the card's currency on the first payment.
+- **Default currency:** keep it simple. Default from IP country (IN → INR, else USD), and let the user switch. VPN, traveller and NRI mismatches are an accepted edge case.
+
 ### Acceptance criteria
 
 Phase 1:
