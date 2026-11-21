@@ -106,8 +106,30 @@ Razorpay re-test after international payments were enabled (owner reopened it fo
     - **Indian-card checkout:** the card-saving step adds an RBI tokenisation consent screen and a separate OTP, which can be skipped.
   - Cancelling (`cancel_at_cycle_end: 0`) and a full refund both worked through the API.
   - **Checkout friction:** a mobile number plus email are required, with +91 preselected, before any payment method is shown. International cards also ask for the name on the card and an email. On desktop, UPI is offered only as a QR code, with no field for a UPI ID.
+- **Embedded Standard Checkout** (`checkout.js` with `subscription_id`), tested 2026-11-21 with a local page:
+  - Prefilling name and email, set read-only, skips the email step and fills in the name on card.
+  - `hidden.contact: true` alone doesn't help: the mobile-number modal still appears at Continue. The docs say Razorpay Support has to enable optional contact.
+  - Prefilling `contact` (+44) and setting it read-only sends an international card straight to 3DS with no modal at all, and the subscription went active.
+  - An Indian card with a +44 contact fails with "Login Failed" at Razorpay's card-saving OTP. With a +91 number it works: RBI tokenisation consent, a save-card OTP that can be skipped, then the issuer OTP.
+  - Our current paywall and `webCheckout.ts` (written for Cashfree) collect a phone number before checkout. That has to change as well.
+- **Docs and test facts (2026-11-21):**
+  - **Deferred signups (`start_at`).** These take a refundable authorisation instead of a payment: $0.50 for USD, ₹5 for INR. Both were refunded, with no invoice attached. The ledger must not grant a paid period for these.
+  - **Card and UPI retries.** Failed charges are retried on T+1, T+2 and T+3, then the subscription moves to `halted`. Razorpay emails the customer a card-update link.
+  - **Test mode limits.** Card tokens last 3 days, and scheduled charges don't fire on their own: a deferred subscription stayed `authenticated` after its `charge_at`. To simulate renewals and failures, use **Charge this now** / **Charge as Failure** on the test dashboard.
+  - **Settlement.** International payments settle at T+7 working days, with early settlement available for a fee. Rolling reserves can hold 30–100% of each payment for up to 75 days; this account's terms are in its dashboard.
+  - **International renewals.** The Subscriptions FAQ says international-card debits are unaffected by the RBI rules. Razorpay's blog says renewals fail "from the second cycle", but that refers to card-on-file billing outside a mandate, and the same post names Subscriptions as the fix.
+  - **Apple Pay.** Its docs don't mention subscriptions, and test mode can't process Apple Pay tokens.
+  - **Superior plan.** Recurring payments need no extra details. The ticket's earlier "Chargeback Shield" is the same product under its old name.
+  - **Debit-card recurring.** The FAQ lists four banks, but the live `/methods` lists 51.
+- **Astra review (session 01a1fe42, 2026-11-21):**
+  - Pilot Razorpay for USD and INR, with PayGlocal as the international fallback.
+  - Use embedded checkout and keep the hosted subscription link for card updates and recovery.
+  - The ledger must not treat a refundable authorisation as a paid period.
+  - Razorpay owns every scheduled debit and retry; the ledger reconciles against its invoices.
+  - Store our own attempt record before creating the Razorpay subscription, so a lost create response can be recovered.
+  - Use a capped, owner-approved live pilot for evidence on real cards.
 - **Pending:**
-  - **Renewals.** The weekly USD subscription (`sub_U2pOZaLmAwuhNa`) and the weekly INR UPI subscription (`sub_U2pOccrEqBcyKV`) are first due 2026-11-28, 00:00 IST.
+  - **Renewals.** The weekly subscriptions (USD `sub_U2pOZaLmAwuhNa`, INR UPI `sub_U2pOccrEqBcyKV`) and the deferred ones (USD `sub_U2pxE2P6360yWi`, INR `sub_U2pxEURommSHYY`) need **Charge this now** on the test dashboard. The card tokens expire about 2026-11-24.
   - **Questions to Razorpay:**
     - Do USD renewals succeed on every cycle, given their blog's claim that they fail from the second cycle?
     - What is the FX markup and the Superior plan fee?
