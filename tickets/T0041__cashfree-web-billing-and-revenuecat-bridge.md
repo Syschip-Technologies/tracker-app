@@ -121,6 +121,15 @@ Razorpay re-test after international payments were enabled (owner reopened it fo
   - **Apple Pay.** Its docs don't mention subscriptions, and test mode can't process Apple Pay tokens.
   - **Superior plan.** Recurring payments need no extra details. The ticket's earlier "Chargeback Shield" is the same product under its old name.
   - **Debit-card recurring.** The FAQ lists four banks, but the live `/methods` lists 51.
+- **Renewals in test mode, run with "Charge this now" (2026-11-21):**
+  - **International card renewal works.** `sub_U2qiFur4IItupO` on international test card 5104 0600…: the renewal invoice was paid and captured in USD on the same token, `international: true`, `paid_count` 2.
+  - **Indian card renewal works.** The ₹299 charge on `sub_U2pxEURommSHYY` sat in `created` through the RBI pre-debit window, then was captured.
+  - **Failure path works.** Four forced failures on `sub_U2pOZaLmAwuhNa` moved it to `halted`, with the unpaid invoice still open.
+  - **Two USD renewals failed before any payment was created.** Both used test card 5104 0155…, which Razorpay's docs call international credit but the API reports as an Indian (KARB) debit card. That points to a test-data quirk; there's no evidence of a real problem.
+- **DCC:**
+  - An international card denominated in TND got a "Select currency to pay" prompt, with the **card currency preselected** ("includes currency conversion fee") and USD $7.99 as the second option. Paying in USD worked.
+  - **No merchant control for DCC is documented.** The Standard Checkout options, the Custom Checkout docs and the whole India docs index have no DCC or default-currency setting. DCC is an account feature (`features.dcc: true` in `/v1/preferences`). `checkout.js` has `dcc_info.preferred_currency` only under `s2s_apple_pay`.
+  - **Ask Razorpay** to turn DCC off for the account, or to make the order currency the default.
 - **Astra review (session 01a1fe42, 2026-11-21):**
   - Pilot Razorpay for USD and INR, with PayGlocal as the international fallback.
   - Use embedded checkout and keep the hosted subscription link for card updates and recovery.
