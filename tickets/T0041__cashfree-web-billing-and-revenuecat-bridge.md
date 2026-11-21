@@ -88,6 +88,34 @@ Razorpay recheck and search for alternatives (2026-11-06, research agents; key c
 - No missed provider reaches 5–7% end to end. Fixed fees per charge ($0.40–0.50, about 3 points on $7.99) put every MoR and global gateway at 8% or more before tax: Creem about 8.5%, Dodo about 10–12%, Fungies, 2Checkout, Whop, Tazapay. Others don't onboard Indian exporters or lack international card recurring: Airwallex, Rapyd, Adyen, Checkout.com, Zoho, Easebuzz, Instamojo, Skydo, Xflow, Payoneer. Licensed cross-border aggregators that may fit, unpriced and needing quotes: Unlimit India, Pine Labs Online, BillDesk (formerly Worldline India).
 - Cost lever: under the RBI Payment Aggregator Directions 2025 (15 Sep 2025), para 11(i) lets an aggregator that onboarded an Indian exporter directly settle in non-INR currencies. USD settlement could replace the 2.5–2.75% forex markup with a bank conversion (inferred at about 0.25–1%). Ask Cashfree and PayGlocal. The text doesn't name EEFC accounts.
 
+Razorpay re-test after international payments were enabled (owner reopened it for evaluation, 2026-11-21). Probes: `_ops/razorpay/probe.mjs` (live, GET only) and `_ops/razorpay/uat.mjs` (test mode only; evidence in `runs.json`).
+- Live account, read-only, from `/v1/preferences` and `/v1/methods`:
+  - **On:** international payments (`global: true`, no blocked countries) and DCC. Card recurring on Visa, Mastercard and RuPay credit and prepaid cards. Debit recurring at 51 banks, including HDFC, ICICI, SBI, Axis and Kotak. UPI AutoPay, eMandate and NACH. Apple Pay, with allmydays.co registered. Risk checks by Fingerprint, Sardine and Stripe Radar. Settlement in INR.
+  - **Off:** Amex, Diners and JCB (Amex and Diners can be requested in the dashboard), and premium cards (`card_subtype.premium: 0`).
+  - The owner turned on the "Superior plan". Razorpay describes it as approving more international card payments and covering fraud chargebacks. Its cost isn't published; the earlier quote listed chargeback protection at +1%.
+- Test mode (2026-11-21):
+  - USD and INR plans can be created, monthly, yearly and weekly.
+  - **USD subscription:**
+    - International Mastercard (test card 5104 0155…). The subscription went `active` and the payment was `captured`, with `international: true`.
+    - A card token was saved; `base_amount` was ₹725.71 for $7.99. The test-mode fee was ₹28.32, which is 3.9% of the INR base.
+    - No DCC prompt appeared.
+    - 3DS appeared as a mock bank page.
+  - **INR subscriptions:**
+    - **UPI AutoPay (intent flow):** active, token saved, fee ₹8.26 including tax.
+    - **Indian Visa credit card:** active after OTP-based 3DS, fee ₹8.68.
+    - **Indian-card checkout:** the card-saving step adds an RBI tokenisation consent screen and a separate OTP, which can be skipped.
+  - Cancelling (`cancel_at_cycle_end: 0`) and a full refund both worked through the API.
+  - **Checkout friction:** a mobile number plus email are required, with +91 preselected, before any payment method is shown. International cards also ask for the name on the card and an email. On desktop, UPI is offered only as a QR code, with no field for a UPI ID.
+- **Pending:**
+  - **Renewals.** The weekly USD subscription (`sub_U2pOZaLmAwuhNa`) and the weekly INR UPI subscription (`sub_U2pOccrEqBcyKV`) are first due 2026-11-28, 00:00 IST.
+  - **Questions to Razorpay:**
+    - Do USD renewals succeed on every cycle, given their blog's claim that they fail from the second cycle?
+    - What is the FX markup and the Superior plan fee?
+    - How long does international settlement take?
+    - Can the mobile number be made optional or hidden for international customers?
+    - Can DCC be turned off?
+    - Why are premium cards off?
+
 ## Objective
 
 Sell Pro on the web through Cashfree subscriptions in USD and INR. Feed every verified Cashfree state into RevenueCat so that one RevenueCat entitlement (`pro`) gives access on web, iOS and Android. Keep Cashfree knowledge behind a narrow provider adapter, and keep an AMD-owned ledger that records what happened financially, so that a future second web provider can run alongside Cashfree ("drain migration"). Billing must heal itself: no event may be lost, and missed webhooks must be recovered by polling.
