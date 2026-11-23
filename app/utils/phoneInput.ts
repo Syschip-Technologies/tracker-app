@@ -35,7 +35,7 @@ export interface PhoneTools {
 let loading: Promise<PhoneTools> | null = null;
 
 export function loadPhoneTools(locale = 'en'): Promise<PhoneTools> {
-  loading ??= Promise.all([import('libphonenumber-js/min'), import('libphonenumber-js/mobile/examples')]).then(([lib, examples]) => {
+  loading ??= Promise.all([import('libphonenumber-js/min'), import('libphonenumber-js/mobile/examples')]).then(([lib, examples]): PhoneTools => {
     const supported = (country: string | null): CountryCode | undefined =>
       country && lib.isSupportedCountry(country) ? country as CountryCode : undefined;
     const withoutCode = (international: string) => international.replace(/^\+\d+\s*/, '');
