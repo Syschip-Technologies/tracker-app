@@ -13,7 +13,7 @@ export const WEB_CURRENCY_CODES = webCurrencySchema.options;
 const COUNTRY_CURRENCY: Record<string, WebCurrencyCode> = {
   IN: 'INR',
   // Euro area, its outermost regions and the European microstates that use the euro.
-  ...Object.fromEntries(['AT', 'BE', 'HR', 'CY', 'EE', 'FI', 'FR', 'DE', 'GR', 'IE', 'IT', 'LV', 'LT', 'LU', 'MT', 'NL', 'PT',
+  ...Object.fromEntries(['AT', 'BE', 'BG', 'HR', 'CY', 'EE', 'FI', 'FR', 'DE', 'GR', 'IE', 'IT', 'LV', 'LT', 'LU', 'MT', 'NL', 'PT',
     'SK', 'SI', 'ES', 'AX', 'GF', 'GP', 'MQ', 'RE', 'YT', 'BL', 'MF', 'PM', 'AD', 'MC', 'SM', 'VA', 'ME', 'XK'].map(code => [code, 'EUR'])),
   ...Object.fromEntries(['GB', 'IM', 'JE', 'GG'].map(code => [code, 'GBP'])),
   CA: 'CAD',
@@ -71,11 +71,13 @@ export const WEB_CURRENCY_LABELS: Record<WebCurrencyCode, string> = {
 };
 
 /** One money format for web prices everywhere (fixed locales keep server and client output
- * identical): rupees without paise, everything else with cents; CA$ and A$ stay distinct from $. */
+ * identical): whole rupees without paise (₹299) but partial ones exact (a ₹10.50 refund), everything
+ * else with cents; CA$ and A$ stay distinct from $. */
 export function formatWebMoney(amountMinor: number, currency: string) {
   const inr = currency === 'INR';
+  const digits = inr && Math.round(amountMinor) % 100 === 0 ? 0 : 2;
   return new Intl.NumberFormat(inr ? 'en-IN' : 'en-US', {
-    style: 'currency', currency, minimumFractionDigits: inr ? 0 : 2, maximumFractionDigits: inr ? 0 : 2
+    style: 'currency', currency, minimumFractionDigits: digits, maximumFractionDigits: digits
   }).format(amountMinor / 100);
 }
 

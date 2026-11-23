@@ -11,8 +11,6 @@ const isScrolled = ref(false)
 const route = useRoute()
 const { signupLink } = usePublicFunnel()
 const footerTone = computed(() => route.meta.footerTone === 'a' ? 'tone-a' : 'tone-b')
-// Seeds the visitor's checkout currency during server render, so /pricing shows it even after client navigation.
-useVisitorCurrency()
 
 // In page order, named for what each section shows (owner, 2026-11-11).
 const navLinks = [

@@ -17,6 +17,8 @@ const { signupLink } = usePublicFunnel()
 type Cadence = 'monthly' | 'annual'
 // Monthly is the first tab, yearly the default (owner, 2026-10-30).
 const cadence = ref<Cadence>('annual')
+// Resolved before render (server, and client navigation), from the same resolver checkout uses.
+await seedVisitorCurrency()
 const currency = useVisitorCurrency()
 // Regular prices (struck through beside the launch prices) and the money format live with WEB_PRICES.
 const REGULAR_PRICES = WEB_REGULAR_PRICES

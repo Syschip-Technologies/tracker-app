@@ -183,7 +183,9 @@ export function isWebBillingConfigured(config: BillingConfig) {
   const { razorpay } = config;
   const provider = config.webProvider === 'razorpay'
     ? Boolean(razorpay.keyId && razorpay.keySecret && razorpay.webhookSecret
-      && Object.values(razorpay.plans).every(plans => plans.monthly && plans.annual))
+      // USD is the fallback every visitor can buy in; other currencies are offered only where both
+      // of their plans are configured (webCheckout billableCurrencies). Release still requires all.
+      && razorpay.plans.USD.monthly && razorpay.plans.USD.annual)
     : Boolean(config.cashfree.clientId && config.cashfree.clientSecret);
   return Boolean(provider && config.revenueCat.external.secretKey && config.revenueCat.secretKey && config.revenueCat.projectId);
 }
