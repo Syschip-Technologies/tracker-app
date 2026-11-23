@@ -63,7 +63,7 @@ Not for routine work, questions the code, docs or user already settle, or in pla
 ## Completion review
 
 * A Stop hook has an advisor review large or risky committed passes in the background and wakes the session with the findings; it can't be skipped. For small but tricky work, run `./agent review now --note "<what was asked and changed>"` in the background.
-* Before merging changes that can move money, alter access or lose user data, get an independent review of the committed candidate (`./agent review now` if none covers it) and resolve blocking findings. The exception: a review is already underway and every affected path, including existing callers and background jobs, is verified unreachable on preview until it clears.
+* Changes that can move money, alter access or lose user data: commit them, then end the turn without merging, so the Stop hook's review runs on the committed candidate. Merge only after its findings are resolved. Be thorough before committing; the review is a backstop, not the first check.
 * When one lands, finish the current request first. Verify each finding against the code (the reviewed head may be behind HEAD), fix what holds with its focused check, and commit the fixes separately. Optional: one consolidated `./agent consult reply <session> -` for disputed or unclear findings, one to check consequential fixes. Destructive or provider changes, product decisions and large new scope stay with the user.
 * Close with `./agent review close <id> <fix-sha>...` and report each finding as fixed, already resolved, rejected (with evidence) or deferred (with reason).
 
