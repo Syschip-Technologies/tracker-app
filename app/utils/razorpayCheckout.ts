@@ -2,6 +2,8 @@
  * this page. Card and UPI details are entered in Razorpay's frame and never touch this app. The
  * success callback is UX only: the server verifies it and access still comes from synced state. */
 const SDK_URL = 'https://checkout.razorpay.com/v1/checkout.js';
+/** Razorpay's checkout container or frame (only these are exempted from the app's dialog locks). */
+const FRAME = '.razorpay-container, iframe.razorpay-checkout-frame, iframe[src*="razorpay.com"]';
 let loader: Promise<void> | null = null;
 
 function loadSdk() {
@@ -30,17 +32,51 @@ export type RazorpayCheckoutOutcome =
 type RazorpayInstance = { open: () => void; on: (event: string, handler: (response: unknown) => void) => void };
 type RazorpayFactory = new (options: Record<string, unknown>) => RazorpayInstance;
 
+/** Razorpay mounts its frame as a direct child of <body>, outside any open app dialog. A modal
+ * dialog (the paywall, or Options beneath it) sets `pointer-events: none` on <body> and traps focus,
+ * which would leave checkout visible but unclickable and unfocusable. While checkout is open, its
+ * frame opts back into pointer events and its focus events stay inside it, so the dialogs' focus
+ * traps never pull focus back out. Undone when checkout closes; focus returns to where it was. */
+function shieldCheckoutFrame() {
+  const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  // A dialog's focus trap ignores a blur with no next target, so entering the frame is not undone.
+  previousFocus?.blur();
+  const stop = (event: Event) => event.stopPropagation();
+  const shielded = new Set<HTMLElement>();
+  const shield = (node: Node) => {
+    if (!(node instanceof HTMLElement) || shielded.has(node) || !(node.matches(FRAME) || node.querySelector(FRAME))) return;
+    shielded.add(node);
+    node.style.pointerEvents = 'auto';
+    node.addEventListener('focusin', stop);
+    node.addEventListener('focusout', stop);
+  };
+  // checkout.js may reuse a container from an earlier open, or add one now.
+  Array.from(document.body.children).forEach(shield);
+  const observer = new MutationObserver(records => records.forEach(record => record.addedNodes.forEach(shield)));
+  observer.observe(document.body, { childList: true });
+  return () => {
+    observer.disconnect();
+    shielded.forEach(node => {
+      node.removeEventListener('focusin', stop);
+      node.removeEventListener('focusout', stop);
+    });
+    if (previousFocus?.isConnected) previousFocus.focus({ preventScroll: true });
+  };
+}
+
 /** Resolves once the customer pays or closes the modal. A failed attempt keeps the modal open so
  * Razorpay can offer a retry; only closing it ends the attempt. */
 export async function openRazorpaySubscriptionCheckout(input: RazorpayCheckoutInput): Promise<RazorpayCheckoutOutcome> {
   await loadSdk();
   const Razorpay = (window as unknown as { Razorpay?: RazorpayFactory }).Razorpay;
   if (!Razorpay) throw new Error('Checkout could not load. Try again.');
+  const unshield = shieldCheckoutFrame();
   return await new Promise<RazorpayCheckoutOutcome>((resolve, reject) => {
     let settled = false;
     const finish = (outcome: RazorpayCheckoutOutcome) => {
       if (settled) return;
       settled = true;
+      unshield();
       resolve(outcome);
     };
     try {
@@ -64,6 +100,7 @@ export async function openRazorpaySubscriptionCheckout(input: RazorpayCheckoutIn
       checkout.open();
     } catch {
       settled = true;
+      unshield();
       reject(new Error('Checkout could not open. Try again.'));
     }
   });
