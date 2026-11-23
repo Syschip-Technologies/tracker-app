@@ -19,7 +19,9 @@ const access = useAccessState();
 // Web checkout needs the currency, the State for INR (GST) and a phone for renewal notices. Razorpay
 // gets the phone prefilled read-only, so it must already be valid: Indian mobile for INR, else +country code.
 const showWebForm = computed(() => channel === 'web' && canBuy.value && offers.value.length > 0 && !pendingPurchase.value);
-const currencyItems = [{ label: 'US dollars ($)', value: 'USD' }, { label: 'Indian rupees (₹)', value: 'INR' }];
+// INR is offered only to visitors in India (server-decided); elsewhere the picker hides.
+const currencyItems = computed(() => [{ label: 'US dollars ($)', value: 'USD' }, { label: 'Indian rupees (₹)', value: 'INR' }]
+  .filter(item => (webOffers.value?.currencies ?? ['USD', 'INR']).includes(item.value as 'USD' | 'INR')));
 const stateItems: Array<{ label: string; value: string }> = INDIAN_STATES.map(state => ({ label: state, value: state }));
 const needsState = computed(() => webCurrency.value === 'INR');
 const needsPhone = computed(() => Boolean(webCurrency.value && webOffers.value?.requiresPhone[webCurrency.value]));
@@ -208,7 +210,7 @@ async function complete(action: () => Promise<unknown>) {
       </fieldset>
 
       <div v-if="showWebForm" class="space-y-3">
-        <UFormField label="Pay in">
+        <UFormField v-if="currencyItems.length > 1" label="Pay in">
           <USelect
             :model-value="webCurrency ?? undefined"
             :items="currencyItems"
