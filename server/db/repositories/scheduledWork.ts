@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { getDb } from '../client';
 import { BILLING_POLICY_VERSION, PLAN_LIMITS, type AccessPlan } from '~~/lib/domain/billing';
-import { isWebBillingConfigured, type BillingConfig } from '~~/server/utils/billingConfig';
+import { isWebSyncConfigured, type BillingConfig } from '~~/server/utils/billingConfig';
 import { getEmailConfig } from '~~/server/utils/email/config';
 
 /** Admission hints only: domain workers still own claims, leases and retries.
@@ -61,7 +61,7 @@ export async function getScheduledWork(config: BillingConfig, now = new Date(), 
     analytics: sql<number>`EXISTS (SELECT 1 FROM billing_analytics_outbox WHERE environment=${config.environment}
       AND ((status IN ('pending','failed') AND (next_attempt_at IS NULL OR next_attempt_at<=${timestamp}))
         OR (status='processing' AND lease_expires_at<=${timestamp})))`,
-    web: isWebBillingConfigured(config) ? sql<number>`EXISTS (SELECT 1 FROM billing_web_subscriptions
+    web: isWebSyncConfigured(config) ? sql<number>`EXISTS (SELECT 1 FROM billing_web_subscriptions
       WHERE environment=${config.environment} AND next_sync_at<=${timestamp}
         AND (sync_lease_expires_at IS NULL OR sync_lease_expires_at<=${timestamp}))
       OR EXISTS (SELECT 1 FROM billing_rc_outbox WHERE environment=${config.environment}

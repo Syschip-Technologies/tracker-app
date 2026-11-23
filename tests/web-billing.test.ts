@@ -15,6 +15,9 @@ import { processRcOutbox, setWebProviderGatewayForTesting, syncWebSubscription }
 import { setRevenueCatExternalFetchForTesting } from '../server/utils/billing/revenueCatExternal';
 import { disputeOutcome, normalizePayments, verifyWebhook } from '../server/utils/billing/providers/cashfree';
 import crypto from 'node:crypto';
+import { normalizeInvoices, verifyRazorpayWebhook, verifyCheckoutSignature, setRazorpayFetchForTesting, planMatches, webhookRefs } from '../server/utils/billing/providers/razorpay';
+import { razorpayContact } from '../lib/domain/webBilling';
+import { mandateFromRazorpayStatus } from '../server/utils/billing/webLedger';
 
 const context = (now: string) => ({ now: new Date(now), amountMinor: 799, environment: 'sandbox' as const, productId: 'pro_monthly' });
 
@@ -399,5 +402,203 @@ test('migrations create the same web billing contract as the reset schema', asyn
     }
   } finally {
     client.close();
+  }
+});
+
+// ---------------------------------------------------------------------------------------------
+// Razorpay (T0053): provider-billed ledger, adapter normalisation, signatures and sync.
+// ---------------------------------------------------------------------------------------------
+
+const rzContext = (now: string) => ({ ...context(now), billing: 'provider' as const, provider: 'razorpay' });
+// Razorpay cycles end at IST midnight (18:30 UTC), not paid_at + 1 month.
+const rzFirst: ProviderPayment = { providerPaymentId: 'pay_first', kind: 'auth', status: 'success', amountMinor: 799, currency: 'USD',
+  processedAt: '2026-01-01T13:56:00.000Z', scheduleAt: '2026-01-01T13:55:00.000Z',
+  coversFrom: '2026-01-01T13:55:00.000Z', coversUntil: '2026-01-31T18:30:00.000Z' };
+const rzRenewal: ProviderPayment = { providerPaymentId: 'pay_second', kind: 'charge', status: 'success', amountMinor: 799, currency: 'USD',
+  processedAt: '2026-01-31T19:02:00.000Z', scheduleAt: '2026-01-31T18:30:00.000Z',
+  coversFrom: '2026-01-31T18:30:00.000Z', coversUntil: '2026-02-28T18:30:00.000Z' };
+const rzSnapshot = (status: string, payments: ProviderPayment[], renewalFailing = false): ProviderSnapshot => ({
+  ref: 'sub_X', status, mandate: mandateFromRazorpayStatus(status), firstChargeAt: null, instrumentCountry: null, payments, renewalFailing
+});
+
+test('razorpay: the invoice interval is the paid period, renewals extend it, and replays add nothing', () => {
+  const first = deriveWebLedger(baseRow(), [], rzSnapshot('active', [rzFirst]), rzContext('2026-01-01T14:00:00.000Z'));
+  assert.equal(first.patch.state, 'active');
+  assert.equal(first.patch.paidThroughAt, '2026-01-31T18:30:00.000Z', 'Razorpay billing_end, not paid_at + 1 month');
+  assert.equal(first.commands[0]!.payload.purchase!.current_period_starts_at, '2026-01-01T13:55:00.000Z');
+  assert.equal(first.actions.length, 0);
+  let state = apply(baseRow(), [], first);
+
+  const renewed = deriveWebLedger(state.row, state.payments, rzSnapshot('active', [rzFirst, rzRenewal]), rzContext('2026-01-31T19:05:00.000Z'));
+  assert.equal(renewed.patch.paidThroughAt, '2026-02-28T18:30:00.000Z');
+  assert.equal(renewed.commands.filter(command => command.kind === 'period').length, 1);
+  assert.deepEqual(renewed.notices, [], 'monthly renewals stay silent');
+  state = apply(state.row, state.payments, renewed);
+
+  const replay = deriveWebLedger(state.row, state.payments, rzSnapshot('active', [rzFirst, rzRenewal]), rzContext('2026-01-31T19:10:00.000Z'));
+  assert.equal(replay.commands.length, 0);
+  assert.equal(replay.payments.length, 0);
+});
+
+test('razorpay: grace at paid-through is silent until Razorpay reports a failure; we never raise charges', () => {
+  const state = apply(baseRow(), [], deriveWebLedger(baseRow(), [], rzSnapshot('active', [rzFirst]), rzContext('2026-01-01T14:00:00.000Z')));
+  const processing = deriveWebLedger(state.row, state.payments, rzSnapshot('active', [rzFirst]), rzContext('2026-01-31T18:45:00.000Z'));
+  assert.equal(processing.patch.state, 'grace', 'access continues while Razorpay charges');
+  assert.equal(processing.commands.at(-1)!.payload.purchase!.status, 'in_grace_period');
+  assert.deepEqual(processing.notices, []);
+  assert.deepEqual(processing.actions, []);
+  const graced = apply(state.row, state.payments, processing);
+
+  const failing = deriveWebLedger(graced.row, graced.payments, rzSnapshot('pending', [rzFirst], true), rzContext('2026-02-01T10:00:00.000Z'));
+  assert.deepEqual(failing.notices.map(notice => notice.template), ['billing.payment_failed']);
+  assert.equal(failing.notices[0]!.key, 'web:sub-1:failed:sub-1-20260131', 'one email per renewal period (outbox key)');
+  assert.deepEqual(failing.actions, []);
+
+  const halted = deriveWebLedger(graced.row, graced.payments, rzSnapshot('halted', [rzFirst], true), rzContext('2026-02-05T10:00:00.000Z'));
+  assert.equal(halted.patch.state, 'grace', 'the promised 7-day grace holds after halted');
+  const lapsed = deriveWebLedger(graced.row, graced.payments, rzSnapshot('halted', [rzFirst], true), rzContext('2026-02-08T10:00:00.000Z'));
+  assert.equal(lapsed.patch.state, 'on_hold');
+  const expired = deriveWebLedger(graced.row, graced.payments, rzSnapshot('halted', [rzFirst], true), rzContext('2026-03-03T10:00:00.000Z'));
+  assert.equal(expired.patch.state, 'expired');
+  assert.deepEqual(expired.actions, [{ kind: 'cancel_mandate', reason: 'renewal_abandoned' }]);
+});
+
+test('razorpay: access never spans an unpaid gap, and a re-classified payment is not posted twice', () => {
+  // Halted for February (never collected); March paid after a card update.
+  const march: ProviderPayment = { ...rzRenewal, providerPaymentId: 'pay_march', processedAt: '2026-02-28T19:00:00.000Z',
+    scheduleAt: '2026-02-28T18:30:00.000Z', coversFrom: '2026-02-28T18:30:00.000Z', coversUntil: '2026-03-31T18:30:00.000Z' };
+  const inGap = deriveWebLedger(baseRow(), [], rzSnapshot('active', [rzFirst, march]), rzContext('2026-02-10T00:00:00.000Z'));
+  assert.equal(inGap.patch.paidThroughAt, '2026-01-31T18:30:00.000Z', 'the block before the gap, not March');
+  assert.equal(inGap.patch.state, 'on_hold');
+  const inMarch = deriveWebLedger(baseRow(), [], rzSnapshot('active', [rzFirst, march]), rzContext('2026-03-02T00:00:00.000Z'));
+  assert.equal(inMarch.patch.state, 'active');
+  assert.equal(inMarch.patch.paidThroughAt, '2026-03-31T18:30:00.000Z');
+
+  const state = apply(baseRow(), [], deriveWebLedger(baseRow(), [], rzSnapshot('active', [rzFirst]), rzContext('2026-01-01T14:00:00.000Z')));
+  const reclassified = deriveWebLedger(state.row, state.payments, rzSnapshot('active', [{ ...rzFirst, kind: 'charge' }]), rzContext('2026-01-02T00:00:00.000Z'));
+  assert.equal(reclassified.payments.length, 0);
+  assert.equal(reclassified.commands.length, 0);
+});
+
+test('razorpay: stored raw statuses re-map without a snapshot (pending renewal keeps the mandate alive)', () => {
+  const state = apply(baseRow(), [], deriveWebLedger(baseRow(), [], rzSnapshot('active', [rzFirst]), rzContext('2026-01-01T14:00:00.000Z')));
+  const row = { ...state.row, mandateStatus: 'pending' };
+  const offline = deriveWebLedger(row, state.payments, null, rzContext('2026-01-31T20:00:00.000Z'));
+  assert.equal(offline.patch.state, 'grace');
+  assert.equal(offline.patch.autoRenew, 1);
+  assert.deepEqual(['active', 'pending', 'halted', 'created', 'authenticated', 'cancelled', 'completed', 'expired'].map(mandateFromRazorpayStatus),
+    ['active', 'active', 'on_hold', 'pending', 'pending', 'dead', 'dead', 'dead']);
+});
+
+test('razorpay: invoices normalise to payments with stable kinds; inconsistent invoices grant nothing', () => {
+  const invoices = [
+    { id: 'inv_2', status: 'paid', payment_id: 'pay_2', amount: 799, amount_paid: 799, currency: 'USD', billing_start: 1800000000, billing_end: 1802592000, paid_at: 1800000100 },
+    { id: 'inv_1', status: 'paid', payment_id: 'pay_1', amount: 799, amount_paid: 799, currency: 'USD', billing_start: 1797400000, billing_end: 1800000000, paid_at: 1797400050 },
+    { id: 'inv_3', status: 'issued', payment_id: null, amount: 799, amount_paid: 0, currency: 'USD', billing_start: 1802592000, billing_end: 1805184000 },
+    { id: 'inv_4', status: 'paid', payment_id: 'pay_4', amount: 500, amount_paid: 500, currency: 'USD', billing_start: 1802592000, billing_end: 1805184000, paid_at: 1802592100 }
+  ];
+  const payments = normalizeInvoices(invoices, 1797400000, { currency: 'USD', amountMinor: 799 });
+  assert.deepEqual(payments.map(item => [item.providerPaymentId, item.kind, Boolean(item.coversFrom)]),
+    [['pay_1', 'auth', true], ['pay_2', 'charge', true], ['pay_4', 'charge', false]]);
+  assert.equal(payments[0]!.coversUntil, new Date(1800000000 * 1000).toISOString());
+  assert.equal(payments[0]!.providerReference, 'inv_1');
+  assert.equal(planMatches({ id: 'plan_1', currency: 'INR', amountMinor: 29900, period: 'monthly', interval: 1 }, 'INR', 'monthly', 29900), true);
+  assert.equal(planMatches({ id: 'plan_1', currency: 'INR', amountMinor: 29900, period: 'monthly', interval: 3 }, 'INR', 'monthly', 29900), false);
+  assert.equal(planMatches({ id: 'plan_1', currency: 'INR', amountMinor: 199900, period: 'yearly', interval: 1 }, 'INR', 'annual', 199900), true);
+});
+
+test('razorpay: webhook and checkout signatures, webhook routing refs and checkout contacts', () => {
+  const body = JSON.stringify({ event: 'subscription.charged', payload: { subscription: { entity: { id: 'sub_A', notes: { amd_id: 'amd_1' } } } } });
+  const signature = crypto.createHmac('sha256', 'whsec').update(body).digest('hex');
+  assert.equal(verifyRazorpayWebhook(body, signature, 'whsec'), true);
+  assert.equal(verifyRazorpayWebhook(body + ' ', signature, 'whsec'), false);
+  assert.equal(verifyRazorpayWebhook(body, signature, ''), false);
+  assert.equal(verifyRazorpayWebhook(body, 'not-hex', 'whsec'), false);
+  const checkoutSig = crypto.createHmac('sha256', 'key_secret').update('pay_1|sub_A').digest('hex');
+  assert.equal(verifyCheckoutSignature('pay_1', 'sub_A', checkoutSig, 'key_secret'), true);
+  assert.equal(verifyCheckoutSignature('pay_1', 'sub_B', checkoutSig, 'key_secret'), false, 'bound to the stored subscription');
+  assert.deepEqual(webhookRefs(JSON.parse(body)), { event: 'subscription.charged', subscriptionRef: 'sub_A', amdId: 'amd_1', paymentId: null, dispute: null });
+  const dispute = webhookRefs({ event: 'payment.dispute.lost', payload: { dispute: { entity: { id: 'disp_1', payment_id: 'pay_9', amount: 799, status: 'lost' } } } });
+  assert.deepEqual([dispute.paymentId, dispute.dispute], ['pay_9', { id: 'disp_1', amountMinor: 799, status: 'lost' }]);
+
+  assert.equal(razorpayContact('INR', '98765 43210'), '+919876543210');
+  assert.equal(razorpayContact('INR', '+44 7700 900123'), null, 'INR needs an Indian mobile');
+  assert.equal(razorpayContact('USD', '+1 (415) 555-0100'), '+14155550100');
+  assert.equal(razorpayContact('USD', '4155550100'), null, 'international numbers need a country code');
+});
+
+test('razorpay sync: an unbound attempt is recovered by notes.amd_id, then synced to active once', async () => {
+  const db = await setupDb();
+  const env = { RAZORPAY_KEY_ID: 'rzp_test_x', RAZORPAY_KEY_SECRET: 'secret', RAZORPAY_PLAN_USD_MONTHLY: 'plan_usd_m' } as Record<string, string>;
+  const previous = Object.fromEntries(Object.keys(env).map(key => [key, process.env[key]]));
+  Object.assign(process.env, env);
+  try {
+    await createCheckoutRow({ ...checkout('amd_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'), provider: 'razorpay' });
+    const startAt = Math.floor(Date.now() / 1000) - 120;
+    const calls: string[] = [];
+    setRazorpayFetchForTesting(async (url) => {
+      const path = String(url).replace('https://api.razorpay.com/v1', '');
+      calls.push(path.split('?')[0]!);
+      const json = (value: unknown) => new Response(JSON.stringify(value), { status: 200 });
+      if (path.startsWith('/subscriptions?')) {
+        return json({ items: [{ id: 'sub_other', notes: { amd_id: 'amd_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb' } }, { id: 'sub_mine', notes: { amd_id: 'amd_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' } }] });
+      }
+      if (path === '/subscriptions/sub_mine') return json({ id: 'sub_mine', status: 'active', start_at: startAt, paid_count: 1 });
+      if (path.startsWith('/invoices?')) {
+        return json({ items: [{ id: 'inv_1', status: 'paid', payment_id: 'pay_1', amount: 799, amount_paid: 799, currency: 'USD',
+          billing_start: startAt, billing_end: startAt + 30 * 86400, paid_at: startAt + 30 }] });
+      }
+      if (path === '/payments/pay_1') return json({ id: 'pay_1', international: true });
+      return new Response(JSON.stringify({ error: { code: 'BAD_REQUEST_ERROR', description: 'not stubbed' } }), { status: 400 });
+    });
+    setRevenueCatExternalFetchForTesting(async () => new Response('{}', { status: 200 }));
+
+    assert.equal(await syncWebSubscription('amd_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'), 'synced');
+    const row = await getWebSubscription('amd_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa');
+    assert.equal(row!.providerRef, 'sub_mine', 'bound to the only subscription naming this attempt');
+    assert.equal(row!.state, 'active');
+    assert.equal(row!.mandateStatus, 'active');
+    assert.equal(row!.instrumentCountry, 'INTL');
+    assert.equal(row!.paidThroughAt, new Date((startAt + 30 * 86400) * 1000).toISOString());
+    const payments = await listWebPayments(row!.id);
+    assert.deepEqual(payments.map(item => [item.providerPaymentId, item.kind, item.provider]), [['pay_1', 'auth', 'razorpay']]);
+    assert.ok(calls.includes('/payments/pay_1'), 'instrument read once while unknown');
+
+    calls.length = 0;
+    assert.equal(await syncWebSubscription(row!.id), 'synced');
+    assert.ok(!calls.includes('/subscriptions'), 'a bound row is not looked up again');
+    assert.ok(!calls.includes('/payments/pay_1'), 'the instrument is not re-read once known');
+    assert.equal((await db.client.execute('SELECT count(*) AS n FROM billing_rc_outbox')).rows[0]!.n, 1, 'no duplicate commands');
+  } finally {
+    setRazorpayFetchForTesting(null);
+    for (const [key, value] of Object.entries(previous)) {
+      if (value === undefined) Reflect.deleteProperty(process.env, key);
+      else process.env[key] = value;
+    }
+    db.close();
+  }
+});
+
+test('a wake-up recorded while a sync is running survives that sync\'s commit', async () => {
+  const db = await setupDb();
+  try {
+    await createCheckoutRow(checkout('sub-wake'));
+    const now = Date.now();
+    const { requestWebSync } = await import('../server/db/repositories/webBilling');
+    setWebProviderGatewayForTesting({
+      fetchSnapshot: async () => {
+        await requestWebSync('sub-wake'); // a webhook lands mid-sync
+        return { ...snapshot('ACTIVE', [{ ...auth, processedAt: new Date(now - 60_000).toISOString() }]) };
+      },
+      cancel: async () => undefined,
+      charge: async () => undefined,
+      retryCharge: async () => undefined
+    });
+    setRevenueCatExternalFetchForTesting(async () => new Response('{}', { status: 200 }));
+    assert.equal(await syncWebSubscription('sub-wake'), 'synced');
+    const row = await getWebSubscription('sub-wake');
+    assert.ok(Date.parse(row!.nextSyncAt!) <= Date.now(), 'still due now, not pushed to the derived poll time');
+  } finally {
+    db.close();
   }
 });

@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { billingCadenceSchema } from './billing';
 
-/** Shared web (Cashfree) checkout contract. INR needs the customer's State for GST place of supply. */
+/** Shared web checkout contract. INR needs the customer's State for GST place of supply. */
 export const webCurrencySchema = z.enum(['USD', 'INR']);
 export type WebCurrencyCode = z.infer<typeof webCurrencySchema>;
 /** Web list prices in minor units (INR includes GST for Indian consumers). The single owner:
@@ -35,6 +35,12 @@ export const webCheckoutRequestSchema = z.object({
 });
 export type WebCheckoutRequest = z.infer<typeof webCheckoutRequestSchema>;
 
+/** What the browser needs to open checkout. Razorpay: Standard Checkout on its `sub_` id. */
+export type WebCheckoutStart =
+  | { provider: 'cashfree'; subscriptionId: string; sessionId: string; mode: 'sandbox' | 'production' }
+  | { provider: 'razorpay'; subscriptionId: string; keyId: string; providerSubscriptionId: string; mode: 'test' | 'live';
+    prefill: { email: string; contact: string } };
+
 export interface WebOffer {
   cadence: 'monthly' | 'annual';
   currency: WebCurrencyCode;
@@ -43,6 +49,8 @@ export interface WebOffer {
 
 export interface WebOffersResponse {
   enabled: boolean;
+  /** Provider for new checkouts; decides how the phone is validated. */
+  provider: 'razorpay' | 'cashfree';
   suggestedCurrency: WebCurrencyCode;
   suggestedCountry: string | null;
   offers: WebOffer[];
@@ -59,6 +67,10 @@ export interface WebSubscriptionSummary {
   paidThroughAt: string | null;
   graceEndsAt: string | null;
   canCancel: boolean;
+  /** A new checkout may replace this subscription's payment method (it ends the old one first). */
+  canReplace: boolean;
+  /** Renewal collection: `retrying` while the provider retries a failed charge, `halted` once it stopped. */
+  paymentIssue: 'none' | 'retrying' | 'halted';
 }
 
 export interface WebBillingHistoryItem {
@@ -75,4 +87,17 @@ export interface WebBillingHistoryItem {
 export function normalizePhone(value: string) {
   const trimmed = value.trim();
   return (trimmed.startsWith('+') ? '+' : '') + trimmed.replace(/\D/g, '');
+}
+
+/** The contact Razorpay checkout is prefilled with (read-only, so it shows no phone step), or null
+ * when unusable. INR needs an Indian mobile: an Indian card with a foreign contact fails Razorpay's
+ * card-saving OTP. Other currencies need the international form with a country code. */
+export function razorpayContact(currency: WebCurrencyCode, value: string | null | undefined): string | null {
+  if (!value) return null;
+  const phone = normalizePhone(value);
+  if (currency === 'INR') {
+    const digits = phone.replace(/^\+?91(?=\d{10}$)/, '').replace(/^\+/, '');
+    return /^[6-9]\d{9}$/.test(digits) ? `+91${digits}` : null;
+  }
+  return /^\+[1-9]\d{6,14}$/.test(phone) ? phone : null;
 }

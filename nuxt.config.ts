@@ -38,6 +38,9 @@ const originOf = (value: string | undefined) => {
 const supabaseOrigin = originOf(process.env.SUPABASE_URL) ?? 'https://*.supabase.co'
 const posthogOrigin = originOf(posthogHost)
 const cashfreeOrigins = ['https://sdk.cashfree.com', 'https://sandbox.cashfree.com', 'https://api.cashfree.com']
+// Razorpay Standard Checkout (checkout.js loads from checkout.razorpay.com; it calls api/lumberjack
+// and renders its form and 3-D Secure steps in frames, which frame-src already allows over HTTPS).
+const razorpayOrigins = ['https://checkout.razorpay.com', 'https://api.razorpay.com', 'https://lumberjack.razorpay.com']
 // Bundled mobile builds run at capacitor://localhost (iOS) or https://localhost (Android), so their backend
 // (API, media, Sentry tunnel) is cross-origin and must be listed explicitly; on the web it is 'self'.
 const mobileApiSources = isCapacitorTarget && originOf(mobileApiOrigin) ? [originOf(mobileApiOrigin)!] : []
@@ -46,7 +49,8 @@ const cspConnectSources = [
   ...mobileApiSources,
   supabaseOrigin,
   ...(analyticsEnabled && posthogOrigin ? [posthogOrigin, posthogOrigin.replace('.i.posthog.com', '-assets.i.posthog.com')] : []),
-  // Cashfree hosted subscription checkout (cashfree.js) for web billing.
+  // Web billing checkouts: Razorpay (current) and Cashfree (selectable).
+  ...razorpayOrigins,
   ...cashfreeOrigins,
   ...(isLocalDev ? ['ws:', 'wss:', 'http://localhost:*'] : [])
 ]
@@ -571,9 +575,9 @@ export default defineNuxtConfig({
         'frame-src': ["'self'", 'https:'],
         'base-uri': ["'none'"],
         'font-src': ["'self'", 'https:', 'data:'],
-        'form-action': ["'self'", ...cashfreeOrigins],
+        'form-action': ["'self'", ...razorpayOrigins, ...cashfreeOrigins],
         'frame-ancestors': ["'self'"],
-        'img-src': ["'self'", ...mobileApiSources, 'data:', 'blob:'],
+        'img-src': ["'self'", ...mobileApiSources, 'data:', 'blob:', 'https://cdn.razorpay.com'],
         'object-src': ["'none'"],
         'script-src-attr': ["'none'"],
         'style-src': ["'self'", 'https:', "'unsafe-inline'"],
