@@ -1,15 +1,17 @@
 import { runtimeEnv } from '~~/server/utils/runtimeEnv';
 import crypto from 'node:crypto';
 import { createError, getHeader, type H3Event } from 'h3';
-import { getBillingConfig, getPurchaseChannelStatus, type WebCurrency } from '~~/server/utils/billingConfig';
+import { getBillingConfig, getPurchaseChannelStatus, type BillingConfig, type WebCurrency } from '~~/server/utils/billingConfig';
 import { getOrCreateBillingCustomer } from '~~/server/db/repositories/billing';
-import { abandonCheckoutRow, createCheckoutRow, getOpenWebSubscription, OpenWebSubscriptionExists, requestWebCancel, setWebProviderRef } from '~~/server/db/repositories/webBilling';
+import { abandonCheckoutRow, createCheckoutRow, getOpenWebSubscription, getWebSubscription, OpenWebSubscriptionExists, requestWebCancel, setWebProviderRef, type WebSubscriptionRow } from '~~/server/db/repositories/webBilling';
 import { getVerifiedAccountEmail } from '~~/server/utils/auth';
 import { configuredWebOrigin } from '~~/server/utils/mutationOrigin';
 import { isPurchasableAccess } from '~~/lib/domain/billing';
-import { normalizePhone, webCurrencyForCountry, type WebCheckoutRequest, type WebOffersResponse } from '~~/lib/domain/webBilling';
+import { normalizePhone, razorpayContact, webCurrencyForCountry, type WebCheckoutRequest, type WebCheckoutStart, type WebOffersResponse } from '~~/lib/domain/webBilling';
 import { WEB_CATALOG_VERSION, WEB_CHECKOUT_TTL_MS, WEB_PRICES } from './webCatalog';
 import { cancelMandate, CashfreeError, createCheckout } from './providers/cashfree';
+import * as razorpay from './providers/razorpay';
+import { WebProviderError } from './providers/providerError';
 
 export function requestCountry(event: H3Event) {
   const country = String(getHeader(event, 'cf-ipcountry') || '').trim().toUpperCase();
@@ -21,22 +23,53 @@ export function webOffers(event: H3Event): WebOffersResponse {
   const country = requestCountry(event);
   return {
     enabled: getPurchaseChannelStatus(config).web.enabled,
+    provider: config.webProvider,
     suggestedCurrency: webCurrencyForCountry(country),
     suggestedCountry: country,
     offers: (Object.keys(WEB_PRICES) as WebCurrency[]).flatMap(currency =>
       (['annual', 'monthly'] as const).map(cadence => ({ cadence, currency, amountMinor: WEB_PRICES[currency][cadence] }))),
-    requiresPhone: { INR: true, USD: config.cashfree.requirePhoneInternational || !runtimeEnv('CASHFREE_DEFAULT_PHONE') }
+    // Razorpay checkout always asks for a contact; collecting it here (prefilled read-only) saves a step there.
+    requiresPhone: config.webProvider === 'razorpay'
+      ? { INR: true, USD: true }
+      : { INR: true, USD: config.cashfree.requirePhoneInternational || !runtimeEnv('CASHFREE_DEFAULT_PHONE') }
   };
+}
+
+const planChecks = new Map<string, Promise<boolean>>();
+
+/** Refuses checkout when the configured Razorpay plan does not bill exactly the catalog price
+ * (a misconfigured plan would charge the wrong amount on every renewal). Cached per isolate. */
+async function razorpayPlanFor(config: BillingConfig, currency: WebCurrency, cadence: 'monthly' | 'annual') {
+  const planId = config.razorpay.plans[currency]?.[cadence];
+  if (!planId) return null;
+  let check = planChecks.get(planId);
+  if (!check) {
+    check = razorpay.fetchPlan(config.razorpay, planId)
+      .then(plan => razorpay.planMatches(plan, currency, cadence, WEB_PRICES[currency][cadence]))
+      .catch((error) => { planChecks.delete(planId); throw error; });
+    planChecks.set(planId, check);
+  }
+  if (!await check) {
+    console.error('[billing] razorpay_plan_mismatch', { currency, cadence });
+    return null;
+  }
+  return planId;
+}
+
+function razorpayStart(config: BillingConfig, row: WebSubscriptionRow, ref: string, email: string, contact: string): WebCheckoutStart {
+  return { provider: 'razorpay', subscriptionId: row.id, keyId: config.razorpay.keyId, providerSubscriptionId: ref,
+    mode: config.razorpay.mode, prefill: { email, contact } };
 }
 
 /** Starts a hosted Cashfree checkout. The ledger row is written first and its id is the provider
  * subscription id, so retries are idempotent; access appears only after server verification and
  * RevenueCat acceptance, never from the browser return. */
-export async function startWebCheckout(event: H3Event, userId: string, input: WebCheckoutRequest) {
+export async function startWebCheckout(event: H3Event, userId: string, input: WebCheckoutRequest): Promise<WebCheckoutStart> {
   const config = getBillingConfig();
   if (!getPurchaseChannelStatus(config).web.enabled) {
     throw createError({ statusCode: 503, statusMessage: 'Web subscriptions are not available yet' });
   }
+  if (config.webProvider === 'razorpay') return await startRazorpayCheckout(event, userId, input, config);
   const { getAccountBillingStatus } = await import('~~/server/utils/entitlements');
   const { syncWebSubscription } = await import('./webSync');
   let open = await getOpenWebSubscription(userId, config.environment);
@@ -102,12 +135,105 @@ export async function startWebCheckout(event: H3Event, userId: string, input: We
       email, phone, returnUrl: `${origin}/api/billing/web/return?ref=${id}`, now
     });
     await setWebProviderRef(id, result.providerRef);
-    return { subscriptionId: id, sessionId: result.sessionId, mode: config.cashfree.mode };
+    return { provider: 'cashfree', subscriptionId: id, sessionId: result.sessionId, mode: config.cashfree.mode };
   } catch (error) {
     // Only a definite rejection proves no provider subscription exists. A timeout may have created
     // one, so the row stays in checkout and the scheduler cancels and abandons it after its TTL.
     if (error instanceof CashfreeError && !error.retryable) await abandonCheckoutRow(id).catch(() => undefined);
     console.error('[billing] web_checkout_failed', { code: (error as { code?: string })?.code ?? 'unexpected' });
+    throw createError({ statusCode: 502, statusMessage: 'Checkout could not start. Try again shortly.' });
+  }
+}
+
+
+/** Razorpay checkout. The ledger row is written first; the Razorpay subscription is bound to it
+ * before the browser gets anything, so a payment can never land on an unknown subscription. An
+ * ambiguous create (timeout, or a failed bind) keeps the same attempt open: the next click or sync
+ * recovers it by `notes.amd_id` and resumes the same `sub_`. Access comes only from synced
+ * provider state, never from the browser. */
+async function startRazorpayCheckout(event: H3Event, userId: string, input: WebCheckoutRequest, config: BillingConfig): Promise<WebCheckoutStart> {
+  const { getAccountBillingStatus } = await import('~~/server/utils/entitlements');
+  const { syncWebSubscription, resolveRazorpayRef } = await import('./webSync');
+  const contact = razorpayContact(input.currency, input.phone);
+  if (!contact) {
+    throw createError({ statusCode: 400, statusMessage: input.currency === 'INR'
+      ? 'Enter an Indian mobile number for INR plans' : 'Enter your phone number with its country code, for example +1 415 555 0100' });
+  }
+  const email = await getVerifiedAccountEmail(event, userId);
+  if (!email) throw createError({ statusCode: 403, statusMessage: 'Verify your email before subscribing' });
+
+  let open = await getOpenWebSubscription(userId, config.environment);
+  if (open && (open.state === 'grace' || open.state === 'on_hold')) {
+    // Razorpay keeps retrying a failing renewal (T+1..T+3); replacing the card then would cancel a
+    // subscription that may still pay. Only once Razorpay has halted it (no more charges) is it
+    // safe to end it and start a fresh one.
+    if (open.state === 'grace' && String(open.mandateStatus).toLowerCase() !== 'halted') {
+      throw createError({ statusCode: 409, statusMessage: 'Your renewal payment is still being retried. Use the link in the email from Razorpay to update your card, or try again in a day.' });
+    }
+    await requestWebCancel(userId, config.environment);
+    await syncWebSubscription(open.id);
+    open = await getOpenWebSubscription(userId, config.environment);
+    if (open && open.state !== 'checkout') {
+      throw createError({ statusCode: 409, statusMessage: 'Your previous subscription is still closing. Try again in a minute.' });
+    }
+  }
+  const status = await getAccountBillingStatus(userId, true);
+  if (status.isPro || !isPurchasableAccess(status.accessStatus)) {
+    throw createError({ statusCode: 409, statusMessage: status.isPro ? 'You already have Pro' : 'Purchases could not be verified. Refresh and try again.' });
+  }
+  if (open?.state === 'checkout') {
+    // A previous attempt: resume it when it is the same plan and still has time, else end it.
+    await syncWebSubscription(open.id);
+    open = await getOpenWebSubscription(userId, config.environment);
+    if (open?.state === 'checkout') {
+      const sameOffer = open.cadence === input.cadence && open.currency === input.currency;
+      const fresh = !open.checkoutExpiresAt || Date.parse(open.checkoutExpiresAt) - Date.now() > 20 * 60_000;
+      const ref = await resolveRazorpayRef(open).catch(() => null);
+      if (sameOffer && fresh && ref) return razorpayStart(config, open, ref, email, contact);
+      if (ref) await razorpay.cancelSubscription(config.razorpay, ref).catch(() => undefined);
+      await syncWebSubscription(open.id);
+      open = await getOpenWebSubscription(userId, config.environment);
+    }
+    if (open?.state === 'checkout') {
+      throw createError({ statusCode: 409, statusMessage: 'Your previous checkout is still settling. Try again in a minute.' });
+    }
+  }
+  if (open) throw createError({ statusCode: 409, statusMessage: 'A web subscription already exists for this account' });
+
+  const planId = await razorpayPlanFor(config, input.currency, input.cadence).catch(() => null);
+  if (!planId) throw createError({ statusCode: 503, statusMessage: 'Web subscriptions are not available right now. Try again later.' });
+  const customer = await getOrCreateBillingCustomer(userId);
+  const id = `amd_${crypto.randomUUID().replace(/-/g, '')}`;
+  const now = new Date();
+  const expiresAt = new Date(now.getTime() + WEB_CHECKOUT_TTL_MS);
+  try {
+    await createCheckoutRow({
+      id, userId, environment: config.environment, provider: 'razorpay', appUserId: customer.appUserId, customerEmail: email,
+      cadence: input.cadence, currency: input.currency, amountMinor: WEB_PRICES[input.currency][input.cadence],
+      catalogVersion: WEB_CATALOG_VERSION, checkoutExpiresAt: expiresAt.toISOString(),
+      billingCountry: input.billingCountry, billingState: input.billingState ?? null, ipCountry: requestCountry(event)
+    });
+  } catch (error) {
+    if (error instanceof OpenWebSubscriptionExists) {
+      throw createError({ statusCode: 409, statusMessage: 'A checkout is already in progress. Finish it or wait a few minutes.' });
+    }
+    throw error;
+  }
+  let created: { providerRef: string } | null = null;
+  try {
+    // Razorpay refuses the authorisation payment after expire_by; a little before our own TTL.
+    created = await razorpay.createSubscription(config.razorpay, {
+      amdId: id, planId, cadence: input.cadence, expireBy: Math.floor((expiresAt.getTime() - 10 * 60_000) / 1000), environment: config.environment
+    });
+    await setWebProviderRef(id, created.providerRef);
+    const bound = await getWebSubscription(id);
+    if (bound?.providerRef !== created.providerRef) throw new Error('razorpay_bind_mismatch');
+    return razorpayStart(config, bound, created.providerRef, email, contact);
+  } catch (error) {
+    // Only a definite rejection of the create proves no Razorpay subscription exists. A timeout or a
+    // failed bind leaves the attempt open for recovery (next click or the scheduler).
+    if (!created && error instanceof WebProviderError && !error.retryable) await abandonCheckoutRow(id).catch(() => undefined);
+    console.error('[billing] web_checkout_failed', { code: (error as { code?: string; message?: string })?.code ?? 'unexpected' });
     throw createError({ statusCode: 502, statusMessage: 'Checkout could not start. Try again shortly.' });
   }
 }

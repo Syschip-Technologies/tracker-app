@@ -1,0 +1,35 @@
+# Human to-do: Razorpay web billing (T0053)
+
+What I (the agent) need from you, in order. Tick items off as you go and tell me when one is done.
+
+## Now: no code needed from you
+
+- [ ] **Send the Razorpay questions** (support email). These gate the production release (Phase 3), not the pilot. Material questions only:
+  1. **DCC:** can it be turned off, or default to the order currency (USD), for subscriptions?
+  2. **Phone:** can the contact field be optional on Standard Checkout for subscriptions? We currently prefill it.
+  3. **Reserves:** what rolling reserve (percentage and days) applies to our international payments?
+  4. **All-in pricing:** international subscription fee, FX markup, Superior plan fee, and the INR card and UPI AutoPay fees.
+  5. **Premium cards:** which are excluded (`premium: 0`), and can we enable them?
+  6. **INR to Indian instruments only:** can INR subscriptions be restricted to Indian cards and UPI? The payment-method configuration docs say it doesn't apply to recurring payments.
+  7. **Amex and Diners:** once approved, do they work on Subscriptions, including recurring renewals, for domestic and international cards?
+
+## Before preview testing (test mode, no real money)
+
+- [ ] **Create a test-mode webhook** in the Razorpay Dashboard. Switch to **Test mode**, then Account & Settings → Webhooks → Add new webhook:
+  - URL: `https://preview.allmydays.co/api/billing/webhooks/razorpay`
+  - Secret: any long random string you choose
+  - Events: `subscription.authenticated`, `subscription.activated`, `subscription.charged`, `subscription.pending`, `subscription.halted`, `subscription.cancelled`, `subscription.completed`, `subscription.updated`, `subscription.paused`, `subscription.resumed`, `refund.processed`, `refund.failed`, `payment.dispute.created`, `payment.dispute.lost`
+  - Then add the secret to `.env.local` as `RAZORPAY_TEST_WEBHOOK_SECRET=...`
+- [ ] **Approve me setting the preview (staging) secrets for test mode.** I'll set them from `.env.local` without printing anything: `RAZORPAY_KEY_ID`/`RAZORPAY_KEY_SECRET` (the test keys), `RAZORPAY_WEBHOOK_SECRET`, and the four `RAZORPAY_PLAN_*` test plan IDs. Reply "approve preview test secrets".
+
+## Before the live friends pilot (real money, on preview)
+
+- [ ] **Approve creating 4 live plans** at the real prices: USD $7.99/month and $49.99/year; INR ₹299/month and ₹1,999/year (incl. GST). Reply "approve live plans".
+- [ ] **Create a live-mode webhook**, the same as the test one but in **Live mode**, with the same URL and events and a new secret. Add the secret to `.env.local` as `RAZORPAY_LIVE_WEBHOOK_SECRET=...`
+- [ ] **Approve switching preview to live keys** for the pilot, with live keys, the live webhook secret and the live plan IDs. Reply "approve preview live pilot".
+- [ ] **Pilot cohort:** 6–8 friends across US, UK/EU, other international, Indian credit, Indian debit and UPI. At least one monthly subscriber per payment method keeps the subscription through the first live renewal; others are refunded.
+- [ ] **Share the link** `https://preview.allmydays.co/pricing`. Friends sign up, then choose Pro → Subscribe. Preview access is "sandbox" Pro: it unlocks Pro on preview only.
+
+## Later
+
+- [ ] **Production release (Phase 3):** after the pilot passes and Razorpay has answered. That's a separate approval.

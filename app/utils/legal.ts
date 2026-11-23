@@ -10,6 +10,6 @@ export const LEGAL_COMPANY = {
 } as const
 
 export const LEGAL_EFFECTIVE = {
-  terms: '30 October 2026',
-  privacy: '13 November 2026'
+  terms: '23 November 2026',
+  privacy: '23 November 2026'
 } as const

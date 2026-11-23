@@ -1,10 +1,12 @@
 import { getBillingConfig } from '~~/server/utils/billingConfig';
 import {
   claimRcCommands, claimWebSync, commitWebSync, finishRcCommand, getWebSubscription, listDueWebSyncs, listWebCustomerCleanups,
-  listWebPayments, markWebCustomerCleaned, releaseWebSync, type WebSubscriptionRow
+  listWebPayments, markWebCustomerCleaned, releaseWebSync, setWebProviderRef, type WebSubscriptionRow
 } from '~~/server/db/repositories/webBilling';
 import { deriveWebLedger, type LedgerPayment, type LedgerSubscription, type ProviderSnapshot, type WebState } from './webLedger';
-import { cancelMandate, CashfreeError, fetchSnapshot, raiseCharge, retryCharge } from './providers/cashfree';
+import { cancelMandate, fetchSnapshot, raiseCharge, retryCharge } from './providers/cashfree';
+import * as razorpay from './providers/razorpay';
+import { WebProviderError } from './providers/providerError';
 import { postExternalPurchase, RevenueCatExternalError } from './revenueCatExternal';
 
 /** One owner for web-subscription state changes. Webhooks, checkout returns, user actions and
@@ -12,8 +14,8 @@ import { postExternalPurchase, RevenueCatExternalError } from './revenueCatExter
  * the ledger transition, commits it atomically and drains the RevenueCat queue. */
 
 export type ProviderGateway = {
-  fetchSnapshot: (subscriptionId: string, pendingRefundIds: string[]) => Promise<ProviderSnapshot | null>;
-  cancel: (subscriptionId: string) => Promise<void>;
+  fetchSnapshot: (subscriptionId: string, pendingRefundIds: string[], row?: WebSubscriptionRow) => Promise<ProviderSnapshot | null>;
+  cancel: (subscriptionId: string, row?: WebSubscriptionRow) => Promise<void>;
   charge: (subscriptionId: string, paymentId: string, amountMinor: number, scheduleDate: string) => Promise<void>;
   retryCharge: (subscriptionId: string, paymentId: string, attempt: number, scheduleDate: string) => Promise<void>;
 };
@@ -23,8 +25,14 @@ export function setWebProviderGatewayForTesting(gateway: ProviderGateway | null)
   gatewayOverride = gateway;
 }
 
+/** Who raises renewals for a provider's subscriptions (see webLedger). */
+export function billingModeFor(provider: string) {
+  return provider === 'razorpay' ? 'provider' as const : 'merchant' as const;
+}
+
 function gateway(provider: string): ProviderGateway {
   if (gatewayOverride) return gatewayOverride;
+  if (provider === 'razorpay') return razorpayGateway();
   const config = getBillingConfig().cashfree;
   if (provider !== 'cashfree') throw new Error(`unknown_web_provider:${provider}`);
   return {
@@ -32,6 +40,50 @@ function gateway(provider: string): ProviderGateway {
     cancel: id => cancelMandate(config, id),
     charge: (id, paymentId, amountMinor, scheduleDate) => raiseCharge(config, { subscriptionId: id, paymentId, amountMinor, scheduleDate }),
     retryCharge: (id, paymentId, attempt, scheduleDate) => retryCharge(config, { subscriptionId: id, paymentId, attempt, scheduleDate })
+  };
+}
+
+/** The Razorpay `sub_` for a row: the stored binding, else the one recovered by `notes.amd_id`
+ * after an ambiguous create (bound here, conditionally, so a repeated click resumes it). */
+export async function resolveRazorpayRef(row: WebSubscriptionRow): Promise<string | null> {
+  if (row.providerRef) return row.providerRef;
+  const config = getBillingConfig().razorpay;
+  const planId = config.plans[row.currency as 'USD' | 'INR']?.[row.cadence as 'monthly' | 'annual'];
+  if (!planId) return null;
+  const matches = await razorpay.findSubscriptionsByAmdId(config, row.id, planId, Math.floor(Date.parse(row.createdAt) / 1000) - 300);
+  if (matches.length > 1) {
+    console.error('[billing] razorpay_recovery_ambiguous', { matches: matches.length });
+    throw new WebProviderError('razorpay_recovery_ambiguous', true);
+  }
+  if (!matches[0]) return null;
+  await setWebProviderRef(row.id, matches[0]);
+  const bound = await getWebSubscription(row.id);
+  return bound?.providerRef ?? null;
+}
+
+function razorpayGateway(): ProviderGateway {
+  const config = getBillingConfig().razorpay;
+  const rowOrThrow = (row?: WebSubscriptionRow) => {
+    if (!row) throw new Error('razorpay_gateway_needs_row');
+    return row;
+  };
+  return {
+    fetchSnapshot: async (_id, pendingRefundIds, maybeRow) => {
+      const row = rowOrThrow(maybeRow);
+      const ref = await resolveRazorpayRef(row);
+      return await razorpay.fetchRazorpaySnapshot(config, ref, {
+        pendingRefundIds,
+        needsInstrument: !row.instrumentCountry,
+        expected: { currency: row.currency, amountMinor: row.amountMinor }
+      });
+    },
+    cancel: async (_id, maybeRow) => {
+      const ref = await resolveRazorpayRef(rowOrThrow(maybeRow));
+      if (ref) await razorpay.cancelSubscription(config, ref);
+    },
+    // Razorpay charges and retries on its own schedule; provider-billed ledgers never ask.
+    charge: async () => { throw new WebProviderError('razorpay_merchant_charge_unsupported', false); },
+    retryCharge: async () => { throw new WebProviderError('razorpay_merchant_charge_unsupported', false); }
   };
 }
 
@@ -66,18 +118,23 @@ export async function syncWebSubscription(id: string, options: { skipProvider?: 
     const existing = (await listWebPayments(row.id)).map(toLedgerPayment);
     const pendingRefundIds = existing.filter(payment => payment.kind === 'refund' && payment.status === 'pending')
       .map(payment => payment.providerPaymentId);
-    let snapshot = options.skipProvider ? null : await provider.fetchSnapshot(row.id, pendingRefundIds);
+    let snapshot = options.skipProvider ? null : await provider.fetchSnapshot(row.id, pendingRefundIds, row);
     if (!options.skipProvider && !snapshot) {
       // The provider has no such subscription. That is only a safe "dead mandate" for a checkout
       // whose creation never completed; anything else is an inconsistency to retry, not to act on.
-      // A concurrent creation can still be in flight, so a young row's 404 proves nothing.
-      if (row.state !== 'checkout' || row.providerRef || Date.now() - Date.parse(row.createdAt) < 2 * 60_000) {
+      // A concurrent creation can still be in flight, so a young row's 404 proves nothing. Razorpay
+      // rows are found by listing (`notes.amd_id`), which can lag, so they wait longer.
+      const settleMs = row.provider === 'razorpay' ? 10 * 60_000 : 2 * 60_000;
+      if (row.state !== 'checkout' || row.providerRef || Date.now() - Date.parse(row.createdAt) < settleMs) {
         throw new Error('provider_subscription_missing');
       }
       snapshot = { ref: '', status: 'NOT_FOUND', mandate: 'dead', firstChargeAt: null, instrumentCountry: null, payments: [] };
     }
+    const billing = billingModeFor(row.provider);
     const result = deriveWebLedger(toLedger(row), existing, snapshot, {
       now: new Date(),
+      billing,
+      provider: row.provider,
       amountMinor: row.amountMinor,
       environment: config.environment === 'production' ? 'production' : 'sandbox',
       productId: config.catalog.products.web[row.cadence as 'monthly' | 'annual']
@@ -88,16 +145,17 @@ export async function syncWebSubscription(id: string, options: { skipProvider?: 
       try {
         if (action.kind === 'raise_charge') await provider.charge(row.id, action.paymentId, action.amountMinor, action.scheduleDate);
         else if (action.kind === 'retry_charge') await provider.retryCharge(row.id, action.paymentId, action.attempt, action.scheduleDate);
-        else await provider.cancel(row.id);
+        else await provider.cancel(row.id, row);
       } catch (error) {
         // A permanent rejection must not block every later state change; the next sync re-derives
         // the action from fresh provider state. Transient failures abort and retry the whole sync.
-        if (!(error instanceof CashfreeError) || error.retryable) throw error;
+        if (!(error instanceof WebProviderError) || error.retryable) throw error;
         console.error('[billing] web_action_rejected', { action: action.kind, code: error.code });
       }
     }
     committed = await commitWebSync(row, row.syncLeaseToken!, result);
     if (!committed) return 'conflict';
+    reportForOperator(row, snapshot, result, billing);
     if (result.commands.length) await processRcOutbox(5);
     return 'synced';
   } catch (error) {
@@ -105,6 +163,21 @@ export async function syncWebSubscription(id: string, options: { skipProvider?: 
     return 'deferred';
   } finally {
     if (!committed) await releaseWebSync(row.id, row.syncLeaseToken!, new Date(Date.now() + 5 * 60_000).toISOString()).catch(() => undefined);
+  }
+}
+
+/** Operator signals (fixed codes, no personal data) for cases a human reconciles. */
+function reportForOperator(row: WebSubscriptionRow, snapshot: ProviderSnapshot | null, result: ReturnType<typeof deriveWebLedger>, billing: 'provider' | 'merchant') {
+  // INR prices are for India; a foreign-issued instrument is flagged for review, never auto-refunded.
+  if (row.currency === 'INR' && snapshot?.instrumentCountry === 'INTL' && row.instrumentCountry !== 'INTL') {
+    console.warn('[billing] web_inr_foreign_instrument', { subscription: row.id });
+  }
+  // Provider-billed renewals normally settle within hours of paid-through; a day without a
+  // payment or a provider failure report needs a look (webhook gap, provider incident).
+  const paidThrough = result.patch.paidThroughAt ? Date.parse(result.patch.paidThroughAt) : null;
+  if (billing === 'provider' && result.patch.state === 'grace' && paidThrough !== null
+    && Date.now() > paidThrough + 24 * 60 * 60_000 && snapshot && !snapshot.renewalFailing) {
+    console.warn('[billing] web_renewal_unpaid', { subscription: row.id });
   }
 }
 

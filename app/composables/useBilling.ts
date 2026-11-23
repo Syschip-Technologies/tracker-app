@@ -4,7 +4,7 @@ import { getCapacitorNativePlatform, isCapacitorNativeRuntime } from '~~/app/uti
 import { createBillingSdk, type PurchaseChannel } from '~~/app/utils/billingSdk';
 import { createBillingSession, billingPurchaseFailure, type BillingOffer } from '~~/lib/domain/billingClient';
 import { isPurchasableAccess, type BillingStatusResponse, type BillingCadence } from '~~/lib/domain/billing';
-import type { WebBillingHistoryItem, WebCurrencyCode, WebOffersResponse, WebSubscriptionSummary } from '~~/lib/domain/webBilling';
+import type { WebBillingHistoryItem, WebCheckoutStart, WebCurrencyCode, WebOffersResponse, WebSubscriptionSummary } from '~~/lib/domain/webBilling';
 
 type BillingStatusRequest = { forceRefresh: boolean; pending: boolean; promise: Promise<BillingStatusResponse> };
 type BillingRuntime = {
@@ -44,7 +44,8 @@ export function useBilling() {
   const busy = computed(() => isPurchasing.value || isRestoring.value || isCatalogLoading.value);
   // A web subscriber whose renewal keeps failing (grace) may subscribe again with a new payment
   // method; the server ends the failing mandate before opening the new checkout.
-  const canReplaceWebMandate = computed(() => channel === 'web' && webSubscription.value?.state === 'grace');
+  const canReplaceWebMandate = computed(() => channel === 'web' && webSubscription.value?.state === 'grace'
+    && webSubscription.value.canReplace === true);
   const canPurchase = computed(() => (isPurchasableAccess(status.value?.accessStatus) || canReplaceWebMandate.value)
     && Boolean(status.value?.purchaseChannels[channel].enabled) && !pendingPurchase.value && !busy.value);
 
@@ -198,7 +199,7 @@ export function useBilling() {
     }
   }
 
-  /** After Cashfree's hosted checkout returns: poll verified status without allowing a second charge. */
+  /** After a hosted checkout redirect returns (Cashfree): poll verified status without allowing a second charge. */
   async function confirmWebReturn() {
     if (!import.meta.client || channel !== 'web') return;
     const current = guard();
@@ -299,7 +300,7 @@ export function useBilling() {
     } catch (cause) {
       current();
       if (channel === 'web') {
-        // Nothing is charged before Cashfree's page opens; a failed start is safe to retry.
+        // Nothing is charged before the provider's checkout opens; a failed start is safe to retry.
         pendingPurchase.value = false;
         error.value = (cause as { data?: { statusMessage?: string } })?.data?.statusMessage
           ?? (cause instanceof Error ? cause.message : 'Checkout could not start. Try again.');
@@ -340,7 +341,7 @@ export function useBilling() {
     const suggested = webOffers.value?.suggestedCountry ?? null;
     const offer = offers.value.find((item) => item.cadence === cadence);
     analytics.capture('purchase_started', { platform: channel, cadence, product_id: offer?.productId, offering_id: 'web', eligible_trial: false });
-    const checkout = await api.fetchApi<{ sessionId: string; mode: 'sandbox' | 'production' }>('/api/billing/web/checkout', {
+    const checkout = await api.fetchApi<WebCheckoutStart>('/api/billing/web/checkout', {
       method: 'POST',
       body: {
         cadence, currency,
@@ -352,6 +353,29 @@ export function useBilling() {
     current();
     markSubmitted();
     pendingPurchase.value = true;
+    if (checkout.provider === 'razorpay') {
+      const { openRazorpaySubscriptionCheckout } = await import('~~/app/utils/razorpayCheckout');
+      const outcome = await openRazorpaySubscriptionCheckout({
+        keyId: checkout.keyId, providerSubscriptionId: checkout.providerSubscriptionId, prefill: checkout.prefill,
+        description: `Pro, billed ${cadence === 'annual' ? 'yearly' : 'monthly'}`
+      });
+      current();
+      if (outcome.status === 'dismissed') {
+        // Nothing was paid; the open attempt is resumed on the next try or expires on its own.
+        pendingPurchase.value = false;
+        await loadWebSubscription().catch(() => undefined);
+        return null;
+      }
+      // UX only: the server verifies the signature and syncs now; webhooks and the scheduler
+      // confirm the payment even if this call fails.
+      await api.fetchApi('/api/billing/web/confirm', {
+        method: 'POST', body: { subscriptionId: checkout.subscriptionId, paymentId: outcome.paymentId, signature: outcome.signature }
+      }).catch(() => undefined);
+      current();
+      const result = await reconcilePurchase(current);
+      await loadWebSubscription().catch(() => undefined);
+      return result;
+    }
     const { openCashfreeSubscriptionCheckout } = await import('~~/app/utils/cashfreeCheckout');
     await openCashfreeSubscriptionCheckout(checkout.sessionId, checkout.mode);
     return null;

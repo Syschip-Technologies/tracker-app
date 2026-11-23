@@ -22,9 +22,11 @@
     "NUXT_PUBLIC_ANALYTICS_ENABLED": "false",
     "NUXT_PUBLIC_SENTRY_DSN": "https://43142e623d7270d3bb96f44301f5fae5@o4511116295405568.ingest.us.sentry.io/4511122633850880",
     "NUXT_BILLING_ENVIRONMENT": "staging",
-    // Web billing (T0041): Cashfree sandbox + RevenueCat External Purchases. IDs are not secret.
+    // Web billing (T0053): Razorpay + RevenueCat External Purchases. IDs are not secret. Razorpay keys,
+    // webhook secret and plan ids are Worker secrets (test mode by default; live only for the pilot).
     "NUXT_BILLING_ENABLED": "true",
     "NUXT_BILLING_WEB_ENABLED": "true",
+    "NUXT_BILLING_WEB_PROVIDER": "razorpay",
     "REVENUECAT_PROJECT_ID": "proj0c00a94e",
     "REVENUECAT_EXTERNAL_APP_ID": "app72c6344ce2",
     "NUXT_BILLING_QUOTA_ENFORCEMENT": "true",
