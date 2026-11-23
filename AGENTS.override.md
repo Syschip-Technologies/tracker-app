@@ -63,6 +63,7 @@ Not for routine work, questions the code, docs or user already settle, or in pla
 ## Completion review
 
 * A Stop hook has an advisor review large or risky committed passes in the background and wakes the session with the findings; it can't be skipped. For small but tricky work, run `./agent review now --note "<what was asked and changed>"` in the background.
+* Before merging changes that can move money, alter access or lose user data, get an independent review of the committed candidate (`./agent review now` if none covers it) and resolve blocking findings. The exception: a review is already underway and every affected path, including existing callers and background jobs, is verified unreachable on preview until it clears.
 * When one lands, finish the current request first. Verify each finding against the code (the reviewed head may be behind HEAD), fix what holds with its focused check, and commit the fixes separately. Optional: one consolidated `./agent consult reply <session> -` for disputed or unclear findings, one to check consequential fixes. Destructive or provider changes, product decisions and large new scope stay with the user.
 * Close with `./agent review close <id> <fix-sha>...` and report each finding as fixed, already resolved, rejected (with evidence) or deferred (with reason).
 
@@ -78,7 +79,7 @@ Explicitly consider what is relevant among:
 * partial failure, retries, duplicates/idempotency, rollback and cleanup;
 * resource lifecycle and realistic performance/query/memory/IO concerns.
 
-Fix the underlying system behavior, not merely the observed symptom. Prefer enforcing invariants at the strongest appropriate layer. Before finishing substantial backend work, challenge whether the chosen design itself covers the necessary cases.
+Fix the underlying system behavior, not merely the observed symptom. Prefer enforcing invariants at the strongest appropriate layer. Before finishing a risky stateful change, name the invariant and the system that can confirm it (often the provider, not local state). Bind each write to the identity and state you verified (a conditional write or atomic re-check of the same target, never a fresh re-select). Check the invariant on every path that can reach it (resume, retry, recovery, alternate providers), including failure, concurrency and time-boundary cases.
 
 ## Execution efficiency
 
