@@ -5,6 +5,7 @@ import { useBilling } from '~~/app/composables/useBilling';
 import { annualPlanFraming, formatBytes, PLAN_LIMITS, type BillingCadence } from '~~/lib/domain/billing';
 import type { LimitContext } from '~/composables/useBillingPaywall';
 import { loadPhoneTools, type PhoneTools } from '~/utils/phoneInput';
+import PhoneNumberField from '~/components/billing/PhoneNumberField.vue';
 import { INDIAN_STATES, razorpayContact, WEB_CURRENCY_LABELS, webTaxNote, type WebCurrencyCode } from '~~/lib/domain/webBilling';
 
 const props = defineProps<{ open: boolean; reason?: string | null; context?: LimitContext | null; trigger?: 'contextual' | 'acquisition' | 'settings' }>();
@@ -26,31 +27,36 @@ const currencyItems = computed(() => (webOffers.value?.currencies ?? ['USD'])
 const stateItems: Array<{ label: string; value: string }> = INDIAN_STATES.map(state => ({ label: state, value: state }));
 const needsState = computed(() => webCurrency.value === 'INR');
 const needsPhone = computed(() => Boolean(webCurrency.value && webOffers.value?.requiresPhone[webCurrency.value]));
-// People type their number the local way; it is read in the visitor's country (India for rupee
-// plans) and becomes the international form checkout needs. Until the phone library loads, a typed
-// +country-code number still works.
+// The phone is a country picker (flag and dialling code) plus the number typed the local way. The
+// country starts at the visitor's (India, locked, for rupee plans: INR needs an Indian mobile) and
+// follows a number typed with its own +code. The phone library loads when the web paywall opens.
 const phoneTools = shallowRef<PhoneTools | null>(null);
-onMounted(() => { loadPhoneTools().then((tools) => { phoneTools.value = tools; }).catch(() => undefined); });
-const phoneCountry = computed(() => webCurrency.value === 'INR' ? 'IN' : webOffers.value?.suggestedCountry ?? null);
-const checkoutPhone = computed(() => phoneTools.value
-  ? phoneTools.value.normalize(webDetails.value.phone, phoneCountry.value)
-  : webDetails.value.phone.trim() || null);
-const phoneValid = computed(() => webOffers.value?.provider === 'razorpay' && webCurrency.value
-  ? checkoutPhone.value !== null && razorpayContact(webCurrency.value, checkoutPhone.value) !== null
-  : webDetails.value.phone.replace(/\D/g, '').length >= 7);
-const phonePlaceholder = computed(() => phoneTools.value?.example(phoneCountry.value)
-  ?? (webCurrency.value === 'INR' ? '98765 43210' : '+1 555 123 4567'));
-const phoneHelp = computed(() => {
-  if (webCurrency.value === 'INR') return 'An Indian mobile number. Your bank sends renewal notices here.';
-  const code = phoneTools.value?.callingCode(phoneCountry.value);
-  return code
-    ? `Your bank sends renewal notices here. We add ${code} unless you type another country code.`
-    : 'Include your country code. Your bank sends renewal notices here.';
+const phoneCountry = computed({
+  get: () => webCurrency.value === 'INR' ? 'IN' : webDetails.value.phoneCountry ?? webOffers.value?.suggestedCountry ?? 'US',
+  set: (value: string) => { webDetails.value.phoneCountry = value; }
 });
-/** Shows the number as it will be used ("+44 7700 900123"), on leaving the field and before paying. */
-function settlePhone() {
-  if (phoneTools.value && checkoutPhone.value) webDetails.value.phone = phoneTools.value.display(checkoutPhone.value);
+const parsedPhone = computed(() => phoneTools.value?.parse(webDetails.value.phone, phoneCountry.value) ?? null);
+/** The validated contact checkout sends, or null (Razorpay prefills it read-only). */
+const checkoutPhone = computed(() => webCurrency.value && parsedPhone.value
+  ? razorpayContact(webCurrency.value, parsedPhone.value.e164) : null);
+const phoneValid = computed(() => checkoutPhone.value !== null);
+const phonePlaceholder = computed(() => phoneTools.value?.example(phoneCountry.value) ?? '');
+const phoneHelp = computed(() => webCurrency.value === 'INR'
+  ? 'An Indian mobile number. Your bank sends renewal notices here.'
+  : 'Your bank sends renewal notices here.');
+const phoneError = computed(() => webDetails.value.phone.trim() && phoneTools.value && !phoneValid.value
+  ? webCurrency.value === 'INR' ? 'Enter an Indian mobile number.' : 'Enter a valid mobile number.' : undefined);
+const phoneField = useTemplateRef<{ settle: () => void }>('phoneField');
+function subscribe() {
+  phoneField.value?.settle();
+  // Only a checkout that asks for a phone sends one (a provider with a default keeps its default).
+  webDetails.value.contact = needsPhone.value ? checkoutPhone.value : null;
+  void complete(() => purchase(cadence.value));
 }
+// A saved or pasted +code number shows as the picker's country plus the local part.
+watch([phoneTools, () => webOffers.value], () => {
+  if (webDetails.value.phone.trim().startsWith('+')) phoneField.value?.settle();
+}, { flush: 'post' });
 const webFormValid = computed(() => channel !== 'web'
   || ((!needsState.value || Boolean(webDetails.value.billingState))
     && (!needsPhone.value || phoneValid.value)));
@@ -136,6 +142,7 @@ function handleFooterDismiss() {
 watch(() => props.open, (open) => {
   if (!open) { viewed = false; return; }
   cadence.value = 'annual';
+  if (channel === 'web' && !phoneTools.value) loadPhoneTools().then((tools) => { phoneTools.value = tools; }).catch(() => undefined);
   if (!viewed) {
     viewed = true;
     analytics.capture('paywall_viewed', { trigger: trigger.value,
@@ -256,17 +263,16 @@ async function complete(action: () => Promise<unknown>) {
             @update:model-value="selectState"
           />
         </UFormField>
-        <UFormField v-if="needsPhone" label="Mobile number" :help="phoneHelp">
-          <UInput
+        <UFormField v-if="needsPhone" label="Mobile number" :help="phoneError ? undefined : phoneHelp" :error="phoneError">
+          <PhoneNumberField
+            ref="phoneField"
             v-model="webDetails.phone"
-            type="tel"
-            autocomplete="tel"
-            inputmode="tel"
+            v-model:country="phoneCountry"
+            :tools="phoneTools"
+            :country-locked="webCurrency === 'INR'"
             :placeholder="phonePlaceholder"
-            class="w-full"
-            :ui="mobileInputUi"
+            :input-ui="mobileInputUi"
             :disabled="busy"
-            @blur="settlePhone"
           />
         </UFormField>
       </div>
@@ -344,7 +350,7 @@ async function complete(action: () => Promise<unknown>) {
     <div class="w-full space-y-3">
       <UButton
         v-if="canBuy && !pendingPurchase && purchaseEnabled" block size="lg" variant="solid" :loading="isPurchasing"
-        :disabled="!canPurchase || !selected || !webFormValid" @click="settlePhone(); complete(() => purchase(cadence))">
+        :disabled="!canPurchase || !selected || !webFormValid" @click="subscribe">
         {{ selected?.trial ? 'Start free trial' : 'Subscribe' }}
       </UButton>
       <div v-if="sources.length || pendingPurchase || status?.accessStatus === 'verification_unavailable' || !status || (purchaseEnabled && !offers.length && !isPro && !isCatalogLoading)" class="flex flex-wrap items-center gap-2">

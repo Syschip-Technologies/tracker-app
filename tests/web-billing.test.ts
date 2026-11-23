@@ -939,20 +939,25 @@ test('every web currency has a launch and a regular price, a plan secret per cad
 
 test('phones typed the local way become the international form checkout needs', async () => {
   const phone = await loadPhoneTools();
-  assert.equal(phone.normalize('07400 123456', 'GB'), '+447400123456', 'UK trunk 0 dropped, +44 added');
-  assert.equal(phone.normalize('0151 23456789', 'DE'), '+4915123456789');
-  assert.equal(phone.normalize('98765 43210', 'IN'), '+919876543210');
-  assert.equal(phone.normalize('(415) 555-0132', 'US'), '+14155550132');
-  assert.equal(phone.normalize('+1 415 555 0132', 'GB'), '+14155550132', 'a typed country code wins over the visitor country');
-  assert.equal(phone.normalize('0412 345 678', 'AU'), '+61412345678');
-  assert.equal(phone.normalize('123', 'GB'), null, 'invalid numbers are refused, never guessed');
-  assert.equal(phone.normalize('07400 123456', null), null, 'without a country, a local number cannot be read');
-  assert.equal(phone.display('+447700900123'), '+44 7700 900123');
+  const e164 = (input: string, country: string | null) => phone.parse(input, country)?.e164 ?? null;
+  assert.equal(e164('07400 123456', 'GB'), '+447400123456', 'UK trunk 0 dropped, +44 added');
+  assert.equal(e164('0151 23456789', 'DE'), '+4915123456789');
+  assert.equal(e164('98765 43210', 'IN'), '+919876543210');
+  assert.equal(e164('(415) 555-0132', 'US'), '+14155550132');
+  assert.equal(e164('0412 345 678', 'AU'), '+61412345678');
+  assert.equal(e164('123', 'GB'), null, 'invalid numbers are refused, never guessed');
+  assert.equal(e164('07400 123456', null), null, 'without a country, a local number cannot be read');
+  assert.deepEqual(phone.parse('+1 415 555 0132', 'GB'), { e164: '+14155550132', country: 'US', national: '415 555 0132' },
+    'a typed +code wins over the picker and names the country it moves to');
+  assert.equal(phone.parse('07400123456', 'GB')?.national, '7400 123456', 'shown back without the code the picker already shows');
   assert.equal(phone.callingCode('GB'), '+44');
   assert.equal(phone.callingCode('ZZ'), null);
-  assert.ok(phone.example('GB')?.startsWith('07'), 'placeholder in the local format');
-  assert.equal(razorpayContact('INR', phone.normalize('98765 43210', 'IN')), '+919876543210', 'the server accepts what the paywall sends');
-  assert.equal(razorpayContact('GBP', phone.display('+447700900123')), '+447700900123');
+  assert.equal(phone.example('GB')?.startsWith('7'), true, 'placeholder without the trunk 0 or the code');
+  const gb = phone.countries.find(item => item.code === 'GB');
+  assert.deepEqual(gb, { code: 'GB', name: 'United Kingdom', dialCode: '+44' });
+  assert.ok(phone.countries.length > 200 && phone.countries[0]!.name < phone.countries[1]!.name, 'every country, sorted by name');
+  assert.equal(razorpayContact('INR', e164('98765 43210', 'IN')), '+919876543210', 'the server accepts what the paywall sends');
+  assert.equal(razorpayContact('GBP', e164('07400 123456', 'GB')), '+447400123456');
 });
 
 test('the checkout number is saved on the account and a stale preference push never clears it', async () => {

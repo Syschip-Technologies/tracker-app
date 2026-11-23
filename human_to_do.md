@@ -41,6 +41,7 @@ What I (the agent) need from you, in order. Tick items off as you go and tell me
   | GBP | £7.99 | £49.99 |
   | CAD | CA$10.99 | CA$69.99 |
   | AUD | A$12.99 | A$79.99 |
+  
 - [ ] **Confirm the struck-through "regular" prices** on the pricing page for the new currencies. They must be the prices that really apply after launch. I set them in roughly the same ratio as USD ($9.99/$69.99):
   - **EUR:** €10.99/€76.99
   - **GBP:** £9.99/£69.99
