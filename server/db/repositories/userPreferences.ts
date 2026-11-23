@@ -130,14 +130,32 @@ function addsOrEditsContentDefinitions(existing: UserPreferences, merged: UserPr
   });
 }
 
-export async function upsertUserPreferences(
+/** Preferences as the settings API returns them: the checkout number stays server-side (read by
+ * the billing offers endpoint, export and deletion only). */
+export function preferencesForClient<T extends { prefs: UserPreferences }>(result: T): T {
+  return { ...result, prefs: { ...result.prefs, billingPhone: null } };
+}
+
+export function upsertUserPreferences(userId: string, patch: unknown) {
+  return writePreferences(userId, patch, false);
+}
+
+/** The mobile number web checkout last used (prefilled next time). Only checkout writes it: settings
+ * sync ignores the key, so a device pushing an older full state can neither clear nor restore it. */
+export function saveBillingPhone(userId: string, phone: string) {
+  return writePreferences(userId, { billingPhone: phone }, true);
+}
+
+async function writePreferences(
   userId: string,
-  patch: unknown
+  patch: unknown,
+  fromCheckout: boolean
 ): Promise<{
   prefs: UserPreferences;
   updatedAt: string | null;
 }> {
   const parsedPatch = userPreferencesPatchSchema.parse(patch ?? {});
+  if (!fromCheckout) delete parsedPatch.billingPhone;
   const db = getDb();
   const hasPatch = Object.keys(parsedPatch).length > 0;
 
@@ -161,8 +179,7 @@ export async function upsertUserPreferences(
       lifeSetupFirstRunOffered: existingPrefs.lifeSetupFirstRunOffered || mergedCandidate.lifeSetupFirstRunOffered,
       lifeSetupNextStepShown: existingPrefs.lifeSetupNextStepShown || mergedCandidate.lifeSetupNextStepShown,
       trialNoticeDismissed: existingPrefs.trialNoticeDismissed || mergedCandidate.trialNoticeDismissed,
-      // Written by web checkout; a client pushing a stale full state (null) never clears it.
-      billingPhone: mergedCandidate.billingPhone ?? existingPrefs.billingPhone,
+      billingPhone: fromCheckout ? mergedCandidate.billingPhone : existingPrefs.billingPhone,
       examplesDismissed: Object.fromEntries(
         Object.keys(existingPrefs.examplesDismissed).map((key) => [
           key,

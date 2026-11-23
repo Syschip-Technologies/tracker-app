@@ -59,8 +59,8 @@ export function webOffers(event: H3Event): WebOffersResponse {
 /** Remembers the checkout number on the account so the next checkout is prefilled. Best effort:
  * a failure here must never block a checkout that is ready to open. */
 async function rememberPhone(userId: string, contact: string) {
-  const { upsertUserPreferences } = await import('~~/server/db/repositories/userPreferences');
-  await upsertUserPreferences(userId, { billingPhone: contact }).catch(() => undefined);
+  const { saveBillingPhone } = await import('~~/server/db/repositories/userPreferences');
+  await saveBillingPhone(userId, contact).catch(() => undefined);
 }
 
 function razorpayStart(config: BillingConfig, row: WebSubscriptionRow, ref: string, email: string, contact: string): WebCheckoutStart {
