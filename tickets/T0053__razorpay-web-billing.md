@@ -5,7 +5,7 @@ Created: 2026-11-23 15:30
 
 ## Status
 
-_As of 2026-11-23._ **Phase 1 code complete and committed on `dev` (not pushed).** Tests, typecheck and lint pass; the adapter was checked against Razorpay's test API. **Next: owner prerequisites in `human_to_do.md` (test webhook, approval for preview secrets), then push to preview and run the test-mode checklist.** The owner chose Razorpay as the lead web provider (2026-11-23), with PayGlocal paused (T0052) because it can't renew INR subscriptions. Astra reviewed the plan before coding (session 01a207bd-a951-7011-9127-94302773eccf); the decisions below fold that review in.
+_As of 2026-11-23._ **Phase 1 landed on `dev` (PR #103, merged) and deployed to preview.** Tests (web-billing 31/31, billing 68/68), the gate, and the adapter against Razorpay's test API all pass. Preview's web upgrade reports "not available", and `/api/billing/webhooks/razorpay` returns 503 "not configured" until the Razorpay secrets are set. **BLOCKED on owner prerequisites in `human_to_do.md`:** a test-mode webhook and approval to set preview secrets; then I run the preview test-mode checklist (A1, A4, A8 live).
 
 - **Phase 1 (this pass):** Razorpay adapter on the existing provider-neutral ledger, checkout, webhook, refunds, legal disclosures and tests. Uses test keys, so no live money.
 - **Phase 2:** preview in Razorpay test mode, then the **live friends pilot on preview**: one link, friends sign up, tap Go Pro and pay with real cards. Needs the owner's approvals in `human_to_do.md`.
