@@ -22,16 +22,16 @@ What I (the agent) need from you, in order. Tick items off as you go and tell me
 
 ## Before preview testing (test mode, no real money)
 
-- [ ] **Create a test-mode webhook** in the Razorpay Dashboard. Switch to **Test mode**, then Account & Settings → Webhooks → Add new webhook:
+- [x] **Create a test-mode webhook** in the Razorpay Dashboard. Switch to **Test mode**, then Account & Settings → Webhooks → Add new webhook:
   - URL: `https://preview.allmydays.co/api/billing/webhooks/razorpay`
   - Secret: any long random string you choose
   - Events: `subscription.authenticated`, `subscription.activated`, `subscription.charged`, `subscription.pending`, `subscription.halted`, `subscription.cancelled`, `subscription.completed`, `subscription.updated`, `subscription.paused`, `subscription.resumed`, `refund.processed`, `refund.failed`, `payment.dispute.created`, `payment.dispute.lost`
   - Then add the secret to `.env.local` as `RAZORPAY_TEST_WEBHOOK_SECRET=...`
-- [ ] **Approve me setting the preview (staging) secrets for test mode.** I'll set them from `.env.local` without printing anything: the test keys as `RAZORPAY_KEY_ID`/`RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`, and the 12 `RAZORPAY_PLAN_*` test plan IDs (USD, INR, EUR, GBP, CAD and AUD, monthly and annual; all 12 already exist in test mode and match our prices). Reply "approve preview test secrets".
+- [x] **Approve me setting the preview (staging) secrets for test mode.** I'll set them from `.env.local` without printing anything: the test keys as `RAZORPAY_KEY_ID`/`RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`, and the 12 `RAZORPAY_PLAN_*` test plan IDs (USD, INR, EUR, GBP, CAD and AUD, monthly and annual; all 12 already exist in test mode and match our prices). Reply "approve preview test secrets".
 
 ## Before the live friends pilot (real money, on preview)
 
-- [ ] **Approve creating 12 live plans** at the real prices (VAT or GST included where it applies). Reply "approve live plans".
+- [x] **Approve creating 12 live plans** at the real prices (VAT or GST included where it applies). Reply "approve live plans".
 
   | Currency | Monthly | Annual |
   | --- | --- | --- |
@@ -42,7 +42,7 @@ What I (the agent) need from you, in order. Tick items off as you go and tell me
   | CAD | CA$10.99 | CA$69.99 |
   | AUD | A$12.99 | A$79.99 |
   
-- [ ] **Confirm the struck-through "regular" prices** on the pricing page for the new currencies. They must be the prices that really apply after launch. I set them in roughly the same ratio as USD ($9.99/$69.99):
+- [x] **Confirm the struck-through "regular" prices** on the pricing page for the new currencies. They must be the prices that really apply after launch. I set them in roughly the same ratio as USD ($9.99/$69.99):
   - **EUR:** €10.99/€76.99
   - **GBP:** £9.99/£69.99
   - **CAD:** CA$13.99/CA$97.99

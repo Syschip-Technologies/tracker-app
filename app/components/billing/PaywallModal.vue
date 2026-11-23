@@ -85,7 +85,8 @@ const trigger = computed(() => props.trigger ?? (props.reason ? 'contextual' : '
 let viewed = false;
 const usageLimits = computed(() => {
   const usage = status.value?.usage;
-  if (!usage) return [];
+  // Limits are a trial concern; Pro's are unlimited (a Pro member here is switching payment method).
+  if (!usage || isPro.value) return [];
 
   const formatStorageLimit = (bytes: number) => {
     if (bytes >= 1_000_000_000) return `${Math.round(bytes / 1_000_000_000)} GB`;
