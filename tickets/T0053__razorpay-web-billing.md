@@ -70,7 +70,7 @@ Owner actions are tracked in `human_to_do.md` (repo root).
   - **Evidence:** in Stripe's randomised test, local currency gave about 5% more revenue per checkout. Round numbers alone show no reliable effect.
   - Source: Astra; owner.
 - Settled: **DCC is off.** Razorpay disabled the currency converter at the account level (support email, 2026-11-23). Standard Checkout follows the account setting, and we pass no DCC option. Customers pay the USD price, and their bank does any conversion. Live confirmation comes from the pilot tester question in `human_to_do.md`. International settlement is T+7 working days, net of the platform fee.
-- Open: Razorpay's answers on optional contact (forwarded), all-in pricing (ticket #21996710), reserves, premium cards and Amex/Diners on subscriptions. Owner. They gate Phase 3, not the pilot.
+- Open: Razorpay's answers on optional contact (rejected by their banks on 2026-11-23; to be re-raised after about 3 months of volume), all-in pricing (ticket #21996710), reserves, premium cards and Amex/Diners on subscriptions. Owner. They gate Phase 3, not the pilot.
 - Prerequisite: test-mode webhook plus preview secrets, then live plans, keys and webhook. Owner, via `human_to_do.md`.
 
 ### Owners and contracts
