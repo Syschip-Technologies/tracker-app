@@ -18,13 +18,6 @@ const contextualPaywall = useBillingPaywall()
 watch(() => contextualPaywall.stage.value, (stage) => {
   if (stage && acquisition.open.value) void acquisition.dismiss()
 })
-// `/app?upgrade=pro` (public pricing page) opens Pro details once the app shell is ready.
-const router = useRouter()
-watch([canRenderApp, () => route.query.upgrade], ([ready, upgrade]) => {
-  if (!import.meta.client || !ready || upgrade !== 'pro') return
-  void router.replace({ query: { ...route.query, upgrade: undefined } })
-  contextualPaywall.showPlanDetails()
-}, { immediate: true })
 // Checking claims the offer server-side, so the first run (T0049) and the page it hands over to skip the
 // check rather than hide the modal; the next ordinary navigation shows it.
 const onboardingPath = (path: string | undefined) => !!path && path.startsWith(LIFE_SETUP_WELCOME_PATH)
@@ -33,6 +26,24 @@ onMounted(() => { if (!onboardingPath(route.path)) void acquisition.check(route.
 const billing = useBilling()
 watch(canRenderApp, (ready) => {
   if (import.meta.client && ready && !billing.status.value) void billing.fetchStatus().catch(() => undefined)
+}, { immediate: true })
+// `/app?upgrade=pro` (pricing page, tester links) opens Pro details once the app shell is ready. A
+// member already on Pro sees their plan instead (renewal, manage, unlimited usage), not the sales
+// screen; a web subscriber whose renewal is failing still gets Pro details to switch payment method.
+const router = useRouter()
+const { useMobileShell } = useMobileShellRuntime()
+const settingsSectionCookie = useCookie<string>('tracker-settings-last-section', { sameSite: 'lax', maxAge: 60 * 60 * 24 * 365 })
+function openPlanSettings() {
+  if (useMobileShell.value) { void navigateTo('/app/settings/billing'); return }
+  settingsSectionCookie.value = 'billing'
+  window.dispatchEvent(new CustomEvent('open-options-modal'))
+}
+watch([canRenderApp, () => route.query.upgrade], async ([ready, upgrade]) => {
+  if (!import.meta.client || !ready || upgrade !== 'pro') return
+  void router.replace({ query: { ...route.query, upgrade: undefined } })
+  const status = billing.status.value ?? await billing.fetchStatus().catch(() => null)
+  if (status?.isPro && !billing.canReplaceWebMandate.value) openPlanSettings()
+  else contextualPaywall.showPlanDetails()
 }, { immediate: true })
 // A write refused because the trial ended (any API path) opens the archive's Pro offer once.
 const onAccessArchived = () => {
