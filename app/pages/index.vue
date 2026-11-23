@@ -1,103 +1,55 @@
 <script setup lang="ts">
-definePageMeta({ layout: 'landing', ssr: true });
+definePageMeta({ layout: 'landing', ssr: true })
 
-// Use global color mode so theme-aware accents work with the main toggle
-const colorMode = useColorMode()
-
-const slides = ['Diary', 'Habits', 'Timeline'] as const
-const carouselIndex = ref<number>(0)
-
-// Rotating word in headline
-const rotatingWords = ['Life', 'Habits', 'Journal', 'Milestones'] as const
-const wordIndex = ref(0)
-const currentWord = computed(() => rotatingWords[wordIndex.value])
-const wordColor = computed(() => {
-  const w = currentWord.value
-  const isDark = colorMode.value === 'dark'
-  if (w === 'Life') return 'text-primary'
-  if (w === 'Habits') return isDark ? 'text-emerald-400' : 'text-emerald-600'
-  if (w === 'Journal') return isDark ? 'text-sky-400' : 'text-sky-600'
-  return isDark ? 'text-amber-400' : 'text-amber-600'
-})
-
-let wordTimer: ReturnType<typeof setInterval> | null = null
-let carouselTimer: ReturnType<typeof setInterval> | null = null
-onMounted(() => {
-  wordTimer = setInterval(() => {
-    wordIndex.value = (wordIndex.value + 1) % rotatingWords.length
-  }, 2800)
-  carouselTimer = setInterval(() => {
-    carouselIndex.value = (carouselIndex.value + 1) % slides.length
-  }, 4000)
-})
-onBeforeUnmount(() => {
-  if (wordTimer) clearInterval(wordTimer)
-  if (carouselTimer) clearInterval(carouselTimer)
+const heroDescription = 'Memories, photos, journal and habits, together and private, on one beautiful timeline of your life.'
+useHead({
+  title: 'All My Days — Your private life archive',
+  meta: [
+    { name: 'description', content: heroDescription },
+    { property: 'og:description', content: heroDescription }
+  ]
 })
 
 const features = [
-  { title: 'Lightning‑fast diary', body: 'Jot a line in seconds and move on.', icon: 'i-lucide-bolt' },
-  { title: 'Habit streaks', body: 'Build consistency and celebrate wins.', icon: 'i-lucide-flame' },
-  { title: 'Week / Month / Calendar', body: 'See your days from every angle.', icon: 'i-lucide-calendar-range' },
-  { title: 'Smart autosave', body: 'Edits persist instantly and safely.', icon: 'i-lucide-cloud-lightning' },
-  // Removed by request from hero copy
-  { title: 'Export / backup', body: 'Keep ownership with simple backups.', icon: 'i-lucide-archive' }
+  { title: 'Journal', body: 'Write a line or a page each day, with your mood and photos.', icon: 'i-lucide-notebook-pen' },
+  { title: 'Habits', body: 'Track habits and streaks, and see your progress across weeks and months.', icon: 'i-lucide-flame' },
+  { title: 'My Story', body: 'Keep memories and life phases together on one timeline.', icon: 'i-lucide-milestone' },
+  { title: 'Photos and videos', body: 'Keep the media that matters next to the moments it belongs to.', icon: 'i-lucide-images' },
+  { title: 'Yours to export', body: 'Export or delete your content at any time.', icon: 'i-lucide-archive' },
+  { title: 'Private by design', body: 'No ads, no selling your data, and your content is never used to train AI models.', icon: 'i-lucide-shield-check' }
 ]
 </script>
 
 <template>
   <!-- Hero -->
   <section class="py-8 lg:py-12">
-    <UContainer class="grid gap-8 lg:grid-cols-2 items-center">
+    <UContainer class="grid gap-10 lg:grid-cols-2 items-center">
       <div>
         <h1 class="font-display text-4xl sm:text-5xl font-semibold tracking-tight">
-          A Visual Canvas for your
-          <span class="inline-block relative h-[1em] align-baseline" aria-live="polite" aria-atomic="true">
-            <Transition name="flip-vert" mode="out-in">
-              <span :key="currentWord" class="block origin-bottom will-change-transform" :class="wordColor">{{ currentWord }}</span>
-            </Transition>
-          </span>
+          4,000 weeks in a life.
+          <span class="text-primary">Keep your best moments.</span>
         </h1>
-        <p class="text-muted mt-4 max-w-prose">A beautifully crafted tracker for what matters - habits, milestones, journal entries and more.</p>
+        <p class="text-muted mt-4 max-w-prose">{{ heroDescription }}</p>
         <div class="mt-6 flex gap-3">
-          <UButton color="primary" size="md" to="/login">Start Free</UButton>
-          <UButton color="neutral" variant="ghost" size="md" to="/pricing">Browse Plans</UButton>
+          <UButton color="primary" size="md" to="/login?tab=signup">Start free</UButton>
+          <UButton color="neutral" variant="ghost" size="md" to="/pricing">See pricing</UButton>
         </div>
+        <p class="text-sm text-muted mt-4">On the web, iPhone and Android.</p>
       </div>
-      <div>
-        <div class="flex justify-center">
-          <UTabs
-            :items="slides.map((s, i) => ({ label: s, value: i }))"
-            v-model="carouselIndex"
-            size="md"
-            variant="link"
-          />
-        </div>
-        <UCard class="mt-3 overflow-hidden">
-          <UCarousel
-            :items="slides"
-            :start-index="carouselIndex"
-            :key="'carousel-'+carouselIndex"
-            :arrows="false"
-            :dots="false"
-            :loop="true"
-            class="w-full"
-          >
-            <template #default="{ item }">
-              <div class="aspect-[16/10] bg-default/40 grid place-items-center text-muted">
-                <div class="text-center">
-                  <UIcon :name="item === 'Diary' ? 'i-lucide-notebook-pen' : item === 'Habits' ? 'i-lucide-check-square' : 'i-lucide-timer'" class="h-8 w-8 mb-3" />
-                  <p class="text-sm">Screenshot placeholder — {{ item }}</p>
-                </div>
-              </div>
-            </template>
-          </UCarousel>
-        </UCard>
+      <div class="overflow-hidden rounded-xl border border-default/60 shadow-lg">
+        <img
+          src="/landing/hero-story.webp"
+          alt="All My Days: My Story timeline with memories, life phases and a year overview"
+          width="2080"
+          height="1170"
+          class="block w-full h-auto"
+          fetchpriority="high"
+        >
       </div>
     </UContainer>
   </section>
 
-  <!-- Features 2×3 -->
+  <!-- Features -->
   <section class="py-8 lg:py-12">
     <UContainer>
       <div class="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
@@ -114,15 +66,3 @@ const features = [
     </UContainer>
   </section>
 </template>
-
-<style scoped>
-.flip-vert-enter-active,
-.flip-vert-leave-active {
-  transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1), opacity 420ms ease;
-  transform-style: preserve-3d;
-}
-.flip-vert-enter-from { transform: rotateX(-90deg); opacity: 0; }
-.flip-vert-enter-to   { transform: rotateX(0deg);    opacity: 1; }
-.flip-vert-leave-from { transform: rotateX(0deg);    opacity: 1; }
-.flip-vert-leave-to   { transform: rotateX(90deg);   opacity: 0; }
-</style>
