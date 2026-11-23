@@ -42,6 +42,15 @@ export const storyIngestionIssueCodeSchema = z.enum([
   'partial_extraction'
 ]);
 
+// A year the narration gave without a month (K34). Story dates need a month, so it is only a review hint: it names the
+// year in the warning and opens the date picker there. Never a stored date; ignored once that date is set.
+const storyIngestionHintYearSchema = z.number().int().min(1000).max(9999);
+export const storyIngestionYearHintsSchema = z.object({
+  event: storyIngestionHintYearSchema.nullable().default(null),
+  start: storyIngestionHintYearSchema.nullable().default(null),
+  end: storyIngestionHintYearSchema.nullable().default(null)
+});
+
 export const storyIngestionItemSchema = z.object({
   id: z.string().uuid(),
   canonicalId: z.string().uuid(),
@@ -54,6 +63,7 @@ export const storyIngestionItemSchema = z.object({
   startDate: storyDateInputSchema.nullable().default(null),
   endDate: storyDateInputSchema.nullable().default(null),
   phaseEndState: storyIngestionPhaseEndStateSchema.nullable().default(null),
+  yearHints: storyIngestionYearHintsSchema.optional(),
   included: z.boolean(),
   issues: z.array(storyIngestionIssueCodeSchema).default([])
 });
@@ -159,6 +169,15 @@ export const STORY_INGESTION_BLOCKING_ISSUES = new Set<StoryIngestionIssueCode>(
   'future_date',
   'relative_date_needs_context'
 ]);
+
+/** The spoken year for a still-undated boundary. A memory and a phase start share one, so a kind change keeps it. */
+export function storyIngestionYearHint(item: Pick<StoryIngestionItem, 'kind' | 'eventDate' | 'startDate' | 'endDate' | 'yearHints'>, boundary: 'primary' | 'end') {
+  const hints = item.yearHints;
+  if (!hints) return null;
+  if (boundary === 'end') return item.kind === 'phase' && !item.endDate ? hints.end : null;
+  if (item.kind === 'memory') return item.eventDate ? null : hints.event ?? hints.start;
+  return item.startDate ? null : hints.start ?? hints.event;
+}
 
 export function hasBlockingStoryIngestionIssues(item: StoryIngestionItem) {
   return item.issues.some((issue) => STORY_INGESTION_BLOCKING_ISSUES.has(issue));

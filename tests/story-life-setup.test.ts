@@ -16,6 +16,8 @@ import {
   storyIngestionDraftV1Schema,
   storyIngestionItemDedupeKey,
   storyIngestionPatchSchema,
+  storyIngestionItemSchema,
+  storyIngestionYearHint,
   type StoryIngestionDraftV1,
   type StoryIngestionItem
 } from '../lib/domain/storyIngestion';
@@ -28,7 +30,8 @@ import {
   isStoryPhaseDefinitelyActiveOn,
   isValidStoryDateValue,
   projectStoryDate,
-  storyDatePossibleBounds
+  storyDatePossibleBounds,
+  type StoryDateInput
 } from '../lib/domain/storyDates';
 import { buildRemoteD1BatchBody, runNativeD1Batch, validateRemoteD1BatchResponse } from '../lib/database/d1Batch';
 import {
@@ -1481,8 +1484,47 @@ test('production extraction prompt keeps bounded context and an allowed-issue st
   const itemSchema = requests[1].generationConfig.responseSchema.properties.items.items;
   assert.ok(itemSchema.properties.issues.items.enum.includes('unknown_date'));
   assert.match(itemSchema.properties.description.description, /Use null unless the narration gives meaningful context/i);
+  assert.deepEqual(['eventYear', 'startYear', 'endYear'].map((key) => itemSchema.properties[key]?.type), ['INTEGER', 'INTEGER', 'INTEGER']);
+  assert.match(prompt, /set phaseEndState to ended even if the end month is unknown/i);
+  assert.match(prompt, /never choose January or any other month/i);
   assert.equal('sourceExcerpt' in itemSchema.properties, false);
   assert.equal('audioTimestampMs' in itemSchema.properties, false);
+});
+
+test('spoken years stay review hints: only for undated boundaries, never future, never dates (K34)', () => {
+  const normalized = normalizeProviderOutput({ items: [
+    { kind: 'phase', title: 'High school', startYear: 2014, endYear: 2018, phaseEndState: 'ended' },
+    { kind: 'phase', title: 'College', startDate: { value: '2018-08', precision: 'month' }, startYear: 2018, endYear: 2022, phaseEndState: 'ended' },
+    { kind: 'phase', title: 'Dating', startYear: 2022, endYear: 2024, phaseEndState: 'ongoing' },
+    { kind: 'memory', title: 'Florida trip', eventYear: 2025 },
+    { kind: 'memory', title: 'Wedding', eventYear: 2027 },
+    { kind: 'memory', title: 'Promotion', eventDate: { value: '2026-09', precision: 'month' }, eventYear: 2026 }
+  ] }, [], { phases: [], events: [] }, '2026-11-04');
+  const [school, college, dating, florida, wedding, promotion] = normalized.items;
+  assert.deepEqual(school?.yearHints, { event: null, start: 2014, end: 2018 });
+  assert.equal(school?.startDate, null);
+  assert.equal(school?.phaseEndState, 'ended');
+  assert.deepEqual(school?.issues, ['unknown_date']);
+  assert.equal(school?.included, false);
+  assert.deepEqual(college?.yearHints, { event: null, start: null, end: 2022 });
+  assert.equal(dating?.yearHints?.end, null);
+  assert.equal(florida?.yearHints?.event, 2025);
+  assert.equal(wedding?.yearHints, undefined);
+  assert.equal(promotion?.yearHints, undefined);
+
+  assert.equal(storyIngestionYearHint(school!, 'primary'), 2014);
+  assert.equal(storyIngestionYearHint(school!, 'end'), 2018);
+  assert.equal(storyIngestionYearHint({ ...school!, startDate: { value: '2014-08', precision: 'month' } }, 'primary'), null);
+  assert.equal(storyIngestionYearHint({ ...florida!, kind: 'phase', startDate: null }, 'primary'), 2025);
+  assert.equal(storyIngestionItemSchema.parse(clonePlainData(school)).yearHints?.start, 2014);
+});
+
+test('a year hint opens an empty date field in Month without setting a value', () => {
+  const model = ref<StoryDateInput | null>(null);
+  const field = createStorySetupDateFieldController(model, 'month');
+  assert.equal(field.selectedPrecision.value, 'month');
+  assert.equal(model.value, null);
+  assert.equal(createStorySetupDateFieldController(ref<StoryDateInput | null>({ value: '2014-08-03', precision: 'day' }), 'month').selectedPrecision.value, 'day');
 });
 
 test('normalizeProviderOutput handles array roots and empty descriptions', () => {

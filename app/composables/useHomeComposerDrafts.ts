@@ -8,6 +8,8 @@ type JournalDetailsDraft = {
   statusSelections: JournalStatusSelections;
   tagIds: string[];
   journalEntry?: string | null;
+  /** Today's confirmed summary and statuses for this day: text/statusSelections above may be unsaved (T0056). */
+  baseline?: { text: string; statusSelections: JournalStatusSelections };
 };
 
 type MemoryDetailsDraft = {

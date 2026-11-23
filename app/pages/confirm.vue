@@ -4,7 +4,9 @@ import { signupLandingTarget } from '~/utils/firstRunLifeSetup';
 import { authErrorAlertClass, authErrorToneClass, authLinkButtonClass, authPrimaryButtonClass, authSuccessToneClass } from '~/utils/authUi';
 
 definePageMeta({
-  layout: false
+  layout: false,
+  colorMode: 'dark',
+  viewTransition: true
 });
 
 const supabase = useSupabaseClient();
@@ -29,7 +31,9 @@ const goToSignUp = () => {
       tab: 'signup',
       ...(authRedirectTarget.value === '/app'
         ? {}
-        : { redirect: authRedirectTarget.value })
+        : { redirect: authRedirectTarget.value }),
+      // Correcting the signup keeps the trial button's attribution.
+      ...(signupAf ? { af: signupAf } : {})
     }
   });
 };
@@ -113,7 +117,6 @@ const resolveCodeCallbackSession = async () => {
 };
 
 // Use unified auth flow composable
-const { useMobileShell } = useMobileShellRuntime();
 const { authError, checkUrlErrors, normalizeAuthError, setError, clearError, toastSuccess, toastError, toastInfo } = useAuthFlow();
 
 // Check if this is a password recovery link - redirect immediately to update-password
@@ -140,7 +143,12 @@ const recoveryRedirectTarget = computed(() =>
   (route.query.redirectTo as string) || '/update-password'
 );
 
+// A public trial button's attribution (usePublicFunnel), read before any redirect drops the query.
+const signupAf = signupAttributionFromQuery(route.query.af);
+
 const trackSignupCompleted = async (userId: string | null | undefined) => {
+  // Started first, so it is under way before an OAuth popup closes; the server counts new accounts once.
+  if (userId) void reportPublicSignup(signupAf);
   if (!userId || analyticsConsent.ownerId.value !== userId) return;
   await analyticsConsent.adoptAnonymousChoiceForSignup();
 };
@@ -153,8 +161,8 @@ const completeSignupVerification = (userId: string | null | undefined) => {
   signupVerificationCompleted = true;
   isVerified.value = true;
   void trackSignupCompleted(userId);
-  // Web: the toast outlives the route change, so the app opens at once. The app goes straight to the welcome page.
-  if (!useMobileShell.value) toastSuccess('Email verified', 'Taking you to All My Days…');
+  // Web: the toast outlives the route change, so the app opens at once (none in the mobile shell).
+  toastSuccess('Email verified', 'Taking you to All My Days…');
   void navigateTo(signupLandingTarget(authRedirectTarget.value), { replace: true });
 };
 
@@ -254,7 +262,7 @@ const resendVerification = async () => {
   try {
     await appApi.fetchApi('/api/auth/resend-verification', {
       method: 'POST',
-      body: { email: email.value }
+      body: { email: email.value, ...(signupAf ? { af: signupAf } : {}) }
     });
     resendMessage.value = 'Sent. Check your inbox.';
     startResendTimer();
@@ -487,7 +495,8 @@ onMounted(async () => {
         tab: 'signup',
         ...(authRedirectTarget.value !== '/app'
           ? { redirect: authRedirectTarget.value }
-          : {})
+          : {}),
+        ...(signupAf ? { af: signupAf } : {})
       }
     });
   }
@@ -502,20 +511,15 @@ onUnmounted(() => {
 
 <template>
   <AuthShell
-    :title="isCodeEntry ? 'Verify your email' : (displayError ? 'Verification failed' : isVerified ? 'You’re verified' : isFromSignup ? 'Confirming your sign-up' : 'Verifying your email')"
-    :description="isCodeEntry ? `We emailed ${email}` : ''"
-    :show-brand="!isCodeEntry"
-    :back-label="isCodeEntry ? 'Sign up' : ''"
-    compact
-    @back="goToSignUp"
+    :title="isCodeEntry ? '' : (displayError ? 'Verification failed' : isVerified ? 'You’re verified' : isFromSignup ? 'Confirming your sign-up' : 'Verifying your email')"
   >
-    <template v-if="isCodeEntry" #leading>
-      <div class="mx-auto mb-4 grid size-14 place-items-center rounded-full bg-[var(--auth-primary-soft)] text-[var(--auth-primary-text)]">
-        <UIcon name="i-lucide-mail" class="size-6" />
-      </div>
-    </template>
-
-    <AuthCard v-if="isCodeEntry">
+    <AuthCard
+      v-if="isCodeEntry"
+      title="Verify your email"
+      :description="email ? `We emailed ${email}` : ''"
+      back-label="Back to sign up"
+      @back="goToSignUp"
+    >
       <Transition
         mode="out-in"
         enter-active-class="transition-all duration-200 ease-out"

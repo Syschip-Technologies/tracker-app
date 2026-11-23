@@ -205,6 +205,14 @@ export function useNativeCapabilities() {
     if (remaining > 0 && !inOverlay) window.scrollBy({ top: remaining, behavior: 'smooth' })
   }
 
+  // iOS only: the keyboard plugin overrides WebKit's CSS-driven appearance, so dark-only surfaces (auth) set it
+  // explicitly and restore 'default' (the app policy from setupKeyboard) when they unmount.
+  const setKeyboardStyle = async (style: 'dark' | 'default') => {
+    if (!isNative() || getCapacitorNativePlatform() !== 'ios') return
+    const { Keyboard, KeyboardStyle } = await import('@capacitor/keyboard')
+    await Keyboard.setStyle({ style: style === 'dark' ? KeyboardStyle.Dark : KeyboardStyle.Default }).catch(() => undefined)
+  }
+
   const setupKeyboard = async () => {
     if (!isNative()) return []
 
@@ -476,6 +484,7 @@ export function useNativeCapabilities() {
     setPageScrollIndicator,
     configureStatusBar,
     setStatusBarStyleForSurface,
+    setKeyboardStyle,
     syncStatusBarStyle,
     hideSplashWhenReady,
     setupKeyboard,

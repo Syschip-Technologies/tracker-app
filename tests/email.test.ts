@@ -54,13 +54,20 @@ test('hook signatures accept Standard Webhooks v1 and reject tampering, stalenes
   assert.equal(verifyHookSignature(body, headers, ''), false);
 });
 
-test('signup and recovery emails link through Supabase verify with the original redirect', () => {
+test('signup and recovery emails verify their own token hash on our pages, on any device', () => {
+  // Signup: Supabase verify would hand back a PKCE code only the signing-up browser can exchange.
   const [signup] = buildHookEmails(payload('signup'), config);
   const url = new URL(signup!.html.match(/href="([^"]+)"/)![1]!.replace(/&amp;/g, '&'));
-  assert.equal(url.origin + url.pathname, 'https://project.supabase.co/auth/v1/verify');
-  assert.equal(url.searchParams.get('token'), 'hash-a');
+  assert.equal(url.origin + url.pathname, 'https://app.example.com/confirm');
+  assert.equal(url.searchParams.get('source'), 'signup');
+  assert.equal(url.searchParams.get('token_hash'), 'hash-a');
   assert.equal(url.searchParams.get('type'), 'signup');
-  assert.equal(url.searchParams.get('redirect_to'), 'https://app.example.com/confirm?source=signup');
+  const [withRedirect] = buildHookEmails(payload('signup', { data: { redirect_to: 'https://app.example.com/confirm?source=signup&redirect=%2Fpricing' } }), config);
+  const kept = new URL(withRedirect!.html.match(/href="([^"]+)"/)![1]!.replace(/&amp;/g, '&'));
+  assert.equal(kept.searchParams.get('redirect'), '/pricing');
+  const [siteUrl] = buildHookEmails(payload('signup', { data: { redirect_to: 'https://app.example.com/' } }), config);
+  const fallback = new URL(siteUrl!.html.match(/href="([^"]+)"/)![1]!.replace(/&amp;/g, '&'));
+  assert.equal(fallback.origin + fallback.pathname + fallback.searchParams.get('source'), 'https://app.example.com/confirmsignup');
   assert.equal(signup!.to, 'old@example.com');
   assert.equal(signup!.from, config.fromAuth);
   assert.equal(signup!.replyTo, config.replyTo);

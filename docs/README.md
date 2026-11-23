@@ -2,6 +2,15 @@
 
 Read a doc only when its trigger applies. Code, tests and `Invariants:` comments in owning files are the authority for behavior; docs hold only what they cannot.
 
+## For humans (`H_` docs, 120 words or fewer)
+
+| Doc | Read when |
+| --- | --- |
+| [H_guarantees.md](H_guarantees.md) | Before changing data handling, providers, analytics, export or deletion, billing, limits, emails, or the legal and pricing pages |
+| [H_release.md](H_release.md) | A production release is planned |
+| [H_legal.md](H_legal.md) | Owner legal duties, counsel review, store privacy forms |
+| [H_operations.md](H_operations.md) | Running the live app: support mailbox, alerts, secrets, backups |
+
 ## Orientation and design
 
 | Doc | Read when |
@@ -38,7 +47,7 @@ Read a doc only when its trigger applies. Code, tests and `Invariants:` comments
 | --- | --- |
 | [account-data-ownership.md](account-data-ownership.md) | Adding a user-scoped table or storage producer (update the test-enforced `account-data-ownership.json` beside it) |
 | [account-export-v9.md](account-export-v9.md) (with its base [v5](account-export-v5.md), [v6](account-export-v6.md), [v7](account-export-v7.md), [v8](account-export-v8.md)) | Changing the user export archive format |
-| [billing-storage-policy.md](billing-storage-policy.md) | Changing plan storage or quota limits |
+| [billing-storage-policy.md](billing-storage-policy.md) | Changing plan storage or quota limits, or acting on a storage-watch email |
 | [cloudflare-resource-strategy.md](cloudflare-resource-strategy.md) | Changing crons, CPU limits, bindings, batch sizes or media limits |
 | [legal-launch.md](legal-launch.md) | Legal pages, consent wording, data inventory or store privacy forms |
 | [release-standard.md](release-standard.md) | Changing the release qualification policy itself |
@@ -59,5 +68,6 @@ Read a doc only when its trigger applies. Code, tests and `Invariants:` comments
 - **Never write** history, dated run reports, findings already fixed, inventories that restate code, or pending work. Evidence belongs in the ticket. Deferred work goes in its ticket or the Keep in mind table in `tickets/README.md`.
 - **Each doc starts with** one line giving its purpose, owners (the code files that are authoritative) and when to read it. Add it here in the right group with a trigger.
 - **Update the doc in the same commit** as the behavior change. When a doc and the code disagree, the code wins: fix the doc.
+- **Human docs** (`H_*.md`) hold only what a person must do or keep true, in 120 words or fewer (the check warns above). Detail stays in the agent docs they link to.
 - **Size:** a runbook should stay readable in one pass (aim ≤ 1,500 words; the check warns above 2,000). Split or trim instead of appending. `scripts/check-docs.mjs` (run by the gate) warns about unindexed docs, broken local links, missing owner paths and oversize docs.
 - **Agent tooling** (`./agent`) is the shared kit in `~/projects/agent-kit`; this repo's settings and hooks are in `scripts/agent.d/`.

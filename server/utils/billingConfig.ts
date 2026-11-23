@@ -47,6 +47,11 @@ export interface BillingConfig {
     /** Razorpay plan per currency and cadence; each must bill exactly WEB_PRICES once per period. */
     plans: Record<WebCurrency, { monthly: string; annual: string }>;
   };
+  /** T0052 Phase 1 webhook observer only; default off. Keys are PayGlocal's public PEMs (SPKI). */
+  payglocal: {
+    webhookObserve: boolean;
+    publicKeys: { common: string; webhook: string };
+  };
   reminders: {
     enabled: boolean;
   };
@@ -150,6 +155,13 @@ export function getBillingConfig(): BillingConfig {
       webhookSecret: envValue('CASHFREE_WEBHOOK_SECRET') || envValue('CASHFREE_CLIENT_SECRET'),
       mode: env === 'production' ? 'production' : 'sandbox',
       requirePhoneInternational: envBoolean('CASHFREE_INTERNATIONAL_PHONE_REQUIRED', true)
+    },
+    payglocal: {
+      webhookObserve: envBoolean('NUXT_PAYGLOCAL_WEBHOOK_OBSERVE'),
+      publicKeys: {
+        common: envValue('NUXT_PAYGLOCAL_PUBLIC_KEY_COMMON'),
+        webhook: envValue('NUXT_PAYGLOCAL_PUBLIC_KEY_WEBHOOK')
+      }
     },
     reminders: {
       enabled: envBoolean('NUXT_REMINDERS_ENABLED', runtimeConfig.reminders?.enabled ?? false)

@@ -56,7 +56,6 @@ async function remove() {
     await manager.removeHabit(deleteHabit.value.id)
     deleteOpen.value = false
     deleteHabit.value = null
-    toast.add({ title: 'Habit deleted', color: 'success' })
   } catch {
     toast.add({ title: 'Habit not deleted', description: 'Try again when your connection is stable.', color: 'error' })
   } finally {

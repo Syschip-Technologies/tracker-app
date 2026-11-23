@@ -8,7 +8,7 @@
 
   // Nuxt/Nitro (cloudflare-module) output
   "main": ".output/server/index.mjs",
-  "assets": { "directory": ".output/public" },
+  "assets": { "directory": ".output/public", "binding": "ASSETS" },
   "observability": {
     "enabled": true,
     "logs": { "enabled": true, "head_sampling_rate": 1, "persist": true, "invocation_logs": true },
@@ -30,6 +30,10 @@
     "REVENUECAT_PROJECT_ID": "offline-review-12",
     "REVENUECAT_EXTERNAL_APP_ID": "offline-review-11",
     "NUXT_BILLING_QUOTA_ENFORCEMENT": "true",
+    // PayGlocal UAT webhook observer (T0052 Phase 1); the keys are PayGlocal's public keys for the UAT MID.
+    "NUXT_PAYGLOCAL_WEBHOOK_OBSERVE": "true",
+    "NUXT_PAYGLOCAL_PUBLIC_KEY_COMMON": "-----BEGIN PUBLIC KEY-----\nMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAtWJ3krSBN7m/PAPijgVr\nxFMRxbl0KO+wxMMEM1T+fkOx53agDSInxvNc7KMtU0XDSUg0Mp4diq+RJoV9jIaU\nEWI5Oe3mEgHxLdlCrHTbZunmJPS/uCDe8GQA1Dgg+uJ25SfWwq0N4ATMFnOPZtw1\ngfyMZ6Ie4Fk6NHzebUM7y0fOCqaxATByZtRAJxEhhwsCW/QVJqKAUhwygiOfp69X\n8EGOJ627J3b232rjOEbJVVRuTW3Jnq0VtuVgpcXo3WVj7yTpz6JdCUCt6zqxpau2\n/+lzQ8iqjQPKKPv3cci3yGCjC2to7JT1F8JxhqpDy5duKWZhy0oB8OtaT+kYxOl5\nvwIDAQAB\n-----END PUBLIC KEY-----",
+    "NUXT_PAYGLOCAL_PUBLIC_KEY_WEBHOOK": "-----BEGIN PUBLIC KEY-----\nMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAxi0BBJPHQQOSSHfTF6ci\nFocfM/qbLnUEoFqD3u5S+/ANdzKWPkEFNkK5aTIBn+X5n15KtJfhNDz6BJ5Iozqx\nBVox/a7lXHxEcQOa6UgDmghmtU2aN+TFs9LK+dzHU1WdRBIjLFZ6jpDiCu5zS0Sj\nCeS2ZOHXblNjFUtnDuDS5UiQrv1JITXvrEe8EgSSKL0ISENSuTfA3jlhJNI9Qh3s\nX0TdSpMyPSeBB2dOCW2Db6A74wtEUSluhqJOQiEefTBKe/0wWc4FiZNwnB7RmTUT\nEumcZzg/nULXNdTc9nkHefdUp69G5S3L3QcFamU5Bcsm5oQcocc1tYASFk2Bc8/w\n3wIDAQAB\n-----END PUBLIC KEY-----",
     "NUXT_REMINDERS_ENABLED": "true",
     "NUXT_REMINDERS_RICH_MEDIA_ENABLED": "true",
     "NUXT_PUBLIC_AUTH_APPLE_ENABLED": "true",
@@ -44,7 +48,8 @@
     "NUXT_EMAIL_ENABLED": "true",
     "EMAIL_FROM_AUTH": "All My Days Preview <no-reply@notify.allmydays.co>",
     "EMAIL_FROM_BILLING": "All My Days Preview <billing@notify.allmydays.co>",
-    "EMAIL_REPLY_TO": "operator-10@example.invalid"
+    "EMAIL_REPLY_TO": "operator-10@example.invalid",
+    "OPERATOR_ALERT_EMAIL": "operator-10@example.invalid"
   },
 
   // Cloudflare Email Service (T0042). The sending domain must be onboarded before deploy.
@@ -66,6 +71,9 @@
   "limits": { "cpu_ms": 30000 },
   // Requests chain several sequential D1 queries; run the Worker near the database.
   "placement": { "mode": "smart" },
+  // Served only on its custom domain (T0055): no <name>.workers.dev or version preview addresses.
+  "workers_dev": false,
+  "preview_urls": false,
   "triggers": { "crons": ["* * * * *", "0 * * * *"] },
 
   "d1_databases": [

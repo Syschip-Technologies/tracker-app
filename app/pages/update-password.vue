@@ -1,16 +1,17 @@
 <script setup lang="ts">
-import { useToast } from '@nuxt/ui/composables/useToast';
 import { z } from 'zod';
 import { authErrorAlertClass, authPrimaryButtonClass, authSuccessToneClass } from '~/utils/authUi';
 
 definePageMeta({
   layout: false,
-  ssr: false
+  colorMode: 'dark',
+  ssr: false,
+  viewTransition: true
 });
 
 const supabase = useSupabaseClient();
 const route = useRoute();
-const toast = useToast();
+const confirmToast = useConfirmationToast();
 const goToLogin = () => { void navigateTo('/login'); };
 
 // Use unified auth flow composable
@@ -90,13 +91,12 @@ const fields = [
     name: 'password',
     type: 'password' as const,
     label: 'New Password',
-    placeholder: 'Enter your new password',
+    placeholder: '8+ characters, upper, lower and a number',
   },
   {
     name: 'confirmPassword', 
     type: 'password' as const,
     label: 'Confirm New Password',
-    placeholder: 'Confirm your new password',
   },
 ];
 
@@ -130,10 +130,9 @@ const handleUpdatePassword = async (event?: any) => {
       success.value = true;
       clearLinkTimeout();
       
-      toast.add({
+      confirmToast({
         title: 'Password updated',
         description: 'Your password has been successfully updated',
-        color: 'success',
         icon: 'i-lucide-check-circle',
       });
 
@@ -195,15 +194,13 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <AuthShell
-    title="Choose a new password"
-    description="Create a strong password you don’t use anywhere else."
-    back-label="Log in"
-    :show-brand="false"
-    compact
-    @back="goToLogin"
-  >
-    <AuthCard>
+  <AuthShell>
+    <AuthCard
+      title="Choose a new password"
+      description="Create a strong password you don’t use anywhere else."
+      back-label="Back to log in"
+      @back="goToLogin"
+    >
       <div v-if="validatingLink" class="flex flex-col items-center justify-center gap-3 py-10" role="status">
         <UIcon name="i-lucide-loader-circle" class="size-7 animate-spin text-[var(--auth-primary)]" />
         <p class="text-sm text-[color:var(--auth-text-muted)]">Checking your reset link…</p>

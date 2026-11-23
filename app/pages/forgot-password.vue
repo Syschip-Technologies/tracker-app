@@ -3,7 +3,9 @@ import { z } from 'zod'
 import { authActionButtonBaseClass, authErrorAlertClass, authPrimaryButtonClass, authSuccessToneClass } from '~/utils/authUi'
 
 definePageMeta({
-  layout: false
+  layout: false,
+  colorMode: 'dark',
+  viewTransition: true
 })
 
 const supabase = useSupabaseClient()
@@ -48,15 +50,13 @@ const sendResetLink = async () => {
 </script>
 
 <template>
-  <AuthShell
-    title="Reset your password"
-    description="Enter the email connected to your account and we’ll send you a secure reset link."
-    back-label="Log in"
-    :show-brand="false"
-    compact
-    @back="goToLogin"
-  >
-    <AuthCard>
+  <AuthShell>
+    <AuthCard
+      title="Reset your password"
+      description="Enter the email connected to your account and we’ll send you a secure reset link."
+      back-label="Back to log in"
+      @back="goToLogin"
+    >
       <UForm :state="state" :schema="schema" class="space-y-4" @submit="sendResetLink">
         <UAlert
           v-if="error"
@@ -90,7 +90,6 @@ const sendResetLink = async () => {
             v-model="state.email"
             type="email"
             autocomplete="email"
-            placeholder="you@example.com"
             size="xl"
             class="w-full [&_input[data-slot=base]]:min-h-12 [&_input[data-slot=base]]:rounded-auth-control [&_input[data-slot=base]]:bg-[var(--auth-surface)] [&_input[data-slot=base]]:text-[var(--auth-text)]"
             :disabled="loading"
@@ -110,12 +109,5 @@ const sendResetLink = async () => {
         </UButton>
       </UForm>
     </AuthCard>
-
-    <p class="mt-5 text-center text-sm text-[color:var(--auth-text-muted)]">
-      Remembered your password?
-      <UButton variant="link" color="primary" class="min-h-11 px-1" to="/login">
-        Sign in
-      </UButton>
-    </p>
   </AuthShell>
 </template>

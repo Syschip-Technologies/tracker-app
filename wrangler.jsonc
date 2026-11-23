@@ -6,7 +6,7 @@
 
   // Nuxt/Nitro (cloudflare-module) output
   "main": ".output/server/index.mjs",
-  "assets": { "directory": ".output/public" },
+  "assets": { "directory": ".output/public", "binding": "ASSETS" },
   "observability": {
     "enabled": true,
     "logs": { "enabled": true, "head_sampling_rate": 1, "persist": true, "invocation_logs": false },
@@ -41,7 +41,8 @@
     "NUXT_EMAIL_ENABLED": "true",
     "EMAIL_FROM_AUTH": "All My Days <no-reply@notify.allmydays.co>",
     "EMAIL_FROM_BILLING": "All My Days <billing@notify.allmydays.co>",
-    "EMAIL_REPLY_TO": "operator-10@example.invalid"
+    "EMAIL_REPLY_TO": "operator-10@example.invalid",
+    "OPERATOR_ALERT_EMAIL": "operator-10@example.invalid"
   },
 
   // Cloudflare Email Service (T0042). The sending domain must be onboarded before deploy.
@@ -63,6 +64,9 @@
   "limits": { "cpu_ms": 30000 },
   // Requests chain several sequential D1 queries; run the Worker near the database.
   "placement": { "mode": "smart" },
+  // Served only on its custom domain (T0055): no <name>.workers.dev or version preview addresses.
+  "workers_dev": false,
+  "preview_urls": false,
   "triggers": { "crons": ["* * * * *", "0 * * * *"] },
 
   "d1_databases": [

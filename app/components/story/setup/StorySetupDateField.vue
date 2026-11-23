@@ -1,6 +1,6 @@
 <!--
   Invariants:
-  Compact, non-stretching shared popover picker first, with the Day/Month specificity control to its right (wrapping below when narrow). Year-only is not supported. Required labels are marked; no separate Clear date action.
+  Compact, non-stretching shared popover picker first, with the Day/Month specificity control to its right (wrapping below when narrow). Year-only is not supported: a hintYear (a year Life Setup heard without a month) only opens an empty field in Month at that year, never sets a value. Required labels are marked; no separate Clear date action.
   data-story-invalid on the fieldset is the hook focusStoryInvalidField uses.
 -->
 <script setup lang="ts">
@@ -17,6 +17,7 @@ const props = withDefaults(defineProps<{
   mobile?: boolean;
   weekStartsOn?: number;
   labelClass?: string;
+  hintYear?: number | null;
 }>(), {
   maxDate: null,
   invalid: false,
@@ -24,10 +25,11 @@ const props = withDefaults(defineProps<{
   disabled: false,
   mobile: false,
   weekStartsOn: 1,
-  labelClass: undefined
+  labelClass: undefined,
+  hintYear: null
 });
 
-const dateField = createStorySetupDateFieldController(model);
+const dateField = createStorySetupDateFieldController(model, props.hintYear ? 'month' : 'day');
 const { selectedPrecision, localMonth, localDay, onDateInput, onPrecisionChange } = dateField;
 
 watch(model, dateField.syncFromModel);
@@ -36,7 +38,7 @@ const pickerValue = computed({
   get: () => selectedPrecision.value === 'month' ? localMonth.value : localDay.value,
   set: (value: string) => onDateInput(value)
 });
-const calendarInitialDate = computed(() => localDay.value || (localMonth.value ? `${localMonth.value}-01` : ''));
+const calendarInitialDate = computed(() => localDay.value || (localMonth.value ? `${localMonth.value}-01` : props.hintYear ? `${props.hintYear}-01-01` : ''));
 const precisionOptions: ReadonlyArray<{ label: string; value: StoryDatePrecision }> = [
   { label: 'Day', value: 'day' },
   { label: 'Month', value: 'month' }

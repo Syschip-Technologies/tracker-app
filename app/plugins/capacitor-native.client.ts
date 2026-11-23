@@ -200,7 +200,6 @@ export default defineNuxtPlugin(async (nuxtApp) => {
       await router.push(resolved.target)
       if (!isCurrent()) return
       openedOccurrences.value.add(data.occurrenceId)
-      if (resolved.unavailable) toast.add({ title: 'This item is no longer available', color: 'neutral' })
     } catch (error: any) {
       if (!isCurrent()) return
       if (error instanceof AccountClientOperationInvalidatedError || currentOwner() !== operationOwner) {

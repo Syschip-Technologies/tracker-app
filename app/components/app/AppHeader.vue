@@ -498,7 +498,6 @@ const journalControlsStyle = computed(() => ({
   background: var(--app-header-bg) !important;
   background-image: none !important;
   backdrop-filter: none !important;
-  -webkit-backdrop-filter: none !important;
   opacity: 1 !important;
 }
 </style>

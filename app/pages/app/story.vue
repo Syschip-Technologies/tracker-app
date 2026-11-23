@@ -73,6 +73,7 @@ const {
 } = useUserPreferences();
 const { useMobileShell } = useMobileShellRuntime();
 const toast = useToast();
+const confirmToast = useConfirmationToast();
 const appApi = useAppApi();
 const contextualReminderOffer = useContextualReminderOffer();
 const billingPaywall = useBillingPaywall();
@@ -191,11 +192,10 @@ const lifeSetupSession = useLifeSetupSession({
       if (newestDate) storyCanvasRef.value?.scrollToDateKey(newestDate);
     }
     const refreshFailed = storyRefresh.status === 'rejected' || homeRefresh.status === 'rejected';
-    toast.add({
-      title: `${canonicalIds.length} ${canonicalIds.length === 1 ? 'item' : 'items'} added to My Story`,
-      description: refreshFailed ? 'Saved successfully. Refresh if the new items are not visible yet.' : undefined,
-      color: 'success'
-    });
+    const added = `${canonicalIds.length} ${canonicalIds.length === 1 ? 'item' : 'items'} added to My Story`;
+    // Mobile shows the new items instead of a confirmation, but a failed refresh still needs saying.
+    if (refreshFailed) toast.add({ title: added, description: 'Saved successfully. Refresh if the new items are not visible yet.', color: 'warning' });
+    else confirmToast({ title: added });
     if (showNextStep) nextStepVisible.value = true;
   }
 });

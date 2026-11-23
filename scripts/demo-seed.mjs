@@ -8,12 +8,13 @@
  *
  * - Dry run is the default and is fully offline: it validates the fixture, resolves dates for the capture
  *   day and prints the planned operations. Pass --apply to write.
- * - Credentials: <main checkout>/_ops/demo/accounts.json  { "<account>": { "email", "password" } }.
- * - Manifest of created IDs: <main checkout>/_ops/demo/manifest-<account>.json. Re-runs skip items already
+ * - Credentials: <main checkout>/_ops/demo/accounts.json  { "<login>": { "email", "password" } }; the login defaults to the
+ *   fixture account name, and --login seeds the same fixture into another identity (a rehearsal account).
+ * - Manifest of created IDs: <main checkout>/_ops/demo/manifest-<login>.json. Re-runs skip items already
  *   in it; creates also carry deterministic client IDs, so a replayed create returns the existing row.
  * - Any failed request stops the run (no blind retries). Completed items stay in the manifest.
  *
- * Usage: node scripts/demo-seed.mjs --account <archive|beginning> [--apply] [--pro] [--media]
+ * Usage: node scripts/demo-seed.mjs --account <archive|beginning> [--login <key>] [--apply] [--pro] [--media]
  *          [--capture-date YYYY-MM-DD] [--base-url http://127.0.0.1:3102] [--allow-host]
  */
 
@@ -47,11 +48,12 @@ const MILESTONE_THRESHOLDS = [10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000
 function usage(exitCode = 0) {
   console.log(`Usage: node scripts/demo-seed.mjs --account <archive|beginning> [options]
 
-  --account <name>        archive | beginning (required)
+  --account <name>        archive | beginning: the fixture profile (required)
+  --login <key>           Credentials key and manifest name (default: the --account name), e.g. rehearsal-archive
   --dry-run               Validate and print the plan without network access (default)
   --apply                 Sign in and write through the app APIs
   --pro                   Set the account to Pro via the dev-only /api/dev/billing-plan route
-  --media                 Upload photos from design/landing/photos/<slot>.jpg (missing files are skipped)
+  --media                 Upload photos from design/landing/photos/<slot>.jpg (a missing file refuses --apply)
   --capture-date <date>   YYYY-MM-DD the screenshots are taken on (default: manifest's, else today in the account timezone)
   --base-url <url>        App origin (default ${DEFAULT_BASE_URL}, the w2 dev server on preview)
   --allow-host            Allow a base URL that is not localhost/127.0.0.1`);
@@ -59,12 +61,13 @@ function usage(exitCode = 0) {
 }
 
 function parseArgs(argv) {
-  const opts = { account: null, apply: false, pro: false, media: false, captureDate: null, baseUrl: DEFAULT_BASE_URL, allowHost: false };
+  const opts = { account: null, login: null, apply: false, pro: false, media: false, captureDate: null, baseUrl: DEFAULT_BASE_URL, allowHost: false };
   const args = [...argv];
   while (args.length) {
     const arg = args.shift();
     if (arg === '-h' || arg === '--help') usage(0);
     else if (arg === '--account') opts.account = args.shift() ?? null;
+    else if (arg === '--login') opts.login = args.shift() ?? null;
     else if (arg === '--dry-run') opts.apply = false;
     else if (arg === '--apply') opts.apply = true;
     else if (arg === '--pro') opts.pro = true;
@@ -76,6 +79,10 @@ function parseArgs(argv) {
   }
   if (argv.includes('--dry-run') && argv.includes('--apply')) fail('Pass either --dry-run or --apply, not both.');
   if (!['archive', 'beginning'].includes(opts.account)) fail('--account must be "archive" or "beginning".');
+  opts.login ??= opts.account;
+  if (!/^[a-z0-9-]+$/.test(opts.login)) fail('--login must be lowercase letters, digits and dashes.');
+  // The final accounts only ever take their own profile, so a rehearsal can never write into them by mistake.
+  if (['archive', 'beginning'].includes(opts.login) && opts.login !== opts.account) fail(`--login ${opts.login} is a final demo account; it only takes --account ${opts.login}.`);
   if (opts.captureDate !== null && !isDateKey(opts.captureDate)) fail('--capture-date must be a valid YYYY-MM-DD date.');
   return opts;
 }
@@ -158,7 +165,8 @@ const fixtureSchema = z.object({
           description: z.string().max(2000).nullable().optional(), photo: slotSchema.optional()
         }).strict()),
         events: z.array(z.object({
-          key: z.string().min(1), title: z.string().trim().min(1).max(120), date: storyDateSchema,
+          // '@1y': exactly one year before the capture date, so a trip can match the 1-year journal anniversary
+          key: z.string().min(1), title: z.string().trim().min(1).max(120), date: z.union([storyDateSchema, z.literal('@1y')]),
           categoryId: z.string().min(1).max(48).nullable(), colorKey: z.string().min(1).max(32).optional(),
           description: z.string().max(2000).nullable().optional(), photo: slotSchema.optional()
         }).strict())
@@ -233,8 +241,9 @@ function buildPlan(fixture, accountName, captureDate, opts) {
     if (overlapping > 3) errors.push(`${phase.key}: more than 3 phases overlap at ${phase.body.startDate}`);
   }
 
+  const yearBack = anniversaryInYear(captureDate, partsOf(captureDate)[0] - 1);
   for (const event of account.story.events) {
-    const date = storyDate(event.date, 'start');
+    const date = storyDate(event.date === '@1y' ? yearBack : event.date, 'start');
     if (date.date > captureDate) errors.push(`Event ${event.key}: date is after the capture date`);
     if (event.categoryId && !categoryIds.has(event.categoryId)) errors.push(`Event ${event.key}: unknown category ${event.categoryId}`);
     plan.events.push({
@@ -254,7 +263,6 @@ function buildPlan(fixture, accountName, captureDate, opts) {
   // lookbacks would compete, so ordinary entries are moved off those dates.
   const fireworks = account.journal.anniversaries.find((item) => item.lookback === '1y');
   const year = partsOf(captureDate)[0];
-  const yearBack = anniversaryInYear(captureDate, year - 1);
   const halfYearBack = addMonths(captureDate, -6);
   if (anniversaryInYear(yearBack, year) !== captureDate) errors.push(`Capture date ${captureDate} cannot host an exact 1-year anniversary (leap day); pick another date`);
   if (addMonths(halfYearBack, 6) !== captureDate) errors.push(`Capture date ${captureDate} cannot host an exact 6-month anniversary (month-end clamp); pick another date`);
@@ -625,9 +633,14 @@ async function main() {
   const account = fixture.accounts[opts.account];
   const ops = opsDir();
   const credentialsPath = join(ops, 'accounts.json');
-  const manifestPath = join(ops, `manifest-${opts.account}.json`);
+  const manifestPath = join(ops, `manifest-${opts.login}.json`);
   const existingManifest = existsSync(manifestPath) ? JSON.parse(await readFile(manifestPath, 'utf8')) : null;
 
+  // A login keeps the profile it was first seeded with: replaying another profile would report success while the
+  // account still holds the first one's content (an archive is no first-run account).
+  if (existingManifest?.account && existingManifest.account !== opts.account) {
+    fail(`Manifest ${manifestPath} holds the "${existingManifest.account}" profile; --login ${opts.login} cannot take --account ${opts.account}. Use a fresh login.`);
+  }
   if (opts.captureDate && existingManifest?.captureDate && opts.captureDate !== existingManifest.captureDate) {
     fail(`The manifest was seeded for capture date ${existingManifest.captureDate}. Journal and habit dates are relative to it, so a different --capture-date would add a second copy. Use a fresh demo account for a new capture date.`);
   }
@@ -641,8 +654,8 @@ async function main() {
   if (!opts.apply) {
     const manifestStore = existingManifest ? createManifestStore(manifestPath, existingManifest) : null;
     printPlan(plan, opts, built, manifestStore);
-    const creds = await loadCredentials(opts.account, credentialsPath);
-    console.log(creds.error ? `\nCredentials: ${creds.error}` : `\nCredentials: found for ${opts.account} in ${credentialsPath}`);
+    const creds = await loadCredentials(opts.login, credentialsPath);
+    console.log(creds.error ? `\nCredentials: ${creds.error}` : `\nCredentials: found for ${opts.login} in ${credentialsPath}`);
     console.log(built.errors.length ? '\nDry run found errors; fix them before --apply.' : '\nDry run OK. Re-run with --apply to write.');
     process.exit(built.errors.length ? 1 : 0);
   }
@@ -651,14 +664,18 @@ async function main() {
     printPlan(plan, opts, built, null);
     fail('Refusing to apply: the plan has errors.');
   }
-  const { creds, error: credsError } = await loadCredentials(opts.account, credentialsPath);
+  if (opts.media) {
+    const missing = [...new Set(plan.media.map((item) => item.slot))].filter((slot) => !existsSync(join(PHOTO_DIR, `${slot}.jpg`)));
+    if (missing.length) fail(`Refusing to apply: photo slots missing (${missing.join(', ')}); the capture would show empty memories.`);
+  }
+  const { creds, error: credsError } = await loadCredentials(opts.login, credentialsPath);
   if (credsError) fail(credsError, 2);
   const session = await signIn(await loadEnv(), creds);
   if (existingManifest && existingManifest.userId !== session.userId) {
     fail(`Manifest ${manifestPath} belongs to a different user (${existingManifest.userId}); the account was recreated. Move the old manifest aside first.`);
   }
   const store = createManifestStore(manifestPath, existingManifest ?? {
-    account: opts.account, email: session.email, userId: session.userId, baseUrl: opts.baseUrl, captureDate, items: {}
+    account: opts.account, login: opts.login, email: session.email, userId: session.userId, baseUrl: opts.baseUrl, captureDate, items: {}
   });
   printPlan(plan, opts, built, store);
   const api = createClient(opts.baseUrl, session.accessToken);

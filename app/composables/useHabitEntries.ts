@@ -1,7 +1,7 @@
 import { computed } from 'vue';
-import { z } from 'zod';
-import { habitEntrySchema, type HabitEntry } from '~~/lib/domain/habits';
+import type { HabitEntry } from '~~/lib/domain/habits';
 import { todayKey as makeTodayKey } from '~/utils/dates';
+import { fetchHabitEntriesInBatches } from '~/utils/habitEntriesFetch';
 import { readJsonFromStorage, removeStorageKey, writeJsonToStorage } from '~~/lib/utils/browserStorage';
 
 const HABIT_ENTRIES_CACHE_TTL_MS = 15 * 60 * 1000; // 15 minutes
@@ -20,7 +20,6 @@ type HabitEntriesSnapshot = {
   lastFetchedAtByHabit?: Record<string, number>;
 };
 
-const habitEntriesResponseSchema = z.record(z.string(), z.array(habitEntrySchema));
 
 const reconcileHabitEntries = (
   existing: HabitEntry[] | undefined,
@@ -232,11 +231,7 @@ export function useHabitEntries() {
     const requestStartedAt = Date.now();
     const p = (async () => {
       try {
-        const response = await appApi.fetchApi('/api/habits/entries', {
-          method: 'POST',
-          body: { habitIds, ...normalizedParams }
-        });
-        const res = habitEntriesResponseSchema.parse(response);
+        const res = await fetchHabitEntriesInBatches(appApi.fetchApi, habitIds, normalizedParams);
         const fetchedAt = Date.now();
         const next = { ...(map.value || {}) } as Record<string, HabitEntry[]>;
         const nextFetchedAt = { ...lastFetchedAtByHabit.value };

@@ -49,6 +49,7 @@ import { updatePhase, updateEvent, listMediaForEventDraft, attachEventDraftMedia
 import { createStoryIngestionDraft, getStoryIngestionDraft, patchStoryIngestionDraft } from '../server/db/repositories/storyIngestion'
 import { getMediaRow, detachMediaFromDay, reorderMediaForDay } from '../server/db/repositories/media'
 import { createMediaUploadReservation, completeMediaUploadReservation } from '../server/db/repositories/usage'
+import landingVideo from '../server/api/landing/video/[name].get'
 
 const projectRoot = process.cwd()
 
@@ -166,13 +167,13 @@ test('route inventory is exhaustive and removed/dev-only surfaces stay closed', 
     ['account', /^account\//], ['analytics', /^analytics\//], ['app-data', /^app-data\//], ['auth', /^auth\//],
     ['billing-webhooks', /^billing\/webhooks\//], ['billing', /^billing\/(?!webhooks\/)/], ['bridge', /^bridge\//], ['day', /^day\//],
     ['dev', /^dev\//], ['habits', /^habits\//], ['home', /^home\//],
-    ['internal-account', /^internal\/account-data\//], ['internal-billing', /^internal\/billing\//], ['internal-email', /^internal\/email\//], ['journal', /^journal\//],
+    ['internal-account', /^internal\/account-data\//], ['internal-billing', /^internal\/billing\//], ['internal-email', /^internal\/email\//], ['journal', /^journal\//], ['landing', /^landing\//],
     ['qr-media', /^media\/upload-session\/\[token\]\//], ['media', /^media\/(?!upload-session\/\[token\]\/)/], ['native', /^native\//],
     ['notifications', /^notifications\//], ['preferences', /^preferences\//], ['reminders', /^reminders\//],
     ['retention', /^retention\//], ['search', /^search\//],
     ['story-ingestions', /^story\/ingestions\//], ['story', /^story\/(?!ingestions\/)/]
   ]
-  assert.equal(routes.length, 157)
+  assert.equal(routes.length, 156)
   for (const route of routes) {
     assert.equal(families.filter(([, matcher]) => matcher.test(route)).length, 1, `unclassified or ambiguous route: ${route}`)
   }
@@ -187,7 +188,10 @@ test('route inventory is exhaustive and removed/dev-only surfaces stay closed', 
     // Clients could mark themselves converted; conversion comes only from verified billing events.
     'billing/offers/convert.post.ts',
     // Unflagged whole-account dump with no cooldown or rate limit; exports go through account/exports.
-    'account/export.get.ts'
+    'account/export.get.ts',
+    // Retired Story plans: they wrote a table the account export leaves out (T0059).
+    'story/bucket/index.post.ts', 'story/bucket/[id]/index.put.ts', 'story/bucket/[id]/index.delete.ts',
+    'story/plans/index.post.ts', 'story/plans/[id]/index.put.ts', 'story/plans/[id]/index.delete.ts'
   ]) assert.equal(routes.includes(removed), false)
   assert.equal(existsSync(resolve(projectRoot, 'server/utils/demo.ts')), false)
   assert.equal(existsSync(resolve(projectRoot, 'server/middleware/redirects.ts')), false)
@@ -367,8 +371,9 @@ test('burst limiter uses opaque trusted keys and fails safe only for protected h
 })
 
 test('app API calls go through useAppApi so native builds reach the API origin with bearer auth', () => {
-  // Browser-only pages are exempt: the phone-upload page (u/[token]) and developer tools.
-  const exempt = new Set(['pages/u/[token].vue', 'pages/sentry-example-page.vue'])
+  // Browser-only code is exempt: the phone-upload page (u/[token]), developer tools, and the public signup count
+  // (usePublicFunnel: web only, returns early on native, and needs a keepalive request that useAppApi cannot make).
+  const exempt = new Set(['pages/u/[token].vue', 'pages/sentry-example-page.vue', 'composables/usePublicFunnel.ts'])
   const appRoot = resolve(projectRoot, 'app')
   const offenders = filesBelow(appRoot)
     .map(path => path.slice(appRoot.length + 1).replaceAll('\\', '/'))
@@ -1081,4 +1086,43 @@ test('Sentry tunnel rebuilds one bounded event and always targets the configured
     setBurstRateLimitTestBindings(null)
     setRuntimeConfigForTesting(null)
   }
+})
+
+test('landing videos are served as byte ranges through the Worker ASSETS binding, and only the listed files', async () => {
+  const { EventEmitter } = await import('node:events')
+  const { createEvent } = await import('h3')
+  const file = Uint8Array.from({ length: 1000 }, (_, index) => index % 251)
+  const fetched: string[] = []
+  let lastResponse: any
+  const assets = { fetch: async (url: string) => { fetched.push(url); return new Response(file, { headers: { etag: '"v1"' } }) } }
+  const call = async (name: string, headers: Record<string, string> = {}, env: object | null = { ASSETS: assets }) => {
+    const request = Object.assign(new EventEmitter() as any, { method: 'GET', url: `/api/landing/video/${name}`, headers: { host: 'preview.example.test', ...headers } })
+    const response = Object.assign(new EventEmitter() as any, {
+      headers: {} as Record<string, string>, setHeader(key: string, value: string) { this.headers[key.toLowerCase()] = value },
+      getHeader() {}, removeHeader() {}, end() {}
+    })
+    lastResponse = response
+    const event = createEvent(request, response)
+    event.context.params = { name }
+    // Where Nitro's cloudflare-module handler puts the Worker env for a request.
+    if (env) event.context._platform = { cloudflare: { env } }
+    return landingVideo(event)
+  }
+
+  const partial = await call('a-year-ago-today.mp4', { range: 'bytes=100-199' }) as Response
+  assert.equal(partial.status, 206)
+  assert.equal(partial.headers.get('content-range'), 'bytes 100-199/1000')
+  assert.deepEqual(new Uint8Array(await partial.arrayBuffer()), file.slice(100, 200))
+  assert.equal(fetched[0], 'http://preview.example.test/landing/film/a-year-ago-today.mp4')
+  const whole = await call('keep.mp4') as Response
+  assert.equal(whole.status, 200)
+  assert.equal(whole.headers.get('accept-ranges'), 'bytes')
+  assert.equal((await call('keep.mp4', { range: 'bytes=5000-' }) as Response).status, 416)
+  // A range for another copy than the client holds gets the whole file.
+  assert.equal((await call('keep.mp4', { range: 'bytes=0-9', 'if-range': '"old"' }) as Response).status, 200)
+  await assert.rejects(call('nuxt.config.ts'), (error: any) => error.statusCode === 404)
+  // Without the binding the static file is still reachable, unseekable.
+  await call('keep.mp4', {}, null)
+  assert.equal(lastResponse.statusCode, 302)
+  assert.equal(lastResponse.headers.location, '/landing/keep.mp4')
 })

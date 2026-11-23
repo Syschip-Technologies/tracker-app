@@ -16,6 +16,7 @@ import {
   STORY_INGESTION_BLOCKING_ISSUES,
   STORY_INGESTION_TEXT_MAX_LENGTH,
   clonePlainData,
+  storyIngestionYearHint,
   type StoryIngestionDraftV1,
   type StoryIngestionIssueCode,
   type StoryIngestionItem,
@@ -143,6 +144,7 @@ const editingMemoryDraft = computed(() => {
     title: item.title,
     eventDate: item.eventDate ? projectStoryDate(item.eventDate, 'event') : null,
     eventDatePrecision: item.eventDate?.precision,
+    eventYearHint: storyIngestionYearHint(item, 'primary'),
     categoryId: item.categoryId,
     description: item.description
   };
@@ -157,6 +159,8 @@ const editingPhaseDraft = computed(() => {
     endDate: item.phaseEndState === 'ended' && item.endDate ? projectStoryDate(item.endDate, 'end', todayKey()) : null,
     endDatePrecision: item.phaseEndState === 'ended' ? item.endDate?.precision ?? null : null,
     phaseEndState: item.phaseEndState ?? 'unknown',
+    startYearHint: storyIngestionYearHint(item, 'primary'),
+    endYearHint: storyIngestionYearHint(item, 'end'),
     categoryId: item.categoryId,
     description: item.description
   };
@@ -344,6 +348,18 @@ const issueLabels: Record<StoryIngestionIssueCode, string> = {
   items_omitted: 'Some source material was omitted.', partial_extraction: 'Some proposals could not be prepared.'
 };
 
+// Names the boundary still missing and any year the narration gave for it (K34); a month is still required.
+function unknownDateLabel(item: StoryIngestionItem): string {
+  const primaryYear = storyIngestionYearHint(item, 'primary');
+  if (item.kind === 'memory') return primaryYear ? `Add the month in ${primaryYear}, or exclude this item.` : issueLabels.unknown_date;
+  const endYear = storyIngestionYearHint(item, 'end');
+  const missing = [
+    !item.startDate && (primaryYear ? `the start month in ${primaryYear}` : 'the start date'),
+    item.phaseEndState === 'ended' && !item.endDate && (endYear ? `the end month in ${endYear}` : 'the end date')
+  ].filter(Boolean);
+  return missing.length ? `Add ${missing.join(' and ')}, or exclude this item.` : issueLabels.unknown_date;
+}
+
 function itemDateLabel(item: StoryIngestionItem): string | null {
   if (item.kind === 'memory') return item.eventDate ? formatStoryDateInputCompact(item.eventDate) : null;
   if (!item.startDate) return null;
@@ -366,7 +382,7 @@ function itemIssuesText(item: StoryIngestionItem): string {
     ...item.issues,
     ...(automaticSelectionIssues.value[item.id] ?? [])
   ])];
-  const issues = issueCodes.map((issue) => issueLabels[issue]);
+  const issues = issueCodes.map((issue) => issue === 'unknown_date' ? unknownDateLabel(item) : issueLabels[issue]);
   if (phaseConflictIds.value.has(item.canonicalId) || props.problemItemIds?.includes(item.id)) {
     issues.push('This conflicts with selected or existing Story items.');
   }
@@ -839,7 +855,7 @@ watch(sourceKind, async (kind) => {
         <div class="space-y-3" :class="props.mobile ? 'pt-4' : 'pt-5'">
           <div class="space-y-1.5">
             <h3 class="font-semibold text-highlighted" :class="props.mobile ? 'text-lg' : 'text-xl'">A few moments that shaped you</h3>
-            <p class="text-muted" :class="props.mobile ? 'text-[13px] leading-5' : 'text-sm leading-6'">A move, a school, a first job, a person who mattered. Start with a few; approximate dates work fine, and you can change details later.</p>
+            <p class="text-muted" :class="props.mobile ? 'text-[13px] leading-5' : 'text-sm leading-6'">A move, a school, a first job, a person who mattered. Say the month and year when you can, and whether a chapter is still going. You can fill in gaps in review.</p>
           </div>
 
           <div v-if="!props.mobile" class="mx-auto flex h-11 w-fit max-w-full items-center gap-1 rounded-full border border-default/70 bg-default/90 p-1" role="radiogroup" aria-label="How to share">
