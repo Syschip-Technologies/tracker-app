@@ -170,6 +170,8 @@ export function razorpayContact(currency: WebCurrencyCode, value: string | null 
   if (!value) return null;
   const phone = normalizePhone(value);
   if (currency === 'INR') {
+    // A number given with another country's code ("+65 9123 4567") is foreign, never re-read as Indian.
+    if (phone.startsWith('+') && !phone.startsWith('+91')) return null;
     const digits = phone.replace(/^\+?91(?=\d{10}$)/, '').replace(/^\+/, '');
     return /^[6-9]\d{9}$/.test(digits) ? `+91${digits}` : null;
   }

@@ -958,18 +958,30 @@ test('phones typed the local way become the international form checkout needs', 
   assert.ok(phone.countries.length > 200 && phone.countries[0]!.name < phone.countries[1]!.name, 'every country, sorted by name');
   assert.equal(razorpayContact('INR', e164('98765 43210', 'IN')), '+919876543210', 'the server accepts what the paywall sends');
   assert.equal(razorpayContact('GBP', e164('07400 123456', 'GB')), '+447400123456');
+  // Review r20261123125001-4xr F1: a foreign number on a rupee plan is refused, however it is typed.
+  assert.equal(e164('0065 9123 4567', 'IN'), '+6591234567', 'the 00 international prefix is read as a country code');
+  assert.equal(razorpayContact('INR', e164('0065 9123 4567', 'IN')), null);
+  assert.equal(razorpayContact('INR', '+65 9123 4567'), null);
+  assert.equal(razorpayContact('INR', '+91 98765 43210'), '+919876543210');
+  assert.equal(razorpayContact('INR', '98765 43210'), '+919876543210');
 });
 
 test('the checkout number is saved on the account and a stale preference push never clears it', async () => {
   const db = await setupDb();
   try {
-    const { upsertUserPreferences, fetchUserPreferences } = await import('../server/db/repositories/userPreferences');
-    await upsertUserPreferences('user-phone', { billingPhone: '+447700900123' });
+    const { upsertUserPreferences, saveBillingPhone, fetchUserPreferences, preferencesForClient } = await import('../server/db/repositories/userPreferences');
+    const saved = async () => (await fetchUserPreferences('user-phone')).prefs.billingPhone;
+    await saveBillingPhone('user-phone', '+447700900123');
     await upsertUserPreferences('user-phone', { weekStartsOn: 1, billingPhone: null });
-    assert.equal((await fetchUserPreferences('user-phone')).prefs.billingPhone, '+447700900123');
-    await upsertUserPreferences('user-phone', { billingPhone: '+4915123456789' });
-    assert.equal((await fetchUserPreferences('user-phone')).prefs.billingPhone, '+4915123456789', 'the next checkout replaces it');
-    await assert.rejects(upsertUserPreferences('user-phone', { billingPhone: '07700 900123' }), 'only the international form is stored');
+    assert.equal(await saved(), '+447700900123', 'a settings push of null never clears it');
+    await saveBillingPhone('user-phone', '+4915123456789');
+    assert.equal(await saved(), '+4915123456789', 'the next checkout replaces it');
+    // Review r20261123125001-4xr F2: a device holding the older number cannot restore it.
+    await upsertUserPreferences('user-phone', { weekStartsOn: 0, billingPhone: '+447700900123' });
+    assert.equal(await saved(), '+4915123456789', 'settings sync never writes the checkout number');
+    assert.equal((await fetchUserPreferences('user-phone')).prefs.weekStartsOn, 0, 'the rest of that push still applies');
+    assert.equal(preferencesForClient(await fetchUserPreferences('user-phone')).prefs.billingPhone, null, 'the settings API never returns it');
+    await assert.rejects(saveBillingPhone('user-phone', '07700 900123'), 'only the international form is stored');
   } finally {
     db.close();
   }

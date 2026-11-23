@@ -1,8 +1,8 @@
-import { fetchUserPreferences } from '~~/server/db/repositories/userPreferences';
+import { fetchUserPreferences, preferencesForClient } from '~~/server/db/repositories/userPreferences';
 import { disableCache, requireUserId } from '~~/server/utils/auth';
 
 export default defineEventHandler(async (event) => {
   const userId = await requireUserId(event);
   disableCache(event);
-  return await fetchUserPreferences(userId);
+  return preferencesForClient(await fetchUserPreferences(userId));
 });
