@@ -6,14 +6,19 @@ What I (the agent) need from you, in order. Tick items off as you go and tell me
 
 ## Now: no code needed from you
 
-- [ ] **Send the Razorpay questions** (support email). These gate the production release (Phase 3), not the pilot. Material questions only:
-  1. **DCC (follow-up):** support says you as the developer can turn DCC off. Razorpay's docs and checkout script show no option for it, so ask exactly where: a Dashboard setting (which page), or something support enables for our account? Does it apply in live mode only? Does it cover Subscriptions, both the first payment and renewals?
-  2. **Phone:** can the contact field be optional on Standard Checkout for subscriptions? We currently prefill it.
-  3. **Reserves:** what rolling reserve (percentage and days) applies to our international payments?
-  4. **All-in pricing:** international subscription fee, FX markup, Superior plan fee, and the INR card and UPI AutoPay fees.
-  5. **Premium cards:** which are excluded (`premium: 0`), and can we enable them?
-  6. ~~**INR to Indian instruments only.**~~ Answered on the 2026-11-23 call: not possible. Handled on our side: INR is offered only to visitors in India, and a foreign card on an INR plan is flagged for review.
-  7. **Amex and Diners:** once approved, do they work on Subscriptions, including recurring renewals, for domestic and international cards?
+- [ ] **Razorpay questions.** These gate the production release (Phase 3), not the pilot. From the call and email of 2026-11-23:
+  - **Answered.**
+    - DCC: the currency converter is disabled on our account. Standard Checkout follows the account setting, so there's nothing to change in our code. The pilot tester question below confirms it live.
+    - INR to Indian instruments only: not possible. We handle it on our side (INR only for visitors in India; foreign cards flagged).
+    - International settlement: T+7 working days, net of the platform fee.
+  - **With Razorpay.**
+    - Optional contact field: forwarded to their team.
+    - Pricing negotiation: ticket #21996710.
+  - **Still to ask** (one email, quoting #21996710):
+    1. **Reserves:** what rolling reserve (percentage and days) applies to our international payments?
+    2. **All-in pricing**, for the pricing ticket: international subscription fee, FX markup, Superior plan fee, and the INR card and UPI AutoPay fees.
+    3. **Premium cards:** which are excluded (`premium: 0`), and can we enable them?
+    4. **Amex and Diners:** once approved, do they work on Subscriptions, including recurring renewals, for domestic and international cards?
 
 ## Before preview testing (test mode, no real money)
 
@@ -38,7 +43,7 @@ What I (the agent) need from you, in order. Tick items off as you go and tell me
   If any check fails, I stop and tell you.
 - [ ] **Don't switch preview back to test keys after the pilot.** Live subscriptions would keep charging with nothing syncing them. At the end of the pilot I turn checkout off and cancel or refund the remaining pilot subscriptions. The live keys and webhook stay on preview so that late refunds and disputes (up to about 120 days) still sync.
 - [ ] **Pilot cohort:** 6–8 friends across US, UK/EU, other international, Indian credit, Indian debit and UPI. At least one monthly subscriber per payment method keeps the subscription through the first live renewal; others are refunded.
-- [ ] **Ask international testers one question about the currency:** "When you paid, did checkout show the price in your own currency (for example £ or €) or offer a choice of currency? Which did you pick, and what amount and currency appeared on your card statement?" This tells us whether DCC is on for our live account.
+- [ ] **Ask international testers one question about the currency:** "When you paid, did checkout show the price in your own currency (for example £ or €) or offer a choice of currency? Which did you pick, and what amount and currency appeared on your card statement?" Expected answer: the price shown in USD and the conversion done by their own bank. Any other answer means DCC is still on for subscriptions.
 - [ ] **Share the link** `https://preview.allmydays.co/pricing`. Friends sign up, then choose Pro → Subscribe. Preview access is "sandbox" Pro: it unlocks Pro on preview only.
 
 ## Later
