@@ -2,7 +2,7 @@
 import { createReusableTemplate } from '@vueuse/core';
 import { appIcons } from '~/utils/appIcons';
 import { useBilling } from '~~/app/composables/useBilling';
-import { annualPlanFraming, formatBytes, PLAN_LIMITS, type BillingCadence } from '~~/lib/domain/billing';
+import { annualPlanFraming, formatBytes, isUnlimitedCount, PLAN_LIMITS, type BillingCadence } from '~~/lib/domain/billing';
 import type { LimitContext } from '~/composables/useBillingPaywall';
 import { loadPhoneTools, type PhoneTools } from '~/utils/phoneInput';
 import PhoneNumberField from '~/components/billing/PhoneNumberField.vue';
@@ -85,8 +85,9 @@ const trigger = computed(() => props.trigger ?? (props.reason ? 'contextual' : '
 let viewed = false;
 const usageLimits = computed(() => {
   const usage = status.value?.usage;
-  // Limits are a trial concern; Pro's are unlimited (a Pro member here is switching payment method).
-  if (!usage || isPro.value) return [];
+  // Limits are a trial concern: a paid plan's counts are unlimited (also when the store check is
+  // unavailable and isPro is false), and they are never shown as numbers.
+  if (!usage || isUnlimitedCount(usage.activeHabits.limit)) return [];
 
   const formatStorageLimit = (bytes: number) => {
     if (bytes >= 1_000_000_000) return `${Math.round(bytes / 1_000_000_000)} GB`;

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { LIFE_SETUP_WELCOME_PATH } from '~/utils/firstRunLifeSetup'
 import { ACCESS_ARCHIVED_EVENT } from '~/utils/accessArchived'
+import { isPurchasableAccess } from '~~/lib/domain/billing'
 
 definePageMeta({
   middleware: ['auth']
@@ -27,22 +28,47 @@ const billing = useBilling()
 watch(canRenderApp, (ready) => {
   if (import.meta.client && ready && !billing.status.value) void billing.fetchStatus().catch(() => undefined)
 }, { immediate: true })
-// `/app?upgrade=pro` (pricing page, tester links) opens Pro details once the app shell is ready. A
-// member already on Pro sees their plan instead (renewal, manage, unlimited usage), not the sales
-// screen; a web subscriber whose renewal is failing still gets Pro details to switch payment method.
+// `/app?upgrade=pro` (pricing page, tester links) opens Pro details once the app shell is ready,
+// but only for an account verified as not paying (trial or archive). Anyone else sees Plan
+// (renewal, manage, usage), including a paid account whose store check is unavailable or a status
+// that could not load (Plan retries it); a web subscriber whose renewal has failed still gets Pro
+// details, to switch payment method. A late answer acts only if the same account is still on the
+// same page.
 const router = useRouter()
 const { useMobileShell } = useMobileShellRuntime()
-const settingsSectionCookie = useCookie<string>('tracker-settings-last-section', { sameSite: 'lax', maxAge: 60 * 60 * 24 * 365 })
-function openPlanSettings() {
-  if (useMobileShell.value) { void navigateTo('/app/settings/billing'); return }
-  settingsSectionCookie.value = 'billing'
-  window.dispatchEvent(new CustomEvent('open-options-modal'))
+const optionsLaunch = useOptionsModalLaunch()
+let appUnmounted = false
+onBeforeUnmount(() => { appUnmounted = true })
+const activeUserId = () => {
+  const current = user.value as { id?: string; sub?: string } | null
+  return current?.id || current?.sub || null
 }
+async function upgradeDestination(): Promise<'details' | 'plan'> {
+  const status = await billing.fetchStatus().catch(() => null)
+  if (!status) return 'plan'
+  if (isPurchasableAccess(status.accessStatus)) return 'details'
+  if (billing.channel !== 'web') return 'plan'
+  const subscription = await billing.loadWebSubscription().catch(() => null)
+  return subscription && billing.canReplaceWebMandate.value ? 'details' : 'plan'
+}
+let upgradeInFlight = false
 watch([canRenderApp, () => route.query.upgrade], async ([ready, upgrade]) => {
-  if (!import.meta.client || !ready || upgrade !== 'pro') return
-  void router.replace({ query: { ...route.query, upgrade: undefined } })
-  const status = billing.status.value ?? await billing.fetchStatus().catch(() => null)
-  if (status?.isPro && !billing.canReplaceWebMandate.value) openPlanSettings()
+  if (!import.meta.client || !ready || upgrade !== 'pro' || upgradeInFlight) return
+  upgradeInFlight = true
+  const owner = activeUserId()
+  const path = route.path
+  const query = { ...route.query }
+  delete query.upgrade
+  let destination: 'details' | 'plan'
+  try { destination = await upgradeDestination() } finally { upgradeInFlight = false }
+  if (appUnmounted || activeUserId() !== owner || route.path !== path || route.query.upgrade !== 'pro') return
+  if (destination === 'plan' && useMobileShell.value) {
+    // One navigation, keeping the rest of the query (the browser preview's mobileShell flag).
+    await router.replace({ path: '/app/settings/billing', query })
+    return
+  }
+  await router.replace({ query })
+  if (destination === 'plan') optionsLaunch.request('billing')
   else contextualPaywall.showPlanDetails()
 }, { immediate: true })
 // A write refused because the trial ended (any API path) opens the archive's Pro offer once.
