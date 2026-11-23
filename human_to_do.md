@@ -6,14 +6,19 @@ What I (the agent) need from you, in order. Tick items off as you go and tell me
 
 ## Now: no code needed from you
 
-- [ ] **Send the Razorpay questions** (support email). These gate the production release (Phase 3), not the pilot. Material questions only:
-  1. **DCC:** can it be turned off, or default to the order currency (USD), for subscriptions?
-  2. **Phone:** can the contact field be optional on Standard Checkout for subscriptions? We currently prefill it.
-  3. **Reserves:** what rolling reserve (percentage and days) applies to our international payments?
-  4. **All-in pricing:** international subscription fee, FX markup, Superior plan fee, and the INR card and UPI AutoPay fees.
-  5. **Premium cards:** which are excluded (`premium: 0`), and can we enable them?
-  6. **INR to Indian instruments only:** can INR subscriptions be restricted to Indian cards and UPI? The payment-method configuration docs say it doesn't apply to recurring payments.
-  7. **Amex and Diners:** once approved, do they work on Subscriptions, including recurring renewals, for domestic and international cards?
+- [ ] **Razorpay questions.** These gate the production release (Phase 3), not the pilot. From the call and email of 2026-11-23:
+  - **Answered.**
+    - DCC: the currency converter is disabled on our account. Standard Checkout follows the account setting, so there's nothing to change in our code. The pilot tester question below confirms it live.
+    - INR to Indian instruments only: not possible. We handle it on our side (INR only for visitors in India; foreign cards flagged).
+    - International settlement: T+7 working days, net of the platform fee.
+  - **With Razorpay.**
+    - Optional contact field: forwarded to their team.
+    - Pricing negotiation: ticket #21996710.
+  - **Still to ask** (one email, quoting #21996710):
+    1. **Reserves:** what rolling reserve (percentage and days) applies to our international payments?
+    2. **All-in pricing**, for the pricing ticket: international subscription fee, FX markup, Superior plan fee, and the INR card and UPI AutoPay fees.
+    3. **Premium cards:** which are excluded (`premium: 0`), and can we enable them?
+    4. **Amex and Diners:** once approved, do they work on Subscriptions, including recurring renewals, for domestic and international cards?
 
 ## Before preview testing (test mode, no real money)
 
@@ -38,6 +43,7 @@ What I (the agent) need from you, in order. Tick items off as you go and tell me
   If any check fails, I stop and tell you.
 - [ ] **Don't switch preview back to test keys after the pilot.** Live subscriptions would keep charging with nothing syncing them. At the end of the pilot I turn checkout off and cancel or refund the remaining pilot subscriptions. The live keys and webhook stay on preview so that late refunds and disputes (up to about 120 days) still sync.
 - [ ] **Pilot cohort:** 6–8 friends across US, UK/EU, other international, Indian credit, Indian debit and UPI. At least one monthly subscriber per payment method keeps the subscription through the first live renewal; others are refunded.
+- [ ] **Ask international testers one question about the currency:** "Before you confirmed payment, did Razorpay's checkout show the price in your own currency or offer a choice of currency? If so, which did you pick?" The expected answer is no: the price is in USD only, with no choice. A "yes" means Razorpay still offered DCC on that payment; tell me and I'll take it back to Razorpay. The currency on a card statement isn't evidence, because the cardholder's bank converts USD charges itself.
 - [ ] **Share the link** `https://preview.allmydays.co/pricing`. Friends sign up, then choose Pro → Subscribe. Preview access is "sandbox" Pro: it unlocks Pro on preview only.
 
 ## Later
