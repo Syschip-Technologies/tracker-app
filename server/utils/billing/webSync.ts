@@ -93,11 +93,12 @@ export async function cancelProviderMandate(row: WebSubscriptionRow) {
 }
 
 /** True once none of the account's closed rows can still be charged. A row can close locally
- * (expired after a cancellation request) before its provider confirms the cancellation; a new
+ * (expired after a cancellation request, or abandoned by an older release on TTL alone) before its
+ * provider confirms the cancellation; a new
  * mandate must not open until that confirmation, or the account could be billed twice. Each
  * lingering row is synced (which re-asks the provider to cancel and re-reads its status). */
 export async function closedMandatesSettled(userId: string, environment: string) {
-  const lingering = (rows: WebSubscriptionRow[]) => rows.filter(row => row.state === 'expired'
+  const lingering = (rows: WebSubscriptionRow[]) => rows.filter(row => (row.state === 'expired' || row.state === 'abandoned')
     && (row.providerRef || row.mandateStatus) && mandateFromStored(row.provider, String(row.mandateStatus ?? '')) !== 'dead');
   let pending = lingering(await listWebSubscriptionsForUser(userId, environment));
   for (let attempt = 0; attempt < 2 && pending.length; attempt++) {

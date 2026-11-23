@@ -241,7 +241,12 @@ export function deriveWebLedger(
   if (paidThrough === null) {
     if (revokedFrom.size) state = 'expired';
     else if (mandate === 'dead') state = 'abandoned';
-    else {
+    else if (row.state === 'abandoned') {
+      // Abandoned is final. A row closed before its mandate was confirmed dead (an older release
+      // abandoned on TTL alone) keeps asking the provider to cancel rather than reopening.
+      state = 'abandoned';
+      actions.push({ kind: 'cancel_mandate', reason: 'checkout_expired' });
+    } else {
       state = 'checkout';
       // An expired checkout is abandoned only once its mandate is confirmed dead, so a late
       // authorisation can never land on an abandoned row.
@@ -351,10 +356,15 @@ export function deriveWebLedger(
 
   if (rc.start) {
     const rcCurrentRevoked = revokedFrom.has(rc.start);
-    // Provider mode states its period end from the paid coverage, so a bridge is undone exactly.
-    const periodEnd = providerBilled && paidThrough !== null && !rcCurrentRevoked ? iso(paidThrough) : rc.end!;
-    const bridging = providerBilled && state === 'active' && autoRenew && paidThrough !== null
-      && now >= paidThrough - PROVIDER_BRIDGE_LEAD_MS;
+    // Provider mode states the period end from the invoice that opened RevenueCat's current period
+    // (not the block covering now, which can be an earlier period across an unpaid gap), so a
+    // bridge is undone exactly and an end never precedes its start.
+    const rcStart = ms(rc.start);
+    const rcInvoice = providerBilled && !rcCurrentRevoked ? effective.find(payment => ms(payment.coversFrom!) === rcStart) : undefined;
+    const periodEnd = rcInvoice ? iso(ms(rcInvoice.coversUntil!)) : rc.end!;
+    // Only the period covering now is bridged across its own boundary.
+    const bridging = providerBilled && state === 'active' && autoRenew && rcInvoice !== undefined && paidThrough !== null
+      && ms(rcInvoice.coversUntil!) === paidThrough && now >= paidThrough - PROVIDER_BRIDGE_LEAD_MS;
     const desired = rcCurrentRevoked || state === 'expired' || state === 'abandoned'
       ? { status: 'expired', givesAccess: false, end: periodEnd }
       : state === 'grace' ? { status: 'in_grace_period', givesAccess: true, end: graceEndsAt! }
