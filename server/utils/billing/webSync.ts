@@ -1,9 +1,9 @@
 import { getBillingConfig } from '~~/server/utils/billingConfig';
 import {
   claimRcCommands, claimWebSync, commitWebSync, finishRcCommand, getWebSubscription, listDueWebSyncs, listWebCustomerCleanups,
-  listWebPayments, markWebCustomerCleaned, releaseWebSync, setWebProviderRef, type WebSubscriptionRow
+  listWebPayments, listWebSubscriptionsForUser, markWebCustomerCleaned, releaseWebSync, setWebProviderRef, type WebSubscriptionRow
 } from '~~/server/db/repositories/webBilling';
-import { deriveWebLedger, type LedgerPayment, type LedgerSubscription, type ProviderSnapshot, type WebState } from './webLedger';
+import { deriveWebLedger, mandateFromStored, type LedgerPayment, type LedgerSubscription, type ProviderSnapshot, type WebState } from './webLedger';
 import { cancelMandate, fetchSnapshot, raiseCharge, retryCharge } from './providers/cashfree';
 import * as razorpay from './providers/razorpay';
 import { WebProviderError } from './providers/providerError';
@@ -85,6 +85,27 @@ function razorpayGateway(): ProviderGateway {
     charge: async () => { throw new WebProviderError('razorpay_merchant_charge_unsupported', false); },
     retryCharge: async () => { throw new WebProviderError('razorpay_merchant_charge_unsupported', false); }
   };
+}
+
+/** Asks the row's own provider to end its mandate (never another provider's adapter). */
+export async function cancelProviderMandate(row: WebSubscriptionRow) {
+  await gateway(row.provider).cancel(row.id, row);
+}
+
+/** True once none of the account's closed rows can still be charged. A row can close locally
+ * (expired after a cancellation request) before its provider confirms the cancellation; a new
+ * mandate must not open until that confirmation, or the account could be billed twice. Each
+ * lingering row is synced (which re-asks the provider to cancel and re-reads its status). */
+export async function closedMandatesSettled(userId: string, environment: string) {
+  const lingering = (rows: WebSubscriptionRow[]) => rows.filter(row => row.state === 'expired'
+    && (row.providerRef || row.mandateStatus) && mandateFromStored(row.provider, String(row.mandateStatus ?? '')) !== 'dead');
+  let pending = lingering(await listWebSubscriptionsForUser(userId, environment));
+  for (let attempt = 0; attempt < 2 && pending.length; attempt++) {
+    for (const row of pending) await syncWebSubscription(row.id);
+    pending = lingering(await listWebSubscriptionsForUser(userId, environment));
+  }
+  if (pending.length) console.warn('[billing] web_mandate_not_closed', { subscription: pending[0]!.id });
+  return pending.length === 0;
 }
 
 function toLedger(row: WebSubscriptionRow): LedgerSubscription {
