@@ -15,7 +15,7 @@ import { closedMandatesSettled, processRcOutbox, setWebProviderGatewayForTesting
 import { setRevenueCatExternalFetchForTesting } from '../server/utils/billing/revenueCatExternal';
 import { disputeOutcome, normalizePayments, verifyWebhook } from '../server/utils/billing/providers/cashfree';
 import crypto from 'node:crypto';
-import { cancelSubscription, fetchPaymentSubscriptionRef, normalizeInvoices, verifyRazorpayWebhook, verifyCheckoutSignature, setRazorpayFetchForTesting, planMatches, webhookRefs } from '../server/utils/billing/providers/razorpay';
+import { cancelSubscription, fetchPaymentSubscription, normalizeInvoices, verifyRazorpayWebhook, verifyCheckoutSignature, setRazorpayFetchForTesting, planMatches, webhookRefs } from '../server/utils/billing/providers/razorpay';
 import { razorpayContact } from '../lib/domain/webBilling';
 import { mandateFromRazorpayStatus } from '../server/utils/billing/webLedger';
 import { EventEmitter } from 'node:events';
@@ -474,6 +474,11 @@ test('razorpay: access never spans an unpaid gap, and a re-classified payment is
   const inGap = deriveWebLedger(baseRow(), [], rzSnapshot('active', [rzFirst, march]), rzContext('2026-02-10T00:00:00.000Z'));
   assert.equal(inGap.patch.paidThroughAt, '2026-01-31T18:30:00.000Z', 'the block before the gap, not March');
   assert.equal(inGap.patch.state, 'on_hold');
+  for (const command of inGap.commands.filter(item => item.payload.purchase)) {
+    const { current_period_starts_at: start, current_period_ends_at: end } = command.payload.purchase!;
+    assert.ok(Date.parse(end) > Date.parse(start), `${command.kind} keeps its end (${end}) after its start (${start})`);
+  }
+  assert.equal(inGap.commands.at(-1)!.payload.purchase!.current_period_ends_at, '2026-03-31T18:30:00.000Z', 'the end of the period RevenueCat holds');
   const inMarch = deriveWebLedger(baseRow(), [], rzSnapshot('active', [rzFirst, march]), rzContext('2026-03-02T00:00:00.000Z'));
   assert.equal(inMarch.patch.state, 'active');
   assert.equal(inMarch.patch.paidThroughAt, '2026-03-31T18:30:00.000Z');
@@ -482,6 +487,13 @@ test('razorpay: access never spans an unpaid gap, and a re-classified payment is
   const reclassified = deriveWebLedger(state.row, state.payments, rzSnapshot('active', [{ ...rzFirst, kind: 'charge' }]), rzContext('2026-01-02T00:00:00.000Z'));
   assert.equal(reclassified.payments.length, 0);
   assert.equal(reclassified.commands.length, 0);
+});
+
+test('an abandoned row is final: a mandate still alive on it is cancelled, never reopened as a checkout', () => {
+  const legacy = baseRow({ state: 'abandoned', mandateStatus: 'created' });
+  const result = deriveWebLedger(legacy, [], rzSnapshot('authenticated', []), rzContext('2026-01-02T00:00:00.000Z'));
+  assert.equal(result.patch.state, 'abandoned');
+  assert.deepEqual(result.actions, [{ kind: 'cancel_mandate', reason: 'checkout_expired' }]);
 });
 
 test('razorpay: stored raw statuses re-map without a snapshot (pending renewal keeps the mandate alive)', () => {
@@ -617,7 +629,9 @@ test('razorpay adapter: a refused cancel counts only once Razorpay shows it ende
   setRazorpayFetchForTesting(async (url) => {
     const path = String(url).replace('https://api.razorpay.com/v1', '');
     if (path === '/subscriptions/sub_1/cancel') return json({ error: { code: 'BAD_REQUEST_ERROR', description: 'Subscription is not cancellable' } }, 400);
-    if (path === '/subscriptions/sub_1') return json({ id: 'sub_1', status });
+    if (path === '/subscriptions/sub_1') return json({ id: 'sub_1', status, notes: { amd_id: 'amd_1' } });
+    if (path === '/payments/pay_lost_invoice') return json({ id: 'pay_lost_invoice', invoice_id: 'inv_gone' });
+    if (path === '/invoices/inv_gone') return json({ error: { code: 'BAD_REQUEST_ERROR', description: 'The id provided does not exist' } }, 400);
     if (path === '/payments/pay_sub') return json({ id: 'pay_sub', invoice_id: 'inv_1' });
     if (path === '/invoices/inv_1') return json({ id: 'inv_1', subscription_id: 'sub_1' });
     if (path === '/payments/pay_oneoff') return json({ id: 'pay_oneoff', invoice_id: null });
@@ -628,9 +642,10 @@ test('razorpay adapter: a refused cancel counts only once Razorpay shows it ende
       'a still-active subscription is never treated as cancelled');
     status = 'cancelled';
     await cancelSubscription(config, 'sub_1');
-    assert.equal(await fetchPaymentSubscriptionRef(config, 'pay_sub'), 'sub_1');
-    assert.equal(await fetchPaymentSubscriptionRef(config, 'pay_oneoff'), null, 'not a subscription payment');
-    assert.equal(await fetchPaymentSubscriptionRef(config, 'pay_unknown'), null, 'unknown to these keys');
+    assert.deepEqual(await fetchPaymentSubscription(config, 'pay_sub'), { ref: 'sub_1', amdId: 'amd_1' }, 'names the attempt even before it is bound');
+    assert.equal(await fetchPaymentSubscription(config, 'pay_oneoff'), null, 'not a subscription payment');
+    assert.equal(await fetchPaymentSubscription(config, 'pay_unknown'), null, 'unknown to these keys');
+    await assert.rejects(fetchPaymentSubscription(config, 'pay_lost_invoice'), 'a known payment whose invoice cannot be read is unresolved, not unrelated');
   } finally {
     setRazorpayFetchForTesting(null);
   }
@@ -658,6 +673,30 @@ test('a new mandate waits until every closed subscription is confirmed ended at 
     assert.ok(cancels >= 1, 'the provider is asked again to cancel');
     providerStatus = 'CANCELLED';
     assert.equal(await closedMandatesSettled('user-1', 'test'), true);
+
+    // An older release abandoned checkouts on their TTL alone; such a row can still be paid.
+    await createCheckoutRow(checkout('sub-legacy'));
+    await db.client.execute(`UPDATE billing_web_subscriptions SET state='abandoned', provider_ref='cf-legacy', mandate_status='ACTIVE' WHERE id='sub-legacy'`);
+    providerStatus = 'ACTIVE';
+    setWebProviderGatewayForTesting({
+      fetchSnapshot: async (id) => snapshot(id === 'sub-legacy' ? providerStatus : 'CANCELLED',
+        id === 'sub-legacy' ? [] : [{ ...auth, processedAt: paidAt }], id === 'sub-legacy' && providerStatus === 'ACTIVE' ? 'active' : 'dead'),
+      cancel: async () => { cancels++; },
+      charge: async () => undefined,
+      retryCharge: async () => undefined
+    });
+    assert.equal(await closedMandatesSettled('user-1', 'test'), false, 'a legacy abandoned row with a live mandate blocks a new one');
+    assert.equal((await getWebSubscription('sub-legacy'))!.state, 'abandoned', 'and is not reopened');
+    providerStatus = 'CANCELLED';
+    assert.equal(await closedMandatesSettled('user-1', 'test'), true);
+
+    // A replacement's cancellation intent is pinned to the row that was verified.
+    await createCheckoutRow(checkout('sub-new'));
+    await db.client.execute(`UPDATE billing_web_subscriptions SET state='active' WHERE id='sub-new'`);
+    const { requestWebCancel } = await import('../server/db/repositories/webBilling');
+    assert.equal(await requestWebCancel('user-1', 'test', 'sub-linger'), null, 'a slow replacement never cancels the newer subscription');
+    assert.equal((await getWebSubscription('sub-new'))!.cancelRequestedAt, null);
+    assert.equal(await requestWebCancel('user-1', 'test', 'sub-new'), 'sub-new');
   } finally {
     setWebProviderGatewayForTesting(null);
     db.close();

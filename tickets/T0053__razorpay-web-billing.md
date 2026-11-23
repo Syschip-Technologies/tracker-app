@@ -5,7 +5,15 @@ Created: 2026-11-23 15:30
 
 ## Status
 
-_As of 2026-11-23._ **Phase 1 landed on `dev` (PR #103, merged) and deployed to preview.** Completion review r20261123102136-yfn found 7 issues: F1 and F3–F7 are fixed (checkout clickable through open dialogs, confirmed card replacement, renewal bridge, fast webhook acknowledgement, provider-owned checkout closure, refund routing), and F2 is handled by the guarded key-cutover procedure (Decisions). Tests (web-billing 31/31, billing 68/68), the gate, and the adapter against Razorpay's test API all pass. Preview's web upgrade reports "not available", and `/api/billing/webhooks/razorpay` returns 503 "not configured" until the Razorpay secrets are set. **BLOCKED on owner prerequisites in `human_to_do.md`:** a test-mode webhook and approval to set preview secrets; then I run the preview test-mode checklist (A1, A4, A8 live).
+_As of 2026-11-23._ **Phase 1 landed on `dev` (PR #103, merged) and deployed to preview.** Two completion reviews (r20261123102136-yfn, then r20261123104430-dpa of the fixes) are addressed:
+- **Checkout frame:** usable through open dialogs, for pointer, focus and assistive technology.
+- **Card replacement:** only on a fresh `halted`, with the cancel confirmed and pinned to that subscription.
+- **Lingering mandates:** a new or resumed checkout waits until no closed mandate can charge, including legacy abandoned rows. A checkout slot is never freed on its TTL alone.
+- **Renewal bridge:** cannot produce an inverted RevenueCat period.
+- **Webhooks:** acknowledged after the durable wake-up. Lost disputes are resolved through the subscription's notes.
+- **Key cutover:** a guarded freeze, drain and inventory procedure (Decisions).
+
+Tests pass: web-billing 35/35, billing 68/68, and the gate. Preview's web upgrade says "not available" until the Razorpay secrets are set. **BLOCKED on owner prerequisites in `human_to_do.md`.** Next is the preview test-mode checklist (A1, A4–A6, A8, plus checkout through stacked dialogs).
 
 - **Phase 1 (this pass):** Razorpay adapter on the existing provider-neutral ledger, checkout, webhook, refunds, legal disclosures and tests. Uses test keys, so no live money.
 - **Phase 2:** preview in Razorpay test mode, then the **live friends pilot on preview**: one link, friends sign up, tap Go Pro and pay with real cards. Needs the owner's approvals in `human_to_do.md`.
@@ -35,7 +43,15 @@ Owner actions are tracked in `human_to_do.md` (repo root).
 - Settled: **renewal bridge.** Razorpay charges at the cycle boundary, so the paid invoice lands after paid-through. One hour before paid-through, a renewing subscription's RevenueCat period is extended by 1 day; the sync just after paid-through replaces it with the paid period or grace. Cancelled subscriptions are never bridged. Source: review F4.
 - Settled: **webhooks acknowledge after the durable wake-up**; the sync runs after the response (`waitUntil`). Refund events route through the payment's ledger row. A lost dispute for a payment that is not ours (per Razorpay's payment→invoice→subscription) is acknowledged; one of ours not yet synced wakes the row and answers 503. Source: review F5, F7.
 - Settled: **checkouts close through their own provider.** After a provider switch, an unfinished checkout is never resumed by, or cancelled through, the other provider. Source: review F6.
-- Settled: **test↔live key cutover on preview is a guarded procedure, not per-row mode.** One credential set serves every Razorpay row, so before any key switch: no open Razorpay rows on preview (test rows closed with the test keys still active), and never switch back to test while a live pilot subscription is open (cancel or refund them first). A checkout is resumed only after a successful sync, so a row the current keys cannot see is never handed to checkout. Per-row mode with two credential sets was rejected as pilot-only machinery; production only ever uses live keys. Source: review F2.
+- Settled: **test↔live key cutover on preview is a guarded procedure, not per-row mode.** One credential set serves every Razorpay row, and after a swap the outgoing mode's subscriptions can no longer be read or cancelled. Before a switch in either direction, the agent runs these steps with the outgoing keys still active, and stops if any check fails:
+  1. **Freeze.** Set `NUXT_BILLING_WEB_ENABLED` to `false` for preview (`wrangler.staging.jsonc`, via PR). This gates only new checkouts; syncs and webhooks keep running.
+  2. **Drain.** Wait until no preview row is in `checkout` state, at most the 2.5h checkout TTL.
+  3. **Close.** Cancel every remaining open Razorpay row, and process or settle any pending refunds.
+  4. **Ledger inventory.** No preview Razorpay row may be open (`checkout`, `active`, `grace` or `on_hold`). No closed row with a `provider_ref` may have a non-terminal `mandate_status`. No Razorpay refund may be `pending`.
+  5. **Provider inventory.** Listing all subscriptions with the outgoing keys shows none in `created`, `authenticated`, `active`, `pending`, `halted` or `paused`. This also catches rows that are locally expired but whose cancel Razorpay refused, and attempts that were never bound.
+  6. **Swap and unfreeze.** Swap the keys, webhook secret and plan IDs, then re-enable checkout.
+
+  At the end of the pilot, the agent disables checkout and leaves the live keys and webhook on preview, so late refunds and disputes (card networks allow about 120 days) still sync. Live pilot subscriptions are cancelled or refunded, never switched back to test keys. A checkout is resumed only after a successful sync, and neither a resumed nor a new checkout is handed out while any closed row (expired or abandoned) can still charge. Per-row mode with two credential sets was rejected as pilot-only machinery; production only ever uses live keys. Source: reviews r20261123102136-yfn F2 and r20261123104430-dpa F1.
 - Settled: **create recovery.** The ledger row is written first. Razorpay's `sub_…` is bound after creation; if creation is ambiguous (timeout, or a D1 failure after success), the attempt is recovered by listing subscriptions and matching `notes.amd_id` and the plan. The checkout handle is returned only after the binding is durable.
 - Settled: **checkout confirmation** is UX only. It is authenticated, loads the user's row, and verifies the HMAC against the stored `sub_…`. Webhooks plus scheduled sync are sufficient without it.
 - Settled: **refunds go only through the operator endpoint**, with `X-Refund-Idempotency` set to the AMD refund id and the original amount reused on retry. Refunds made in the Razorpay dashboard are logged for operator reconciliation and not auto-imported.
@@ -43,6 +59,7 @@ Owner actions are tracked in `human_to_do.md` (repo root).
 - Settled: **pilot** uses the real monthly and annual plans. At least one consenting monthly subscriber per payment method stays on through a live renewal; others are refunded.
 - Settled: **phone.** Collected in our modal and prefilled read-only, so Razorpay shows no phone pop-up. INR requires a +91 number (a foreign contact breaks Indian-card checkout).
 - Settled: **browser verification: runtime** (preview test mode, then the pilot). Developer, 2026-11-23.
+- Deferred: **persisting unresolved lost disputes.** A lost dispute whose ownership can't be resolved within about 3.5s answers 503, so Razorpay redelivers. Razorpay retries for about 24h, so the event is lost only if Razorpay's API stays unreachable from us for that whole window. A durable dispute inbox (new table) is the fix if pilot logs show `razorpay_dispute` 503s. Source: review follow-up on F5.
 - Open: Razorpay's answers on DCC, optional contact, reserves, all-in pricing, premium cards, Amex/Diners on subscriptions. Owner. They gate Phase 3, not the pilot.
 - Prerequisite: test-mode webhook plus preview secrets, then live plans, keys and webhook. Owner, via `human_to_do.md`.
 
@@ -78,7 +95,7 @@ Owner actions are tracked in `human_to_do.md` (repo root).
 
 | Criteria | Check and expected result | Actual evidence |
 | --- | --- | --- |
-| A2–A4, A10 | `node --test` ledger cases in `tests/web-billing.test.ts` (provider mode plus the existing Cashfree cases) | **Passed** 2026-11-23: `pnpm test:web-billing` 34/34 after review fixes (bridge, confirmed cancel, payment routing, lingering-mandate guard); `pnpm test:billing` 68/68; `tests/release.test.mjs` 8/8; typecheck and lint clean. |
+| A2–A4, A10 | `node --test` ledger cases in `tests/web-billing.test.ts` (provider mode plus the existing Cashfree cases) | **Passed** 2026-11-23: `pnpm test:web-billing` 35/35 after both reviews' fixes (bridge and its boundaries, confirmed and pinned cancel, payment and dispute routing, lingering-mandate guard incl. abandoned rows); `pnpm test:billing` 68/68; `tests/release.test.mjs` 8/8; typecheck and lint clean. |
 | A1, A5–A9 | Unit tests with a stubbed Razorpay fetch; adapter checked against the real Razorpay test API (create, snapshot, cancel, refund) | **Passed (adapter level)** 2026-11-23, `_ops/razorpay/adapter-check/check.ts` against the test API: 4 plans match `WEB_PRICES`; create, then recovery by `notes.amd_id` finds exactly that `sub_`; double cancel ok (dead); unknown id gives `null` (bug found and fixed: Razorpay answers 400 "could not be found"); renewed sub gives `auth` + `charge` with IST-midnight intervals and `INTL`; refund POSTed twice with one key gives exactly one refund (`rfnd_U3ZrNYOofRRHcn`), found by receipt. Checkout UI (A1) and webhook delivery (A8) pending preview. |
 | A1–A5 | Preview, test mode: subscribe, renew ("Charge this now"), failure to halted, cancel, refund | Pending (owner prerequisites) |
 | Pilot | Live friends pilot on preview; outcomes per payment method | Pending (owner approvals) |

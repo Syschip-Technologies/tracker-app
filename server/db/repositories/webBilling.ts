@@ -35,16 +35,13 @@ export interface NewCheckout {
 
 /** Creates the ledger row before the provider subscription, so its id doubles as the provider
  * subscription id and checkout retries are idempotent. One open subscription per account and
- * environment is enforced by a partial unique index. Expired checkouts are abandoned first. */
+ * environment is enforced by a partial unique index. An earlier checkout still holds the slot until
+ * a sync confirms its mandate dead (never on its local TTL alone, which could free the slot while
+ * the old checkout can still be paid). */
 export async function createCheckoutRow(input: NewCheckout) {
   const now = nowIso();
   try {
     await executeD1Batch([
-      {
-        sql: `UPDATE billing_web_subscriptions SET state='abandoned', next_sync_at=NULL, updated_at=?
-          WHERE environment=? AND user_id=? AND state='checkout' AND checkout_expires_at<=?`,
-        params: [now, input.environment, input.userId, now]
-      },
       {
         sql: `INSERT INTO billing_web_subscriptions (id,user_id,environment,provider,app_user_id,customer_email,cadence,currency,amount_minor,
           catalog_version,state,auto_renew,checkout_expires_at,next_sync_at,billing_country,billing_state,ip_country,created_at,updated_at)
@@ -103,11 +100,12 @@ export async function listDueWebSyncs(environment: string, limit = 10) {
 }
 
 /** Records the user's cancellation intent; the sync turns it into a provider cancel and keeps
- * retrying until the mandate is dead. Access continues to the paid-through date. */
-export async function requestWebCancel(userId: string, environment: string) {
+ * retrying until the mandate is dead. Access continues to the paid-through date. `expectedId`
+ * limits it to the row the caller already checked, so a row opened since then is never cancelled. */
+export async function requestWebCancel(userId: string, environment: string, expectedId?: string) {
   const now = nowIso();
   const open = await getOpenWebSubscription(userId, environment);
-  if (!open || open.state === 'checkout') return null;
+  if (!open || open.state === 'checkout' || (expectedId && open.id !== expectedId)) return null;
   await getDb().update(billingWebSubscriptions).set({ cancelRequestedAt: now, nextSyncAt: now, updatedAt: now })
     .where(and(eq(billingWebSubscriptions.id, open.id), sql`${billingWebSubscriptions.cancelRequestedAt} IS NULL`)).run();
   return open.id;

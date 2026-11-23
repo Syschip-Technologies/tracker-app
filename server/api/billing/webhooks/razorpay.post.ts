@@ -4,7 +4,7 @@ import { getBillingConfig } from '~~/server/utils/billingConfig';
 import {
   findWebPaymentByProviderId, findWebSubscriptionByProviderRef, getWebSubscription, recordWebReversal, requestWebSync
 } from '~~/server/db/repositories/webBilling';
-import { fetchPaymentSubscriptionRef, verifyRazorpayWebhook, webhookRefs } from '~~/server/utils/billing/providers/razorpay';
+import { fetchPaymentSubscription, verifyRazorpayWebhook, webhookRefs } from '~~/server/utils/billing/providers/razorpay';
 import { syncWebSubscription } from '~~/server/utils/billing/webSync';
 
 const MAX_WEBHOOK_BYTES = 128 * 1024;
@@ -27,13 +27,7 @@ export default defineEventHandler(async (event) => {
   const refs = webhookRefs(payload);
   if (refs.event.startsWith('payment.dispute.')) return await handleDispute(event, refs, config);
 
-  let row = refs.subscriptionRef ? await findWebSubscriptionByProviderRef(config.environment, 'razorpay', refs.subscriptionRef) : null;
-  // Before the binding is written (or after an ambiguous create), the subscription's notes name the attempt.
-  if (!row && refs.amdId && /^amd_[a-f0-9]{32}$/.test(refs.amdId)) {
-    const candidate = await getWebSubscription(refs.amdId);
-    if (candidate?.provider === 'razorpay' && candidate.environment === config.environment
-      && (!candidate.providerRef || candidate.providerRef === refs.subscriptionRef)) row = candidate;
-  }
+  let row = await findSubscriptionRow(config.environment, refs.subscriptionRef, refs.amdId);
   // Refund (and payment) events name only the payment; the ledger knows which subscription it paid.
   if (!row && refs.paymentId) {
     const payment = await findWebPaymentByProviderId(config.environment, 'razorpay', refs.paymentId);
@@ -51,6 +45,21 @@ export default defineEventHandler(async (event) => {
   return { received: true };
 });
 
+/** The ledger row for a Razorpay subscription: by its bound `sub_`, else (before the binding is
+ * written, or after an ambiguous create) by the AMD attempt its notes name, when that attempt is
+ * this environment's Razorpay row and not bound to a different subscription. */
+async function findSubscriptionRow(environment: string, subscriptionRef: string | null, amdId: string | null) {
+  const bound = subscriptionRef ? await findWebSubscriptionByProviderRef(environment, 'razorpay', subscriptionRef) : null;
+  if (bound || !amdId || !/^amd_[a-f0-9]{32}$/.test(amdId)) return bound;
+  const candidate = await getWebSubscription(amdId);
+  return candidate?.provider === 'razorpay' && candidate.environment === environment
+    && (!candidate.providerRef || candidate.providerRef === subscriptionRef) ? candidate : null;
+}
+
+/** Razorpay waits about 5 seconds for a webhook answer; an ownership lookup that takes longer
+ * answers 503 instead, and Razorpay redelivers. */
+const DISPUTE_LOOKUP_MS = 3_500;
+
 function reject(statusCode: number, reason: string, statusMessage: string): never {
   console.warn('[billing] razorpay_webhook_rejected', { reason });
   throw createError({ statusCode, statusMessage });
@@ -59,17 +68,21 @@ function reject(statusCode: number, reason: string, statusMessage: string): neve
 /** A dispute opening keeps access (T0041 §15). A lost dispute revokes the disputed period through
  * the normal ledger path. When its payment is not in the ledger, Razorpay is asked which
  * subscription it paid: a payment that is not ours (another product, environment or a one-off
- * payment) is acknowledged and logged; one of ours whose invoice has not synced yet wakes that
- * subscription and answers 503 so Razorpay redelivers once the payment is recorded. */
+ * payment) is acknowledged and logged; one of ours (bound, or an unbound attempt named by the
+ * subscription's notes) whose invoice has not synced yet wakes that subscription and answers 503
+ * so Razorpay redelivers once the payment is recorded. An unresolved lookup also answers 503. */
 async function handleDispute(event: H3Event, refs: ReturnType<typeof webhookRefs>, config: ReturnType<typeof getBillingConfig>) {
   console.info('[billing] razorpay_dispute', { event: refs.event, status: refs.dispute?.status ?? null });
   if (refs.event !== 'payment.dispute.lost' || !refs.paymentId || !refs.dispute?.id) return { received: true };
   const payment = await findWebPaymentByProviderId(config.environment, 'razorpay', refs.paymentId);
   const subscription = payment ? await getWebSubscription(payment.subscriptionId) : null;
   if (!payment || payment.status !== 'success' || !subscription) {
-    const subscriptionRef = await fetchPaymentSubscriptionRef(config.razorpay, refs.paymentId).catch(() => undefined);
-    if (subscriptionRef === undefined) throw createError({ statusCode: 503, statusMessage: 'Payment could not be checked yet' });
-    const owner = subscriptionRef ? await findWebSubscriptionByProviderRef(config.environment, 'razorpay', subscriptionRef) : null;
+    const lookup = await Promise.race([
+      fetchPaymentSubscription(config.razorpay, refs.paymentId),
+      new Promise<undefined>(resolve => setTimeout(resolve, DISPUTE_LOOKUP_MS, undefined))
+    ]).catch(() => undefined);
+    if (lookup === undefined) throw createError({ statusCode: 503, statusMessage: 'Payment could not be checked yet' });
+    const owner = lookup ? await findSubscriptionRow(config.environment, lookup.ref, lookup.amdId) : null;
     if (!owner) {
       console.warn('[billing] razorpay_dispute_unrelated', { event: refs.event });
       return { received: true };
