@@ -12,7 +12,7 @@ What I (the agent) need from you, in order. Tick items off as you go and tell me
     - INR to Indian instruments only: not possible. We handle it on our side (INR only for visitors in India; foreign cards flagged).
     - International settlement: T+7 working days, net of the platform fee.
   - **With Razorpay.**
-    - Optional contact field: forwarded to their team.
+    - Optional contact field: **rejected** by their banking partners (2026-11-23). Razorpay will re-raise it once we have transaction history. We keep collecting the mobile number in our own form.
     - Pricing negotiation: ticket #21996710.
   - **Still to ask** (one email, quoting #21996710):
     1. **Reserves:** what rolling reserve (percentage and days) applies to our international payments?
@@ -64,4 +64,5 @@ What I (the agent) need from you, in order. Tick items off as you go and tell me
 
 ## Later
 
+- [ ] **About 3 months after live sales start:** ask Razorpay to re-raise the optional contact field with their acquiring banks.
 - [ ] **Production release (Phase 3):** after the pilot passes and Razorpay has answered. That's a separate approval.
