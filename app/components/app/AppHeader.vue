@@ -58,7 +58,7 @@ const handleSignOut = async () => {
           aria-label="Toggle view options"
           @click="emit('toggle-drawer')"
         />
-        <h1 class="font-display text-md font-semibold tracking-tight">Tracker</h1>
+        <h1 class="font-display text-md font-semibold tracking-tight">All My Days</h1>
       </div>
 
       <div class="flex justify-center">

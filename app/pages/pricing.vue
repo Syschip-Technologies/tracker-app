@@ -7,9 +7,9 @@ const billing = ref<Billing>('Monthly')
 // Web list prices in minor units; INR includes GST for Indian consumers.
 const PRICES = { USD: { monthly: 799, annual: 4999 }, INR: { monthly: 29900, annual: 199900 } }
 const currency = useVisitorCurrency()
-const format = (minor: number) => new Intl.NumberFormat(currency.value === 'INR' ? 'en-IN' : 'en-US', {
+const format = (minor: number, code: 'USD' | 'INR' = currency.value) => new Intl.NumberFormat(code === 'INR' ? 'en-IN' : 'en-US', {
   style: 'currency',
-  currency: currency.value,
+  currency: code,
   maximumFractionDigits: minor % 100 === 0 ? 0 : 2
 }).format(minor / 100)
 
@@ -21,6 +21,16 @@ const price = computed(() => {
     cadence: billing.value === 'Monthly' ? 'per month' : 'per year',
     yearlySaving: Math.round((1 - annual / (monthly * 12)) * 100)
   }
+})
+
+// Each visitor sees their own currency; this line shows the other so every price is on one page.
+const otherPrices = computed(() => {
+  const other = currency.value === 'INR' ? 'USD' : 'INR'
+  const { monthly, annual } = PRICES[other]
+  const amounts = `${format(monthly, other)} per month or ${format(annual, other)} per year`
+  return other === 'INR'
+    ? `In India, Pro is ${amounts}, including GST, payable by card or UPI.`
+    : `Outside India, Pro is ${amounts}, payable by card.`
 })
 
 const faqs = [
@@ -81,11 +91,19 @@ const faqs = [
           <p v-if="billing==='Yearly'" class="text-xs text-muted mt-2">Save {{ price.yearlySaving }}% with yearly.</p>
         </UCard>
       </div>
+      <p class="text-sm text-muted text-center mt-4">
+        {{ currency === 'INR' ? 'Prices in INR include GST.' : 'Prices in USD.' }} {{ otherPrices }}
+        Subscriptions renew automatically until you cancel.
+      </p>
 
       <!-- FAQ -->
       <div class="mt-12 max-w-3xl mx-auto">
         <h2 class="font-semibold text-xl mb-4">FAQ</h2>
         <UAccordion :items="faqs.map(f=>({ label: f.q, content: f.a }))" />
+        <p class="text-sm text-muted mt-4">
+          Full terms: <NuxtLink to="/terms#refunds" class="underline">refunds and cancellation</NuxtLink>,
+          <NuxtLink to="/privacy" class="underline">privacy</NuxtLink>. Questions: <a href="mailto:operator-10@example.invalid" class="underline">operator-10@example.invalid</a>
+        </p>
       </div>
 
       <!-- CTA -->

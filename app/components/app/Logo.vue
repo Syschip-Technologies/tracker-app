@@ -1,11 +1,24 @@
+<script setup lang="ts">
+// cut="small" is the small-size cut (wider gaps) for marks under 32px tall; the regular cut fills the gaps in there.
+const props = withDefaults(defineProps<{ cut?: 'regular' | 'small' }>(), { cut: 'regular' })
+const src = computed(() => props.cut === 'small' ? '/brand/mark-small.svg?v=1' : '/brand/mark.svg?v=3')
+</script>
+
+<!-- Full-colour brand mark (design/brand/final/mark(-small).svg via pnpm brand:assets). Keeps the mark's
+     144:202 aspect, so callers set only a height; a square size letterboxes it. Never on brand blue:
+     put it on a white tile there (AuthSplash). The image is out of flow, so the box's size comes only from the
+     caller's height and the aspect: iOS WebKit otherwise sized rows around the image's natural 144px width,
+     which pushed the auth brand left of centre. -->
 <template>
-    <!-- Progress Icon with visual adjustment -->
-    <svg
-    xmlns="http://www.w3.org/2000/svg"
-    viewBox="0 0 256 256"
-    width="256"
-    height="256"
-    role="img"
-    aria-labelledby="title desc"
-    ><title id="title">Progress Icon</title><desc id="desc">A squircle badge containing three vertical columns of blocks that step up from one to three, visually adjusted slightly top-left for optical balance.</desc><g transform="translate(0 0) scale(2.56 2.56)"><rect width="100" height="100" rx="13" fill="#1e293b"/><rect x="24" y="27" width="52" height="10" rx="2" fill="#f8fafc"/><rect x="24" y="45" width="52" height="10" rx="2" fill="#f8fafc"/><rect x="24" y="63" width="35" height="10" rx="2" fill="#f8fafc"/></g></svg>
+  <span class="relative inline-block aspect-[144/202]">
+    <img
+      :src="src"
+      alt="All My Days logo"
+      class="absolute inset-0 block size-full object-contain"
+      loading="eager"
+      decoding="async"
+      width="144"
+      height="202"
+    >
+  </span>
 </template>
