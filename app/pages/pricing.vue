@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { PLAN_LIMITS, TRIAL_DURATION_DAYS } from '~~/lib/domain/billing'
-import { WEB_PRICES } from '~~/lib/domain/webBilling'
+import { formatWebMoney, WEB_PRICES, WEB_REGULAR_PRICES, webTaxNote } from '~~/lib/domain/webBilling'
 
 definePageMeta({ layout: 'landing', ssr: true, colorMode: 'dark' })
 useSeoMeta({
@@ -18,25 +18,18 @@ type Cadence = 'monthly' | 'annual'
 // Monthly is the first tab, yearly the default (owner, 2026-10-30).
 const cadence = ref<Cadence>('annual')
 const currency = useVisitorCurrency()
-// Regular prices, struck through beside the launch prices (owner, 2026-10-30). They must be the prices that really
-// apply after launch; change them here if that changes.
-const REGULAR_PRICES = { USD: { monthly: 999, annual: 6999 }, INR: { monthly: 39900, annual: 279900 } } as const
-
-// Fixed locales keep server and client output identical.
-const format = (minor: number) => new Intl.NumberFormat(currency.value === 'INR' ? 'en-IN' : 'en-US', {
-  style: 'currency',
-  currency: currency.value,
-  minimumFractionDigits: currency.value === 'INR' ? 0 : 2,
-  maximumFractionDigits: currency.value === 'INR' ? 0 : 2
-}).format(minor / 100)
+// Regular prices (struck through beside the launch prices) and the money format live with WEB_PRICES.
+const REGULAR_PRICES = WEB_REGULAR_PRICES
+const format = (minor: number) => formatWebMoney(minor, currency.value)
+const withTax = (note: string) => [note, webTaxNote(currency.value)].filter(Boolean).join(' ')
 const saving = (paid: number, instead: number) => Math.round((1 - paid / instead) * 100)
 
 const price = computed(() => {
   const { annual, monthly } = WEB_PRICES[currency.value]
   const regular = REGULAR_PRICES[currency.value]
   return cadence.value === 'monthly'
-    ? { amount: format(monthly), per: '/ month', was: format(regular.monthly), save: `Launch price, save ${saving(monthly, regular.monthly)}%`, note: 'Billed monthly. Cancel anytime.' }
-    : { amount: format(annual), per: '/ year', was: format(regular.annual), save: `Save ${saving(annual, monthly * 12)}% on monthly`, note: `${format(Math.round(annual / 12))} a month, billed yearly.` }
+    ? { amount: format(monthly), per: '/ month', was: format(regular.monthly), save: `Launch price, save ${saving(monthly, regular.monthly)}%`, note: withTax('Billed monthly. Cancel anytime.') }
+    : { amount: format(annual), per: '/ year', was: format(regular.annual), save: `Save ${saving(annual, monthly * 12)}% on monthly`, note: withTax(`${format(Math.round(annual / 12))} a month, billed yearly.`) }
 })
 const annualSaving = computed(() => saving(WEB_PRICES[currency.value].annual, WEB_PRICES[currency.value].monthly * 12))
 
@@ -106,7 +99,7 @@ const faqs = [
   { q: 'How does the free trial work?', a: `Every new account gets ${TRIAL_DAYS} days of Pro free, with no card needed. Nothing is charged automatically, and we email you a day before it ends.` },
   { q: 'What happens when the trial or Pro ends?', a: 'Everything you saved stays yours: you can still view, search, export and delete it. Adding or changing things needs Pro.' },
   { q: 'Can I cancel anytime?', a: 'Yes. Stop renewal in Settings → Plan. Pro stays active until the end of the period you paid for.' },
-  { q: 'Which payment methods are supported?', a: 'On the web: cards, and UPI in India (prices in INR include GST). In the iOS and Android apps, subscriptions go through the App Store or Google Play.' },
+  { q: 'Which payment methods are supported?', a: 'On the web: cards, and UPI in India. Prices are shown in your local currency where we offer one (euros, pounds, Canadian and Australian dollars, rupees), otherwise in US dollars; prices in euros and pounds include VAT, and prices in rupees include GST. In the iOS and Android apps, subscriptions go through the App Store or Google Play.' },
   { q: 'Is Pro shared across devices?', a: 'Yes. One Pro subscription unlocks your account on the web, iPhone and Android, and your archive stays in sync across them.' },
   { q: 'Are there any limits?', a: `Memories, journal entries and habits are unlimited. Photos and video share ${proMedia} of storage.` }
 ]

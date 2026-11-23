@@ -1,4 +1,4 @@
-import { getBillingConfig } from '~~/server/utils/billingConfig';
+import { getBillingConfig, type WebCurrency } from '~~/server/utils/billingConfig';
 import {
   claimRcCommands, claimWebSync, commitWebSync, finishRcCommand, getWebSubscription, listDueWebSyncs, listWebCustomerCleanups,
   listWebPayments, listWebSubscriptionsForUser, markWebCustomerCleaned, releaseWebSync, setWebProviderRef, type WebSubscriptionRow
@@ -48,7 +48,7 @@ function gateway(provider: string): ProviderGateway {
 export async function resolveRazorpayRef(row: WebSubscriptionRow): Promise<string | null> {
   if (row.providerRef) return row.providerRef;
   const config = getBillingConfig().razorpay;
-  const planId = config.plans[row.currency as 'USD' | 'INR']?.[row.cadence as 'monthly' | 'annual'];
+  const planId = config.plans[row.currency as WebCurrency]?.[row.cadence as 'monthly' | 'annual'];
   if (!planId) return null;
   const matches = await razorpay.findSubscriptionsByAmdId(config, row.id, planId, Math.floor(Date.parse(row.createdAt) / 1000) - 300);
   if (matches.length > 1) {

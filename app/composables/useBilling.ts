@@ -4,7 +4,7 @@ import { getCapacitorNativePlatform, isCapacitorNativeRuntime } from '~~/app/uti
 import { createBillingSdk, type PurchaseChannel } from '~~/app/utils/billingSdk';
 import { createBillingSession, billingPurchaseFailure, type BillingOffer } from '~~/lib/domain/billingClient';
 import { isPurchasableAccess, type BillingStatusResponse, type BillingCadence } from '~~/lib/domain/billing';
-import type { WebBillingHistoryItem, WebCheckoutStart, WebCurrencyCode, WebOffersResponse, WebSubscriptionSummary } from '~~/lib/domain/webBilling';
+import { formatWebMoney, type WebBillingHistoryItem, type WebCheckoutStart, type WebCurrencyCode, type WebOffersResponse, type WebSubscriptionSummary } from '~~/lib/domain/webBilling';
 
 type BillingStatusRequest = { forceRefresh: boolean; pending: boolean; promise: Promise<BillingStatusResponse> };
 type BillingRuntime = {
@@ -154,10 +154,7 @@ export function useBilling() {
     return customer;
   }
 
-  function formatWebPrice(amountMinor: number, currency: string) {
-    return new Intl.NumberFormat(undefined, { style: 'currency', currency, minimumFractionDigits: currency === 'INR' ? 0 : 2 })
-      .format(amountMinor / 100);
-  }
+  const formatWebPrice = formatWebMoney;
 
   function applyWebCurrency(currency: WebCurrencyCode) {
     webCurrency.value = currency;
@@ -226,7 +223,7 @@ export function useBilling() {
         if (channel === 'web') {
           webOffers.value = await api.fetchApi<WebOffersResponse>('/api/billing/web/offers');
           current();
-          const offered = webOffers.value.currencies ?? ['USD', 'INR'];
+          const offered = webOffers.value.currencies ?? ['USD'];
           applyWebCurrency(webCurrency.value && offered.includes(webCurrency.value) ? webCurrency.value : webOffers.value.suggestedCurrency);
           return offers.value;
         }

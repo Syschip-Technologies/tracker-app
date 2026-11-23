@@ -16,7 +16,8 @@ import { setRevenueCatExternalFetchForTesting } from '../server/utils/billing/re
 import { disputeOutcome, normalizePayments, verifyWebhook } from '../server/utils/billing/providers/cashfree';
 import crypto from 'node:crypto';
 import { cancelSubscription, fetchPaymentSubscription, normalizeInvoices, verifyRazorpayWebhook, verifyCheckoutSignature, setRazorpayFetchForTesting, planMatches, webhookRefs } from '../server/utils/billing/providers/razorpay';
-import { inrOfferedFor, razorpayContact } from '../lib/domain/webBilling';
+import { formatWebMoney, razorpayContact, WEB_CURRENCY_CODES, WEB_PRICES as DOMAIN_PRICES, WEB_REGULAR_PRICES, webCurrenciesFor, webTaxNote } from '../lib/domain/webBilling';
+import { requiredWorkerSecrets } from '../scripts/lib/release.mjs';
 import { mandateFromRazorpayStatus } from '../server/utils/billing/webLedger';
 import { EventEmitter } from 'node:events';
 import { createEvent as createH3Event } from 'h3';
@@ -900,13 +901,37 @@ test('payglocal observer: missing and malformed keys, cached imports and the ver
   });
 });
 
-test('INR is offered only to connections from India; deployed environments never fail open', () => {
-  assert.equal(inrOfferedFor('IN', false), true);
-  assert.equal(inrOfferedFor('in', false), true);
-  assert.equal(inrOfferedFor('US', false), false);
-  assert.equal(inrOfferedFor('T1', false), false, 'Tor exits do not get INR');
-  assert.equal(inrOfferedFor('XX', true), false, 'a known non-India signal wins even in local dev');
-  assert.equal(inrOfferedFor(undefined, false), false, 'no country on a deployed Worker (preview pilot or production): USD only');
-  assert.equal(inrOfferedFor('', false), false);
-  assert.equal(inrOfferedFor(undefined, true), true, 'local development has no Cloudflare metadata');
+test('each visitor is offered their local currency first, then USD; deployed environments never fail open', () => {
+  assert.deepEqual(webCurrenciesFor('IN', false), ['INR', 'USD']);
+  assert.deepEqual(webCurrenciesFor('de', false), ['EUR', 'USD']);
+  assert.deepEqual(webCurrenciesFor('RE', false), ['EUR', 'USD'], 'French overseas regions use the euro');
+  assert.deepEqual(webCurrenciesFor('GB', false), ['GBP', 'USD']);
+  assert.deepEqual(webCurrenciesFor('JE', false), ['GBP', 'USD']);
+  assert.deepEqual(webCurrenciesFor('CA', false), ['CAD', 'USD']);
+  assert.deepEqual(webCurrenciesFor('AU', false), ['AUD', 'USD']);
+  assert.deepEqual(webCurrenciesFor('US', false), ['USD']);
+  assert.deepEqual(webCurrenciesFor('CH', false), ['USD'], 'no local price: USD only');
+  assert.deepEqual(webCurrenciesFor('T1', false), ['USD'], 'Tor exits get USD');
+  assert.deepEqual(webCurrenciesFor('XX', true), ['USD'], 'a known non-local signal wins even in local dev');
+  assert.deepEqual(webCurrenciesFor(undefined, false), ['USD'], 'no country on a deployed Worker (preview pilot or production): USD only');
+  assert.deepEqual(webCurrenciesFor('', false), ['USD']);
+  assert.deepEqual(webCurrenciesFor(undefined, true), [...WEB_CURRENCY_CODES], 'local development has no Cloudflare metadata');
+});
+
+test('every web currency has a launch and a regular price, a plan secret per cadence, and one money format', () => {
+  for (const currency of WEB_CURRENCY_CODES) {
+    for (const cadence of ['monthly', 'annual'] as const) {
+      assert.ok(DOMAIN_PRICES[currency][cadence] > 0 && WEB_REGULAR_PRICES[currency][cadence] > DOMAIN_PRICES[currency][cadence], `${currency} ${cadence}`);
+    }
+    assert.ok(DOMAIN_PRICES[currency].annual < DOMAIN_PRICES[currency].monthly * 12, `${currency} annual saves on monthly`);
+  }
+  const secrets = requiredWorkerSecrets('production', { NUXT_BILLING_WEB_ENABLED: 'true' });
+  for (const currency of WEB_CURRENCY_CODES) {
+    assert.ok(secrets.includes(`RAZORPAY_PLAN_${currency}_MONTHLY`) && secrets.includes(`RAZORPAY_PLAN_${currency}_ANNUAL`), `release requires ${currency} plans`);
+  }
+  assert.deepEqual(['USD', 'INR', 'EUR', 'GBP', 'CAD', 'AUD'].map(currency => formatWebMoney(DOMAIN_PRICES[currency as 'USD'].monthly, currency)),
+    ['$7.99', '₹299', '€8.99', '£7.99', 'CA$10.99', 'A$12.99']);
+  assert.deepEqual(WEB_CURRENCY_CODES.map(webTaxNote), [null, 'Price includes GST.', 'Price includes VAT.', 'Price includes VAT.', null, null]);
+  assert.equal(planMatches({ id: 'plan_eur', currency: 'EUR', amountMinor: 5499, period: 'yearly', interval: 1 }, 'EUR', 'annual', 5499), true);
+  assert.equal(planMatches({ id: 'plan_eur', currency: 'EUR', amountMinor: 4999, period: 'yearly', interval: 1 }, 'EUR', 'annual', 5499), false, 'a plan billing the wrong amount blocks checkout');
 });
