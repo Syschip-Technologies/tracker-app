@@ -7,13 +7,13 @@ export type WebCurrencyCode = z.infer<typeof webCurrencySchema>;
 /** The currency web checkout charges for a request country (Cloudflare's code): rupees in India, dollars elsewhere. */
 export const webCurrencyForCountry = (country: string | null): WebCurrencyCode => country === 'IN' ? 'INR' : 'USD';
 /** INR prices are for buyers in India. Razorpay cannot restrict an INR subscription to Indian cards
- * or UPI, so the best available gate is the connection's country (Cloudflare `cf-ipcountry`):
+ * or UPI, so the best available gate is the connection's country (from Cloudflare):
  * INR is offered and accepted only from India. A VPN gets around it; that loss is accepted, and a
- * foreign card on an INR plan is still flagged for review. Without the header (local dev only),
- * INR stays available outside production. */
-export function inrOfferedFor(rawCountry: string | null | undefined, production: boolean): boolean {
+ * foreign card on an INR plan is still flagged for review. With no country at all, INR is allowed
+ * only when `allowUnknown` (local development); every deployed environment fails closed to USD. */
+export function inrOfferedFor(rawCountry: string | null | undefined, allowUnknown: boolean): boolean {
   const country = String(rawCountry ?? '').trim().toUpperCase();
-  return country ? country === 'IN' : !production;
+  return country ? country === 'IN' : allowUnknown;
 }
 /** Web list prices in minor units (INR includes GST for Indian consumers). The single owner:
  * server checkout (webCatalog) and the public pricing page both read it. */

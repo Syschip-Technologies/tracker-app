@@ -13,19 +13,31 @@ import { CashfreeError, createCheckout } from './providers/cashfree';
 import * as razorpay from './providers/razorpay';
 import { WebProviderError } from './providers/providerError';
 
+/** The connection's country from Cloudflare: the `cf-ipcountry` header, else the Worker request's
+ * `cf.country`. Empty when neither is present (local development). */
+function connectionCountryRaw(event: H3Event) {
+  const header = String(getHeader(event, 'cf-ipcountry') || '').trim();
+  if (header) return header;
+  const platform = (event.context as { _platform?: { cloudflare?: { request?: Request & { cf?: { country?: unknown } } } } })._platform;
+  const country = platform?.cloudflare?.request?.cf?.country;
+  return typeof country === 'string' ? country.trim() : '';
+}
+
 export function requestCountry(event: H3Event) {
-  const country = String(getHeader(event, 'cf-ipcountry') || '').trim().toUpperCase();
+  const country = connectionCountryRaw(event).toUpperCase();
   return /^[A-Z]{2}$/.test(country) && country !== 'XX' && country !== 'T1' ? country : null;
 }
 
-function inrOffered(event: H3Event, config: BillingConfig) {
-  return inrOfferedFor(getHeader(event, 'cf-ipcountry'), config.environment === 'production');
+/** Deployed Workers (preview included, which can run live keys during the pilot) need an
+ * affirmative India signal; only local development, which has no Cloudflare metadata, skips it. */
+function inrOffered(event: H3Event) {
+  return inrOfferedFor(connectionCountryRaw(event), import.meta.dev === true);
 }
 
 export function webOffers(event: H3Event): WebOffersResponse {
   const config = getBillingConfig();
   const country = requestCountry(event);
-  const currencies: WebCurrency[] = inrOffered(event, config) ? ['USD', 'INR'] : ['USD'];
+  const currencies: WebCurrency[] = inrOffered(event) ? ['USD', 'INR'] : ['USD'];
   return {
     enabled: getPurchaseChannelStatus(config).web.enabled,
     provider: config.webProvider,
@@ -75,7 +87,7 @@ export async function startWebCheckout(event: H3Event, userId: string, input: We
   if (!getPurchaseChannelStatus(config).web.enabled) {
     throw createError({ statusCode: 503, statusMessage: 'Web subscriptions are not available yet' });
   }
-  if (input.currency === 'INR' && !inrOffered(event, config)) {
+  if (input.currency === 'INR' && !inrOffered(event)) {
     throw createError({ statusCode: 400, statusMessage: 'Indian rupee plans are available in India only. Choose US dollars.' });
   }
   if (config.webProvider === 'razorpay') return await startRazorpayCheckout(event, userId, input, config);
