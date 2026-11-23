@@ -57,7 +57,8 @@ const settingsSectionCookie = useCookie<string>('tracker-settings-last-section',
   maxAge: 60 * 60 * 24 * 365
 });
 
-const initialSection = normalizeOptionsSectionId(settingsSectionCookie.value);
+const launch = useOptionsModalLaunch();
+const initialSection = launch.section.value ?? normalizeOptionsSectionId(settingsSectionCookie.value);
 const activeSection = ref<SectionId>(initialSection);
 const settingsNav = ref<HTMLElement | null>(null);
 
@@ -65,6 +66,12 @@ const selectSection = (id: SectionId) => {
   activeSection.value = id;
   settingsSectionCookie.value = id;
 };
+// A launch request names the section to show, whatever Settings showed last.
+watch([() => props.open, launch.section], ([open, section]) => {
+  if (!open || !section) return;
+  selectSection(section);
+  launch.section.value = null;
+}, { immediate: true });
 
 const revealActiveSettingsSection = async () => {
   if (!import.meta.client || !props.open || !props.pageMode) return;
