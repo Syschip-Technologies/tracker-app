@@ -1,0 +1,182 @@
+<script setup lang="ts">
+/** Invariants: T0053 payment gateway test page (lib/domain/gatewayTest.ts). Login-free and unlisted
+ * (noindex). It works only with a signed per-tester invitation in the URL fragment (#t=…), which is
+ * read once, removed from the address bar and sent only in POST bodies, so it never reaches request
+ * logs. Testers pay a token monthly subscription in their currency through the same Razorpay
+ * Checkout the app uses; the page states the most Razorpay can ever charge before Pay. Every
+ * payment is refunded and every subscription cancelled afterwards. It grants nothing in the app. */
+import type { GatewayTestConfirmed, GatewayTestOffer, GatewayTestStarted } from '~~/lib/domain/gatewayTest';
+import { formatWebMoney, razorpayContact, WEB_CURRENCY_LABELS, type WebCurrencyCode } from '~~/lib/domain/webBilling';
+import { loadPhoneTools, type PhoneTools } from '~/utils/phoneInput';
+import PhoneNumberField from '~/components/billing/PhoneNumberField.vue';
+
+definePageMeta({ layout: false });
+useSeoMeta({ title: 'Payment test · All My Days', robots: 'noindex, nofollow' });
+
+const legalLink = useLegalLink();
+const token = ref('');
+const offer = ref<GatewayTestOffer | null>(null);
+const offerState = ref<'loading' | 'ready' | 'inactive' | 'expired' | 'error'>('loading');
+async function loadOffer() {
+  offerState.value = 'loading';
+  if (!token.value) { offerState.value = 'inactive'; return; }
+  try {
+    offer.value = await $fetch<GatewayTestOffer>('/api/gateway-test/offer', { method: 'POST', body: { token: token.value } });
+    offerState.value = 'ready';
+  } catch (cause) {
+    const status = (cause as { statusCode?: number })?.statusCode;
+    offerState.value = status === 404 ? 'inactive' : status === 410 ? 'expired' : 'error';
+  }
+}
+onMounted(() => {
+  token.value = new URLSearchParams(window.location.hash.slice(1)).get('t') ?? '';
+  // Keep the invitation out of the address bar, history and anything copied from it.
+  if (window.location.hash) history.replaceState(history.state, '', window.location.pathname);
+  void loadOffer();
+});
+
+const currency = ref<WebCurrencyCode | null>(null);
+watch(offer, (value) => { if (value && !currency.value) currency.value = value.currencies[0] ?? null; });
+const currencyItems = computed(() => (offer.value?.currencies ?? []).map(value => ({ label: WEB_CURRENCY_LABELS[value], value })));
+const amount = computed(() => currency.value && offer.value?.prices[currency.value] !== undefined
+  ? formatWebMoney(offer.value.prices[currency.value]!, currency.value) : '');
+
+const email = ref('');
+const phone = ref('');
+const chosenCountry = ref<string | null>(null);
+const invite = ref(false);
+const tools = shallowRef<PhoneTools | null>(null);
+onMounted(() => { loadPhoneTools().then((loaded) => { tools.value = loaded; }).catch(() => undefined); });
+const phoneCountry = computed({
+  get: () => currency.value === 'INR' ? 'IN' : chosenCountry.value ?? offer.value?.suggestedCountry ?? 'US',
+  set: (value: string) => { chosenCountry.value = value; }
+});
+const contact = computed(() => {
+  const parsed = tools.value?.parse(phone.value, phoneCountry.value);
+  return parsed && currency.value ? razorpayContact(currency.value, parsed.e164) : null;
+});
+const emailValid = computed(() => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.value.trim()));
+const phoneError = computed(() => phone.value.trim() && tools.value && !contact.value
+  ? currency.value === 'INR' ? 'Enter an Indian mobile number.' : 'Enter a valid mobile number.' : undefined);
+const phoneField = useTemplateRef<{ settle: () => void }>('phoneField');
+const inputUi = { base: 'text-base sm:text-sm' };
+
+const stage = ref<'form' | 'paying' | 'done'>('form');
+const captured = ref(true);
+const chargeNote = computed(() => offer.value?.charges === 2
+  ? `Razorpay charges ${amount.value} today and once more in a month, then never again.`
+  : `Razorpay charges ${amount.value} once, and never again.`);
+const message = ref<string | null>(null);
+const busy = computed(() => stage.value === 'paying');
+
+async function pay() {
+  phoneField.value?.settle();
+  if (!currency.value || !contact.value || !emailValid.value || busy.value) return;
+  stage.value = 'paying';
+  message.value = null;
+  try {
+    const started = await $fetch<GatewayTestStarted>('/api/gateway-test/start', {
+      method: 'POST',
+      body: { token: token.value, currency: currency.value, email: email.value.trim(), phone: contact.value, invite: invite.value }
+    });
+    const { openRazorpaySubscriptionCheckout } = await import('~/utils/razorpayCheckout');
+    const outcome = await openRazorpaySubscriptionCheckout({
+      keyId: started.keyId, providerSubscriptionId: started.subscriptionId, prefill: started.prefill,
+      description: 'Payment test (refunded)'
+    });
+    if (outcome.status !== 'paid') {
+      stage.value = 'form';
+      message.value = 'Payment not completed. You can try again.';
+      return;
+    }
+    const confirmed = await $fetch<GatewayTestConfirmed>('/api/gateway-test/confirm', {
+      method: 'POST',
+      body: { token: token.value, subscriptionId: started.subscriptionId, paymentId: outcome.paymentId, signature: outcome.signature }
+    }).catch(() => ({ status: 'pending' as const }));
+    captured.value = confirmed.status === 'paid';
+    stage.value = 'done';
+  } catch (cause) {
+    stage.value = 'form';
+    message.value = (cause as { data?: { statusMessage?: string } })?.data?.statusMessage
+      ?? (cause instanceof Error ? cause.message : 'The payment could not start. Try again.');
+  }
+}
+</script>
+
+<template>
+  <main class="min-h-dvh bg-default px-4 py-10 text-default">
+    <div class="mx-auto w-full max-w-md space-y-5">
+      <div class="flex items-center justify-center gap-2">
+        <img src="/icon-512.png" alt="" class="size-8 rounded-lg">
+        <span class="font-display text-base font-semibold text-highlighted">All My Days</span>
+      </div>
+
+      <div v-if="offerState === 'loading'" class="space-y-3" role="status" aria-label="Loading">
+        <USkeleton class="app-skeleton app-skeleton-card h-40 w-full rounded-card" />
+      </div>
+
+      <div v-else-if="offerState === 'inactive' || offerState === 'expired'" class="rounded-card border border-default/60 bg-elevated/70 p-5 text-center">
+        <h1 class="font-display text-lg font-semibold text-highlighted">{{ offerState === 'expired' ? 'This link has expired' : "This link isn't active" }}</h1>
+        <p class="mt-1 text-sm text-muted">{{ offerState === 'expired' ? 'Ask the person who sent it for a new one.' : 'Check that you opened the full link you were sent.' }}</p>
+      </div>
+
+      <div v-else-if="offerState === 'error'" class="space-y-3 rounded-card border border-default/60 bg-elevated/70 p-5 text-center">
+        <p class="text-sm text-muted">The test could not load. Check your connection and try again.</p>
+        <UButton variant="outline" @click="loadOffer">Try again</UButton>
+      </div>
+
+      <div v-else-if="stage === 'done'" class="space-y-2 rounded-card border border-default/60 bg-elevated/70 p-5 text-center">
+        <UIcon name="i-lucide-check-circle-2" class="size-8 text-primary" aria-hidden="true" />
+        <h1 class="font-display text-lg font-semibold text-highlighted">{{ captured ? 'Payment received. Thank you!' : 'Thank you! Your bank is confirming the payment.' }}</h1>
+        <p class="text-sm text-muted">
+          We'll refund every charge and cancel the subscription when the test ends. Refunds take about 5–7 working days
+          to reach a card; UPI is usually faster.
+        </p>
+        <p v-if="invite" class="text-sm text-muted">We'll email your invite when All My Days launches.</p>
+      </div>
+
+      <form v-else class="space-y-4 rounded-card border border-default/60 bg-elevated/70 p-5" @submit.prevent="pay">
+        <div class="space-y-1">
+          <h1 class="font-display text-lg font-semibold text-highlighted">Help us test payments</h1>
+          <p class="text-sm text-muted">
+            Pay <span class="font-semibold text-highlighted">{{ amount }}</span> as a monthly subscription with your
+            usual card or UPI. We refund every payment and cancel the subscription when the test ends.
+          </p>
+          <p class="text-sm text-muted">{{ chargeNote }}</p>
+        </div>
+
+        <UFormField v-if="currencyItems.length > 1" label="Pay in">
+          <USelect :model-value="currency ?? undefined" :items="currencyItems" value-key="value" label-key="label" class="w-full" :ui="inputUi" :disabled="busy" @update:model-value="(value: unknown) => { if (offer?.currencies.includes(value as WebCurrencyCode)) currency = value as WebCurrencyCode; }" />
+        </UFormField>
+        <UFormField label="Email" :error="email.trim() && !emailValid ? 'Enter a valid email.' : undefined">
+          <UInput v-model="email" type="email" autocomplete="email" class="w-full" :ui="inputUi" :disabled="busy" />
+        </UFormField>
+        <UFormField
+          label="Mobile number" :error="phoneError"
+          :help="phoneError ? undefined : currency === 'INR' ? 'An Indian mobile number. Your bank may send a code here.' : 'Your bank may send a code here.'">
+          <PhoneNumberField
+            ref="phoneField"
+            v-model="phone"
+            v-model:country="phoneCountry"
+            :tools="tools"
+            :country-locked="currency === 'INR'"
+            :placeholder="tools?.example(phoneCountry) ?? ''"
+            :input-ui="inputUi"
+            :disabled="busy"
+          />
+        </UFormField>
+        <UCheckbox v-model="invite" :disabled="busy" label="Email me an invite to try All My Days, with 3 months of Pro free, when it launches." />
+
+        <p v-if="message" role="status" class="text-xs text-error">{{ message }}</p>
+        <UButton type="submit" block size="lg" :loading="busy" :disabled="!contact || !emailValid || !currency">
+          Pay {{ amount }}
+        </UButton>
+        <p class="text-caption text-muted">
+          Your email and number go to Razorpay, our payment provider, to process this payment. We use your email only for
+          the refund and, if you tick the box, your invite.
+          <NuxtLink v-bind="legalLink('/privacy', { newTab: true })" class="underline underline-offset-2 hover:text-default">Privacy Policy</NuxtLink>
+        </p>
+      </form>
+    </div>
+  </main>
+</template>

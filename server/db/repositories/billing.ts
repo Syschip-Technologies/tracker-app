@@ -30,6 +30,14 @@ const ACCESS_PLANS = accessPlanSchema.options;
 const nowIso = () => new Date().toISOString();
 const NEVER_VERIFIED_AT = '1970-01-01T00:00:00.000Z';
 
+/** The deployed `billing_entitlements.source` CHECK (migration 0029) accepts only these. Web
+ * purchases ('web') are stored as NULL and read back from subscriptions_json, which records each
+ * subscription's source (entitlements.ts), so no table rebuild is needed. */
+const STORABLE_ENTITLEMENT_SOURCES = new Set(['apple', 'google', 'multiple']);
+export function storedEntitlementSource(source: string | null | undefined) {
+  return source && STORABLE_ENTITLEMENT_SOURCES.has(source) ? source : null;
+}
+
 export interface BillingCustomer {
   userId: string;
   environment: string;
@@ -358,7 +366,7 @@ export async function saveBillingEntitlement(
         snapshot.isPro ? 1 : 0,
         snapshot.plan,
         snapshot.cadence,
-        snapshot.source,
+        storedEntitlementSource(snapshot.source),
         snapshot.status,
         snapshot.productId,
         JSON.stringify(snapshot.subscriptions),
@@ -509,7 +517,7 @@ export async function revokeSandboxApproval(userId: string, environmentOverride?
           refresh_lease_token=?, refresh_lease_expires_at=?, updated_at=?
           WHERE environment=? AND user_id=? AND refresh_generation=?`,
         params: [
-          isPro ? 1 : 0, isPro ? 'pro' : 'free', primary?.cadence ?? null, source, primary?.state ?? 'expired',
+          isPro ? 1 : 0, isPro ? 'pro' : 'free', primary?.cadence ?? null, storedEntitlementSource(source), primary?.state ?? 'expired',
           primary?.productId ?? null, JSON.stringify(subscriptions), keep(row.trialStartsAt), keep(row.trialEndsAt),
           keep(row.currentPeriodStartsAt), accessEndsAt, keep(row.graceEndsAt), keep(row.billingIssueAt),
           cancelAtPeriodEnd ? 1 : 0, marker, new Date(Date.now() + 30_000).toISOString(), now,

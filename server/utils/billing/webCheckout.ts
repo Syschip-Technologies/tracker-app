@@ -1,6 +1,6 @@
 import { runtimeEnv } from '~~/server/utils/runtimeEnv';
 import crypto from 'node:crypto';
-import { createError, getHeader, type H3Event } from 'h3';
+import { createError, type H3Event } from 'h3';
 import { getBillingConfig, getPurchaseChannelStatus, type BillingConfig, type WebCurrency } from '~~/server/utils/billingConfig';
 import { getOrCreateBillingCustomer } from '~~/server/db/repositories/billing';
 import { abandonCheckoutRow, createCheckoutRow, getOpenWebSubscription, getWebSubscription, OpenWebSubscriptionExists, requestWebCancel, setWebProviderRef, type WebSubscriptionRow } from '~~/server/db/repositories/webBilling';
@@ -13,21 +13,7 @@ import { CashfreeError, createCheckout } from './providers/cashfree';
 import * as razorpay from './providers/razorpay';
 import { billableCurrencies, razorpayPlanFor } from './webPlans';
 import { WebProviderError } from './providers/providerError';
-
-/** The connection's country from Cloudflare: the `cf-ipcountry` header, else the Worker request's
- * `cf.country`. Empty when neither is present (local development). */
-function connectionCountryRaw(event: H3Event) {
-  const header = String(getHeader(event, 'cf-ipcountry') || '').trim();
-  if (header) return header;
-  const platform = (event.context as { _platform?: { cloudflare?: { request?: Request & { cf?: { country?: unknown } } } } })._platform;
-  const country = platform?.cloudflare?.request?.cf?.country;
-  return typeof country === 'string' ? country.trim() : '';
-}
-
-export function requestCountry(event: H3Event) {
-  const country = connectionCountryRaw(event).toUpperCase();
-  return /^[A-Z]{2}$/.test(country) && country !== 'XX' && country !== 'T1' ? country : null;
-}
+import { connectionCountryRaw, requestCountry } from './visitorCountry';
 
 /** The currencies this visitor may buy in, local first (`webCurrenciesFor`), limited to what the
  * provider can bill: Razorpay needs both plans for a currency, Cashfree bills USD and INR only.
@@ -71,6 +57,16 @@ function razorpayStart(config: BillingConfig, row: WebSubscriptionRow, ref: stri
 /** Starts a hosted Cashfree checkout. The ledger row is written first and its id is the provider
  * subscription id, so retries are idempotent; access appears only after server verification and
  * RevenueCat acceptance, never from the browser return. */
+/** Replacing a failing web mandate ends it first, so refuse up front (no side effects) when Pro
+ * already comes from another source: a store subscription or granted Pro. */
+async function refuseWhenProElsewhere(userId: string) {
+  const { getAccountBillingStatus } = await import('~~/server/utils/entitlements');
+  const status = await getAccountBillingStatus(userId, true);
+  if (status.subscriptions.some(subscription => subscription.isActive && subscription.source !== 'web')) {
+    throw createError({ statusCode: 409, statusMessage: 'You already have Pro' });
+  }
+}
+
 export async function startWebCheckout(event: H3Event, userId: string, input: WebCheckoutRequest): Promise<WebCheckoutStart> {
   const config = getBillingConfig();
   if (!getPurchaseChannelStatus(config).web.enabled) {
@@ -84,6 +80,7 @@ export async function startWebCheckout(event: H3Event, userId: string, input: We
   const { syncWebSubscription, cancelProviderMandate, closedMandatesSettled } = await import('./webSync');
   let open = await getOpenWebSubscription(userId, config.environment);
   if (open && (open.state === 'grace' || open.state === 'on_hold')) {
+    await refuseWhenProElsewhere(userId);
     await endFailingSubscription(config, open);
     open = await getOpenWebSubscription(userId, config.environment);
     if (open && open.state !== 'checkout') {
@@ -216,6 +213,7 @@ async function startRazorpayCheckout(event: H3Event, userId: string, input: WebC
 
   let open = await getOpenWebSubscription(userId, config.environment);
   if (open && (open.state === 'grace' || open.state === 'on_hold')) {
+    await refuseWhenProElsewhere(userId);
     await endFailingSubscription(config, open);
     open = await getOpenWebSubscription(userId, config.environment);
     if (open && open.state !== 'checkout') {
