@@ -40,8 +40,8 @@ export const gatewayTestConfirmSchema = z.object({
 });
 
 export interface GatewayTestConfirmed {
-  /** 'paid' once Razorpay captured the charge; 'pending' while the bank is still confirming it. */
-  status: 'paid' | 'pending';
+  /** 'paid' once Razorpay captured the charge; 'pending' while the bank is still confirming it; 'failed' if it did not go through. */
+  status: 'paid' | 'pending' | 'failed';
 }
 
 export interface GatewayTestStarted {

@@ -40,7 +40,7 @@ The page is `/pay-test`. Each tester gets their own signed link; it works for 14
 - [ ] **Make your own first payment** with the first link I send you (card, then UPI), before sharing any links.
 - [ ] **Testers:** 6–8 people across US, UK, the euro area (Canada or Australia if you can), other international, Indian credit, Indian debit and UPI. For each one, tell me their name (a label only) and whether they agreed to stay for **one renewal** (one per payment method, if possible). I'll give you their link. Labels show in the report, not to testers.
 - [ ] **Ask international testers about the currency:** "Before you paid, did Razorpay show the same currency and amount as our page, or offer to convert it to another currency?" Expected: the same currency and amount. One tester with a euro or pound card should pick **USD** on our page.
-- [ ] **When the test ends** (a month later, after the renewals): tell me. I remove the link secret so no new payment can start, then run `node scripts/gateway-test.mjs finish --apply` (cancel every subscription, re-check for a late renewal, refund every payment) and export the invite opt-ins with `invites`.
+- [ ] **When the test ends** (a month later, after the renewals): tell me. I remove the link secret so no new payment can start, then run `node scripts/gateway-test.mjs finish --apply` (cancel every subscription, re-check for a late renewal, refund every payment). It only reports done when Razorpay shows every refund **processed**, so I re-run it until it says "Outstanding: 0" (refunds can take a few days). Then I export the invite opt-ins with `invites`.
 
 ## Group B: app testers (production, at launch)
 

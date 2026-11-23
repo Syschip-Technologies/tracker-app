@@ -106,7 +106,7 @@ export async function findSubscriptionsByAmdId(config: RazorpayConfig, amdId: st
  * so this is its whole ledger). Throws past MAX_PAGES rather than return a partial list. */
 export async function listPlanSubscriptions(config: RazorpayConfig, planId: string) {
   const MAX_PAGES = 50;
-  const items: Array<{ id: string; status: string; createdAt: number; notes: Record<string, string> }> = [];
+  const items: Array<{ id: string; status: string; createdAt: number; paidCount: number; notes: Record<string, string> }> = [];
   for (let page = 0; ; page += 1) {
     if (page >= MAX_PAGES) throw new RazorpayError('razorpay_too_many_subscriptions', false);
     const result = await request<{ items?: Array<Record<string, any>> }>(config, 'GET',
@@ -114,7 +114,7 @@ export async function listPlanSubscriptions(config: RazorpayConfig, planId: stri
     const batch = Array.isArray(result?.items) ? result.items : [];
     for (const item of batch) {
       if (typeof item?.id !== 'string' || !item.id.startsWith('sub_') || item.plan_id !== planId) continue;
-      items.push({ id: item.id, status: String(item.status || '').toLowerCase(), createdAt: Number(item.created_at ?? 0),
+      items.push({ id: item.id, status: String(item.status || '').toLowerCase(), createdAt: Number(item.created_at ?? 0), paidCount: Number(item.paid_count ?? 0),
         notes: item.notes && typeof item.notes === 'object' && !Array.isArray(item.notes) ? item.notes : {} });
     }
     if (batch.length < PAGE_SIZE) return items;
@@ -147,6 +147,15 @@ export async function listSubscriptionPayments(config: RazorpayConfig, subscript
     });
   }
   return payments;
+}
+
+export interface PaymentRefund { id: string; amountMinor: number; status: string }
+
+/** A payment's refunds with Razorpay's status for each ('pending', 'processed' or 'failed'). */
+export async function listPaymentRefunds(config: RazorpayConfig, paymentId: string): Promise<PaymentRefund[]> {
+  const result = await request<{ items?: Array<Record<string, any>> }>(config, 'GET', `/payments/${encodeURIComponent(paymentId)}/refunds?count=${PAGE_SIZE}`);
+  return (result?.items ?? []).filter(item => typeof item?.id === 'string')
+    .map(item => ({ id: item.id, amountMinor: Number(item.amount ?? 0), status: String(item.status || '').toLowerCase() }));
 }
 
 export interface RazorpayPlan { id: string; currency: string; amountMinor: number; period: string; interval: number }

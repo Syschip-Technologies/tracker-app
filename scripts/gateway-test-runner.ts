@@ -14,6 +14,7 @@ import { WEB_CURRENCY_CODES } from '../lib/domain/webBilling';
 import { GATEWAY_TEST_PRICES } from '../lib/domain/gatewayTest';
 import * as rz from '../server/utils/billing/providers/razorpay';
 import { createGatewayTestToken } from '../server/utils/billing/gatewayTestToken';
+import { refundStanding } from '../server/utils/billing/gatewayTestLedger';
 
 const args = process.argv.slice(2);
 const command = args.find(arg => !arg.startsWith('--') && !args[args.indexOf(arg) - 1]?.startsWith('--')) ?? 'report';
@@ -47,7 +48,8 @@ const config = { keyId, keySecret, webhookSecret: '', mode: keyId.startsWith('rz
 const plans = WEB_CURRENCY_CODES.flatMap(currency => env[`GATEWAY_TEST_PLAN_${currency}`] ? [{ currency, planId: env[`GATEWAY_TEST_PLAN_${currency}`]! }] : []);
 if (!plans.length) throw new Error(`No GATEWAY_TEST_PLAN_<CURRENCY> in ${envFile}`);
 const planIds = new Set(plans.map(plan => plan.planId));
-console.log(`Razorpay ${config.mode.toUpperCase()} mode, ${plans.length} gateway-test plans${['refund', 'finish'].includes(command) ? `, ${apply ? 'APPLYING' : 'dry run'}` : ''}`);
+// stderr, so `invites > file.csv` holds only the CSV.
+console.error(`Razorpay ${config.mode.toUpperCase()} mode, ${plans.length} gateway-test plans${['refund', 'finish'].includes(command) ? `, ${apply ? 'APPLYING' : 'dry run'}` : ''}`);
 
 const TERMINAL = new Set(['cancelled', 'completed', 'expired']);
 
@@ -85,19 +87,35 @@ async function stillOurs(id: string) {
 }
 
 let failures = 0;
+const standing = async (payment: rz.SubscriptionPayment) => refundStanding(payment, await withRetry(() => rz.listPaymentRefunds(config, payment.id)));
+
 async function refundAll(rows: Awaited<ReturnType<typeof inventory>>) {
   for (const { subscription, payments } of rows) {
     for (const payment of payments) {
-      const due = payment.amountMinor - payment.refundedMinor;
-      if (payment.status !== 'captured' || due <= 0) continue;
-      console.log(`${apply ? 'refund' : 'would refund'} ${payment.id} (${subscription.id}) ${due} ${payment.currency}`);
+      const position = await standing(payment);
+      if (position.state !== 'owed') continue;
+      console.log(`${apply ? 'refund' : 'would refund'} ${payment.id} (${subscription.id}) ${position.dueMinor} ${payment.currency}`);
       if (!apply) continue;
       if (!await stillOurs(subscription.id)) { failures += 1; console.error('  skipped: not a gateway-test subscription on these plans'); continue; }
-      // One refund id per payment: a re-run, or a retry after an unclear answer, can never refund twice.
-      try { await withRetry(() => rz.refundRazorpayPayment(config, { providerPaymentId: payment.id, refundId: `gwt-${payment.id}`, amountMinor: due })); }
+      try { await withRetry(() => rz.refundRazorpayPayment(config, { providerPaymentId: payment.id, refundId: position.refundKey, amountMinor: position.dueMinor })); }
       catch (error) { failures += 1; console.error(`  failed: ${(error as { code?: string }).code ?? error}`); }
     }
   }
+}
+
+/** Whether the test owes nothing: no renewable subscription, no capturable payment and every
+ * captured amount covered by processed refunds. Prints what is outstanding. */
+async function settledUp(rows: Awaited<ReturnType<typeof inventory>>, keep: Set<string>) {
+  const counts = { renewable: 0, capturable: 0, processing: 0, owed: 0 };
+  for (const { subscription, payments } of rows) {
+    if (!TERMINAL.has(subscription.status) && !keep.has(subscription.id)) counts.renewable += 1;
+    for (const payment of payments) {
+      const { state } = await standing(payment);
+      if (state === 'capturable' || state === 'processing' || state === 'owed') counts[state] += 1;
+    }
+  }
+  console.log(`Outstanding: ${counts.renewable} renewable subscriptions, ${counts.capturable} payments still capturable, ${counts.processing} refunds processing, ${counts.owed} payments owed a refund`);
+  return Object.values(counts).every(count => count === 0);
 }
 
 const rows = await inventory();
@@ -105,11 +123,10 @@ if (command === 'report') {
   for (const { currency, subscription, payments } of rows) {
     console.log([subscription.id, currency, subscription.status, subscription.notes.cohort ?? '?', subscription.notes.label || '-',
       `invite=${subscription.notes.invite ?? 'no'}`,
-      ...payments.filter(settled).map(p => `${p.id}:${p.method}:${p.amountMinor}${p.refundedMinor ? `(refunded ${p.refundedMinor})` : ''}`)].join('  '));
+      ...payments.map(p => `${p.id}:${p.method}:${p.status}:${p.amountMinor}${p.refundedMinor ? `(refunded ${p.refundedMinor})` : ''}`)].join('  '));
   }
-  const payments = rows.flatMap(row => row.payments).filter(settled);
-  const open = rows.filter(row => !TERMINAL.has(row.subscription.status)).length;
-  console.log(`${rows.length} subscriptions (${open} not ended), ${payments.length} payments, ${payments.filter(p => p.refundedMinor < p.amountMinor).length} not fully refunded`);
+  console.log(`${rows.length} subscriptions, ${rows.flatMap(row => row.payments).length} payments`);
+  await settledUp(rows, new Set());
 } else if (command === 'refund') {
   await refundAll(rows);
 } else if (command === 'finish') {
@@ -124,12 +141,9 @@ if (command === 'report') {
   }
   // A renewal may have been charged while cancelling: read the payments again before refunding.
   await refundAll(apply ? await inventory() : rows);
-  if (apply) {
-    const after = await inventory();
-    const open = after.filter(row => !TERMINAL.has(row.subscription.status) && !keep.has(row.subscription.id));
-    const unrefunded = after.flatMap(row => row.payments).filter(p => p.status === 'captured' && p.refundedMinor < p.amountMinor);
-    console.log(`After: ${open.length} renewable subscriptions left, ${unrefunded.length} payments not fully refunded (refunds may still be processing)`);
-    if (open.length) failures += 1;
+  if (apply && !await settledUp(await inventory(), keep)) {
+    console.error('Not finished: re-run `finish --apply` later (pending refunds settle in a few days; a capturable payment settles or is auto-refunded).');
+    failures += 1;
   }
 } else if (command === 'invites') {
   const emails = new Set(rows.filter(row => row.subscription.notes.invite === 'yes')

@@ -62,7 +62,8 @@ const phoneField = useTemplateRef<{ settle: () => void }>('phoneField');
 const inputUi = { base: 'text-base sm:text-sm' };
 
 const stage = ref<'form' | 'paying' | 'done'>('form');
-const captured = ref(true);
+/** After checkout: captured, still confirming at the bank, or our check could not confirm it. */
+const result = ref<'paid' | 'pending' | 'unconfirmed'>('paid');
 const chargeNote = computed(() => offer.value?.charges === 2
   ? `Razorpay charges ${amount.value} today and once more in a month, then never again.`
   : `Razorpay charges ${amount.value} once, and never again.`);
@@ -92,8 +93,13 @@ async function pay() {
     const confirmed = await $fetch<GatewayTestConfirmed>('/api/gateway-test/confirm', {
       method: 'POST',
       body: { token: token.value, subscriptionId: started.subscriptionId, paymentId: outcome.paymentId, signature: outcome.signature }
-    }).catch(() => ({ status: 'pending' as const }));
-    captured.value = confirmed.status === 'paid';
+    }).catch(() => null);
+    if (confirmed?.status === 'failed') {
+      stage.value = 'form';
+      message.value = "The payment didn't go through. You can try again.";
+      return;
+    }
+    result.value = confirmed ? confirmed.status : 'unconfirmed';
     stage.value = 'done';
   } catch (cause) {
     stage.value = 'form';
@@ -127,7 +133,12 @@ async function pay() {
 
       <div v-else-if="stage === 'done'" class="space-y-2 rounded-card border border-default/60 bg-elevated/70 p-5 text-center">
         <UIcon name="i-lucide-check-circle-2" class="size-8 text-primary" aria-hidden="true" />
-        <h1 class="font-display text-lg font-semibold text-highlighted">{{ captured ? 'Payment received. Thank you!' : 'Thank you! Your bank is confirming the payment.' }}</h1>
+        <h1 class="font-display text-lg font-semibold text-highlighted">
+          {{ result === 'paid' ? 'Payment received. Thank you!' : result === 'pending' ? 'Thank you! Your bank is confirming the payment.' : "We couldn't confirm this payment yet" }}
+        </h1>
+        <p v-if="result === 'unconfirmed'" class="text-sm text-muted">
+          Please don't pay again. Tell the person who sent you the link; they can see whether it went through.
+        </p>
         <p class="text-sm text-muted">
           We'll refund every charge and cancel the subscription when the test ends. Refunds take about 5–7 working days
           to reach a card; UPI is usually faster.
