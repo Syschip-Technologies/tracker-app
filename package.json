@@ -80,6 +80,7 @@
     "heic2any": "^0.0.4",
     "html-to-image": "^1.11.13",
     "import-in-the-middle": "^3.0.0",
+    "libphonenumber-js": "^1.13.17",
     "nuxt-security": "^2.6.0",
     "posthog-js": "^1.364.0",
     "reka-ui": "2.10.5",

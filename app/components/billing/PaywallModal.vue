@@ -4,6 +4,7 @@ import { appIcons } from '~/utils/appIcons';
 import { useBilling } from '~~/app/composables/useBilling';
 import { annualPlanFraming, formatBytes, PLAN_LIMITS, type BillingCadence } from '~~/lib/domain/billing';
 import type { LimitContext } from '~/composables/useBillingPaywall';
+import { loadPhoneTools, type PhoneTools } from '~/utils/phoneInput';
 import { INDIAN_STATES, razorpayContact, WEB_CURRENCY_LABELS, webTaxNote, type WebCurrencyCode } from '~~/lib/domain/webBilling';
 
 const props = defineProps<{ open: boolean; reason?: string | null; context?: LimitContext | null; trigger?: 'contextual' | 'acquisition' | 'settings' }>();
@@ -25,12 +26,31 @@ const currencyItems = computed(() => (webOffers.value?.currencies ?? ['USD'])
 const stateItems: Array<{ label: string; value: string }> = INDIAN_STATES.map(state => ({ label: state, value: state }));
 const needsState = computed(() => webCurrency.value === 'INR');
 const needsPhone = computed(() => Boolean(webCurrency.value && webOffers.value?.requiresPhone[webCurrency.value]));
+// People type their number the local way; it is read in the visitor's country (India for rupee
+// plans) and becomes the international form checkout needs. Until the phone library loads, a typed
+// +country-code number still works.
+const phoneTools = shallowRef<PhoneTools | null>(null);
+onMounted(() => { loadPhoneTools().then((tools) => { phoneTools.value = tools; }).catch(() => undefined); });
+const phoneCountry = computed(() => webCurrency.value === 'INR' ? 'IN' : webOffers.value?.suggestedCountry ?? null);
+const checkoutPhone = computed(() => phoneTools.value
+  ? phoneTools.value.normalize(webDetails.value.phone, phoneCountry.value)
+  : webDetails.value.phone.trim() || null);
 const phoneValid = computed(() => webOffers.value?.provider === 'razorpay' && webCurrency.value
-  ? razorpayContact(webCurrency.value, webDetails.value.phone) !== null
+  ? checkoutPhone.value !== null && razorpayContact(webCurrency.value, checkoutPhone.value) !== null
   : webDetails.value.phone.replace(/\D/g, '').length >= 7);
-const phoneHelp = computed(() => webCurrency.value === 'INR'
-  ? 'An Indian mobile number. Your bank sends renewal notices here.'
-  : 'Include your country code. Your bank sends renewal notices here.');
+const phonePlaceholder = computed(() => phoneTools.value?.example(phoneCountry.value)
+  ?? (webCurrency.value === 'INR' ? '98765 43210' : '+1 555 123 4567'));
+const phoneHelp = computed(() => {
+  if (webCurrency.value === 'INR') return 'An Indian mobile number. Your bank sends renewal notices here.';
+  const code = phoneTools.value?.callingCode(phoneCountry.value);
+  return code
+    ? `Your bank sends renewal notices here. We add ${code} unless you type another country code.`
+    : 'Include your country code. Your bank sends renewal notices here.';
+});
+/** Shows the number as it will be used ("+44 7700 900123"), on leaving the field and before paying. */
+function settlePhone() {
+  if (phoneTools.value && checkoutPhone.value) webDetails.value.phone = phoneTools.value.display(checkoutPhone.value);
+}
 const webFormValid = computed(() => channel !== 'web'
   || ((!needsState.value || Boolean(webDetails.value.billingState))
     && (!needsPhone.value || phoneValid.value)));
@@ -242,10 +262,11 @@ async function complete(action: () => Promise<unknown>) {
             type="tel"
             autocomplete="tel"
             inputmode="tel"
-            :placeholder="webCurrency === 'INR' ? '98765 43210' : '+1 555 123 4567'"
+            :placeholder="phonePlaceholder"
             class="w-full"
             :ui="mobileInputUi"
             :disabled="busy"
+            @blur="settlePhone"
           />
         </UFormField>
       </div>
@@ -323,7 +344,7 @@ async function complete(action: () => Promise<unknown>) {
     <div class="w-full space-y-3">
       <UButton
         v-if="canBuy && !pendingPurchase && purchaseEnabled" block size="lg" variant="solid" :loading="isPurchasing"
-        :disabled="!canPurchase || !selected || !webFormValid" @click="complete(() => purchase(cadence))">
+        :disabled="!canPurchase || !selected || !webFormValid" @click="settlePhone(); complete(() => purchase(cadence))">
         {{ selected?.trial ? 'Start free trial' : 'Subscribe' }}
       </UButton>
       <div v-if="sources.length || pendingPurchase || status?.accessStatus === 'verification_unavailable' || !status || (purchaseEnabled && !offers.length && !isPro && !isCatalogLoading)" class="flex flex-wrap items-center gap-2">

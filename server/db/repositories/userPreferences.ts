@@ -161,6 +161,8 @@ export async function upsertUserPreferences(
       lifeSetupFirstRunOffered: existingPrefs.lifeSetupFirstRunOffered || mergedCandidate.lifeSetupFirstRunOffered,
       lifeSetupNextStepShown: existingPrefs.lifeSetupNextStepShown || mergedCandidate.lifeSetupNextStepShown,
       trialNoticeDismissed: existingPrefs.trialNoticeDismissed || mergedCandidate.trialNoticeDismissed,
+      // Written by web checkout; a client pushing a stale full state (null) never clears it.
+      billingPhone: mergedCandidate.billingPhone ?? existingPrefs.billingPhone,
       examplesDismissed: Object.fromEntries(
         Object.keys(existingPrefs.examplesDismissed).map((key) => [
           key,
