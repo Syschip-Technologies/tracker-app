@@ -11,11 +11,11 @@ import { setDbClientForTesting, setD1BatchExecutorForTesting } from '../server/d
 import { addCadence, providerScheduleDate } from '../server/utils/billing/webCatalog';
 import { deriveWebLedger, type LedgerPayment, type LedgerSubscription, type ProviderPayment, type ProviderSnapshot } from '../server/utils/billing/webLedger';
 import { claimWebSync, commitWebSync, createCheckoutRow, getWebSubscription, listWebCustomerCleanups, listWebPayments, OpenWebSubscriptionExists } from '../server/db/repositories/webBilling';
-import { processRcOutbox, setWebProviderGatewayForTesting, syncWebSubscription } from '../server/utils/billing/webSync';
+import { closedMandatesSettled, processRcOutbox, setWebProviderGatewayForTesting, syncWebSubscription } from '../server/utils/billing/webSync';
 import { setRevenueCatExternalFetchForTesting } from '../server/utils/billing/revenueCatExternal';
 import { disputeOutcome, normalizePayments, verifyWebhook } from '../server/utils/billing/providers/cashfree';
 import crypto from 'node:crypto';
-import { normalizeInvoices, verifyRazorpayWebhook, verifyCheckoutSignature, setRazorpayFetchForTesting, planMatches, webhookRefs } from '../server/utils/billing/providers/razorpay';
+import { cancelSubscription, fetchPaymentSubscriptionRef, normalizeInvoices, verifyRazorpayWebhook, verifyCheckoutSignature, setRazorpayFetchForTesting, planMatches, webhookRefs } from '../server/utils/billing/providers/razorpay';
 import { razorpayContact } from '../lib/domain/webBilling';
 import { mandateFromRazorpayStatus } from '../server/utils/billing/webLedger';
 import { EventEmitter } from 'node:events';
@@ -579,6 +579,87 @@ test('razorpay sync: an unbound attempt is recovered by notes.amd_id, then synce
       if (value === undefined) Reflect.deleteProperty(process.env, key);
       else process.env[key] = value;
     }
+    db.close();
+  }
+});
+
+test('razorpay: renewing access is bridged across the cycle boundary; a cancelled one is not', () => {
+  const lastPeriod = (result: ReturnType<typeof deriveWebLedger>) => result.commands.at(-1)!.payload.purchase!;
+  let state = apply(baseRow(), [], deriveWebLedger(baseRow(), [], rzSnapshot('active', [rzFirst]), rzContext('2026-01-01T14:00:00.000Z')));
+  const before = deriveWebLedger(state.row, state.payments, rzSnapshot('active', [rzFirst]), rzContext('2026-01-31T15:00:00.000Z'));
+  assert.deepEqual(before.commands, [], 'no edit before the bridge window');
+  assert.equal(before.patch.nextSyncAt, '2026-01-31T17:30:00.000Z', 'wakes an hour before paid-through');
+
+  const bridged = deriveWebLedger(state.row, state.payments, rzSnapshot('active', [rzFirst]), rzContext('2026-01-31T17:45:00.000Z'));
+  assert.equal(bridged.patch.state, 'active');
+  assert.equal(lastPeriod(bridged).current_period_ends_at, '2026-02-01T18:30:00.000Z', 'RevenueCat access outlives the boundary');
+  assert.equal(lastPeriod(bridged).current_period_starts_at, '2026-01-01T13:55:00.000Z', 'same period, end moved');
+  assert.equal(bridged.patch.nextSyncAt, '2026-01-31T18:31:00.000Z', 'settles right after paid-through');
+  state = apply(state.row, state.payments, bridged);
+
+  const cancelled = deriveWebLedger({ ...state.row, cancelRequestedAt: '2026-01-31T17:50:00.000Z' }, state.payments, rzSnapshot('active', [rzFirst]), rzContext('2026-01-31T17:55:00.000Z'));
+  assert.equal(lastPeriod(cancelled).current_period_ends_at, '2026-01-31T18:30:00.000Z', 'a cancelled subscription keeps only what was paid');
+  assert.equal(lastPeriod(cancelled).auto_renewal_status, 'will_not_renew');
+
+  const late = deriveWebLedger(state.row, state.payments, rzSnapshot('active', [rzFirst]), rzContext('2026-01-31T18:31:00.000Z'));
+  assert.equal(late.patch.state, 'grace');
+  assert.equal(lastPeriod(late).status, 'in_grace_period');
+  const renewed = deriveWebLedger(state.row, state.payments, rzSnapshot('active', [rzFirst, rzRenewal]), rzContext('2026-01-31T19:05:00.000Z'));
+  assert.equal(renewed.patch.paidThroughAt, '2026-02-28T18:30:00.000Z');
+  assert.equal(lastPeriod(renewed).current_period_ends_at, '2026-02-28T18:30:00.000Z', 'the paid period replaces the bridge');
+});
+
+test('razorpay adapter: a refused cancel counts only once Razorpay shows it ended; payments and refunds route to their subscription', async () => {
+  const config = { keyId: 'rzp_test_x', keySecret: 'secret', webhookSecret: '', mode: 'test',
+    plans: { USD: { monthly: '', annual: '' }, INR: { monthly: '', annual: '' } } } as Parameters<typeof cancelSubscription>[0];
+  let status = 'active';
+  const json = (value: unknown, code = 200) => new Response(JSON.stringify(value), { status: code });
+  setRazorpayFetchForTesting(async (url) => {
+    const path = String(url).replace('https://api.razorpay.com/v1', '');
+    if (path === '/subscriptions/sub_1/cancel') return json({ error: { code: 'BAD_REQUEST_ERROR', description: 'Subscription is not cancellable' } }, 400);
+    if (path === '/subscriptions/sub_1') return json({ id: 'sub_1', status });
+    if (path === '/payments/pay_sub') return json({ id: 'pay_sub', invoice_id: 'inv_1' });
+    if (path === '/invoices/inv_1') return json({ id: 'inv_1', subscription_id: 'sub_1' });
+    if (path === '/payments/pay_oneoff') return json({ id: 'pay_oneoff', invoice_id: null });
+    return json({ error: { code: 'BAD_REQUEST_ERROR', description: 'The id provided does not exist' } }, 400);
+  });
+  try {
+    await assert.rejects(cancelSubscription(config, 'sub_1'), (error: { code?: string }) => error.code === 'razorpay_cancel_unconfirmed',
+      'a still-active subscription is never treated as cancelled');
+    status = 'cancelled';
+    await cancelSubscription(config, 'sub_1');
+    assert.equal(await fetchPaymentSubscriptionRef(config, 'pay_sub'), 'sub_1');
+    assert.equal(await fetchPaymentSubscriptionRef(config, 'pay_oneoff'), null, 'not a subscription payment');
+    assert.equal(await fetchPaymentSubscriptionRef(config, 'pay_unknown'), null, 'unknown to these keys');
+  } finally {
+    setRazorpayFetchForTesting(null);
+  }
+  const refund = webhookRefs({ event: 'refund.processed', payload: { refund: { entity: { id: 'rfnd_1', payment_id: 'pay_sub' } } } });
+  assert.deepEqual([refund.event, refund.subscriptionRef, refund.paymentId], ['refund.processed', null, 'pay_sub']);
+});
+
+test('a new mandate waits until every closed subscription is confirmed ended at the provider', async () => {
+  const db = await setupDb();
+  try {
+    await createCheckoutRow(checkout('sub-linger'));
+    const paidAt = new Date(Date.now() - 40 * 86_400_000).toISOString();
+    await db.client.execute({ sql: `UPDATE billing_web_subscriptions SET state='expired', provider_ref='cf-linger', mandate_status='ACTIVE',
+      cancel_requested_at=?, auto_renew=0 WHERE id='sub-linger'`, args: [paidAt] });
+    let providerStatus = 'ACTIVE';
+    let cancels = 0;
+    setWebProviderGatewayForTesting({
+      fetchSnapshot: async () => snapshot(providerStatus, [{ ...auth, processedAt: paidAt }], providerStatus === 'ACTIVE' ? 'active' : 'dead'),
+      cancel: async () => { cancels++; },
+      charge: async () => undefined,
+      retryCharge: async () => undefined
+    });
+    setRevenueCatExternalFetchForTesting(async () => new Response('{}', { status: 200 }));
+    assert.equal(await closedMandatesSettled('user-1', 'test'), false, 'locally expired but still renewable at the provider');
+    assert.ok(cancels >= 1, 'the provider is asked again to cancel');
+    providerStatus = 'CANCELLED';
+    assert.equal(await closedMandatesSettled('user-1', 'test'), true);
+  } finally {
+    setWebProviderGatewayForTesting(null);
     db.close();
   }
 });
