@@ -7,7 +7,9 @@ Hands off to: T0034 for real-provider qualification, deletion/cancellation order
 
 ## Status
 
-_As of 2026-10-21._ **Provider re-evaluation (owner, 2026-10-21): paused until the providers answer the written questions in §Provider re-evaluation.** Cashfree stays the first candidate; PayGlocal is the international challenger; Stripe India (invite requested) is a backup. Analysis and data: `_ops/artifacts/payments/` (fee model, Reddit archive) and Astra sessions 01a15e82, 01a15ea3.
+_As of 2026-11-06._ **Settled (owner, 2026-11-06): Cashfree and Razorpay are out.** The provider-neutral ledger, sync and RevenueCat outbox stay; the Cashfree adapter will be replaced. Candidates: PayGlocal for international cards (UAT dashboard access 2026-11-11; reference and test plan `docs/payglocal-uat.md`, local probe `_ops/payglocal/uat.mjs`; our signing works and one-off USD/INR payments initiate; SI is not enabled on the UAT MID, so recurring tests wait on PayGlocal; the PayGlocal provider build is [T0052](T0052__payglocal-web-billing-provider.md)), with quotes to request from Unlimit India and Pine Labs Online. INR provider still open. Creem is the MoR fallback.
+
+_Earlier, as of 2026-10-21._ **Provider re-evaluation (owner, 2026-10-21): paused until the providers answer the written questions in §Provider re-evaluation.** Cashfree stays the first candidate; PayGlocal is the international challenger; Stripe India (invite requested) is a backup. Analysis and data: `_ops/artifacts/payments/` (fee model, Reddit archive) and Astra sessions 01a15e82, 01a15ea3.
 
 _Earlier status, as of 2026-10-13._ **Paused by the owner (2026-10-13)** at this state; resume with the preview sandbox purchases (USD card, INR UPI) and then the server/RevenueCat/webhook/cancel/refund checks.
 - **Outcome so far:** Implemented and on preview (`0052`/`0053` applied, Cashfree sandbox keys installed), off by default (`NUXT_BILLING_WEB_ENABLED=false`).
@@ -47,7 +49,103 @@ Findings that drive it (verify again before signing):
 - Reddit sentiment (PullPush, 2025+): PayGlocal 60 comments/29 authors (two authors 38%, some promotion); Cashfree 257/202 with copied text across accounts (discounted); Razorpay 613/407. Mention counts, not merchant base rates.
 - All three contracts allow settlement withholding and post-termination retention (120–180 days).
 
+PayGlocal docs check (2026-11-03; MID approved for integration, owner): from the public docs repo `PayGlocal-Technologies/payglocal-dev-docs` (last commit 2026-10-27):
+- Recurring (standing instructions, SI) is **international cards only**, on hosted PayCollect and on PayDirect; UPI, net banking and domestic cards can't register SI. Indian cards can pay one-off on PayCollect.
+- SI: `FIXED` or `VARIABLE`, `numberOfPayments` up to `"N"` (unlimited), `startDate` = first later debit. Auto debit (PayGlocal schedules `FIXED` debits) is a MID setting and disables `ONDEMAND`. On-demand (we raise `/si/sale`) charges immediately with no schedule date, while the ledger raises renewals `WEB_RENEWAL_LEAD_DAYS` (4) early with a future date that Cashfree honours; a PayGlocal gateway needs provider-specific timing (sale only when due, idempotent), checked by a test that no sale is sent before renewal time. Retries/dunning for auto debit and card updater are undocumented.
+- Mandate status `POST /si/status`, cancel `PUT /si/status` (final), refund `POST /payments/{gid}/refund` (full/partial), transaction status `GET /payments/{gid}/status` (the documented source of truth).
+- The browser callback is an RS256 JWT (`x-gl-token`, verify with the PUBCERT); the documented webhook is plain JSON with no signature, so treat it as a hint and confirm via status (the `webSync` pattern).
+- Requests: JWE (RSA-OAEP-256, A128CBC-HS256) body plus a JWS (RS256) `x-gl-token-external` header. The public `payglocal-js-client` is ~50 lines over `jose`, but not Worker-ready as published: `generateJWS.js` calls `importPKCS8(privateKey)` without the algorithm, which `jose`'s WebCrypto runtime (selected on Workers) rejects; it needs `'RS256'`. The Node SDK the docs describe is in a private repo; check whichever SDK is used by producing a JWE and JWS with disposable keys in the Worker runtime.
+- The "Product Showcase" the email links (`api-docs-demo-one.vercel.app`, a Flutter app; source in a PayGlocal developer's personal repo, July 2025) has INR SI examples but never says Indian cards can register SI, nor anything on pre-debit notices or bank-side revocation; its webhook-signature sample is hedged ("if plain JSON, skip"). Its Node SDK sample calls `importPKCS8(key, 'RS256')`; the SDK repo it links is private.
+- Live check (2026-11-03): `payglocal.in/docs` serves the same pages as that repo and still says SI "supports international cards only". The `PayGlocal-Technologies` GitHub org has no Node SDK beyond `payglocal-js-client` (2022).
+- The approval email cites a "travel business" payload: confirm the MID's business category is digital subscriptions.
+
 Written questions sent by the owner are kept with the reply in this section once answered.
+
+PayGlocal questions (owner, 2026-11-03): (1) is SI on Indian-issued cards enabled on our MID; (2) if so, who sends the 24-hour pre-debit notice, and is a bank-side revocation pushed to us; (3) enable on-demand USD card SI, and which Node SDK; (4) MID category and payload for subscriptions. Reply (2026-11-04), mostly a general integration guide:
+- Not answered: 1, 2 and 3. The SDK link is again bare `https://github.com/`, and the webhook link is the docs root.
+- 4, partly: a "SaaS" PayCollect sample (USD, `billingData` with name, address and email); the category isn't confirmed.
+- New: **UPI AutoPay** through PayCollect (`siAllowedPaymentMethods: ["UPI"]`, `VARIABLE`, `maxAmount`, `frequency: ONDEMAND`, start and end dates as `YYYYMMDD`). The mandate goes PENDING → ACTIVE, or INACTIVE or CANCELLED (customer or merchant), and its `mandateId` comes from Get Status. It isn't said whether our MID has it; the owner was earlier told UPI "will take time".
+- The endpoints differ from the public docs. The sale is `POST /gl/v1/inreach/si/sale` (`merchantTxnId`, `merchantUniqueId`, `mandateId`, amount, and `invoiceData` with buyer name and address); it returns `SENT_FOR_CAPTURE`, and the final state comes from Get Status by GID or `merchantUniqueId`. Revoke is `POST /gl/v1/inreach/si/update` with `action: REVOKE`; the public docs use `PUT /si/status`. It isn't said whether these apply to card SI.
+- Stated requirements: use their SDK, not hand-built JWS/JWE; `Content-Type: text/plain`; the webhook is "required for reliable status updates". It is still unsigned, so it stays a hint confirmed by the status API.
+- Still unknown for UPI `ONDEMAND`: whether `/si/sale` sends the NPCI pre-debit notice and waits 24 hours, or we must notify first; and whether a mandate revoked in the customer's UPI app is pushed by webhook.
+
+PayGlocal UAT results (2026-11-11, MID `ptplsyschip82524`; probe `_ops/payglocal/uat.mjs`, reference `docs/payglocal-uat.md`):
+- Our JWE/JWS (a `payglocal-js-client` equivalent with the RS256 import fix) is accepted: the USD and INR one-off PayCollect initiations return HTTP 200, `INPROGRESS` and GL-201-001, with a redirect to `api.uat.pygcl.com/gl/payflow-ui/`. The response carries `statusUrl` but no `mandateId`.
+- Every standing-instruction initiation (USD card, INR card and UPI AutoPay) is refused: HTTP 400 GL-400-001 "Merchant is not enabled for Standing Instruction transactions". Until PayGlocal enables SI on the UAT MID, none of the recurring questions can be tested.
+- The hosted page converts a USD order to INR when the card's BIN is Indian: $7.99 became ₹790.31, about ₹98.9 per dollar, with UAT test card 4111… read as SBI. That fits the rule that Indian cards at an Indian merchant are billed in INR. To check: the conversion rate and its markup, who receives the FX margin, and whether the order's currency or the charged currency is what gets reported back. The docs' `guides/testing.mdx` cards aren't valid in UAT (4111… is declined by the issuer); use `reference/test-cards.mdx` instead.
+- Test card 4242… (UK Visa): the page offered the card currency and the customer paid in GBP; there's a "pay in other currency" option, so it's dynamic currency conversion (DCC). The status is `SENT_FOR_CAPTURE` with auth code 831000. It reports `Amount: 7.99`, `Currency: USD`, `txnCurrency: GBP` and `Country: GBP`, but not the GBP amount actually charged. Both the pre-signed `statusUrl` and our signed `GET /payments/{gid}/status` work.
+- INR one-off: the domestic test card 5497… and 4111… were both declined by the issuer, yet afterwards Get Status still says `INPROGRESS` with no attempt recorded. A declined attempt doesn't end the order (the page allows retries), so our sync must treat `INPROGRESS` as non-final and expire it. INR card acceptance on our UAT MID is unproven.
+- Questions for PayGlocal: (a) can DCC be turned off so foreign cards pay in USD, and who earns the DCC margin; how would DCC apply to SI renewals? (b) why are domestic test cards declined on our MID? (c) the decline reason isn't shown in Get Status.
+- One-off orders in GBP, EUR, AUD, CAD, SGD, AED and JPY all initiate on the UAT MID. Not yet checked: whether the hosted page charges in that currency or applies DCC to it.
+- DCC results: a GBP order paid with a UK card was charged £6.99 with no conversion offered. An INR order paid with a UK card offered GBP; the customer chose INR, and it was captured at ₹299. A USD order paid with a UK card was taken in GBP when DCC was accepted. Get Status reports `Currency` = order currency, `txnCurrency` = the currency the card was charged in, and `Country` = card country (written as a currency code, "GBP"). The domestic test card 5497… was declined for a third time; INR orders do succeed with a foreign card, so it's domestic-card acquiring on the MID that fails, not INR.
+- INR arbitrage (owner concern, 2026-11-11): INR prices are discounted, and a foreign card can pay an INR order. DCC doesn't change what we receive; what leaks the discount is that a foreign card can pay the INR price at all. Controls: ask PayGlocal to restrict INR orders to Indian-issued cards and UPI; otherwise check `Country` after authorisation and refuse or refund non-Indian cards on INR orders (UPI is Indian by construction). Turning DCC off is still preferred (clean amounts, no customer markup), but it's secondary.
+- Owner direction on pricing (2026-11-11): show round local prices per country where we have them, using Apple's per-storefront price points from base USD as the reference table; everywhere else, USD. The order currency is fixed when the order is created, before the customer enters a card, so the price has to come from the visitor's location (`cf-ipcountry`, which `webCheckout.ts` already reads for INR vs USD) and their billing country, not the card's country. This needs DCC off. Open: tax (Apple storefront prices include VAT/GST in most regions, and as a non-MoR exporter we'd owe UK/EU VAT on B2C digital sales), and whether PayGlocal settles every currency at the same forex markup.
+- GCC offers a third key type, "Webhook JWS Keys" (an RSA public key), which isn't in the public docs. It suggests signed webhooks; still unconfirmed.
+
+Razorpay recheck and search for alternatives (2026-11-06, research agents; key claims checked against primary pages):
+- Razorpay pricing (May 2026): international cards "up to 3%" plus "0.9% + platform fees" on card subscriptions (3.9% ex-GST). The card FX markup is unpublished: "zero forex markup" covers bank transfers only. INR is 2% (UPI AutoPay subscriptions fee "on request"). Custom pricing starts above ₹5 lakh a month. The T&Cs allow international settlement up to 15 days. Fees aren't returned on refunds. Funds can be withheld for 120 days after exit.
+- Razorpay contradicts itself on international renewals. The subscriptions FAQ says nothing changes for international card debits, but its blog (2026-09-01) says they fail "on the second renewal cycle and every cycle after". The token API is INR-only, so USD recurring means the Subscriptions product, which owns the renewal schedule. Non-3DS still needs Risk approval and puts fraud liability on the seller; two 2026 merchants were refused with a 90-day cooldown. Reddit reports (seven merchants, 2025-02 to 2026-10) put international success at about 10–80%, median about 33%; one merchant got 3 of 10 international renewals through. Trustpilot is 1.4/5. INR fit is good: UPI AutoPay; Razorpay sends the pre-debit notice and debits 25 hours later for UPI, 36 hours later for cards; debit-card recurring only on ICICI, Kotak, Citi and Canara cards.
+- No missed provider reaches 5–7% end to end. Fixed fees per charge ($0.40–0.50, about 3 points on $7.99) put every MoR and global gateway at 8% or more before tax: Creem about 8.5%, Dodo about 10–12%, Fungies, 2Checkout, Whop, Tazapay. Others don't onboard Indian exporters or lack international card recurring: Airwallex, Rapyd, Adyen, Checkout.com, Zoho, Easebuzz, Instamojo, Skydo, Xflow, Payoneer. Licensed cross-border aggregators that may fit, unpriced and needing quotes: Unlimit India, Pine Labs Online, BillDesk (formerly Worldline India).
+- Cost lever: under the RBI Payment Aggregator Directions 2025 (15 Sep 2025), para 11(i) lets an aggregator that onboarded an Indian exporter directly settle in non-INR currencies. USD settlement could replace the 2.5–2.75% forex markup with a bank conversion (inferred at about 0.25–1%). Ask Cashfree and PayGlocal. The text doesn't name EEFC accounts.
+
+Razorpay re-test after international payments were enabled (owner reopened it for evaluation, 2026-11-21). Probes: `_ops/razorpay/probe.mjs` (live, GET only) and `_ops/razorpay/uat.mjs` (test mode only; evidence in `runs.json`).
+- Live account, read-only, from `/v1/preferences` and `/v1/methods`:
+  - **On:** international payments (`global: true`, no blocked countries) and DCC. Card recurring on Visa, Mastercard and RuPay credit and prepaid cards. Debit recurring at 51 banks, including HDFC, ICICI, SBI, Axis and Kotak. UPI AutoPay, eMandate and NACH. Apple Pay, with allmydays.co registered. Risk checks by Fingerprint, Sardine and Stripe Radar. Settlement in INR.
+  - **Off:** Amex, Diners and JCB (Amex and Diners can be requested in the dashboard), and premium cards (`card_subtype.premium: 0`).
+  - The owner turned on the "Superior plan". Razorpay describes it as approving more international card payments and covering fraud chargebacks. Its cost isn't published; the earlier quote listed chargeback protection at +1%.
+- Test mode (2026-11-21):
+  - USD and INR plans can be created, monthly, yearly and weekly.
+  - **USD subscription:**
+    - International Mastercard (test card 5104 0155…). The subscription went `active` and the payment was `captured`, with `international: true`.
+    - A card token was saved; `base_amount` was ₹725.71 for $7.99. The test-mode fee was ₹28.32, which is 3.9% of the INR base.
+    - No DCC prompt appeared.
+    - 3DS appeared as a mock bank page.
+  - **INR subscriptions:**
+    - **UPI AutoPay (intent flow):** active, token saved, fee ₹8.26 including tax.
+    - **Indian Visa credit card:** active after OTP-based 3DS, fee ₹8.68.
+    - **Indian-card checkout:** the card-saving step adds an RBI tokenisation consent screen and a separate OTP, which can be skipped.
+  - Cancelling (`cancel_at_cycle_end: 0`) and a full refund both worked through the API.
+  - **Checkout friction:** a mobile number plus email are required, with +91 preselected, before any payment method is shown. International cards also ask for the name on the card and an email. On desktop, UPI is offered only as a QR code, with no field for a UPI ID.
+- **Embedded Standard Checkout** (`checkout.js` with `subscription_id`), tested 2026-11-21 with a local page:
+  - Prefilling name and email, set read-only, skips the email step and fills in the name on card.
+  - `hidden.contact: true` alone doesn't help: the mobile-number modal still appears at Continue. The docs say Razorpay Support has to enable optional contact.
+  - Prefilling `contact` (+44) and setting it read-only sends an international card straight to 3DS with no modal at all, and the subscription went active.
+  - An Indian card with a +44 contact fails with "Login Failed" at Razorpay's card-saving OTP. With a +91 number it works: RBI tokenisation consent, a save-card OTP that can be skipped, then the issuer OTP.
+  - Our current paywall and `webCheckout.ts` (written for Cashfree) collect a phone number before checkout. That has to change as well.
+- **Docs and test facts (2026-11-21):**
+  - **Deferred signups (`start_at`).** These take a refundable authorisation instead of a payment: $0.50 for USD, ₹5 for INR. Both were refunded, with no invoice attached. The ledger must not grant a paid period for these.
+  - **Card and UPI retries.** Failed charges are retried on T+1, T+2 and T+3, then the subscription moves to `halted`. Razorpay emails the customer a card-update link.
+  - **Test mode limits.** Card tokens last 3 days, and scheduled charges don't fire on their own: a deferred subscription stayed `authenticated` after its `charge_at`. To simulate renewals and failures, use **Charge this now** / **Charge as Failure** on the test dashboard.
+  - **Settlement.** International payments settle at T+7 working days, with early settlement available for a fee. Rolling reserves can hold 30–100% of each payment for up to 75 days; this account's terms are in its dashboard.
+  - **International renewals.** The Subscriptions FAQ says international-card debits are unaffected by the RBI rules. Razorpay's blog says renewals fail "from the second cycle", but that refers to card-on-file billing outside a mandate, and the same post names Subscriptions as the fix.
+  - **Apple Pay.** Its docs don't mention subscriptions, and test mode can't process Apple Pay tokens.
+  - **Superior plan.** Recurring payments need no extra details. The ticket's earlier "Chargeback Shield" is the same product under its old name.
+  - **Debit-card recurring.** The FAQ lists four banks, but the live `/methods` lists 51.
+- **Renewals in test mode, run with "Charge this now" (2026-11-21):**
+  - **International card renewal works.** `sub_U2qiFur4IItupO` on international test card 5104 0600…: the renewal invoice was paid and captured in USD on the same token, `international: true`, `paid_count` 2.
+  - **Indian card renewal works.** The ₹299 charge on `sub_U2pxEURommSHYY` sat in `created` through the RBI pre-debit window, then was captured.
+  - **Failure path works.** Four forced failures on `sub_U2pOZaLmAwuhNa` moved it to `halted`, with the unpaid invoice still open.
+  - **Two USD renewals failed before any payment was created.** Both used test card 5104 0155…, which Razorpay's docs call international credit but the API reports as an Indian (KARB) debit card. That points to a test-data quirk; there's no evidence of a real problem.
+- **DCC:**
+  - An international card denominated in TND got a "Select currency to pay" prompt, with the **card currency preselected** ("includes currency conversion fee") and USD $7.99 as the second option. Paying in USD worked.
+  - **No merchant control for DCC is documented.** The Standard Checkout options, the Custom Checkout docs and the whole India docs index have no DCC or default-currency setting. DCC is an account feature (`features.dcc: true` in `/v1/preferences`). `checkout.js` has `dcc_info.preferred_currency` only under `s2s_apple_pay`.
+  - **Ask Razorpay** to turn DCC off for the account, or to make the order currency the default.
+- **Astra review (session 01a1fe42, 2026-11-21):**
+  - Pilot Razorpay for USD and INR, with PayGlocal as the international fallback.
+  - Use embedded checkout and keep the hosted subscription link for card updates and recovery.
+  - The ledger must not treat a refundable authorisation as a paid period.
+  - Razorpay owns every scheduled debit and retry; the ledger reconciles against its invoices.
+  - Store our own attempt record before creating the Razorpay subscription, so a lost create response can be recovered.
+  - Use a capped, owner-approved live pilot for evidence on real cards.
+- **Pending:**
+  - **Renewals.** The weekly subscriptions (USD `sub_U2pOZaLmAwuhNa`, INR UPI `sub_U2pOccrEqBcyKV`) and the deferred ones (USD `sub_U2pxE2P6360yWi`, INR `sub_U2pxEURommSHYY`) need **Charge this now** on the test dashboard. The card tokens expire about 2026-11-24.
+  - **Questions to Razorpay:**
+    - Do USD renewals succeed on every cycle, given their blog's claim that they fail from the second cycle?
+    - What is the FX markup and the Superior plan fee?
+    - How long does international settlement take?
+    - Can the mobile number be made optional or hidden for international customers?
+    - Can DCC be turned off?
+    - Why are premium cards off?
 
 ## Objective
 
