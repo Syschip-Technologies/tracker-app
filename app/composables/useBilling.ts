@@ -226,7 +226,8 @@ export function useBilling() {
         if (channel === 'web') {
           webOffers.value = await api.fetchApi<WebOffersResponse>('/api/billing/web/offers');
           current();
-          applyWebCurrency(webCurrency.value ?? webOffers.value.suggestedCurrency);
+          const offered = webOffers.value.currencies ?? ['USD', 'INR'];
+          applyWebCurrency(webCurrency.value && offered.includes(webCurrency.value) ? webCurrency.value : webOffers.value.suggestedCurrency);
           return offers.value;
         }
         const customer = await configureSdk(current);

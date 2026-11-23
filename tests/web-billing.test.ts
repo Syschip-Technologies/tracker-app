@@ -16,7 +16,7 @@ import { setRevenueCatExternalFetchForTesting } from '../server/utils/billing/re
 import { disputeOutcome, normalizePayments, verifyWebhook } from '../server/utils/billing/providers/cashfree';
 import crypto from 'node:crypto';
 import { cancelSubscription, fetchPaymentSubscription, normalizeInvoices, verifyRazorpayWebhook, verifyCheckoutSignature, setRazorpayFetchForTesting, planMatches, webhookRefs } from '../server/utils/billing/providers/razorpay';
-import { razorpayContact } from '../lib/domain/webBilling';
+import { inrOfferedFor, razorpayContact } from '../lib/domain/webBilling';
 import { mandateFromRazorpayStatus } from '../server/utils/billing/webLedger';
 import { EventEmitter } from 'node:events';
 import { createEvent as createH3Event } from 'h3';
@@ -898,4 +898,14 @@ test('payglocal observer: missing and malformed keys, cached imports and the ver
     }
     assert.deepEqual([outcomes.slice(0, 20).every(outcome => outcome === 'verified'), outcomes[20]], [true, 'budget_skipped']);
   });
+});
+
+test('INR is offered only to connections from India; production never fails open', () => {
+  assert.equal(inrOfferedFor('IN', true), true);
+  assert.equal(inrOfferedFor('in', true), true);
+  assert.equal(inrOfferedFor('US', true), false);
+  assert.equal(inrOfferedFor('T1', true), false, 'Tor exits do not get INR');
+  assert.equal(inrOfferedFor('XX', false), false);
+  assert.equal(inrOfferedFor(undefined, true), false, 'no country header in production: USD only');
+  assert.equal(inrOfferedFor(undefined, false), true, 'local dev has no edge header');
 });
