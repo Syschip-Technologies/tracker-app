@@ -14,6 +14,8 @@ type BillingRuntime = {
   statusRequest?: BillingStatusRequest;
 };
 
+interface WebCheckoutDetails { billingState: string | null; phone: string; phoneCountry: string | null; contact: string | null }
+
 export function useBilling() {
   const api = useAppApi();
   const config = useRuntimeConfig();
@@ -34,7 +36,9 @@ export function useBilling() {
   const offers = useState<BillingOffer[]>('billing_offers', () => []);
   const webOffers = useState<WebOffersResponse | null>('billing_web_offers', () => null);
   const webCurrency = useState<WebCurrencyCode | null>('billing_web_currency', () => null);
-  const webDetails = useState<{ billingState: string | null; phone: string }>('billing_web_details', () => ({ billingState: null, phone: '' }));
+  // phone: as typed (local part); phoneCountry: the picker's choice (null = the visitor's country);
+  // contact: the validated number the paywall hands checkout, null when the offer needs none.
+  const webDetails = useState<WebCheckoutDetails>('billing_web_details', () => ({ billingState: null, phone: '', phoneCountry: null, contact: null }));
   const webSubscription = useState<WebSubscriptionSummary | null>('billing_web_subscription', () => null);
   const webReturnPending = useState('billing_web_return_pending', () => false);
   const webHistory = useState<WebBillingHistoryItem[]>('billing_web_history', () => []);
@@ -60,7 +64,7 @@ export function useBilling() {
     offers.value = [];
     webOffers.value = null;
     webCurrency.value = null;
-    webDetails.value = { billingState: null, phone: '' };
+    webDetails.value = { billingState: null, phone: '', phoneCountry: null, contact: null };
     webSubscription.value = null;
     webHistory.value = [];
     isLoading.value = false;
@@ -347,7 +351,7 @@ export function useBilling() {
         cadence, currency,
         billingCountry: currency === 'INR' ? 'IN' : suggested && suggested !== 'IN' ? suggested : 'ZZ',
         billingState: currency === 'INR' ? webDetails.value.billingState : null,
-        phone: webDetails.value.phone.trim() || null
+        phone: webDetails.value.contact
       }
     });
     current();
