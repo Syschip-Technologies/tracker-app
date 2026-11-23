@@ -969,3 +969,47 @@ test('the checkout number is saved on the account and a stale preference push ne
     db.close();
   }
 });
+
+test('a plan id configured for two offers passes only for the one it bills, in any order and concurrently', async () => {
+  const { razorpayPlanFor, resetRazorpayPlanCacheForTesting } = await import('../server/utils/billing/webPlans');
+  const shared = { monthly: 'plan_m', annual: 'plan_usd_annual' };
+  const config = { razorpay: { keyId: 'rzp_test_x', keySecret: 's', webhookSecret: '', mode: 'test',
+    plans: { USD: shared, GBP: shared } } } as any;
+  let fetches = 0;
+  setRazorpayFetchForTesting(async () => {
+    fetches++;
+    return new Response(JSON.stringify({ id: 'plan_usd_annual', period: 'yearly', interval: 1, item: { amount: 4999, currency: 'USD' } }), { status: 200 });
+  });
+  try {
+    for (const order of [['USD', 'GBP'], ['GBP', 'USD']] as const) {
+      resetRazorpayPlanCacheForTesting();
+      const results = [];
+      for (const currency of order) results.push(await razorpayPlanFor(config, currency, 'annual'));
+      assert.deepEqual(Object.fromEntries(order.map((currency, i) => [currency, results[i]])), { USD: 'plan_usd_annual', GBP: null });
+    }
+    resetRazorpayPlanCacheForTesting();
+    fetches = 0;
+    const [usd, gbp] = await Promise.all([razorpayPlanFor(config, 'USD', 'annual'), razorpayPlanFor(config, 'GBP', 'annual')]);
+    assert.deepEqual([usd, gbp], ['plan_usd_annual', null]);
+    assert.equal(fetches, 1, 'one fetch serves both checks');
+  } finally {
+    setRazorpayFetchForTesting(null);
+  }
+});
+
+test('a missing local plan falls back to USD and never switches off web checkout', async () => {
+  const { billableCurrencies } = await import('../server/utils/billing/webPlans');
+  const { isWebBillingConfigured } = await import('../server/utils/billingConfig');
+  const pair = (id: string) => ({ monthly: `${id}_m`, annual: `${id}_a` });
+  const plans = { USD: pair('usd'), INR: pair('inr'), EUR: pair('eur'), GBP: { monthly: 'gbp_m', annual: '' }, CAD: pair('cad'), AUD: pair('aud') };
+  const config = { webProvider: 'razorpay', razorpay: { keyId: 'k', keySecret: 's', webhookSecret: 'w', plans }, cashfree: {},
+    revenueCat: { external: { secretKey: 'x' }, secretKey: 'y', projectId: 'p' } } as any;
+  assert.equal(isWebBillingConfigured(config), true, 'GBP annual missing: checkout stays on');
+  assert.deepEqual(billableCurrencies(config, webCurrenciesFor('GB', false)), ['USD'], 'UK visitors buy in USD meanwhile');
+  assert.deepEqual(billableCurrencies(config, webCurrenciesFor('DE', false)), ['EUR', 'USD']);
+  assert.deepEqual(billableCurrencies(config, webCurrenciesFor('BG', false)), ['EUR', 'USD'], 'Bulgaria uses the euro since 2026');
+  assert.equal(isWebBillingConfigured({ ...config, razorpay: { ...config.razorpay, plans: { ...plans, USD: { monthly: 'usd_m', annual: '' } } } }), false, 'USD is required');
+  assert.deepEqual(billableCurrencies({ ...config, webProvider: 'cashfree' }, webCurrenciesFor('DE', false)), ['USD'], 'Cashfree bills USD and INR only');
+  assert.equal(formatWebMoney(1050, 'INR'), '₹10.50', 'partial rupees (refunds) stay exact');
+  assert.equal(formatWebMoney(29900, 'INR'), '₹299');
+});

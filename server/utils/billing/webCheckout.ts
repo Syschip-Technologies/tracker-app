@@ -11,6 +11,7 @@ import { normalizePhone, razorpayContact, WEB_CURRENCY_CODES, webCurrenciesFor, 
 import { WEB_CATALOG_VERSION, WEB_CHECKOUT_TTL_MS, WEB_PRICES } from './webCatalog';
 import { CashfreeError, createCheckout } from './providers/cashfree';
 import * as razorpay from './providers/razorpay';
+import { billableCurrencies, razorpayPlanFor } from './webPlans';
 import { WebProviderError } from './providers/providerError';
 
 /** The connection's country from Cloudflare: the `cf-ipcountry` header, else the Worker request's
@@ -33,11 +34,9 @@ export function requestCountry(event: H3Event) {
  * Deployed Workers (preview included, which can run live keys during the pilot) need the
  * connection's country; only local development, which has no Cloudflare metadata, skips it. */
 function offeredCurrencies(event: H3Event, config: BillingConfig): WebCurrency[] {
-  return webCurrenciesFor(connectionCountryRaw(event), import.meta.dev === true).filter(currency => currency === 'USD'
-    || (config.webProvider === 'razorpay'
-      ? Boolean(config.razorpay.plans[currency]?.monthly && config.razorpay.plans[currency]?.annual)
-      : currency === 'INR'));
+  return billableCurrencies(config, webCurrenciesFor(connectionCountryRaw(event), import.meta.dev === true));
 }
+
 
 export function webOffers(event: H3Event): WebOffersResponse {
   const config = getBillingConfig();
@@ -55,27 +54,6 @@ export function webOffers(event: H3Event): WebOffersResponse {
     requiresPhone: Object.fromEntries(WEB_CURRENCY_CODES.map(currency => [currency, config.webProvider === 'razorpay' || currency === 'INR'
       || config.cashfree.requirePhoneInternational || !runtimeEnv('CASHFREE_DEFAULT_PHONE')])) as Record<WebCurrency, boolean>
   };
-}
-
-const planChecks = new Map<string, Promise<boolean>>();
-
-/** Refuses checkout when the configured Razorpay plan does not bill exactly the catalog price
- * (a misconfigured plan would charge the wrong amount on every renewal). Cached per isolate. */
-async function razorpayPlanFor(config: BillingConfig, currency: WebCurrency, cadence: 'monthly' | 'annual') {
-  const planId = config.razorpay.plans[currency]?.[cadence];
-  if (!planId) return null;
-  let check = planChecks.get(planId);
-  if (!check) {
-    check = razorpay.fetchPlan(config.razorpay, planId)
-      .then(plan => razorpay.planMatches(plan, currency, cadence, WEB_PRICES[currency][cadence]))
-      .catch((error) => { planChecks.delete(planId); throw error; });
-    planChecks.set(planId, check);
-  }
-  if (!await check) {
-    console.error('[billing] razorpay_plan_mismatch', { currency, cadence });
-    return null;
-  }
-  return planId;
 }
 
 /** Remembers the checkout number on the account so the next checkout is prefilled. Best effort:
