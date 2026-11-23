@@ -230,7 +230,9 @@ const userPreferencesShape = z.object({
   // T0051: the mobile Today "days left" row was closed; sticky per account. The web header reminder and the
   // trial-ended notices ignore it (both persistent).
   trialNoticeDismissed: z.boolean().default(false),
-  examplesFirstLoadedDate: dateKeySchema.nullable().default(null)
+  examplesFirstLoadedDate: dateKeySchema.nullable().default(null),
+  // T0053: the mobile number last used for web checkout (international form), offered again next time.
+  billingPhone: z.string().regex(/^\+[1-9]\d{6,14}$/).nullable().default(null)
 });
 
 export const userPreferencesSchema = z.preprocess(normalizeLegacyStoryPreferences, userPreferencesShape);

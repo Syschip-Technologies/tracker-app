@@ -7,10 +7,11 @@ import { abandonCheckoutRow, createCheckoutRow, getOpenWebSubscription, getWebSu
 import { getVerifiedAccountEmail } from '~~/server/utils/auth';
 import { configuredWebOrigin } from '~~/server/utils/mutationOrigin';
 import { isPurchasableAccess } from '~~/lib/domain/billing';
-import { inrOfferedFor, normalizePhone, razorpayContact, webCurrencyForCountry, type WebCheckoutRequest, type WebCheckoutStart, type WebOffersResponse } from '~~/lib/domain/webBilling';
+import { normalizePhone, razorpayContact, WEB_CURRENCY_CODES, webCurrenciesFor, type WebCheckoutRequest, type WebCheckoutStart, type WebOffersResponse } from '~~/lib/domain/webBilling';
 import { WEB_CATALOG_VERSION, WEB_CHECKOUT_TTL_MS, WEB_PRICES } from './webCatalog';
 import { CashfreeError, createCheckout } from './providers/cashfree';
 import * as razorpay from './providers/razorpay';
+import { billableCurrencies, razorpayPlanFor } from './webPlans';
 import { WebProviderError } from './providers/providerError';
 
 /** The connection's country from Cloudflare: the `cf-ipcountry` header, else the Worker request's
@@ -28,50 +29,38 @@ export function requestCountry(event: H3Event) {
   return /^[A-Z]{2}$/.test(country) && country !== 'XX' && country !== 'T1' ? country : null;
 }
 
-/** Deployed Workers (preview included, which can run live keys during the pilot) need an
- * affirmative India signal; only local development, which has no Cloudflare metadata, skips it. */
-function inrOffered(event: H3Event) {
-  return inrOfferedFor(connectionCountryRaw(event), import.meta.dev === true);
+/** The currencies this visitor may buy in, local first (`webCurrenciesFor`), limited to what the
+ * provider can bill: Razorpay needs both plans for a currency, Cashfree bills USD and INR only.
+ * Deployed Workers (preview included, which can run live keys during the pilot) need the
+ * connection's country; only local development, which has no Cloudflare metadata, skips it. */
+function offeredCurrencies(event: H3Event, config: BillingConfig): WebCurrency[] {
+  return billableCurrencies(config, webCurrenciesFor(connectionCountryRaw(event), import.meta.dev === true));
 }
+
 
 export function webOffers(event: H3Event): WebOffersResponse {
   const config = getBillingConfig();
   const country = requestCountry(event);
-  const currencies: WebCurrency[] = inrOffered(event) ? ['USD', 'INR'] : ['USD'];
+  const currencies = offeredCurrencies(event, config);
   return {
     enabled: getPurchaseChannelStatus(config).web.enabled,
     provider: config.webProvider,
-    suggestedCurrency: currencies.includes(webCurrencyForCountry(country)) ? webCurrencyForCountry(country) : 'USD',
+    suggestedCurrency: currencies[0] ?? 'USD',
     suggestedCountry: country,
     currencies,
     offers: currencies.flatMap(currency =>
       (['annual', 'monthly'] as const).map(cadence => ({ cadence, currency, amountMinor: WEB_PRICES[currency][cadence] }))),
     // Razorpay checkout always asks for a contact; collecting it here (prefilled read-only) saves a step there.
-    requiresPhone: config.webProvider === 'razorpay'
-      ? { INR: true, USD: true }
-      : { INR: true, USD: config.cashfree.requirePhoneInternational || !runtimeEnv('CASHFREE_DEFAULT_PHONE') }
+    requiresPhone: Object.fromEntries(WEB_CURRENCY_CODES.map(currency => [currency, config.webProvider === 'razorpay' || currency === 'INR'
+      || config.cashfree.requirePhoneInternational || !runtimeEnv('CASHFREE_DEFAULT_PHONE')])) as Record<WebCurrency, boolean>
   };
 }
 
-const planChecks = new Map<string, Promise<boolean>>();
-
-/** Refuses checkout when the configured Razorpay plan does not bill exactly the catalog price
- * (a misconfigured plan would charge the wrong amount on every renewal). Cached per isolate. */
-async function razorpayPlanFor(config: BillingConfig, currency: WebCurrency, cadence: 'monthly' | 'annual') {
-  const planId = config.razorpay.plans[currency]?.[cadence];
-  if (!planId) return null;
-  let check = planChecks.get(planId);
-  if (!check) {
-    check = razorpay.fetchPlan(config.razorpay, planId)
-      .then(plan => razorpay.planMatches(plan, currency, cadence, WEB_PRICES[currency][cadence]))
-      .catch((error) => { planChecks.delete(planId); throw error; });
-    planChecks.set(planId, check);
-  }
-  if (!await check) {
-    console.error('[billing] razorpay_plan_mismatch', { currency, cadence });
-    return null;
-  }
-  return planId;
+/** Remembers the checkout number on the account so the next checkout is prefilled. Best effort:
+ * a failure here must never block a checkout that is ready to open. */
+async function rememberPhone(userId: string, contact: string) {
+  const { saveBillingPhone } = await import('~~/server/db/repositories/userPreferences');
+  await saveBillingPhone(userId, contact).catch(() => undefined);
 }
 
 function razorpayStart(config: BillingConfig, row: WebSubscriptionRow, ref: string, email: string, contact: string): WebCheckoutStart {
@@ -87,8 +76,8 @@ export async function startWebCheckout(event: H3Event, userId: string, input: We
   if (!getPurchaseChannelStatus(config).web.enabled) {
     throw createError({ statusCode: 503, statusMessage: 'Web subscriptions are not available yet' });
   }
-  if (input.currency === 'INR' && !inrOffered(event)) {
-    throw createError({ statusCode: 400, statusMessage: 'Indian rupee plans are available in India only. Choose US dollars.' });
+  if (!offeredCurrencies(event, config).includes(input.currency)) {
+    throw createError({ statusCode: 400, statusMessage: 'That currency is not offered where you are. Refresh and choose again.' });
   }
   if (config.webProvider === 'razorpay') return await startRazorpayCheckout(event, userId, input, config);
   const { getAccountBillingStatus } = await import('~~/server/utils/entitlements');
@@ -252,7 +241,10 @@ async function startRazorpayCheckout(event: H3Event, userId: string, input: WebC
         const sameOffer = open.cadence === input.cadence && open.currency === input.currency;
         const fresh = !open.checkoutExpiresAt || Date.parse(open.checkoutExpiresAt) - Date.now() > 20 * 60_000;
         const ref = await resolveRazorpayRef(open).catch(() => null);
-        if (sameOffer && fresh && ref) return razorpayStart(config, open, ref, email, contact);
+        if (sameOffer && fresh && ref) {
+          await rememberPhone(userId, contact);
+          return razorpayStart(config, open, ref, email, contact);
+        }
       }
       await cancelProviderMandate(open).catch(() => undefined);
       await syncWebSubscription(open.id);
@@ -292,6 +284,7 @@ async function startRazorpayCheckout(event: H3Event, userId: string, input: WebC
     await setWebProviderRef(id, created.providerRef);
     const bound = await getWebSubscription(id);
     if (bound?.providerRef !== created.providerRef) throw new Error('razorpay_bind_mismatch');
+    await rememberPhone(userId, contact);
     return razorpayStart(config, bound, created.providerRef, email, contact);
   } catch (error) {
     // Only a definite rejection of the create proves no Razorpay subscription exists. A timeout or a
