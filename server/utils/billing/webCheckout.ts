@@ -11,7 +11,7 @@ import { normalizePhone, razorpayContact, WEB_CURRENCY_CODES, webCurrenciesFor, 
 import { WEB_CATALOG_VERSION, WEB_CHECKOUT_TTL_MS, WEB_PRICES } from './webCatalog';
 import { CashfreeError, createCheckout } from './providers/cashfree';
 import * as razorpay from './providers/razorpay';
-import { billableCurrencies, razorpayPlanFor } from './webPlans';
+import { billableCurrencies, razorpayPlanFor, replacementRefusal } from './webPlans';
 import { WebProviderError } from './providers/providerError';
 import { connectionCountryRaw, requestCountry } from './visitorCountry';
 
@@ -57,14 +57,13 @@ function razorpayStart(config: BillingConfig, row: WebSubscriptionRow, ref: stri
 /** Starts a hosted Cashfree checkout. The ledger row is written first and its id is the provider
  * subscription id, so retries are idempotent; access appears only after server verification and
  * RevenueCat acceptance, never from the browser return. */
-/** Replacing a failing web mandate ends it first, so refuse up front (no side effects) when Pro
- * already comes from another source: a store subscription or granted Pro. */
+/** Replacing a failing web mandate ends it first, so refuse up front with no side effects unless a
+ * fresh entitlement read shows no Pro from another source (replacementRefusal). */
 async function refuseWhenProElsewhere(userId: string) {
   const { getAccountBillingStatus } = await import('~~/server/utils/entitlements');
-  const status = await getAccountBillingStatus(userId, true);
-  if (status.subscriptions.some(subscription => subscription.isActive && subscription.source !== 'web')) {
-    throw createError({ statusCode: 409, statusMessage: 'You already have Pro' });
-  }
+  const startedAt = Date.now();
+  const refusal = replacementRefusal(await getAccountBillingStatus(userId, true), startedAt);
+  if (refusal) throw createError(refusal);
 }
 
 export async function startWebCheckout(event: H3Event, userId: string, input: WebCheckoutRequest): Promise<WebCheckoutStart> {

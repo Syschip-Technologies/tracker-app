@@ -23,6 +23,12 @@ async function stopRenewal() {
 // (promotional) Pro has nothing to manage.
 const sources = computed(() => [...new Set(status.value?.subscriptions.map((subscription) => subscription.source) ?? [])]
   .filter((source): source is 'web' | 'apple' | 'google' => source !== 'promotional' && !(channel === 'web' && source === 'web')));
+// Renewal copy comes from the paid subscription itself (latest-ending active one), never from a
+// complimentary grant that may end later; the grant's own end date is shown separately.
+const latest = <T extends { currentPeriodEndsAt: string | null }>(items: T[]) =>
+  [...items].sort((a, b) => String(b.currentPeriodEndsAt).localeCompare(String(a.currentPeriodEndsAt)))[0] ?? null;
+const paidAccess = computed(() => latest((status.value?.subscriptions ?? []).filter(item => item.isActive && item.source !== 'promotional')));
+const grantAccess = computed(() => latest((status.value?.subscriptions ?? []).filter(item => item.isActive && item.source === 'promotional')));
 const billingPaywall = useBillingPaywall();
 const access = useAccessState();
 function formatStorageGb(bytes: number): string {
@@ -63,8 +69,19 @@ function openPaywall() { billingPaywall.showPlanDetails(); }
               {{ access.planLabel.value }}
             </UBadge>
           </div>
-          <p v-if="status && isPro && status.source === 'promotional'" class="text-xs text-muted">
-            Complimentary Pro<template v-if="status.currentPeriodEndsAt"> until {{ new Date(status.currentPeriodEndsAt).toLocaleDateString() }}</template>
+          <p v-if="status && isPro && (paidAccess || grantAccess)" class="text-xs text-muted">
+            <template v-if="paidAccess">
+              Subscribed via {{ paidAccess.source }}
+              <span v-if="paidAccess.state === 'trial' && status.trialEndsAt">
+                · Trial ends {{ new Date(status.trialEndsAt).toLocaleDateString() }}
+              </span>
+              <span v-else-if="paidAccess.currentPeriodEndsAt">
+                · {{ paidAccess.cancelAtPeriodEnd ? 'Access until' : 'Renews' }} {{ new Date(paidAccess.currentPeriodEndsAt).toLocaleDateString() }}
+              </span>
+            </template>
+            <template v-if="grantAccess">
+              {{ paidAccess ? ' · ' : '' }}Complimentary Pro<template v-if="grantAccess.currentPeriodEndsAt"> until {{ new Date(grantAccess.currentPeriodEndsAt).toLocaleDateString() }}</template>
+            </template>
           </p>
           <p v-else-if="status && isPro && status.source" class="text-xs text-muted">
             Subscribed via {{ status.source }}
