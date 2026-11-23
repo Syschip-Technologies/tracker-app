@@ -4,7 +4,7 @@ import { appIcons } from '~/utils/appIcons';
 import { useBilling } from '~~/app/composables/useBilling';
 import { annualPlanFraming, formatBytes, PLAN_LIMITS, type BillingCadence } from '~~/lib/domain/billing';
 import type { LimitContext } from '~/composables/useBillingPaywall';
-import { INDIAN_STATES, razorpayContact } from '~~/lib/domain/webBilling';
+import { INDIAN_STATES, razorpayContact, WEB_CURRENCY_LABELS, webTaxNote, type WebCurrencyCode } from '~~/lib/domain/webBilling';
 
 const props = defineProps<{ open: boolean; reason?: string | null; context?: LimitContext | null; trigger?: 'contextual' | 'acquisition' | 'settings' }>();
 const emit = defineEmits<{ 'update:open': [value: boolean]; close: []; back: []; success: []; 'after:leave': [] }>();
@@ -19,9 +19,9 @@ const access = useAccessState();
 // Web checkout needs the currency, the State for INR (GST) and a phone for renewal notices. Razorpay
 // gets the phone prefilled read-only, so it must already be valid: Indian mobile for INR, else +country code.
 const showWebForm = computed(() => channel === 'web' && canBuy.value && offers.value.length > 0 && !pendingPurchase.value);
-// INR is offered only to visitors in India (server-decided); elsewhere the picker hides.
-const currencyItems = computed(() => [{ label: 'US dollars ($)', value: 'USD' }, { label: 'Indian rupees (₹)', value: 'INR' }]
-  .filter(item => (webOffers.value?.currencies ?? ['USD', 'INR']).includes(item.value as 'USD' | 'INR')));
+// The server offers the visitor's local currency (first) and USD; with only one, the picker hides.
+const currencyItems = computed(() => (webOffers.value?.currencies ?? ['USD'])
+  .map(value => ({ label: WEB_CURRENCY_LABELS[value], value })));
 const stateItems: Array<{ label: string; value: string }> = INDIAN_STATES.map(state => ({ label: state, value: state }));
 const needsState = computed(() => webCurrency.value === 'INR');
 const needsPhone = computed(() => Boolean(webCurrency.value && webOffers.value?.requiresPhone[webCurrency.value]));
@@ -40,7 +40,8 @@ function selectState(value: unknown) {
   webDetails.value.billingState = typeof value === 'string' ? value : null;
 }
 function selectCurrency(value: unknown) {
-  if (value === 'USD' || value === 'INR') applyWebCurrency(value);
+  const offered = webOffers.value?.currencies ?? [];
+  if (offered.includes(value as WebCurrencyCode)) applyWebCurrency(value as WebCurrencyCode);
 }
 const cadence = ref<BillingCadence>('annual');
 const selected = computed(() => offers.value.find((offer) => offer.cadence === cadence.value));
@@ -302,7 +303,7 @@ async function complete(action: () => Promise<unknown>) {
       <!-- Subsection: Details & Disclosures -->
       <div class="space-y-2">
         <p v-if="selected && canBuy" class="text-caption text-muted">
-          {{ selected.trial ? 'Payment method required for trial. ' : '' }}Renews at {{ selected.price }} / {{ cadence === 'annual' ? 'year' : 'month' }} unless cancelled.{{ channel === 'web' && webCurrency === 'INR' ? ' Price includes GST.' : '' }}
+          {{ selected.trial ? 'Payment method required for trial. ' : '' }}Renews at {{ selected.price }} / {{ cadence === 'annual' ? 'year' : 'month' }} unless cancelled.{{ channel === 'web' && webCurrency && webTaxNote(webCurrency) ? ` ${webTaxNote(webCurrency)}` : '' }}
         </p>
         <p v-if="error" role="status" class="text-xs text-error">{{ error }}</p>
 

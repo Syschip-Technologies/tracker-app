@@ -1,7 +1,8 @@
 import { runtimeEnv } from './runtimeEnv';
+import { WEB_CURRENCY_CODES, type WebCurrencyCode } from '~~/lib/domain/webBilling';
 
 export type PurchaseChannel = 'web' | 'apple' | 'google';
-export type WebCurrency = 'USD' | 'INR';
+export type WebCurrency = WebCurrencyCode;
 export type WebProvider = 'razorpay' | 'cashfree';
 
 export interface BillingConfig {
@@ -144,10 +145,10 @@ export function getBillingConfig(): BillingConfig {
       keySecret: envValue('RAZORPAY_KEY_SECRET'),
       webhookSecret: envValue('RAZORPAY_WEBHOOK_SECRET'),
       mode: envValue('RAZORPAY_KEY_ID').startsWith('rzp_live_') ? 'live' : 'test',
-      plans: {
-        USD: { monthly: envValue('RAZORPAY_PLAN_USD_MONTHLY'), annual: envValue('RAZORPAY_PLAN_USD_ANNUAL') },
-        INR: { monthly: envValue('RAZORPAY_PLAN_INR_MONTHLY'), annual: envValue('RAZORPAY_PLAN_INR_ANNUAL') }
-      }
+      // RAZORPAY_PLAN_<CURRENCY>_<MONTHLY|ANNUAL>; a currency without both plans is not offered.
+      plans: Object.fromEntries(WEB_CURRENCY_CODES.map(currency => [currency, {
+        monthly: envValue(`RAZORPAY_PLAN_${currency}_MONTHLY`), annual: envValue(`RAZORPAY_PLAN_${currency}_ANNUAL`)
+      }])) as Record<WebCurrency, { monthly: string; annual: string }>
     },
     cashfree: {
       clientId: envValue('CASHFREE_CLIENT_ID'),

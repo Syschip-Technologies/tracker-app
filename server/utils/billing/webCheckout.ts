@@ -7,7 +7,7 @@ import { abandonCheckoutRow, createCheckoutRow, getOpenWebSubscription, getWebSu
 import { getVerifiedAccountEmail } from '~~/server/utils/auth';
 import { configuredWebOrigin } from '~~/server/utils/mutationOrigin';
 import { isPurchasableAccess } from '~~/lib/domain/billing';
-import { inrOfferedFor, normalizePhone, razorpayContact, webCurrencyForCountry, type WebCheckoutRequest, type WebCheckoutStart, type WebOffersResponse } from '~~/lib/domain/webBilling';
+import { normalizePhone, razorpayContact, WEB_CURRENCY_CODES, webCurrenciesFor, type WebCheckoutRequest, type WebCheckoutStart, type WebOffersResponse } from '~~/lib/domain/webBilling';
 import { WEB_CATALOG_VERSION, WEB_CHECKOUT_TTL_MS, WEB_PRICES } from './webCatalog';
 import { CashfreeError, createCheckout } from './providers/cashfree';
 import * as razorpay from './providers/razorpay';
@@ -28,28 +28,32 @@ export function requestCountry(event: H3Event) {
   return /^[A-Z]{2}$/.test(country) && country !== 'XX' && country !== 'T1' ? country : null;
 }
 
-/** Deployed Workers (preview included, which can run live keys during the pilot) need an
- * affirmative India signal; only local development, which has no Cloudflare metadata, skips it. */
-function inrOffered(event: H3Event) {
-  return inrOfferedFor(connectionCountryRaw(event), import.meta.dev === true);
+/** The currencies this visitor may buy in, local first (`webCurrenciesFor`), limited to what the
+ * provider can bill: Razorpay needs both plans for a currency, Cashfree bills USD and INR only.
+ * Deployed Workers (preview included, which can run live keys during the pilot) need the
+ * connection's country; only local development, which has no Cloudflare metadata, skips it. */
+function offeredCurrencies(event: H3Event, config: BillingConfig): WebCurrency[] {
+  return webCurrenciesFor(connectionCountryRaw(event), import.meta.dev === true).filter(currency => currency === 'USD'
+    || (config.webProvider === 'razorpay'
+      ? Boolean(config.razorpay.plans[currency]?.monthly && config.razorpay.plans[currency]?.annual)
+      : currency === 'INR'));
 }
 
 export function webOffers(event: H3Event): WebOffersResponse {
   const config = getBillingConfig();
   const country = requestCountry(event);
-  const currencies: WebCurrency[] = inrOffered(event) ? ['USD', 'INR'] : ['USD'];
+  const currencies = offeredCurrencies(event, config);
   return {
     enabled: getPurchaseChannelStatus(config).web.enabled,
     provider: config.webProvider,
-    suggestedCurrency: currencies.includes(webCurrencyForCountry(country)) ? webCurrencyForCountry(country) : 'USD',
+    suggestedCurrency: currencies[0] ?? 'USD',
     suggestedCountry: country,
     currencies,
     offers: currencies.flatMap(currency =>
       (['annual', 'monthly'] as const).map(cadence => ({ cadence, currency, amountMinor: WEB_PRICES[currency][cadence] }))),
     // Razorpay checkout always asks for a contact; collecting it here (prefilled read-only) saves a step there.
-    requiresPhone: config.webProvider === 'razorpay'
-      ? { INR: true, USD: true }
-      : { INR: true, USD: config.cashfree.requirePhoneInternational || !runtimeEnv('CASHFREE_DEFAULT_PHONE') }
+    requiresPhone: Object.fromEntries(WEB_CURRENCY_CODES.map(currency => [currency, config.webProvider === 'razorpay' || currency === 'INR'
+      || config.cashfree.requirePhoneInternational || !runtimeEnv('CASHFREE_DEFAULT_PHONE')])) as Record<WebCurrency, boolean>
   };
 }
 
@@ -87,8 +91,8 @@ export async function startWebCheckout(event: H3Event, userId: string, input: We
   if (!getPurchaseChannelStatus(config).web.enabled) {
     throw createError({ statusCode: 503, statusMessage: 'Web subscriptions are not available yet' });
   }
-  if (input.currency === 'INR' && !inrOffered(event)) {
-    throw createError({ statusCode: 400, statusMessage: 'Indian rupee plans are available in India only. Choose US dollars.' });
+  if (!offeredCurrencies(event, config).includes(input.currency)) {
+    throw createError({ statusCode: 400, statusMessage: 'That currency is not offered where you are. Refresh and choose again.' });
   }
   if (config.webProvider === 'razorpay') return await startRazorpayCheckout(event, userId, input, config);
   const { getAccountBillingStatus } = await import('~~/server/utils/entitlements');

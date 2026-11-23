@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, onMounted, computed } from 'vue';
 import { PLAN_LIMITS, isUnlimitedCount } from '~~/lib/domain/billing';
+import { formatWebMoney } from '~~/lib/domain/webBilling';
 import { useBilling } from '~~/app/composables/useBilling';
 
 const { status, isLoading, isPro, usage, error, fetchStatus, manageSubscription, channel,
@@ -9,8 +10,7 @@ const showWebSubscription = computed(() => channel === 'web' && (returningFromCh
   || (webSubscription.value !== null && !['expired', 'abandoned'].includes(webSubscription.value.state))));
 const historyLabel = (item: { kind: string; status: string }) => item.status === 'failed' ? 'Payment failed'
   : item.kind === 'refund' ? 'Refund' : item.kind === 'chargeback' ? 'Chargeback' : 'Payment';
-const formatAmount = (amountMinor: number, currency: string) => new Intl.NumberFormat(undefined, {
-  style: 'currency', currency, minimumFractionDigits: currency === 'INR' ? 0 : 2 }).format(amountMinor / 100);
+const formatAmount = formatWebMoney;
 const confirmingCancel = ref(false);
 const cancelling = ref(false);
 const webPaidThrough = computed(() => webSubscription.value?.paidThroughAt
