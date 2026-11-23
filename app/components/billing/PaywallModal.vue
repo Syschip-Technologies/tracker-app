@@ -4,7 +4,7 @@ import { appIcons } from '~/utils/appIcons';
 import { useBilling } from '~~/app/composables/useBilling';
 import { annualPlanFraming, formatBytes, PLAN_LIMITS, type BillingCadence } from '~~/lib/domain/billing';
 import type { LimitContext } from '~/composables/useBillingPaywall';
-import { INDIAN_STATES } from '~~/lib/domain/webBilling';
+import { INDIAN_STATES, razorpayContact } from '~~/lib/domain/webBilling';
 
 const props = defineProps<{ open: boolean; reason?: string | null; context?: LimitContext | null; trigger?: 'contextual' | 'acquisition' | 'settings' }>();
 const emit = defineEmits<{ 'update:open': [value: boolean]; close: []; back: []; success: []; 'after:leave': [] }>();
@@ -16,15 +16,22 @@ const { status, isPro, offers, isLoading, isCatalogLoading, isPurchasing, isRest
 // Trial and archived accounts can buy (T0051); a web subscriber in a failed-renewal grace period can switch payment method.
 const canBuy = computed(() => !isPro.value || canReplaceWebMandate.value);
 const access = useAccessState();
-// Web (Cashfree) checkout needs the currency, the State for INR (GST) and a phone for renewal notices.
+// Web checkout needs the currency, the State for INR (GST) and a phone for renewal notices. Razorpay
+// gets the phone prefilled read-only, so it must already be valid: Indian mobile for INR, else +country code.
 const showWebForm = computed(() => channel === 'web' && canBuy.value && offers.value.length > 0 && !pendingPurchase.value);
 const currencyItems = [{ label: 'US dollars ($)', value: 'USD' }, { label: 'Indian rupees (₹)', value: 'INR' }];
 const stateItems: Array<{ label: string; value: string }> = INDIAN_STATES.map(state => ({ label: state, value: state }));
 const needsState = computed(() => webCurrency.value === 'INR');
 const needsPhone = computed(() => Boolean(webCurrency.value && webOffers.value?.requiresPhone[webCurrency.value]));
+const phoneValid = computed(() => webOffers.value?.provider === 'razorpay' && webCurrency.value
+  ? razorpayContact(webCurrency.value, webDetails.value.phone) !== null
+  : webDetails.value.phone.replace(/\D/g, '').length >= 7);
+const phoneHelp = computed(() => webCurrency.value === 'INR'
+  ? 'An Indian mobile number. Your bank sends renewal notices here.'
+  : 'Include your country code. Your bank sends renewal notices here.');
 const webFormValid = computed(() => channel !== 'web'
   || ((!needsState.value || Boolean(webDetails.value.billingState))
-    && (!needsPhone.value || webDetails.value.phone.replace(/\D/g, '').length >= 7)));
+    && (!needsPhone.value || phoneValid.value)));
 // Small screens keep inputs at 16px so mobile browsers do not zoom on focus.
 const mobileInputUi = { base: 'text-base sm:text-sm' };
 function selectState(value: unknown) {
@@ -226,7 +233,7 @@ async function complete(action: () => Promise<unknown>) {
             @update:model-value="selectState"
           />
         </UFormField>
-        <UFormField v-if="needsPhone" label="Mobile number" help="Your bank sends renewal notices here.">
+        <UFormField v-if="needsPhone" label="Mobile number" :help="phoneHelp">
           <UInput
             v-model="webDetails.phone"
             type="tel"

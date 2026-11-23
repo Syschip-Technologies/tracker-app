@@ -3,6 +3,7 @@ import type { BillingCadence } from '~~/lib/domain/billing';
 import type { BillingConfig, WebCurrency } from '~~/server/utils/billingConfig';
 import { mandateFromCashfreeStatus, type PaymentStatus, type ProviderPayment, type ProviderSnapshot } from '../webLedger';
 import { minorToMajor } from '../webCatalog';
+import { WebProviderError } from './providerError';
 
 /** Cashfree Subscriptions adapter: HTTP, signatures and status mapping only. Nothing outside
  * this file knows Cashfree field names. A second provider is a sibling file with the same shape. */
@@ -12,11 +13,7 @@ const TIMEOUT_MS = 10_000;
 const MAX_RESPONSE_BYTES = 512 * 1024;
 const WEBHOOK_TOLERANCE_SECONDS = 5 * 60;
 
-export class CashfreeError extends Error {
-  constructor(readonly code: string, readonly retryable: boolean, readonly status = 0) {
-    super(code);
-  }
-}
+export class CashfreeError extends WebProviderError {}
 
 type CashfreeConfig = BillingConfig['cashfree'];
 type Fetch = typeof fetch;

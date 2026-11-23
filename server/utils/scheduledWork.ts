@@ -1,5 +1,5 @@
 import { getScheduledWork } from '../db/repositories/scheduledWork';
-import { getBillingConfig, isWebBillingConfigured } from './billingConfig';
+import { getBillingConfig, isWebSyncConfigured } from './billingConfig';
 import { scheduledWorkFailureDiagnostic } from './scheduledWorkFailure';
 
 async function isolated(task: string, run: () => Promise<unknown>) {
@@ -58,7 +58,7 @@ export async function runScheduledHour(scheduledAt = new Date()) {
       && isolated('storage-watch', async () => (await import('./storageWatch')).reportAccountsNearStorageLimit()),
     isolated('deletion-tombstones', async () => (await import('./accountDeletionJobs')).retireCompletedDeletionTombstones()),
     isolated('analytics-retention', async () => (await import('../db/repositories/billingAnalytics')).cleanupAnalyticsOutbox()),
-    isWebBillingConfigured(getBillingConfig())
+    isWebSyncConfigured(getBillingConfig())
       && isolated('web-billing-cleanup', async () => (await import('./billing/webSync')).cleanupDeletedWebCustomers()),
     isolated('email-retention', async () => (await import('../db/repositories/emailOutbox')).cleanupEmailOutbox()),
     isolated('trial-notices', async () => (await import('./trialNotices')).processTrialNotices()),
