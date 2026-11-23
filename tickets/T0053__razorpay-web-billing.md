@@ -60,8 +60,8 @@ Owner actions are tracked in `human_to_do.md` (repo root).
 - Settled: **phone.** Collected in our modal and prefilled read-only, so Razorpay shows no phone pop-up. INR requires a +91 number (a foreign contact breaks Indian-card checkout).
 - Settled: **browser verification: runtime** (preview test mode, then the pilot). Developer, 2026-11-23.
 - Deferred: **persisting unresolved lost disputes.** A lost dispute whose ownership can't be resolved within about 3.5s answers 503, so Razorpay redelivers. Razorpay retries for about 24h, so the event is lost only if Razorpay's API stays unreachable from us for that whole window. A durable dispute inbox (new table) is the fix if pilot logs show `razorpay_dispute` 503s. Source: review follow-up on F5.
-- Open: **DCC.** Support says the developer can turn it off, but no API or checkout option is documented (Razorpay's DCC page; `checkout.js` is only a loader with no DCC option). We're asking where the setting is and whether it covers Subscriptions, and pilot testers report what checkout showed them. Owner.
-- Open: Razorpay's answers on optional contact, reserves, all-in pricing, premium cards, Amex/Diners on subscriptions. Owner. They gate Phase 3, not the pilot.
+- Settled: **DCC is off.** Razorpay disabled the currency converter at the account level (support email, 2026-11-23). Standard Checkout follows the account setting, and we pass no DCC option. Customers pay the USD price, and their bank does any conversion. Live confirmation comes from the pilot tester question in `human_to_do.md`. International settlement is T+7 working days, net of the platform fee.
+- Open: Razorpay's answers on optional contact (forwarded), all-in pricing (ticket #21996710), reserves, premium cards and Amex/Diners on subscriptions. Owner. They gate Phase 3, not the pilot.
 - Prerequisite: test-mode webhook plus preview secrets, then live plans, keys and webhook. Owner, via `human_to_do.md`.
 
 ### Owners and contracts
