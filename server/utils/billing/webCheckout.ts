@@ -7,7 +7,7 @@ import { abandonCheckoutRow, createCheckoutRow, getOpenWebSubscription, getWebSu
 import { getVerifiedAccountEmail } from '~~/server/utils/auth';
 import { configuredWebOrigin } from '~~/server/utils/mutationOrigin';
 import { isPurchasableAccess } from '~~/lib/domain/billing';
-import { normalizePhone, razorpayContact, webCurrencyForCountry, type WebCheckoutRequest, type WebCheckoutStart, type WebOffersResponse } from '~~/lib/domain/webBilling';
+import { inrOfferedFor, normalizePhone, razorpayContact, webCurrencyForCountry, type WebCheckoutRequest, type WebCheckoutStart, type WebOffersResponse } from '~~/lib/domain/webBilling';
 import { WEB_CATALOG_VERSION, WEB_CHECKOUT_TTL_MS, WEB_PRICES } from './webCatalog';
 import { CashfreeError, createCheckout } from './providers/cashfree';
 import * as razorpay from './providers/razorpay';
@@ -18,15 +18,21 @@ export function requestCountry(event: H3Event) {
   return /^[A-Z]{2}$/.test(country) && country !== 'XX' && country !== 'T1' ? country : null;
 }
 
+function inrOffered(event: H3Event, config: BillingConfig) {
+  return inrOfferedFor(getHeader(event, 'cf-ipcountry'), config.environment === 'production');
+}
+
 export function webOffers(event: H3Event): WebOffersResponse {
   const config = getBillingConfig();
   const country = requestCountry(event);
+  const currencies: WebCurrency[] = inrOffered(event, config) ? ['USD', 'INR'] : ['USD'];
   return {
     enabled: getPurchaseChannelStatus(config).web.enabled,
     provider: config.webProvider,
-    suggestedCurrency: webCurrencyForCountry(country),
+    suggestedCurrency: currencies.includes(webCurrencyForCountry(country)) ? webCurrencyForCountry(country) : 'USD',
     suggestedCountry: country,
-    offers: (Object.keys(WEB_PRICES) as WebCurrency[]).flatMap(currency =>
+    currencies,
+    offers: currencies.flatMap(currency =>
       (['annual', 'monthly'] as const).map(cadence => ({ cadence, currency, amountMinor: WEB_PRICES[currency][cadence] }))),
     // Razorpay checkout always asks for a contact; collecting it here (prefilled read-only) saves a step there.
     requiresPhone: config.webProvider === 'razorpay'
@@ -68,6 +74,9 @@ export async function startWebCheckout(event: H3Event, userId: string, input: We
   const config = getBillingConfig();
   if (!getPurchaseChannelStatus(config).web.enabled) {
     throw createError({ statusCode: 503, statusMessage: 'Web subscriptions are not available yet' });
+  }
+  if (input.currency === 'INR' && !inrOffered(event, config)) {
+    throw createError({ statusCode: 400, statusMessage: 'Indian rupee plans are available in India only. Choose US dollars.' });
   }
   if (config.webProvider === 'razorpay') return await startRazorpayCheckout(event, userId, input, config);
   const { getAccountBillingStatus } = await import('~~/server/utils/entitlements');
