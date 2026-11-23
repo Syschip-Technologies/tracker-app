@@ -54,11 +54,11 @@ const providers = [
     link: 'https://www.apple.com/legal/privacy/'
   },
   {
-    name: 'Cashfree Payments',
-    purpose: 'Web payments. Cashfree also acts on its own account under Indian payment rules.',
-    data: 'We send your email address, mobile number and subscription instructions. Cashfree collects payment credentials through its own checkout and returns payment and subscription information to us.',
-    location: 'India.',
-    link: 'https://www.cashfree.com/privacy-policy/'
+    name: 'Razorpay',
+    purpose: 'Web payments (cards and UPI). Razorpay also acts on its own account under Indian payment rules.',
+    data: 'We send your email address, mobile number and subscription instructions. Razorpay collects payment credentials through its own checkout and returns payment and subscription information to us.',
+    location: 'India; international card payments also pass through card networks and banks abroad.',
+    link: 'https://razorpay.com/privacy/'
   },
   {
     name: 'Sentry',

@@ -1,11 +1,15 @@
 import type { BillingCadence } from '~~/lib/domain/billing';
 import { addCadence, addDays, minorToMajor, WEB_GRACE_DAYS, WEB_RENEWAL_LEAD_DAYS, WEB_RETRY_LIMIT, providerScheduleDate } from './webCatalog';
 
-/** Pure web-billing ledger transition. Mandates are ON_DEMAND: the authorisation charge pays the
- * first period and this function decides when to raise each renewal (a day before the period
- * ends) and each retry, because Cashfree only accepts charge dates 2–14 days ahead. Every sync (webhook, checkout return, poll) fetches the
- * provider's authoritative state and runs this function, so duplicate and out-of-order provider
- * events cannot reorder state.
+/** Pure web-billing ledger transition, in one of two billing modes:
+ * - `merchant` (Cashfree ON_DEMAND mandates): the authorisation charge pays the first period and
+ *   this function decides when to raise each renewal (a day before the period ends) and each retry,
+ *   because Cashfree only accepts charge dates 2–14 days ahead; covered periods chain by cadence.
+ * - `provider` (Razorpay): the provider charges and retries on its own schedule, every paid invoice
+ *   carries its own service interval, and access is the contiguous paid block covering now. No
+ *   charge is ever raised here.
+ * Every sync (webhook, checkout return, poll) fetches the provider's authoritative state and runs
+ * this function, so duplicate and out-of-order provider events cannot reorder state.
  * Invariants:
  * - paid access comes only from settled payments, never from mandate status alone;
  * - a payment's covered period is computed once and never moves, so RevenueCat period boundaries
@@ -26,6 +30,9 @@ export interface ProviderPayment {
   currency: string;
   processedAt: string | null;
   scheduleAt: string | null;
+  /** Provider-billed mode: the service interval this payment bought (e.g. Razorpay invoice billing_start/end). */
+  coversFrom?: string | null;
+  coversUntil?: string | null;
 }
 
 export interface ProviderSnapshot {
@@ -38,6 +45,8 @@ export interface ProviderSnapshot {
   /** Provider status of refunds AMD requested and still holds as pending, by AMD's refund id;
    * `missing` when the provider has no such refund. */
   refunds?: Array<{ providerPaymentId: string; status: PaymentStatus | 'missing' }>;
+  /** Provider-billed mode: the provider reports a failing renewal (Razorpay `pending`/`halted`). */
+  renewalFailing?: boolean;
 }
 
 export interface LedgerSubscription {
@@ -92,6 +101,10 @@ export type LedgerAction =
 
 export interface LedgerContext {
   now: Date;
+  /** Who raises renewals (see the header). Defaults to `merchant`. */
+  billing?: 'merchant' | 'provider';
+  /** Provider of the row, for re-mapping a stored raw status when there is no fresh snapshot. */
+  provider?: string;
   /** Price of one period in minor units (fixed for the life of the mandate). */
   amountMinor: number;
   environment: 'sandbox' | 'production';
@@ -131,18 +144,32 @@ export function deriveWebLedger(
   context: LedgerContext
 ): LedgerResult {
   const now = context.now.getTime();
+  const providerBilled = context.billing === 'provider';
   const byKey = new Map(existing.map(payment => [paymentKey(payment), { ...payment }]));
   const changed = new Set<string>();
 
-  for (const incoming of snapshot?.payments ?? []) {
-    if (incoming.amountMinor <= 0) continue; // a refunded ₹1/$ authorisation is not a paid period
+  for (const raw of snapshot?.payments ?? []) {
+    if (raw.amountMinor <= 0) continue; // a refunded ₹1/$ authorisation is not a paid period
+    // A paid payment keeps the kind it was first recorded with, so a provider re-classification
+    // can never post the same money twice under a second key.
+    const recorded = isPaidKind(raw.kind)
+      ? [...byKey.values()].find(item => isPaidKind(item.kind) && item.kind !== raw.kind && item.providerPaymentId === raw.providerPaymentId)
+      : undefined;
+    const incoming = recorded ? { ...raw, kind: recorded.kind as 'auth' | 'charge' } : raw;
     const key = paymentKey(incoming);
     const current = byKey.get(key);
+    const interval = providerBilled && validInterval(incoming.coversFrom, incoming.coversUntil)
+      ? { coversFrom: incoming.coversFrom!, coversUntil: incoming.coversUntil! } : null;
     if (!current) {
-      byKey.set(key, { ...incoming, coversFrom: null, coversUntil: null, rcPosted: 0 });
+      byKey.set(key, { ...incoming, coversFrom: interval?.coversFrom ?? null, coversUntil: interval?.coversUntil ?? null, rcPosted: 0 });
       changed.add(key);
-    } else if (STATUS_RANK[incoming.status] > STATUS_RANK[current.status]
-      || (incoming.processedAt && !current.processedAt)) {
+    } else if (interval && !current.coversFrom && !current.coversUntil) {
+      // First readable interval for a known payment (assigned once, never moved afterwards).
+      Object.assign(current, interval);
+      changed.add(key);
+    }
+    if (current && (STATUS_RANK[incoming.status] > STATUS_RANK[current.status]
+      || (incoming.processedAt && !current.processedAt))) {
       Object.assign(current, {
         status: STATUS_RANK[incoming.status] >= STATUS_RANK[current.status] ? incoming.status : current.status,
         processedAt: current.processedAt ?? incoming.processedAt,
@@ -178,7 +205,7 @@ export function deriveWebLedger(
     .sort((a, b) => ms(a.processedAt!) - ms(b.processedAt!));
   let previousUntil: number | null = null;
   for (const payment of settled) {
-    if (!payment.coversFrom || !payment.coversUntil) {
+    if ((!payment.coversFrom || !payment.coversUntil) && !providerBilled) {
       let from: number;
       if (payment.kind === 'auth' || previousUntil === null || ms(payment.processedAt!) > previousUntil + ON_HOLD_GIVE_UP_DAYS * DAY) {
         from = ms(payment.processedAt!);
@@ -191,15 +218,16 @@ export function deriveWebLedger(
       payment.coversUntil = iso(until);
       changed.add(paymentKey(payment));
     }
-    previousUntil = Math.max(previousUntil ?? -Infinity, ms(payment.coversUntil!));
+    if (payment.coversUntil) previousUntil = Math.max(previousUntil ?? -Infinity, ms(payment.coversUntil));
   }
 
-  const effective = settled.filter(payment => !revokedFrom.has(payment.coversFrom!));
-  const current = effective.reduce<LedgerPayment | null>((best, payment) =>
-    !best || ms(payment.coversUntil!) > ms(best.coversUntil!) ? payment : best, null);
-  const paidThrough = current ? ms(current.coversUntil!) : null;
+  // Provider-billed payments without a valid interval are kept as history but grant nothing; the
+  // adapter only reports invoices whose interval it could read.
+  const effective = settled.filter(payment => payment.coversFrom && payment.coversUntil && !revokedFrom.has(payment.coversFrom));
+  const paidThrough = providerBilled ? coveredThrough(effective, now) : effective.reduce<number | null>((best, payment) =>
+    best === null || ms(payment.coversUntil!) > best ? ms(payment.coversUntil!) : best, null);
 
-  const mandate: MandateState = snapshot?.mandate ?? (row.mandateStatus ? mandateFromStored(row.mandateStatus) : 'pending');
+  const mandate: MandateState = snapshot?.mandate ?? (row.mandateStatus ? mandateFromStored(context.provider, row.mandateStatus) : 'pending');
   const autoRenew = mandate !== 'dead' && !row.cancelRequestedAt;
   const actions: LedgerAction[] = [];
   let state: WebState;
@@ -242,7 +270,7 @@ export function deriveWebLedger(
   let retriesInCycle = advanced ? 0 : row.retriesInCycle;
   let lastRetryAt = advanced ? null : row.lastRetryAt;
   let raiseAt: number | null = null;
-  if (autoRenew && paidThrough !== null && cycleBase && !inFlight && !actions.some(action => action.kind === 'cancel_mandate')) {
+  if (!providerBilled && autoRenew && paidThrough !== null && cycleBase && !inFlight && !actions.some(action => action.kind === 'cancel_mandate')) {
     const renewalDue = paidThrough - WEB_RENEWAL_LEAD_DAYS * DAY;
     if ((state === 'active' || state === 'grace') && !cycleCharges.length) {
       if (now >= renewalDue) {
@@ -293,7 +321,10 @@ export function deriveWebLedger(
     start: row.rcPeriodStartsAt, end: row.rcPeriodEndsAt, status: row.rcStatus,
     givesAccess: row.rcGivesAccess, autoRenew: row.rcAutoRenew
   };
-  for (const payment of settled.filter(item => !item.rcPosted && effective.includes(item))) {
+  // Periods reach RevenueCat in coverage order (provider intervals need not follow payment order).
+  const unposted = settled.filter(item => !item.rcPosted && effective.includes(item));
+  if (providerBilled) unposted.sort((a, b) => ms(a.coversFrom!) - ms(b.coversFrom!));
+  for (const payment of unposted) {
     // Only the newest unposted period carries live status; older catch-up periods are history.
     commands.push({
       kind: 'period', priority: 0, paymentKeys: [paymentKey(payment)],
@@ -348,7 +379,12 @@ export function deriveWebLedger(
     const refund = payments.find(item => paymentKey(item) === command.paymentKeys[0])!;
     notices.push({ template: 'billing.refund', key: `web:${row.id}:refund:${paymentKey(refund)}`, data: money(refund.amountMinor, refund.currency) });
   }
-  if (state === 'grace' && row.state !== 'grace' && graceEndsAt) {
+  // Merchant mode: entering grace means our raised renewal failed. Provider mode: grace starts at
+  // paid-through while the provider is still charging, so only the provider's failure report
+  // counts; the key keeps it to one email per renewal period.
+  const renewalFailing = snapshot ? snapshot.renewalFailing === true
+    : ['pending', 'halted'].includes(String(row.mandateStatus).toLowerCase());
+  if (graceEndsAt && state === 'grace' && (providerBilled ? renewalFailing : row.state !== 'grace')) {
     notices.push({ template: 'billing.payment_failed', key: `web:${row.id}:failed:${cycleBase}`, data: { graceEndsAt } });
   }
   if (row.cancelRequestedAt && state === 'active' && row.rcAutoRenew === 1 && rc.autoRenew === 0 && paidThrough !== null) {
@@ -358,7 +394,7 @@ export function deriveWebLedger(
   if (row.cadence === 'annual' && autoRenew && state === 'active' && reminderFrom !== null && now >= reminderFrom
     && now < paidThrough! - 15 * DAY) {
     notices.push({ template: 'billing.renewal_reminder', key: `web:${row.id}:reminder:${cycleBase}`, data: {
-      ...money(context.amountMinor, row.currency), renewsAt: iso(paidThrough! - DAY) } });
+      ...money(context.amountMinor, row.currency), renewsAt: iso(providerBilled ? paidThrough! : paidThrough! - DAY) } });
   }
 
   const candidates: number[] = [];
@@ -398,8 +434,45 @@ export function deriveWebLedger(
   };
 }
 
-function mandateFromStored(status: string): MandateState {
-  return mandateFromCashfreeStatus(status);
+function mandateFromStored(provider: string | undefined, status: string): MandateState {
+  return provider === 'razorpay' ? mandateFromRazorpayStatus(status) : mandateFromCashfreeStatus(status);
+}
+
+/** Razorpay subscription status → provider-neutral mandate state. `pending` means a renewal is
+ * failing while Razorpay still retries (the mandate is alive); `halted` means retries are
+ * exhausted and nothing is charged until the customer acts. */
+export function mandateFromRazorpayStatus(status: string): MandateState {
+  switch (status.toLowerCase()) {
+    case 'active': case 'pending': return 'active';
+    case 'halted': return 'on_hold';
+    case 'paused': return 'paused';
+    case 'created': case 'authenticated': return 'pending';
+    default: return 'dead'; // cancelled, completed, expired, not_found
+  }
+}
+
+function validInterval(from: string | null | undefined, until: string | null | undefined) {
+  return Boolean(from && until && Number.isFinite(ms(from)) && Number.isFinite(ms(until)) && ms(until) > ms(from));
+}
+
+/** Provider-billed paid-through: the end of the contiguous paid block that covers `now`, else of
+ * the latest block that has started. Taking the greatest end alone would grant access across an
+ * unpaid gap (Razorpay keeps issuing, but never collects, invoices while halted). */
+function coveredThrough(payments: LedgerPayment[], now: number): number | null {
+  const intervals = payments.map(payment => [ms(payment.coversFrom!), ms(payment.coversUntil!)] as const)
+    .sort((a, b) => a[0] - b[0]);
+  const TOLERANCE_MS = 60_000;
+  let block: [number, number] | null = null;
+  let latestStarted: number | null = null;
+  for (const [from, until] of intervals) {
+    if (block && from <= block[1] + TOLERANCE_MS) block[1] = Math.max(block[1], until);
+    else {
+      if (block && block[0] <= now) latestStarted = block[1];
+      block = [from, until];
+    }
+  }
+  if (block && block[0] <= now) latestStarted = block[1];
+  return latestStarted ?? (block ? block[1] : null);
 }
 
 /** Cashfree subscription status → provider-neutral mandate state. Kept here (not in the adapter)

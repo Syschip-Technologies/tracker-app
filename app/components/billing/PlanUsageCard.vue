@@ -113,7 +113,7 @@ function openPaywall() { billingPaywall.showPlanDetails(); }
       </div>
     </div>
 
-    <!-- Web subscription (Cashfree) -->
+    <!-- Web subscription (Razorpay; Cashfree when selected) -->
     <div
       v-if="showWebSubscription"
       class="grid grid-cols-1 sm:grid-cols-[145px_minmax(0,1fr)] items-start gap-2 sm:gap-4 py-4.5 border-b border-default/40">
@@ -122,13 +122,19 @@ function openPaywall() { billingPaywall.showPlanDetails(); }
         <p v-if="returningFromCheckout" class="text-sm text-muted" role="status">Confirming your payment… Do not pay again.</p>
         <template v-else-if="webSubscription">
           <p v-if="webSubscription.state === 'checkout'" class="text-sm text-muted">Payment is processing. This can take a few minutes; do not pay again.</p>
+          <p v-else-if="webSubscription.state === 'grace' && webSubscription.paymentIssue === 'none'" class="text-sm text-muted">
+            Your renewal is processing. Pro continues in the meantime.
+          </p>
+          <p v-else-if="webSubscription.state === 'grace' && webSubscription.paymentIssue === 'halted'" class="text-sm text-warning">
+            Your renewal payment failed after several attempts. Use a different card to keep Pro after {{ new Date(webSubscription.graceEndsAt!).toLocaleDateString() }}.
+          </p>
           <p v-else-if="webSubscription.state === 'grace'" class="text-sm text-warning">
-            Your last renewal payment failed. We'll retry automatically; Pro continues until {{ new Date(webSubscription.graceEndsAt!).toLocaleDateString() }}.
+            Your last renewal payment failed. It's retried automatically, and you can update your card from the payment email; Pro continues until {{ new Date(webSubscription.graceEndsAt!).toLocaleDateString() }}.
           </p>
           <p v-else-if="webSubscription.state === 'on_hold'" class="text-sm text-warning">Renewal payment failed. Subscribe again with a different card to restore Pro.</p>
           <p v-else-if="webSubscription.autoRenew" class="text-sm text-muted">Renews {{ webPaidThrough }} ({{ webSubscription.cadence === 'annual' ? 'yearly' : 'monthly' }}).</p>
           <p v-else class="text-sm text-muted">Renewal stopped. Pro continues until {{ webPaidThrough }}.</p>
-          <AppButton v-if="webSubscription.state === 'grace' || webSubscription.state === 'on_hold'" tone="secondary" size="sm" @click="openPaywall()">
+          <AppButton v-if="webSubscription.canReplace" tone="secondary" size="sm" @click="openPaywall()">
             Use a different card
           </AppButton>
           <div v-if="webSubscription.canCancel" class="flex flex-wrap items-center gap-2">
