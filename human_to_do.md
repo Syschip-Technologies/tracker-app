@@ -2,6 +2,8 @@
 
 What I (the agent) need from you, in order. Tick items off as you go and tell me when one is done.
 
+**Where things stand (2026-11-23):** the Razorpay build is merged to `dev` (PR #103) and running on preview. Preview's upgrade button says "not available" until the steps below are done. Production is untouched.
+
 ## Now: no code needed from you
 
 - [ ] **Send the Razorpay questions** (support email). These gate the production release (Phase 3), not the pilot. Material questions only:
