@@ -74,11 +74,7 @@ export async function startWebCheckout(event: H3Event, userId: string, input: We
   const { syncWebSubscription, cancelProviderMandate, closedMandatesSettled } = await import('./webSync');
   let open = await getOpenWebSubscription(userId, config.environment);
   if (open && (open.state === 'grace' || open.state === 'on_hold')) {
-    // Replacing a failing payment method: end the old mandate first (no new charge is raised once
-    // cancellation is recorded), so the account never holds two renewable mandates. Its unpaid
-    // grace access ends now; the new checkout charges a fresh first period.
-    await requestWebCancel(userId, config.environment);
-    await syncWebSubscription(open.id);
+    await endFailingSubscription(config, open);
     open = await getOpenWebSubscription(userId, config.environment);
     if (open && open.state !== 'checkout') {
       throw createError({ statusCode: 409, statusMessage: 'Your previous subscription is still closing. Try again in a minute.' });
@@ -178,7 +174,17 @@ async function endHaltedRazorpaySubscription(config: BillingConfig, row: WebSubs
       throw createError({ statusCode: 409, statusMessage: 'Your previous subscription is still closing. Try again in a minute.' });
     }
   }
-  await requestWebCancel(row.userId, config.environment);
+  await requestWebCancel(row.userId, config.environment, row.id);
+  await syncWebSubscription(row.id);
+}
+
+/** Replacing a failing payment method (grace or on_hold): the old subscription is ended through its
+ * own provider, whichever provider the new checkout uses, so the account never holds two renewable
+ * mandates. Its unpaid grace access ends now; the new checkout charges a fresh first period. */
+async function endFailingSubscription(config: BillingConfig, row: WebSubscriptionRow) {
+  if (row.provider === 'razorpay') return await endHaltedRazorpaySubscription(config, row);
+  const { syncWebSubscription } = await import('./webSync');
+  await requestWebCancel(row.userId, config.environment, row.id);
   await syncWebSubscription(row.id);
 }
 
@@ -200,11 +206,7 @@ async function startRazorpayCheckout(event: H3Event, userId: string, input: WebC
 
   let open = await getOpenWebSubscription(userId, config.environment);
   if (open && (open.state === 'grace' || open.state === 'on_hold')) {
-    if (open.provider === 'razorpay') await endHaltedRazorpaySubscription(config, open);
-    else {
-      await requestWebCancel(userId, config.environment);
-      await syncWebSubscription(open.id);
-    }
+    await endFailingSubscription(config, open);
     open = await getOpenWebSubscription(userId, config.environment);
     if (open && open.state !== 'checkout') {
       throw createError({ statusCode: 409, statusMessage: 'Your previous subscription is still closing. Try again in a minute.' });
@@ -213,6 +215,10 @@ async function startRazorpayCheckout(event: H3Event, userId: string, input: WebC
   const status = await getAccountBillingStatus(userId, true);
   if (status.isPro || !isPurchasableAccess(status.accessStatus)) {
     throw createError({ statusCode: 409, statusMessage: status.isPro ? 'You already have Pro' : 'Purchases could not be verified. Refresh and try again.' });
+  }
+  // Neither a resumed nor a new checkout is handed out while a closed mandate can still charge.
+  if (!await closedMandatesSettled(userId, config.environment)) {
+    throw createError({ statusCode: 409, statusMessage: 'Your previous subscription is still closing. Try again in a minute.' });
   }
   if (open?.state === 'checkout') {
     // A previous attempt: resume it only when a fresh sync succeeded (so its provider still knows
@@ -236,9 +242,6 @@ async function startRazorpayCheckout(event: H3Event, userId: string, input: WebC
     }
   }
   if (open) throw createError({ statusCode: 409, statusMessage: 'A web subscription already exists for this account' });
-  if (!await closedMandatesSettled(userId, config.environment)) {
-    throw createError({ statusCode: 409, statusMessage: 'Your previous subscription is still closing. Try again in a minute.' });
-  }
 
   const planId = await razorpayPlanFor(config, input.currency, input.cadence).catch(() => null);
   if (!planId) throw createError({ statusCode: 503, statusMessage: 'Web subscriptions are not available right now. Try again later.' });

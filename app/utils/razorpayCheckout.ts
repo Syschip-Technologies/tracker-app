@@ -33,20 +33,24 @@ type RazorpayInstance = { open: () => void; on: (event: string, handler: (respon
 type RazorpayFactory = new (options: Record<string, unknown>) => RazorpayInstance;
 
 /** Razorpay mounts its frame as a direct child of <body>, outside any open app dialog. A modal
- * dialog (the paywall, or Options beneath it) sets `pointer-events: none` on <body> and traps focus,
- * which would leave checkout visible but unclickable and unfocusable. While checkout is open, its
- * frame opts back into pointer events and its focus events stay inside it, so the dialogs' focus
- * traps never pull focus back out. Undone when checkout closes; focus returns to where it was. */
+ * dialog (the paywall, or Options beneath it) sets `pointer-events: none` on <body>, marks other
+ * body children `aria-hidden` and traps focus, which would leave checkout visible but unclickable,
+ * unfocusable and hidden from assistive technology (checkout.js reuses its container, so a second
+ * open finds it already hidden). While checkout is open, the frame opts back into pointer events
+ * and the accessibility tree, and its focus events stay inside it so the dialogs' focus traps
+ * never pull focus back out. All of it is undone when checkout closes, and focus returns to where
+ * it was, or to the topmost open dialog when that element is gone (the paywall re-renders). */
 function shieldCheckoutFrame() {
-  const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  const previousFocus = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null;
   // A dialog's focus trap ignores a blur with no next target, so entering the frame is not undone.
   previousFocus?.blur();
   const stop = (event: Event) => event.stopPropagation();
-  const shielded = new Set<HTMLElement>();
+  const shielded = new Map<HTMLElement, { pointerEvents: string; ariaHidden: string | null }>();
   const shield = (node: Node) => {
     if (!(node instanceof HTMLElement) || shielded.has(node) || !(node.matches(FRAME) || node.querySelector(FRAME))) return;
-    shielded.add(node);
+    shielded.set(node, { pointerEvents: node.style.pointerEvents, ariaHidden: node.getAttribute('aria-hidden') });
     node.style.pointerEvents = 'auto';
+    node.removeAttribute('aria-hidden');
     node.addEventListener('focusin', stop);
     node.addEventListener('focusout', stop);
   };
@@ -56,11 +60,16 @@ function shieldCheckoutFrame() {
   observer.observe(document.body, { childList: true });
   return () => {
     observer.disconnect();
-    shielded.forEach(node => {
+    shielded.forEach((previous, node) => {
       node.removeEventListener('focusin', stop);
       node.removeEventListener('focusout', stop);
+      node.style.pointerEvents = previous.pointerEvents;
+      if (previous.ariaHidden === null) node.removeAttribute('aria-hidden');
+      else node.setAttribute('aria-hidden', previous.ariaHidden);
     });
-    if (previousFocus?.isConnected) previousFocus.focus({ preventScroll: true });
+    const dialogs = document.querySelectorAll<HTMLElement>('[role="dialog"][data-state="open"]');
+    const target = previousFocus?.isConnected ? previousFocus : dialogs[dialogs.length - 1];
+    target?.focus({ preventScroll: true });
   };
 }
 

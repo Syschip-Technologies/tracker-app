@@ -265,19 +265,26 @@ export async function cancelSubscription(config: RazorpayConfig, providerRef: st
   }
 }
 
-/** The Razorpay subscription a payment belongs to (via its invoice), or null for a payment that is
- * not a subscription charge or is unknown to these keys. */
-export async function fetchPaymentSubscriptionRef(config: RazorpayConfig, paymentId: string): Promise<string | null> {
+/** The Razorpay subscription a payment belongs to (via its invoice) and the AMD attempt named in
+ * its notes, or null when the payment is unknown to these keys or is not a subscription charge.
+ * Once the payment is known, an unreadable invoice or subscription throws: ownership is then
+ * unresolved, never "not ours". */
+export async function fetchPaymentSubscription(config: RazorpayConfig, paymentId: string): Promise<{ ref: string; amdId: string | null } | null> {
+  let payment: Record<string, any>;
   try {
-    const payment = await request<Record<string, any>>(config, 'GET', `/payments/${encodeURIComponent(paymentId)}`);
-    const invoiceId = typeof payment?.invoice_id === 'string' && payment.invoice_id ? payment.invoice_id : null;
-    if (!invoiceId) return null;
-    const invoice = await request<Record<string, any>>(config, 'GET', `/invoices/${encodeURIComponent(invoiceId)}`);
-    return typeof invoice?.subscription_id === 'string' && invoice.subscription_id ? invoice.subscription_id : null;
+    payment = await request<Record<string, any>>(config, 'GET', `/payments/${encodeURIComponent(paymentId)}`);
   } catch (error) {
     if (isRazorpayNotFound(error)) return null;
     throw error;
   }
+  const invoiceId = typeof payment?.invoice_id === 'string' && payment.invoice_id ? payment.invoice_id : null;
+  if (!invoiceId) return null;
+  const invoice = await request<Record<string, any>>(config, 'GET', `/invoices/${encodeURIComponent(invoiceId)}`);
+  const ref = typeof invoice?.subscription_id === 'string' && invoice.subscription_id ? invoice.subscription_id : null;
+  if (!ref) return null;
+  const subscription = await request<Record<string, any>>(config, 'GET', `/subscriptions/${encodeURIComponent(ref)}`);
+  const amdId = subscription?.notes?.amd_id;
+  return { ref, amdId: typeof amdId === 'string' && amdId ? amdId : null };
 }
 
 /** Requests a refund. The AMD refund id is both the idempotency key and the receipt, so a retried
