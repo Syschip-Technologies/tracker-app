@@ -1,178 +1,314 @@
 {
   "version": 1,
-  "about": "Fictional demo persona for marketing screenshots, seeded by scripts/demo-seed.mjs. Absolute dates are life history; 'offset' values are days relative to --capture-date. 'lookback' anniversaries land exactly 1 year / 6 months before the capture date. Photo values are slot keys for design/landing/photos/<slot>.jpg. Journal text is written for an autumn capture (October-December).",
+  "about": "Demo persona Clara for marketing screenshots, seeded by scripts/demo-seed.mjs. She is the woman in the in-app example cards (Joseph ❤️ Clara, the Florida trip). Photos are the owner-cleared Stocksy series (design/landing/photos/<slot>.jpg). Absolute dates are life history; 'offset' values are days relative to --capture-date; 'lookback' anniversaries and a Story date of '@1y' land exactly 1 year / 6 months before the capture date. Journal text is written for an early-November capture; seed on the eve of the capture day (Story dates cannot be in the future) and do not open Today on the capture day before seeding.",
   "persona": {
-    "name": "Maya",
-    "birthDate": "1994-03-14",
-    "partner": "Sam",
-    "dog": "Pepper",
-    "timezone": "Europe/London"
+    "name": "Clara",
+    "birthDate": "2000-04-17",
+    "partner": "Joseph",
+    "brother": "Ethan",
+    "dogs": "Bruno and Luna",
+    "bestFriend": "Megan",
+    "timezone": "America/New_York"
   },
   "accounts": {
     "beginning": {
       "description": "Empty account for recording first-run Life Setup live. Only plan, timezone and hygiene settings are applied.",
-      "timezone": "Europe/London",
-      "reminderSettings": { "deliveryOptIn": false, "reactivationEnabled": false },
+      "timezone": "America/New_York",
+      "reminderSettings": {
+        "deliveryOptIn": false,
+        "reactivationEnabled": false
+      },
       "analyticsConsent": "denied"
     },
     "archive": {
-      "description": "Lived-in account: a full Story, ten weeks of journal, three habits with twelve weeks of history.",
-      "timezone": "Europe/London",
-      "reminderSettings": { "deliveryOptIn": false, "reactivationEnabled": false },
+      "description": "Lived-in account: three phases and eight memories (11 Story items), two weeks of journal, two habits with twelve weeks of history.",
+      "timezone": "America/New_York",
+      "reminderSettings": {
+        "deliveryOptIn": false,
+        "reactivationEnabled": false
+      },
       "analyticsConsent": "denied",
       "preferences": {
-        "displayName": "Maya",
-        "storyBirthDate": "1994-03-14",
-        "storyTimeZone": "Europe/London",
+        "displayName": "Clara",
+        "storyBirthDate": "2000-04-17",
+        "storyTimeZone": "America/New_York",
         "notificationsEnabled": false,
         "dailyReminderEnabled": false,
-        "examplesDismissed": { "journal": true, "story": true, "habits": true, "resurfacing": true },
+        "examplesDismissed": {
+          "journal": true,
+          "story": true,
+          "habits": true,
+          "resurfacing": true
+        },
         "journalTags": [
-          { "id": "work", "label": "Work", "swatch": "blue", "enabled": true, "sortOrder": 0 },
-          { "id": "friends", "label": "Friends", "swatch": "violet", "enabled": true, "sortOrder": 1 },
-          { "id": "family", "label": "Family", "swatch": "rose", "enabled": true, "sortOrder": 2 },
-          { "id": "pepper", "label": "Pepper", "swatch": "amber", "enabled": true, "sortOrder": 3 },
-          { "id": "running", "label": "Running", "swatch": "emerald", "enabled": true, "sortOrder": 4 },
-          { "id": "home", "label": "Home", "swatch": "cyan", "enabled": true, "sortOrder": 5 }
+          {
+            "id": "work",
+            "label": "Work",
+            "swatch": "blue",
+            "enabled": true,
+            "sortOrder": 0
+          },
+          {
+            "id": "friends",
+            "label": "Friends",
+            "swatch": "violet",
+            "enabled": true,
+            "sortOrder": 1
+          },
+          {
+            "id": "family",
+            "label": "Family",
+            "swatch": "rose",
+            "enabled": true,
+            "sortOrder": 2
+          },
+          {
+            "id": "dogs",
+            "label": "Dogs",
+            "swatch": "amber",
+            "enabled": true,
+            "sortOrder": 3
+          },
+          {
+            "id": "running",
+            "label": "Running",
+            "swatch": "emerald",
+            "enabled": true,
+            "sortOrder": 4
+          },
+          {
+            "id": "home",
+            "label": "Home",
+            "swatch": "cyan",
+            "enabled": true,
+            "sortOrder": 5
+          }
         ]
       },
       "story": {
         "phases": [
           {
-            "key": "growing-up",
-            "title": "Growing up",
-            "start": "1994-03-14",
-            "end": "2012-08",
-            "categoryId": "home",
-            "description": "A small town where every road ran down to the sea. Long summers, wet winters, and a house that always smelled of toast."
-          },
-          {
-            "key": "university",
-            "title": "University",
-            "start": "2012-09",
-            "end": "2016-06",
+            "key": "high-school",
+            "title": "High school",
+            "start": "2014-08",
+            "end": "2018-05",
             "categoryId": "learning",
-            "description": "Four years of cheap pasta, library all-nighters and friends I still call first with good news."
+            "photo": "cheerlead",
+            "description": "Cheer practice four days a week, Friday night games and way too much time in Megan's car."
           },
           {
-            "key": "first-job-city",
-            "title": "First job in the city",
-            "start": "2016-09",
-            "end": "2020-02",
-            "categoryId": "work",
-            "description": "Early trains, a tiny flat and learning how much I could do when nobody was holding my hand."
+            "key": "college",
+            "title": "College",
+            "start": "2018-08",
+            "end": "2022-05",
+            "categoryId": "learning",
+            "photo": "friends-1",
+            "description": "Megan and I somehow ended up in the same dorm. Four years of iced coffee, late nights and figuring out who I wanted to be."
           },
           {
-            "key": "by-the-sea",
-            "title": "By the sea",
-            "start": "2020-03",
-            "end": "2022-04",
-            "categoryId": null,
-            "colorKey": "teal",
-            "description": "Left the city in spring, spent a summer between places, then found the flat above the harbour. Slower days, louder gulls."
-          },
-          {
-            "key": "home-with-sam",
-            "title": "Home with Sam",
-            "start": "2022-05",
+            "key": "joseph-clara",
+            "title": "Joseph ❤️ Clara",
+            "start": "2022-02-14",
             "end": null,
             "categoryId": "relationships",
-            "description": "Two sets of mugs, one sofa, and eventually a dog who thinks the sofa is hers."
-          },
-          {
-            "key": "running-years",
-            "title": "Running years",
-            "start": "2018-04",
-            "end": null,
-            "categoryId": "health",
-            "description": "Started with one wheezy lap of the park. Kept going."
+            "colorKey": "rose",
+            "photo": "couple-2",
+            "description": "Our first date was a Valentine's dinner he booked at the wrong restaurant. We stayed anyway."
           }
         ],
         "events": [
-          { "key": "first-bike", "title": "First bike ride without stabilisers", "date": "2001-06", "categoryId": "home", "photo": "first-bike", "description": "Dad let go of the saddle halfway down our road and didn't tell me until I reached the postbox. I was furious, then thrilled." },
-          { "key": "childhood-garden", "title": "Summers in Grandma's garden", "date": "2003-07", "categoryId": "home", "photo": "childhood-garden", "description": "Runner beans taller than me, a deckchair that always pinched, and strawberries eaten straight from the bed." },
-          { "key": "school-play", "title": "The school play", "date": "2008-12", "categoryId": "learning", "description": "I was the innkeeper with exactly one line, and I forgot it. The whole hall laughed, kindly. I still think about it every December." },
-          { "key": "exam-results", "title": "Exam results day", "date": "2012-08-16", "categoryId": "learning", "description": "Opened the envelope in the car park with Mum hovering. Got the place. We had chips on the sea wall to celebrate." },
-          { "key": "driving-test", "title": "Passed my driving test", "date": "2013-04", "categoryId": "learning", "description": "Third time lucky. The examiner said 'well, that was fine' and I nearly hugged him." },
-          { "key": "halls-move-in", "title": "Moving into halls", "date": "2012-09-22", "categoryId": "learning", "photo": "halls-move-in", "description": "A single bed, a kettle and a corridor of strangers who became my people by Christmas." },
-          { "key": "highlands-trip", "title": "First solo trip to the Highlands", "date": "2014-07", "categoryId": "travel", "photo": "highlands-trip", "description": "Took the sleeper train north with a borrowed rucksack. Rain every day, and I loved all of it." },
-          { "key": "graduation", "title": "Graduation", "date": "2016-07-14", "categoryId": "learning", "photo": "graduation", "description": "Hat too big, gown too hot, family too loud. Perfect." },
-          { "key": "first-flat-keys", "title": "Keys to my first flat", "date": "2016-10-01", "categoryId": "home", "photo": "first-flat-keys", "description": "Fourth floor, no lift, a window that looked at a wall. It was mine, and I sat on the floor eating toast because I had no chairs yet." },
-          { "key": "first-payslip", "title": "First payslip dinner", "date": "2016-10-28", "categoryId": "work", "description": "Took Mum and Dad out for dinner with my first proper pay. Dad tried to pay anyway. I won." },
-          { "key": "learning-to-swim", "title": "Learning to swim properly", "date": "2017-02", "categoryId": "health", "description": "Adult lessons on Thursday evenings. Ten weeks later I could do a full length of front crawl without stopping." },
-          { "key": "half-marathon", "title": "First half marathon", "date": "2019-05-12", "categoryId": "health", "photo": "half-marathon", "description": "Two hours and four minutes. Cried a little at mile twelve when a stranger shouted my name off my vest." },
-          { "key": "jess-tom-wedding", "title": "Jess and Tom's wedding", "date": "2019-09-07", "categoryId": "relationships", "description": "A barn, fairy lights and a ceilidh that went on far too long. My feet hurt for two days." },
-          { "key": "coast-move", "title": "Moving to the coast", "date": "2020-08-08", "categoryId": "home", "photo": "coast-move", "description": "One hired van, two friends and every box labelled 'misc'. First night: fish and chips on the harbour wall." },
-          { "key": "sourdough", "title": "Learning to bake bread", "date": "2020-11", "categoryId": "home", "photo": "sourdough", "description": "Six flat loaves before one finally rose. I named the starter and refuse to apologise." },
-          { "key": "lisbon", "title": "A week in Lisbon", "date": "2021-04", "categoryId": "travel", "photo": "lisbon", "description": "Yellow trams, custard tarts every morning and a sunset from a viewpoint I never found again." },
-          { "key": "met-sam", "title": "The café where I met Sam", "date": "2021-06-19", "categoryId": "relationships", "photo": "met-sam", "description": "Only one table left, so we shared it. Talked until they started stacking chairs around us." },
-          { "key": "moving-in-together", "title": "Moving in together", "date": "2022-05-28", "categoryId": "relationships", "photo": "moving-in-together", "description": "Discovered we owned three toasters between us. Kept the ugliest one, for reasons." },
-          { "key": "allotment-tomatoes", "title": "First allotment tomatoes", "date": "2022-08", "categoryId": "home", "description": "Twelve plants, one bowl of tomatoes and an unreasonable amount of pride." },
-          { "key": "first-christmas-hosting", "title": "Hosting our first Christmas", "date": "2022-12-25", "categoryId": "home", "description": "Both families round one table that was really two tables pushed together. The gravy was a triumph." },
-          { "key": "pepper-arrives", "title": "Pepper comes home", "date": "2023-08-12", "categoryId": "relationships", "photo": "pepper-arrives", "description": "Small, scruffy and very sure of herself. She slept the whole drive home with her chin on my hand." },
-          { "key": "new-job", "title": "New role at work", "date": "2024-01-08", "categoryId": "work", "photo": "new-job", "description": "First day leading my own team. Bought a new notebook and filled half of it by Friday." },
-          { "key": "pepper-beach", "title": "Pepper's first beach", "date": "2024-06", "categoryId": "relationships", "photo": "pepper-beach", "description": "She barked at the sea for ten minutes, then ran straight into it." },
-          { "key": "grandma-90", "title": "Grandma turns 90", "date": "2024-10-05", "categoryId": "relationships", "photo": "grandma-90", "description": "Four generations in one garden. She made a speech, then told us to stop fussing and cut the cake." },
-          { "key": "kyoto", "title": "Spring in Kyoto", "date": "2025-04", "categoryId": "travel", "photo": "kyoto", "description": "Cherry blossom along the canal at seven in the morning, before anyone else was awake." },
-          { "key": "marathon", "title": "First marathon", "date": "2025-10-19", "categoryId": "health", "photo": "marathon", "description": "Forty-two kilometres along the river. Sam and Pepper were at mile twenty with a sign, and I ran the last six on that alone." }
+          {
+            "key": "snow-day",
+            "title": "Snow day with Ethan",
+            "date": "2016-12",
+            "categoryId": "home",
+            "photo": "brother-2",
+            "description": "School got canceled and Ethan declared war before breakfast. He was nine and had zero mercy."
+          },
+          {
+            "key": "graduation",
+            "title": "Graduation day",
+            "date": "2022-05-14",
+            "categoryId": "learning",
+            "photo": "graduation-2",
+            "description": "Mom cried before the ceremony even started. I made it through the whole thing, then cried in the parking lot."
+          },
+          {
+            "key": "fishing",
+            "title": "Biggest fish of the summer",
+            "date": "2023-07",
+            "categoryId": "home",
+            "photo": "fishing",
+            "description": "Dad has been trying to catch one this size for years. I got it on my third cast. He's still not over it."
+          },
+          {
+            "key": "megans-wedding",
+            "title": "Megan's wedding",
+            "date": "2023-09-16",
+            "categoryId": "relationships",
+            "photo": "couple-1",
+            "description": "Maid of honor! I got through the whole speech without crying. Joseph did not."
+          },
+          {
+            "key": "moving-in",
+            "title": "Moving in together",
+            "date": "2025-06-07",
+            "categoryId": "home",
+            "photo": "moving-house-1",
+            "description": "Our own place, finally. Bruno and Luna checked every room before we'd even carried in a box."
+          },
+          {
+            "key": "florida-trip",
+            "title": "Florida trip to remember!",
+            "date": "@1y",
+            "categoryId": "travel",
+            "photo": "beach-friends-1",
+            "description": "The girls' trip finally made it out of the group chat! Beach all day, fries for dinner twice, and we laughed until our faces hurt. Already planning the next one."
+          },
+          {
+            "key": "christmas-tree",
+            "title": "Our first real Christmas tree",
+            "date": "2025-12-06",
+            "categoryId": "home",
+            "photo": "christmas-1",
+            "description": "We picked the biggest one at the farm and carried it to the car ourselves. It barely fit through the front door."
+          },
+          {
+            "key": "promotion",
+            "title": "Promoted to project lead",
+            "date": "2026-09-14",
+            "categoryId": "work",
+            "description": "Found out on a Monday and told Joseph before I'd even left the parking lot. We got takeout and sat on the floor eating it."
+          }
         ]
       },
       "journal": {
         "statusSeriesId": "mood",
         "entries": [
-          { "key": "j-70", "offset": -70, "mood": "okay", "tags": ["work"], "summary": "Back at my desk after the long weekend", "body": "Inbox was worse than I feared, but the new project brief is genuinely interesting. Took lunch outside on the steps for the last of the warm weather." },
-          { "key": "j-68", "offset": -68, "mood": "great", "tags": ["running", "friends"], "summary": "Club run along the front, sunset the whole way", "body": "Eight of us turned up for the Tuesday run. Kept a chatty pace and finished just as the lights came on along the promenade." },
-          { "key": "j-66", "offset": -66, "mood": "okay", "tags": ["home"], "summary": "Finally fixed the wobbly kitchen chair", "body": "Twenty minutes, one screw and a lot of muttering at the instructions. Sam says it was worth the wait." },
-          { "key": "j-64", "offset": -64, "mood": "great", "tags": ["pepper"], "summary": "Pepper met a hedgehog and had no idea what to do", "body": "She sat beside it in the garden with her ears all the way up, then looked back at me as if I should explain. We left it alone and she watched the hedge for an hour." },
-          { "key": "j-62", "offset": -62, "mood": "challenging", "tags": ["work"], "summary": "Long day, two meetings that should have been emails", "body": "Felt like I was running to stand still. Made a proper list before logging off so tomorrow starts calmer." },
-          { "key": "j-59", "offset": -59, "mood": "great", "tags": ["family"], "summary": "Mum's birthday lunch at the pub by the river", "body": "Everyone was on time for once. Mum opened the photo book and went quiet for a full minute, which from her is a standing ovation." },
-          { "key": "j-57", "offset": -57, "mood": "okay", "tags": ["running"], "summary": "Easy run, heavy legs", "body": "Just a short loop to shake things out. The first conker shells are on the path already." },
-          { "key": "j-55", "offset": -55, "mood": "great", "tags": ["pepper"], "summary": "Beach morning with Pepper before the crowds", "photos": ["pepper-beach"], "body": "Low tide and nobody about. She chased the same wave twenty times and came home sandy right up to her ears." },
-          { "key": "j-53", "offset": -53, "mood": "okay", "tags": ["home"], "summary": "Batch cooking for the week ahead", "body": "A big pot of lentil soup and a tray of roasted veg. The kitchen smells like autumn now." },
-          { "key": "j-50", "offset": -50, "mood": "great", "tags": ["running"], "summary": "Longest run since the marathon", "body": "Nearly thirteen kilometres out to the lighthouse and back. My legs remembered what to do somewhere around halfway." },
-          { "key": "j-48", "offset": -48, "mood": "challenging", "tags": ["home"], "summary": "Rained all day and the boiler gave up", "body": "Cold showers and a very long wait for the engineer. We ate dinner in our coats and laughed about it, eventually." },
-          { "key": "j-46", "offset": -46, "mood": "okay", "tags": ["work"], "summary": "Presented the new plan to the team", "body": "Nervous beforehand, fine once I started. Two good questions I hadn't thought of, which I've written down for next time." },
-          { "key": "j-44", "offset": -44, "mood": "great", "tags": ["friends"], "summary": "Board games at Hannah's until midnight", "body": "Lost every round of the train game and did not care one bit. Hannah made her famous apple cake." },
-          { "key": "j-41", "offset": -41, "mood": "great", "tags": ["pepper"], "summary": "Slow walk in the woods instead of a run", "photos": ["autumn-walk"], "body": "Skipped the run and took Pepper the long way round through the beeches. The first leaves are turning and it was the quietest hour of my week." },
-          { "key": "j-39", "offset": -39, "mood": "great", "tags": ["family"], "summary": "Long call with Grandma", "body": "She told me about the dance hall where she met Grandad, a story I'd never heard properly before. I wrote down as much as I could afterwards." },
-          { "key": "j-37", "offset": -37, "mood": "okay", "tags": ["work"], "summary": "Quiet Friday, cleared the to-do list", "body": "Nothing exciting, just a satisfying afternoon of ticking things off. Left on time for once." },
-          { "key": "j-35", "offset": -35, "mood": "great", "tags": ["home"], "summary": "The Sunday loaf finally rose properly", "photos": ["sourdough"], "body": "Fed the starter on Friday, followed the timings exactly, and for once it actually looked like the picture. Ate the heel warm with far too much butter." },
-          { "key": "j-33", "offset": -33, "mood": "okay", "tags": ["pepper"], "summary": "Pepper's annual check-up, all good", "body": "She charmed the whole waiting room and then sulked in the car about the thermometer. Bought her a new ball as an apology." },
-          { "key": "j-31", "offset": -31, "mood": "great", "tags": ["friends"], "summary": "Picnic in the park while it was still warm", "body": "Blankets, a flask of coffee and too many sandwiches. Probably the last outdoor lunch of the year." },
-          { "key": "j-29", "offset": -29, "mood": "great", "tags": ["running"], "summary": "New 10k personal best on the coast road", "body": "Forty-eight minutes and change. Tailwind on the way back helped, but I'm counting it." },
-          { "key": "j-27", "offset": -27, "mood": "great", "tags": ["home", "friends"], "summary": "Sunday market haul", "photos": ["sunday-market"], "body": "Apples, a jar of local honey and a tiny cactus that Sam immediately named Gerald." },
-          { "key": "j-25", "offset": -25, "mood": "okay", "tags": ["work"], "summary": "Planning day with the new team", "body": "Whiteboards everywhere. Good energy, even if we only got through half the agenda." },
-          { "key": "j-23", "offset": -23, "mood": "challenging", "tags": ["work", "pepper"], "summary": "Deadline moved forward, late night", "body": "Logged off at nine. Pepper was waiting by the door with her lead in her mouth, so we did a short loop under the streetlights and I felt human again." },
-          { "key": "j-21", "offset": -21, "mood": "okay", "tags": ["home"], "summary": "Lazy morning, pancakes and the crossword", "body": "Got stuck on the same clue for twenty minutes. Sam solved it from the other room without looking." },
-          { "key": "j-19", "offset": -19, "mood": "great", "tags": ["friends"], "summary": "Dinner with friends, too much laughing", "photos": ["dinner-friends"], "body": "Sam made the big lasagne and Hannah brought the good bread. We were still at the table at eleven, nobody wanting to be the first to leave." },
-          { "key": "j-17", "offset": -17, "mood": "okay", "tags": ["running"], "summary": "Rainy intervals at the track", "body": "Soaked through by the second rep. Finished all six anyway, mostly out of stubbornness." },
-          { "key": "j-15", "offset": -15, "mood": "great", "tags": ["running"], "summary": "Eighteen kilometres along the estuary", "body": "Longest run in months. Herons on the mudflats and a flask of tea waiting in the car." },
-          { "key": "j-14", "offset": -14, "mood": "okay", "tags": ["family"], "summary": "Sunday call with Mum and Dad", "body": "Dad has taken up birdwatching and now narrates the garden. Mum rolled her eyes so hard I could hear it." },
-          { "key": "j-12", "offset": -12, "mood": "great", "tags": ["pepper"], "summary": "Golden leaves on the woodland walk", "photos": ["autumn-walk"], "body": "Pepper found every single puddle. The beeches are fully turned now, and the whole path glowed for ten minutes before the sun dropped." },
-          { "key": "j-11", "offset": -11, "mood": "okay", "tags": ["work"], "summary": "Good one-to-one with my manager", "body": "Talked about next year properly for the first time. Came away with a clearer idea of what I actually want." },
-          { "key": "j-9", "offset": -9, "mood": "okay", "tags": ["home"], "summary": "Rain on the window all afternoon", "photos": ["rainy-window"], "body": "Worked from the sofa with a pot of tea and the lamp on at three o'clock. Sometimes a grey day is exactly the right speed." },
-          { "key": "j-6", "offset": -6, "mood": "great", "tags": ["running", "pepper"], "summary": "Frosty morning run, Pepper came along", "body": "First frost of the year on the playing fields. Pepper did twice the distance I did, all of it sideways." },
-          { "key": "j-5", "offset": -5, "mood": "great", "tags": ["pepper", "home"], "summary": "Pepper has claimed the new sofa", "photos": ["pepper-sofa"], "body": "We bought it for us. She disagrees. She has been asleep in the exact middle of it since Saturday." },
-          { "key": "j-4", "offset": -4, "mood": "okay", "tags": ["work"], "summary": "Wrapped up the quarter's report", "body": "Sent it off at four and took the long way home along the harbour." }
+          {
+            "key": "j-14",
+            "offset": -11,
+            "mood": "great",
+            "tags": [
+              "family"
+            ],
+            "photos": [
+              "dad-cooking"
+            ],
+            "summary": "Sunday dinner, Dad's famous bacon-wrapped everything",
+            "body": "Dad finally let me help instead of just watching. He still corrected how I wrapped every single one. Worth it."
+          },
+          {
+            "key": "j-13",
+            "offset": -10,
+            "mood": "okay",
+            "tags": [
+              "work"
+            ],
+            "summary": "Kickoff for the new project",
+            "body": "Lots of meetings and not much actual work yet. But the team is great, and I left on time for once."
+          },
+          {
+            "key": "j-12",
+            "offset": -9,
+            "mood": "great",
+            "tags": [
+              "running"
+            ],
+            "summary": "Fall run along the river trail",
+            "body": "Leaves everywhere and nobody else out. Did my usual loop and kept going for another mile because it was too pretty to stop."
+          },
+          {
+            "key": "j-11",
+            "offset": -8,
+            "mood": "okay",
+            "tags": [
+              "home"
+            ],
+            "summary": "Rainy night, soup and a movie",
+            "body": "Joseph made his chicken noodle soup and we finally watched the movie Megan keeps telling us about. It was fine. The soup was better."
+          },
+          {
+            "key": "j-10",
+            "offset": -13,
+            "mood": "challenging",
+            "tags": [
+              "work"
+            ],
+            "summary": "Long day, nothing went right",
+            "body": "The client changed their mind about everything we agreed last week. Came home and sat in the car for a minute before going in. Bruno knew."
+          },
+          {
+            "key": "j-9",
+            "offset": -6,
+            "mood": "great",
+            "tags": [
+              "friends"
+            ],
+            "summary": "Coffee with Megan",
+            "body": "We sat in the window seat for two hours. She's thinking about moving back closer to home, which I'm trying very hard not to get too excited about."
+          },
+          {
+            "key": "j-8",
+            "offset": -5,
+            "mood": "great",
+            "tags": [
+              "friends"
+            ],
+            "photos": [
+              "halloween-2"
+            ],
+            "summary": "Megan's Halloween party",
+            "body": "Witch costume, third year running. Megan's cat Midnight sat on my shoulder for the photo and was not impressed. Joseph went as a ghost, which means a sheet and his sneakers."
+          },
+          {
+            "key": "j-6",
+            "offset": -12,
+            "mood": "okay",
+            "tags": [
+              "dogs"
+            ],
+            "summary": "First frost on the morning walk",
+            "body": "Bruno and Luna went nuts in the cold air. My fingers were frozen by the end of the block. Gloves are officially back."
+          },
+          {
+            "key": "j-4",
+            "offset": -15,
+            "mood": "great",
+            "tags": [
+              "home"
+            ],
+            "summary": "Booked the cabin for Thanksgiving",
+            "body": "Joseph found a little cabin by the lake that takes dogs. Both families, one long weekend. What could possibly go wrong."
+          }
         ],
         "anniversaries": [
           {
-            "key": "anniversary-fireworks",
+            "key": "anniversary-florida",
             "lookback": "1y",
             "mood": "great",
-            "tags": ["home"],
-            "summary": "Fireworks over the common, chips in paper cones",
-            "photos": ["fireworks"],
-            "body": "We wrapped up and walked to the common while Pepper stayed home with the radio on. Sam bought two cones of chips and we ate them far too fast, watching the sky go gold and green over the rooftops. Walked back the long way with smoke in our hair, and Pepper was asleep on the sofa as if nothing had happened."
+            "tags": [
+              "friends"
+            ],
+            "photos": [
+              "beach-friends-1",
+              "cafe-1"
+            ],
+            "summary": "Florida, day one: beach, fries and zero plans",
+            "body": "We landed at nine and were on the sand by eleven. Stayed in the water until our fingers wrinkled, then found a little place with a balcony and ordered way too many fries. Nobody checked their work email once. Megan says we have to do this every year and for once I completely agree."
           },
           {
-            "key": "anniversary-bluebells",
+            "key": "anniversary-lake",
             "lookback": "6m",
             "mood": "great",
-            "tags": ["pepper"],
-            "summary": "Bluebells in the woods behind the reservoir",
-            "photos": ["bluebells"],
-            "body": "Sam remembered these woods from childhood and we went early to beat everyone. The whole floor of the wood was blue, properly blue, and it smelled sweet and green after the rain. Pepper bounced down the path like it had been laid out for her. I want to come back every spring."
+            "tags": [
+              "dogs"
+            ],
+            "photos": [
+              "dogs-1"
+            ],
+            "summary": "First lake day of the year with Bruno and Luna",
+            "body": "Still way too cold for me, but not for them. Luna wore her life vest like a superhero cape and Bruno refused to come out of the water. Two very muddy, very happy dogs on the drive home."
           }
         ]
       },
@@ -180,26 +316,153 @@
         {
           "key": "run",
           "title": "Run",
-          "description": "Most weeks, three runs and a longer one at the weekend.",
+          "description": "Three runs a week and a longer one on Saturday.",
           "startOffset": -84,
           "config": {
             "trackingMode": "measured",
             "direction": "at-least",
-            "measured": { "category": "distance", "unit": "km", "goalValue": 15, "goalUnit": "km", "cadenceInterval": 1, "cadenceUnit": "week" }
+            "measured": {
+              "category": "distance",
+              "unit": "mi",
+              "goalValue": 10,
+              "goalUnit": "mi",
+              "cadenceInterval": 1,
+              "cadenceUnit": "week"
+            }
           },
           "entries": [
-            { "offset": -83, "value": 5.0 }, { "offset": -81, "value": 6.2 }, { "offset": -78, "value": 9.5 },
-            { "offset": -76, "value": 5.4 }, { "offset": -74, "value": 5.1 }, { "offset": -71, "value": 10.2, "note": "Out to the lighthouse and back." },
-            { "offset": -68, "value": 6.0, "note": "Club run along the front." }, { "offset": -64, "value": 11.0 },
-            { "offset": -62, "value": 5.2 }, { "offset": -60, "value": 6.5 }, { "offset": -57, "value": 4.8 },
-            { "offset": -55, "value": 5.0 }, { "offset": -53, "value": 6.8 }, { "offset": -50, "value": 12.8, "note": "Longest since the marathon." },
-            { "offset": -47, "value": 4.6 },
-            { "offset": -42, "value": 5.5 }, { "offset": -39, "value": 6.0 }, { "offset": -36, "value": 10.5 },
-            { "offset": -34, "value": 5.8 }, { "offset": -32, "value": 7.0 }, { "offset": -29, "value": 10.0, "note": "10k personal best." },
-            { "offset": -27, "value": 6.1 }, { "offset": -25, "value": 5.5 }, { "offset": -22, "value": 16.0 },
-            { "offset": -20, "value": 5.0 }, { "offset": -17, "value": 6.3, "note": "Intervals in the rain." }, { "offset": -15, "value": 18.0 },
-            { "offset": -13, "value": 6.0 }, { "offset": -11, "value": 7.2 }, { "offset": -8, "value": 12.0 },
-            { "offset": -6, "value": 5.5 }, { "offset": -4, "value": 6.4 }
+            {
+              "offset": -83,
+              "value": 3.1
+            },
+            {
+              "offset": -81,
+              "value": 3.9
+            },
+            {
+              "offset": -78,
+              "value": 5.9,
+              "note": "Long one along the river trail."
+            },
+            {
+              "offset": -76,
+              "value": 3.4
+            },
+            {
+              "offset": -74,
+              "value": 3.2
+            },
+            {
+              "offset": -71,
+              "value": 6.3
+            },
+            {
+              "offset": -68,
+              "value": 3.7
+            },
+            {
+              "offset": -64,
+              "value": 6.8
+            },
+            {
+              "offset": -62,
+              "value": 3.2
+            },
+            {
+              "offset": -60,
+              "value": 4.0
+            },
+            {
+              "offset": -57,
+              "value": 3.0
+            },
+            {
+              "offset": -55,
+              "value": 3.1
+            },
+            {
+              "offset": -53,
+              "value": 4.2
+            },
+            {
+              "offset": -50,
+              "value": 8.0,
+              "note": "Longest run since spring."
+            },
+            {
+              "offset": -47,
+              "value": 2.9
+            },
+            {
+              "offset": -42,
+              "value": 3.4
+            },
+            {
+              "offset": -39,
+              "value": 3.7
+            },
+            {
+              "offset": -36,
+              "value": 6.5
+            },
+            {
+              "offset": -34,
+              "value": 3.6
+            },
+            {
+              "offset": -32,
+              "value": 4.3
+            },
+            {
+              "offset": -29,
+              "value": 6.2,
+              "note": "10K in under an hour!"
+            },
+            {
+              "offset": -27,
+              "value": 3.8
+            },
+            {
+              "offset": -25,
+              "value": 3.4
+            },
+            {
+              "offset": -22,
+              "value": 9.9
+            },
+            {
+              "offset": -20,
+              "value": 3.1
+            },
+            {
+              "offset": -17,
+              "value": 3.9,
+              "note": "Intervals in the rain."
+            },
+            {
+              "offset": -15,
+              "value": 11.2
+            },
+            {
+              "offset": -13,
+              "value": 3.7
+            },
+            {
+              "offset": -11,
+              "value": 4.5
+            },
+            {
+              "offset": -8,
+              "value": 7.5
+            },
+            {
+              "offset": -6,
+              "value": 3.4
+            },
+            {
+              "offset": -4,
+              "value": 4.0
+            }
           ]
         },
         {
@@ -210,26 +473,29 @@
           "config": {
             "trackingMode": "boolean",
             "direction": "at-least",
-            "boolean": { "count": 1, "interval": 1, "unit": "day", "oncePerDay": true }
+            "boolean": {
+              "count": 1,
+              "interval": 1,
+              "unit": "day",
+              "oncePerDay": true
+            }
           },
-          "daily": { "from": -84, "to": -1, "skip": [-82, -77, -69, -61, -60, -52, -45, -39, -36, -28] }
-        },
-        {
-          "key": "call-family",
-          "title": "Call family",
-          "description": "Mum and Dad, or Grandma on Sundays.",
-          "startOffset": -84,
-          "config": {
-            "trackingMode": "boolean",
-            "direction": "at-least",
-            "boolean": { "count": 1, "interval": 1, "unit": "week", "oncePerDay": false }
-          },
-          "entries": [
-            { "offset": -83, "value": 1 }, { "offset": -76, "value": 1 }, { "offset": -69, "value": 1 },
-            { "offset": -62, "value": 1 }, { "offset": -55, "value": 1 }, { "offset": -48, "value": 1 },
-            { "offset": -39, "value": 1 }, { "offset": -34, "value": 1 }, { "offset": -20, "value": 1 },
-            { "offset": -14, "value": 1 }, { "offset": -6, "value": 1 }
-          ]
+          "daily": {
+            "from": -84,
+            "to": -1,
+            "skip": [
+              -82,
+              -77,
+              -69,
+              -61,
+              -60,
+              -52,
+              -45,
+              -39,
+              -36,
+              -28
+            ]
+          }
         }
       ]
     }

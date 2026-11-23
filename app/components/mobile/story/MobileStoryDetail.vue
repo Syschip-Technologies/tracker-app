@@ -30,6 +30,7 @@ const props = defineProps<{
 const emit = defineEmits<{ edit: [target?: MobileStoryEditorFocusTarget]; delete: []; dismissDetailPrompt: []; create: []; dismissExample: []; 'after:leave': [] }>()
 
 const toast = useToast()
+const downloadConfirmation = ref<{ show: () => void } | null>(null)
 const authUser = useSupabaseUser()
 const authUserId = computed(() => {
   const user = authUser.value as { id?: string; sub?: string } | null
@@ -195,9 +196,7 @@ async function saveCardImage() {
   savingImage.value = true
   try {
     const blob = await prepareCard()
-    if ((await downloadBlob(blob, fileName.value)).destination !== 'cancelled') {
-      toast.add({ title: 'Download complete', icon: 'i-lucide-check', color: 'success' })
-    }
+    if ((await downloadBlob(blob, fileName.value)).destination !== 'cancelled') downloadConfirmation.value?.show()
   } catch (error) {
     toast.add({ title: 'Download failed', description: error instanceof Error ? error.message : 'Please try again.', color: 'error' })
   } finally {
@@ -397,6 +396,7 @@ async function shareCard() {
   </MobileFullscreenSurface>
 
   <AppPhotoSlideshowModal v-model:open="slideshowOpen" v-model:index="slideshowIndex" :items="slideshowItems" mobile title="Story media" description="View photos and videos from this story." />
+  <MobileDownloadConfirmation ref="downloadConfirmation" />
 </template>
 
 <style scoped>

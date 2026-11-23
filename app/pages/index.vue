@@ -1,10 +1,9 @@
 <script setup lang="ts">
 import { TRIAL_DURATION_DAYS } from '~~/lib/domain/billing'
-import { LEGAL_COMPANY } from '~/utils/legal'
-import { LEGAL_DOCUMENTS } from '~/utils/legalDocuments'
 
 // Dark only (owner, 2026-10-29): forcing the mode keeps html class, scrollbars and Nuxt UI parts dark too.
-definePageMeta({ layout: false, ssr: true, colorMode: 'dark' })
+// Its last section is tone-b, so the footer takes tone-a (layouts/landing.vue).
+definePageMeta({ layout: 'landing', ssr: true, colorMode: 'dark', footerTone: 'a' })
 
 const nativeUser = useSupabaseUser()
 const nativeSession = useSupabaseSession()
@@ -20,44 +19,48 @@ const routeNativeLaunch = () => {
 
 watch([nativeAuthReady, nativeUser, nativeSession], routeNativeLaunch, { immediate: true })
 
+// Store listings (T0046, T0044). The page launches with the apps (owner, 2026-11-09): set both links when the
+// listings are public, and the hero and FAQ switch from "coming soon" to links together.
+const STORE_LINKS: { ios: string | null, android: string | null } = { ios: null, android: null }
+const appsLive = Boolean(STORE_LINKS.ios && STORE_LINKS.android)
+
 const TRIAL_DAYS = TRIAL_DURATION_DAYS
 const trialNote = `${TRIAL_DAYS} days of Pro free. No card needed.`
 const heroDescription = [
   'Memories, photos, journal and habits, together and private,',
-  "with your life's best moments on one beautiful timeline."
+  'on one beautiful timeline of your life.'
 ]
 const siteDescription = heroDescription.join(' ')
+
+// Trial buttons carry the visit's entry and their own placement into signup (consent-free totals).
+const { signupLink } = usePublicFunnel()
 
 useHead({
   title: 'All My Days — Your private life archive',
   meta: [
     { name: 'description', content: siteDescription },
-    { property: 'og:title', content: 'All My Days — Keep your days. See your story.' },
+    { property: 'og:title', content: 'All My Days — 4,000 weeks in a life. Keep your best moments.' },
     { property: 'og:description', content: siteDescription },
     { property: 'og:type', content: 'website' }
   ]
 })
 
-const isScrolled = ref(false)
 // SSR content stays visible; reveal effects hide off-screen sections only once the observer is live.
 const revealReady = ref(false)
 const pageEl = ref<HTMLElement | null>(null)
 
 let revealObserver: IntersectionObserver | null = null
 
+// The demo account's My Story on the web with the native app's own My Story in a phone beside its lower-right edge
+// (web and phones at a glance; design/video/capture/landing-media.sh). At phone widths the phone stands alone,
+// rising from the hero's lower edge (owner, 2026-11-11).
+const heroPhone = { src: '/landing/hero-phone.webp', alt: 'My Story in the All My Days iPhone app', width: 780, height: 1688 } as const
 const heroPreview = {
-  src: '/landing/hero-app-preview.png',
-  alt: 'My Story timeline in All My Days, with a graduation, a university phase and a trip',
-  width: 1097,
-  height: 946
+  src: '/landing/hero-story.webp',
+  alt: 'My Story in All My Days on the web: Clara\'s memories with their photos along a timeline, beside her current chapter, Joseph and Clara',
+  width: 2080,
+  height: 1170
 } as const
-
-const navLinks = [
-  { label: 'Timeline', to: '#timeline' },
-  { label: 'How it starts', to: '#start' },
-  { label: 'Privacy', to: '#privacy' },
-  { label: 'Pricing', to: '/pricing' }
-]
 
 // Hero backdrop: a life in weeks, as a faint dot grid (one dot per 20px cell, centred on the page). Lit days are
 // placed pseudo-randomly from a fixed seed, so SSR and hydration match: horizontal runs, vertical runs and single
@@ -111,20 +114,34 @@ const buildHeroDays = () => {
 }
 const heroDays = buildHeroDays()
 
+// "Everything" band closing One home (owner, 2026-11-11): one story spine across the page with one thing of each kind
+// on it, so the page says once that a single app holds all of it. Photos are licensed demo
+// images (design/landing/photos/manifest.json); the rest is fictional.
+const everything = [
+  { kind: 'journal', label: 'Journal', toneClass: 'tone-blue' },
+  { kind: 'habit', label: 'Habits', toneClass: 'tone-teal' },
+  { kind: 'milestone', label: 'Milestones', toneClass: 'tone-amber' },
+  { kind: 'photos', label: 'Photos', toneClass: 'tone-rose' },
+  { kind: 'video', label: 'Videos', toneClass: 'tone-blue' }
+] as const
+const habitWeek = [true, true, true, true, true, true, true] // the last week of a 21-day streak: all ticked
+
 // "One home" section: the same four moments twice. Left, scattered across other apps, each drawn in that app's
 // own look; right, kept on a story timeline drawn like My Story. Each fragment shares a photo or a name with
 // exactly one card. Photos are licensed demo images (design/landing/photos/manifest.json); the rest is fictional.
 const rollPhotos = ['coast-move', 'sunday-market', 'lisbon', 'sourdough', 'autumn-walk', 'kyoto']
   .map(slot => `/landing/fragments/roll-${slot}.webp`)
-// Chronological, in the DOM too; CSS alternates memories either side of the spine, as in the app.
-const storyPhases = [
+// Chronological, in the DOM too; CSS alternates memories either side of the spine, as in the app's desktop My Story:
+// the spine in the phase's colour, each memory in its own colour with its dot on the spine (owner, 2026-11-11).
+type StoryMemory = { title: string, date: string, toneClass: string, photo?: string, note?: string, achievement?: boolean }
+const storyPhases: { title: string, dates: string, toneClass: string, memories: StoryMemory[] }[] = [
   {
     title: 'By the sea',
     dates: 'Mar 2020 – Apr 2022',
     toneClass: 'tone-teal',
     memories: [
-      { title: 'Moving to the coast', date: 'Aug 2020', photo: '/landing/fragments/coast-move.webp' },
-      { title: 'A week in Lisbon', date: 'Apr 2021', photo: '/landing/fragments/lisbon.webp' }
+      { title: 'Moving to the coast', date: 'Aug 2020', toneClass: 'tone-teal', photo: '/landing/fragments/coast-move.webp' },
+      { title: 'A week in Lisbon', date: 'Apr 2021', toneClass: 'tone-amber', photo: '/landing/fragments/lisbon.webp' }
     ]
   },
   {
@@ -132,41 +149,67 @@ const storyPhases = [
     dates: 'May 2022 – now',
     toneClass: 'tone-rose',
     memories: [
-      { title: 'Pepper\'s first beach', date: 'Jun 2024', photo: '/landing/fragments/pepper-beach.webp' },
-      { title: 'First marathon', date: 'Oct 2025', achievement: true }
+      { title: 'Pepper\'s first beach', date: 'Jun 2024', toneClass: 'tone-blue', photo: '/landing/fragments/pepper-beach.webp' },
+      { title: 'First marathon', date: 'Oct 2025', toneClass: 'tone-amber', note: 'Sam at the finish line, 4:12:36.', achievement: true }
     ]
   }
 ]
 
-// The three demo moments (docs/landing-strategy.md): start, keep today, rediscover.
-// `preview` labels the frame until the demo-account capture replaces it.
-const moments = [
+// The demo moments (docs/landing-strategy.md): start, keep today, rediscover, each shown by real captures of
+// the demo account (design/video/capture/landing-media.sh): Begin and Keep as short phone clips, Rediscover as two
+// resurfaced cards themselves (a journal memory in front of a habit milestone).
+type Still = { src: string, alt: string, width: number, height: number }
+type MomentMedia =
+  | { kind: 'clip', src: string, poster: string, label: string }
+  | { kind: 'cards', front: Still, back: Still }
+// No Habits scene (owner + Astra, 2026-11-11): habits show as breadth (the hero subhead, the Everything band) and as
+// resurfaced milestones (the Rediscover habit card), not as a fourth demonstration.
+const moments: { id: string, title: string, accent: string, desc: string, media: MomentMedia }[] = [
   {
     id: 'start',
-    numeral: 'III',
-    chapter: 'Begin',
     title: 'Start with',
     accent: 'a few memories.',
-    desc: 'Speak or type a few moments, review them, and your first chapters are in place.',
-    preview: 'First timeline, from a few spoken memories'
+    desc: 'Speak or type a few moments, review them, and your first memories are in place.',
+    media: {
+      kind: 'clip',
+      src: '/api/landing/video/begin.mp4',
+      poster: '/landing/begin-poster.webp',
+      label: 'Life Setup on iPhone: eight drafted memories are reviewed and added, and My Story opens with "Your story has begun"'
+    }
   },
   {
     id: 'today',
-    numeral: 'IV',
-    chapter: 'Keep',
     title: 'Keep',
     accent: 'today.',
-    desc: 'A line, a photo, how the day felt. Save the days worth keeping to your story.',
-    preview: 'A journal day, saved to the story'
+    // Never "save it to your story": that is T0050, post-v1 (docs/landing-strategy.md, Days into the story).
+    desc: 'A line, a photo, how the day felt. Keep the little details of an ordinary day.',
+    media: {
+      kind: 'clip',
+      src: '/api/landing/video/keep.mp4',
+      poster: '/landing/keep-poster.webp',
+      label: 'The journal on iPhone: a month of days with moods and tags, then 31 October opened with its summary, photo and entry'
+    }
   },
   {
     id: 'rediscover',
-    numeral: 'V',
-    chapter: 'Rediscover',
     title: 'Rediscover',
     accent: 'what mattered.',
-    desc: 'Memories from a year ago, or the day a chapter began, return on ordinary days.',
-    preview: 'A memory from a year ago, resurfaced'
+    desc: 'Rediscover favourite memories, chapters of your life, and milestones from the habits you keep.',
+    media: {
+      kind: 'cards',
+      front: {
+        src: '/landing/rediscover-card.webp',
+        alt: '"From your journey" on the Home screen: a photo of three friends on a beach, "Florida, day one: beach, fries and zero plans", from 5 November 2025, 1 year ago',
+        width: 880,
+        height: 1012
+      },
+      back: {
+        src: '/landing/habit-milestone-card.webp',
+        alt: '"From your journey": a habit achievement, 2,000 minutes logged in the Jogging habit',
+        width: 1080,
+        height: 844
+      }
+    }
   }
 ]
 
@@ -189,8 +232,9 @@ const faqs = [
   },
   {
     q: 'Where can I use it?',
-    // Update with the native store routing once the apps are live (T0044).
-    a: 'On the web now. iPhone and Android apps are coming soon, with one archive that stays in sync across all of them.'
+    a: appsLive
+      ? 'On the web, iPhone and Android, with one archive that stays in sync across all of them.'
+      : 'On the web now. iPhone and Android apps are coming soon, with one archive that stays in sync across all of them.'
   }
 ]
 
@@ -202,10 +246,6 @@ const privacyPledges = [
   { icon: 'i-solar-export-line-duotone', title: 'Yours to take.', desc: 'Export everything, or delete your account, whenever you choose.' },
   { icon: 'i-solar-hand-stars-line-duotone', title: 'AI only if you choose.', desc: 'AI features are opt-in and process only what they need.' }
 ]
-
-const handleScroll = () => {
-  isScrolled.value = window.scrollY > 12
-}
 
 const setupRevealObserver = () => {
   if (!pageEl.value || !('IntersectionObserver' in window)) return
@@ -225,35 +265,37 @@ const setupRevealObserver = () => {
   pageEl.value.querySelectorAll('.reveal').forEach((el) => revealObserver?.observe(el))
 }
 
+// "Watch intro" in the hero: bring the film into view and play it from the beginning (a user gesture, so it plays with sound).
+const film = ref<{ start: (fromStart?: boolean) => Promise<void>, $el: HTMLElement } | null>(null)
+const watchFilm = () => {
+  film.value?.$el.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  void film.value?.start(true)
+}
+
+// The film plays alone: when it starts it pauses the muted demonstrations, and a demonstration the visitor starts
+// pauses the film. Muted demonstrations may play together.
+const pauseOtherVideos = (event: Event) => {
+  const started = event.target
+  if (!(started instanceof HTMLVideoElement)) return
+  pageEl.value?.querySelectorAll('video').forEach((video) => {
+    if (video !== started && !video.paused && (!started.muted || !video.muted)) video.pause()
+  })
+}
+
 onMounted(() => {
   routeNativeLaunch()
-  handleScroll()
-  window.addEventListener('scroll', handleScroll, { passive: true })
   setupRevealObserver()
+  pageEl.value?.addEventListener('play', pauseOtherVideos, true)
 })
 
 onBeforeUnmount(() => {
-  window.removeEventListener('scroll', handleScroll)
   revealObserver?.disconnect()
+  pageEl.value?.removeEventListener('play', pauseOtherVideos, true)
 })
 </script>
 
 <template>
   <div ref="pageEl" class="landing-page" :class="{ 'reveal-ready': revealReady }">
-    <nav class="nav" :class="{ scrolled: isScrolled }" aria-label="Primary">
-      <NuxtLink to="/" class="brand" aria-label="All My Days home">
-        <Logo class="brand-mark" />
-        <BrandWordmark class="brand-word" />
-      </NuxtLink>
-      <div class="nav-links">
-        <NuxtLink v-for="link in navLinks" :key="link.to" :to="link.to">{{ link.label }}</NuxtLink>
-      </div>
-      <div class="nav-actions">
-        <NuxtLink to="/login" class="nav-signin">Sign in</NuxtLink>
-        <NuxtLink to="/login?tab=signup" class="btn-solid btn-small">Start free trial</NuxtLink>
-      </div>
-    </nav>
-
     <main>
       <!-- Poster: promise first, then the product itself. -->
       <section class="hero tone-a">
@@ -261,15 +303,26 @@ onBeforeUnmount(() => {
           <i v-for="day in heroDays" :key="day.key" :class="day.toneClass" :style="day.style" />
         </div>
         <div class="hero-copy">
-          <h1 class="hero-title reveal">Keep your days.<br><span class="accent">See your story.</span></h1>
+          <h1 class="hero-title reveal"><span>4,000 weeks in a life.</span> <span class="accent">Keep your best moments.</span></h1>
           <p class="hero-sub reveal d1">
-            <span v-for="line in heroDescription" :key="line">{{ line }} </span>
+            <span v-for="line in heroDescription" :key="line">{{ `${line} ` }}</span>
           </p>
           <div class="hero-actions reveal d2">
-            <NuxtLink to="/login?tab=signup" class="btn-solid">Start your free trial</NuxtLink>
+            <div class="hero-cta-row">
+              <NuxtLink :to="signupLink('landing', 'hero')" class="btn-solid">Start your free trial</NuxtLink>
+              <button type="button" class="btn-outline" @click="watchFilm">
+                <UIcon name="i-solar-play-bold" aria-hidden="true" />
+                <span>Watch intro</span>
+              </button>
+            </div>
             <p class="fine">{{ trialNote }}</p>
-            <!-- Native app routing on phones is pending until the store listings are live (T0044). -->
-            <p class="fine hero-platforms">
+            <p v-if="appsLive" class="fine hero-platforms">
+              <span>Also on</span>
+              <a :href="STORE_LINKS.ios!" class="hero-store"><UIcon name="i-simple-icons-apple" aria-hidden="true" />iPhone</a>
+              <span>and</span>
+              <a :href="STORE_LINKS.android!" class="hero-store"><UIcon name="i-simple-icons-android" aria-hidden="true" />Android</a>
+            </p>
+            <p v-else class="fine hero-platforms">
               <UIcon name="i-simple-icons-apple" aria-hidden="true" />
               <span>iPhone and</span>
               <UIcon name="i-simple-icons-android" aria-hidden="true" />
@@ -278,29 +331,31 @@ onBeforeUnmount(() => {
           </div>
         </div>
         <figure class="hero-visual reveal d2">
-          <img :src="heroPreview.src" :alt="heroPreview.alt" :width="heroPreview.width" :height="heroPreview.height" fetchpriority="high">
+          <LandingLaptop class="hero-laptop">
+            <!-- Hidden at phone widths, where a blank source keeps the desktop capture from loading. -->
+            <picture>
+              <source media="(max-width: 520px)" srcset="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==">
+              <img :src="heroPreview.src" :alt="heroPreview.alt" :width="heroPreview.width" :height="heroPreview.height" fetchpriority="high">
+            </picture>
+          </LandingLaptop>
+          <LandingPhone class="hero-phone">
+            <img :src="heroPhone.src" :alt="heroPhone.alt" :width="heroPhone.width" :height="heroPhone.height" decoding="async">
+          </LandingPhone>
         </figure>
       </section>
 
-      <section id="timeline" class="chapter-section tone-b">
+      <section id="intro" class="chapter-section tone-b">
+        <!-- The film alone: no title or subtext (owner, 2026-11-11). -->
         <div class="wrap">
-          <p class="chapter reveal"><span>I</span>Your story</p>
-          <h2 class="title reveal d1">Your life, <span class="accent">in chapters.</span></h2>
-          <p class="lede reveal d1">
-            Phases, milestones and ordinary days, arranged across the years with the photos that make them yours.
-          </p>
-          <div class="frame frame-wide reveal d2">
-            <span class="frame-note">Timeline · example account · capture pending</span>
-          </div>
+          <LandingFilm ref="film" class="reveal" />
         </div>
       </section>
 
       <section id="home" class="chapter-section tone-a">
         <div class="wrap">
-          <p class="chapter reveal"><span>II</span>One home</p>
-          <h2 class="title reveal d1">Your memories are everywhere.<br><span class="accent">Give them one home.</span></h2>
+          <h2 class="title reveal d1">Your data is everywhere.<br><span class="accent">Give them one home.</span></h2>
           <p class="lede lede-home reveal d1">
-            <span>Photos in one app, notes in another, milestones nowhere at all.</span>
+            <span>Photos in one app, habits in another, milestones nowhere at all.</span>
             <span>All My Days keeps them as one coherent story.</span>
           </p>
 
@@ -344,9 +399,10 @@ onBeforeUnmount(() => {
               </div>
             </div>
 
-            <div class="gather-arrow" aria-hidden="true">
-              <UIcon name="i-solar-arrow-right-linear" />
-            </div>
+            <!-- Lucide's arrow-big-right, drawn inline so it can be filled (owner, 2026-11-11). -->
+            <svg class="gather-arrow" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M11 9a1 1 0 0 0 1-1V5.061a1 1 0 0 1 1.811-.75l6.836 6.836a1.207 1.207 0 0 1 0 1.707l-6.836 6.835a1 1 0 0 1-1.811-.75V16a1 1 0 0 0-1-1H5a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1z" />
+            </svg>
 
             <div class="gather-side">
               <p class="gather-label">
@@ -356,7 +412,7 @@ onBeforeUnmount(() => {
                 <li v-for="phase in storyPhases" :key="phase.title" class="story-phase" :class="phase.toneClass">
                   <div class="phase-card">
                     <p class="phase-title">{{ phase.title }}</p>
-                    <p class="story-date">{{ phase.dates }}</p>
+                    <p class="phase-dates">{{ phase.dates }}</p>
                   </div>
                   <i class="story-spine" aria-hidden="true" />
                   <ol class="story-memories">
@@ -364,18 +420,23 @@ onBeforeUnmount(() => {
                       v-for="(memory, index) in phase.memories"
                       :key="memory.title"
                       class="memory-card"
-                      :class="index % 2 ? 'story-right' : 'story-left'"
+                      :class="[memory.toneClass, index % 2 ? 'story-right' : 'story-left']"
                       :style="{ gridRow: `${index + 1} / span ${index === phase.memories.length - 1 ? 1 : 2}` }"
                     >
-                      <img v-if="memory.photo" :src="memory.photo" alt="" width="240" height="72" loading="lazy">
+                      <!-- The app's photo band: the photo whole, over a blurred, dimmed copy of itself. -->
+                      <div v-if="memory.photo" class="memory-photo">
+                        <img :src="memory.photo" alt="" class="memory-photo-fill" width="240" height="96" loading="lazy">
+                        <img :src="memory.photo" alt="" width="240" height="96" loading="lazy">
+                      </div>
                       <div class="memory-body">
                         <p class="memory-head">
                           <span class="memory-name">
                             <UIcon v-if="memory.achievement" name="i-noto-sports-medal" class="memory-medal" aria-hidden="true" />
                             {{ memory.title }}
                           </span>
-                          <span class="story-date">{{ memory.date }}</span>
+                          <span class="memory-date">{{ memory.date }}</span>
                         </p>
+                        <p v-if="memory.note" class="memory-note">{{ memory.note }}</p>
                       </div>
                     </li>
                   </ol>
@@ -383,25 +444,87 @@ onBeforeUnmount(() => {
               </ol>
             </div>
           </div>
+
         </div>
       </section>
 
-      <section class="chapter-section tone-b">
+      <!-- Everything (owner, 2026-11-11): its own section after One home; one spine with one item of each kind. -->
+      <section class="chapter-section everything tone-b">
+        <div class="wrap">
+          <h2 class="title reveal"><Logo class="title-logo" />All My Days. <span class="accent">One app, for everything that matters.</span></h2>
+          <ol class="ev-track reveal">
+            <li v-for="(item, index) in everything" :key="item.kind" class="ev-item" :class="[item.toneClass, `ev-is-${item.kind}`]" :style="{ '--col': index + 1, '--label-row': 2 * index + 1, '--card-row': 2 * index + 2 }">
+              <div class="ev-card" aria-hidden="true">
+                <template v-if="item.kind === 'journal'">
+                  <p class="ev-meta"><UIcon name="i-noto-smiling-face-with-smiling-eyes" class="ev-emoji" />Tue 14 Oct</p>
+                  <p class="ev-text">Long walk by the harbour, then soup at Mum's.</p>
+                </template>
+                <template v-else-if="item.kind === 'habit'">
+                  <p class="ev-meta ev-meta-split"><span>Morning run</span><span><UIcon name="i-noto-fire" class="ev-emoji" />21</span></p>
+                  <span class="ev-week">
+                    <i v-for="(done, day) in habitWeek" :key="day" :class="{ done }"><UIcon v-if="done" name="i-lucide-check" /></i>
+                  </span>
+                  <p class="ev-sub">21-day streak</p>
+                </template>
+                <template v-else-if="item.kind === 'milestone'">
+                  <UIcon name="i-noto-sports-medal" class="ev-medal" />
+                  <p class="ev-title">First marathon</p>
+                  <p class="ev-date">Oct 2025</p>
+                </template>
+                <template v-else-if="item.kind === 'photos'">
+                  <span class="ev-photos">
+                    <img v-for="photo in ['autumn-walk', 'lisbon', 'kyoto']" :key="photo" :src="`/landing/fragments/roll-${photo}.webp`" alt="" width="96" height="96" loading="lazy">
+                  </span>
+                  <p class="ev-sub">Lisbon · 24 photos</p>
+                </template>
+                <template v-else>
+                  <span class="ev-media">
+                    <img src="/landing/fragments/pepper-beach.webp" alt="" width="180" height="120" loading="lazy">
+                    <i class="ev-play"><UIcon name="i-solar-play-bold" /></i>
+                    <b class="ev-badge">0:14</b>
+                  </span>
+                </template>
+              </div>
+              <i class="ev-dot" aria-hidden="true" />
+              <p class="ev-label">{{ item.label }}</p>
+            </li>
+          </ol>
+        </div>
+      </section>
+
+      <section class="chapter-section tone-a">
         <div class="wrap">
           <article v-for="(moment, index) in moments" :id="moment.id" :key="moment.id" class="scene" :class="{ flip: index % 2 === 1 }">
             <div class="scene-copy reveal">
-              <p class="chapter"><span>{{ moment.numeral }}</span>{{ moment.chapter }}</p>
               <h2 class="title title-left">{{ moment.title }} <span class="accent">{{ moment.accent }}</span></h2>
               <p class="lede lede-left">{{ moment.desc }}</p>
             </div>
-            <div class="frame frame-scene reveal d1">
-              <span class="frame-note">{{ moment.preview }} · capture pending</span>
+            <div class="scene-media reveal d1">
+              <LandingPhoneClip
+                v-if="moment.media.kind === 'clip'"
+                :src="moment.media.src"
+                :poster="moment.media.poster"
+                :label="moment.media.label"
+              />
+              <figure v-else class="still-cards">
+                <img
+                  v-for="card in [moment.media.front, moment.media.back]"
+                  :key="card.src"
+                  :src="card.src"
+                  :alt="card.alt"
+                  :width="card.width"
+                  :height="card.height"
+                  :class="card === moment.media.front ? 'card-front' : 'card-back'"
+                  loading="lazy"
+                  decoding="async"
+                >
+              </figure>
             </div>
           </article>
         </div>
       </section>
 
-      <section id="privacy" class="chapter-section tone-a">
+      <section id="privacy" class="chapter-section tone-b">
         <div class="wrap">
           <div class="privacy-mark reveal" aria-hidden="true">
             <UIcon name="i-solar-shield-keyhole-line-duotone" />
@@ -418,7 +541,7 @@ onBeforeUnmount(() => {
         </div>
       </section>
 
-      <section id="faq" class="chapter-section tone-b">
+      <section id="faq" class="chapter-section tone-a">
         <div class="wrap faq">
           <h2 class="title title-left reveal">Questions, <span class="accent">answered.</span></h2>
           <div class="faq-list reveal d1">
@@ -430,215 +553,22 @@ onBeforeUnmount(() => {
         </div>
       </section>
 
-      <section class="closing tone-a">
+      <section class="closing tone-b">
         <h2 class="closing-title reveal">Begin your <span class="accent">timeline.</span></h2>
         <p class="fine reveal d1">{{ trialNote }}</p>
         <div class="closing-actions reveal d2">
-          <NuxtLink to="/login?tab=signup" class="btn-solid">Start your free trial</NuxtLink>
+          <NuxtLink :to="signupLink('landing', 'closing')" class="btn-solid">Start your free trial</NuxtLink>
           <NuxtLink to="/pricing" class="btn-quiet">See pricing</NuxtLink>
         </div>
       </section>
     </main>
 
-    <footer class="footer tone-b">
-      <div class="wrap footer-inner">
-        <NuxtLink to="/" class="brand" aria-label="All My Days home">
-          <Logo class="brand-mark" />
-          <BrandWordmark class="brand-word" />
-        </NuxtLink>
-        <nav class="footer-nav" aria-label="Footer">
-          <NuxtLink to="#start">How it starts</NuxtLink>
-          <NuxtLink v-for="doc in LEGAL_DOCUMENTS" :key="doc.id" :to="doc.to">{{ doc.label }}</NuxtLink>
-          <a :href="`mailto:${LEGAL_COMPANY.email}`">Contact</a>
-        </nav>
-        <p class="fine">© 2026 All My Days · Private by default.</p>
-      </div>
-    </footer>
   </div>
 </template>
 
 <style scoped>
-/* Invariants: dark only (page colorMode); two faces (Outfit display, Source Sans 3 text), except the section II
-   fragments, which borrow other apps' system and serif faces on purpose; the brand name is
-   always Logo + BrandWordmark (outlined Varela Round), never live text; sections alternate tone-a / tone-b;
-   one accent (blue) for actions, and its softer tone for the second phrase of titles; content is readable before any script runs (reveal is progressive). */
-:global(html) {
-  scroll-behavior: smooth;
-}
-
-.landing-page,
-.landing-page *,
-.landing-page *::before,
-.landing-page *::after {
-  box-sizing: border-box;
-}
-
-.landing-page {
-  --lp-bg: #0a0a0c;
-  --lp-bg-2: #111114;
-  --lp-surface: #17171b;
-  --lp-line: rgba(255, 255, 255, 0.07);
-  --lp-line-2: rgba(255, 255, 255, 0.12);
-  --lp-t1: #f2f0eb;
-  --lp-t2: #9a978f;
-  --lp-t3: #5d5b56;
-  --lp-primary: #3b82f6;
-  --lp-primary-b: #60a5fa;
-  --lp-accent-text: #7ea6f8;
-  --lp-amber: #e6a23c;
-  --lp-rose: #e05c7a;
-  --lp-teal: #3dbfa8;
-  --lp-max: 1120px;
-  --lp-ease: cubic-bezier(0.16, 1, 0.3, 1);
-  --lp-display: 'Outfit', var(--font-display, system-ui), sans-serif;
-  --lp-text: 'Source Sans 3', var(--font-sans, system-ui), sans-serif;
-  --lp-gutter: clamp(20px, 5vw, 48px);
-  position: relative;
-  min-height: 100vh;
-  overflow-x: hidden;
-  background: var(--lp-bg);
-  color: var(--lp-t1);
-  font-family: var(--lp-text);
-  font-size: 17px;
-  line-height: 1.6;
-  -webkit-font-smoothing: antialiased;
-}
-
-.landing-page a {
-  color: inherit;
-  text-decoration: none;
-}
-
-.landing-page :focus-visible {
-  outline: 2px solid color-mix(in srgb, var(--lp-primary) 70%, white);
-  outline-offset: 4px;
-  border-radius: 6px;
-}
-
-.tone-a { background: var(--lp-bg); }
-.tone-b { background: var(--lp-bg-2); }
-.tone-blue { --tone: var(--lp-primary); }
-.tone-amber { --tone: var(--lp-amber); }
-.tone-rose { --tone: var(--lp-rose); }
-.tone-teal { --tone: var(--lp-teal); }
-
-.wrap {
-  width: 100%;
-  max-width: var(--lp-max);
-  margin: 0 auto;
-}
-
-/* Brand */
-.brand {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  color: var(--lp-t1);
-}
-
-.brand-mark {
-  height: 30px;
-}
-
-.brand-word {
-  height: 18px;
-}
-
-/* Navigation */
-.nav {
-  position: fixed;
-  inset: 0 0 auto;
-  z-index: 400;
-  display: flex;
-  height: 74px;
-  align-items: center;
-  justify-content: space-between;
-  gap: 24px;
-  padding: 0 calc(var(--lp-gutter) / 2);
-  border-bottom: 1px solid transparent;
-  transition: background 0.3s, border-color 0.3s;
-}
-
-.nav.scrolled {
-  border-bottom-color: var(--lp-line);
-  background: rgba(10, 10, 12, 0.78);
-  backdrop-filter: blur(18px) saturate(1.4);
-  -webkit-backdrop-filter: blur(18px) saturate(1.4);
-}
-
-.nav-links {
-  display: flex;
-  gap: 30px;
-  font-family: var(--lp-display);
-  font-size: 14px;
-  color: var(--lp-t2);
-}
-
-.nav-links a:hover,
-.nav-signin:hover,
-.footer-nav a:hover {
-  color: var(--lp-t1);
-}
-
-.nav-actions {
-  display: flex;
-  align-items: center;
-  gap: 18px;
-}
-
-.nav-signin {
-  color: var(--lp-t2);
-  font-family: var(--lp-display);
-  font-size: 14px;
-}
-
-/* Actions: one solid accent, one quiet text action. */
-.btn-solid,
-.btn-quiet {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 999px;
-  font-family: var(--lp-display);
-  font-size: 16px;
-  font-weight: 500;
-  white-space: nowrap;
-  transition: background 0.2s, color 0.2s;
-}
-
-.btn-solid {
-  padding: 13px 28px;
-  background: var(--lp-primary);
-  color: #fff;
-}
-
-.btn-solid:hover {
-  background: var(--lp-primary-b);
-}
-
-.btn-small {
-  padding: 8px 16px;
-  font-size: 14px;
-}
-
-.btn-quiet {
-  padding: 13px 18px;
-  color: var(--lp-primary-b);
-}
-
-.btn-quiet:hover {
-  color: var(--lp-t1);
-}
-
-.accent {
-  color: var(--lp-accent-text);
-}
-
-.fine {
-  color: var(--lp-t2);
-  font-size: 14px;
-}
-
+/* Invariants: the public-site rules in main.css (.marketing) apply; the section II fragments alone borrow other
+   apps' system and serif faces, on purpose. */
 /* Hero */
 .hero {
   position: relative;
@@ -700,19 +630,27 @@ onBeforeUnmount(() => {
 }
 
 .hero-copy {
-  width: min(100%, 680px);
+  width: min(100%, 860px);
+  container-type: inline-size;
 }
 
+/* Each sentence holds one line (owner, 2026-11-01): the type scales with the copy column so the longer sentence
+   (about 10.45em) fits, up to the 79px desktop size. */
 .hero-title {
   font-family: var(--lp-display);
-  font-size: clamp(40px, 6.4vw, 79px);
+  font-size: min(79px, 100cqi / 10.7);
   font-weight: 500;
   letter-spacing: -0.035em;
   line-height: 1.02;
 }
 
+.hero-title span {
+  display: block;
+  white-space: nowrap;
+}
+
 .hero-sub {
-  margin: 28px auto 0;
+  margin: 34px auto 0;
   color: var(--lp-t2);
   font-size: clamp(18px, 1.6vw, 21px);
   line-height: 1.5;
@@ -727,12 +665,13 @@ onBeforeUnmount(() => {
   flex-direction: column;
   align-items: center;
   gap: 14px;
-  margin-top: 72px;
+  margin-top: 88px;
 }
 
+/* Phones keep the first rhythm increase (owner, 2026-11-11); the desktop block below sets its own. */
 .hero-visual {
   width: min(100%, 1040px);
-  margin: clamp(56px, 8vw, 96px) 0 0;
+  margin: clamp(70px, 10vw, 120px) 0 0;
 }
 
 /* Light rising behind the product: cool from the accent, a little warmth to one side. */
@@ -748,13 +687,77 @@ onBeforeUnmount(() => {
   pointer-events: none;
 }
 
-.hero-visual img {
-  display: block;
-  width: 100%;
-  height: auto;
-  border: 1px solid var(--lp-line-2);
-  border-radius: 22px;
-  box-shadow: 0 40px 120px rgba(0, 0, 0, 0.6), 0 0 0 8px rgba(255, 255, 255, 0.015);
+
+.hero-store {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--lp-primary-b);
+}
+
+.hero-store:hover {
+  color: var(--lp-t1);
+}
+
+.hero-cta-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin-bottom: 10px; /* a little more air above the trial note than between the notes */
+}
+
+/* Desktop My Story in a 16:9 laptop and the native My Story in a phone beside it, side by side with no overlap and
+   centred on one line (owner, 2026-11-11): the phone about 97% of the laptop's height (laptop height = 0.5987 x its
+   width, phone height = 2.2308 x its screen width), 7% apart. */
+.hero-visual {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7%;
+}
+
+.hero-laptop {
+  flex: none;
+  width: 72%;
+}
+
+.hero-phone {
+  --phone-screen: calc(min(100vw - 2 * var(--lp-gutter), 1100px) * 0.1874);
+  flex: none;
+}
+
+@media (min-width: 901px) {
+  /* Airy and symmetric (owner, 2026-11-11): equal air above the headline (below the 74px nav) and below the
+     subhead, and the product starting low enough that a 1440x900 window shows only its top edge (from about 750px). */
+  .hero {
+    padding-top: calc(74px + 96px);
+  }
+
+  .hero-title {
+    font-size: min(74px, 100cqi / 10.7);
+  }
+
+  .hero-sub {
+    margin-top: 40px;
+    color: color-mix(in srgb, var(--lp-t1) 80%, var(--lp-bg));
+    font-size: 22px;
+    line-height: 1.55;
+  }
+
+  .hero-actions {
+    margin-top: 96px;
+  }
+
+  .hero-visual {
+    width: min(100%, 1100px);
+    margin-top: 96px;
+  }
+}
+
+.hero-phone img {
+  object-fit: cover;
 }
 
 .hero-platforms {
@@ -766,59 +769,6 @@ onBeforeUnmount(() => {
   font-size: 13px;
 }
 
-/* Chapters: a documentary rhythm of numeral, title, short lede, then the product. */
-.chapter-section {
-  padding: clamp(96px, 13vw, 168px) var(--lp-gutter);
-}
-
-.chapter {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 14px;
-  margin-bottom: 22px;
-  color: var(--lp-t2);
-  font-family: var(--lp-display);
-  font-size: 13px;
-  letter-spacing: 0.22em;
-  text-transform: uppercase;
-}
-
-.chapter span {
-  display: inline-flex;
-  align-items: center;
-  gap: 14px;
-  color: var(--lp-t1);
-  letter-spacing: 0.12em;
-}
-
-.chapter span::after {
-  content: '';
-  width: 36px;
-  height: 1px;
-  background: var(--lp-line-2);
-}
-
-.title {
-  font-family: var(--lp-display);
-  font-size: clamp(32px, 4.6vw, 58px);
-  font-weight: 500;
-  letter-spacing: -0.03em;
-  line-height: 1.06;
-  text-align: center;
-  text-wrap: balance;
-}
-
-.lede {
-  max-width: 46ch;
-  margin: 22px auto 0;
-  color: var(--lp-t2);
-  font-size: clamp(17px, 1.4vw, 19px);
-  line-height: 1.6;
-  text-align: center;
-  text-wrap: pretty;
-}
-
 .lede-home {
   max-width: 70ch;
 }
@@ -827,50 +777,352 @@ onBeforeUnmount(() => {
   display: block;
 }
 
-.title-xl,
-.closing-title {
-  font-size: clamp(38px, 5.6vw, 72px);
-  letter-spacing: -0.035em;
-  line-height: 1.04;
+/* Scene media: phone clips (LandingPhoneClip) and the resurfaced card, centred in their half. */
+.scene-media {
+  display: flex;
+  justify-content: center;
 }
 
-.title-left,
-.lede-left {
-  margin-left: 0;
+/* Rediscover: two "From your journey" cards as the app draws them, at an angle to each other with a small overlap
+   (owner, 2026-11-11): the habit milestone behind at the upper right, the journal memory in front at the lower left,
+   offset only a little in height so they overlap at one edge, lifted on a warm glow like the hero's. Sizes and
+   offsets are fractions of the pair's width. */
+.still-cards {
+  position: relative;
+  display: grid;
+  flex-shrink: 0; /* .scene-media is a flex row: without this the pair shrinks back to its column */
+  width: min(115%, 620px); /* about 15% past its column into the gap, larger than a phone beside copy (owner) */
+  margin: 0;
+}
+
+.still-cards img {
+  grid-area: 1 / 1;
+  display: block;
+  height: auto;
+}
+
+.card-front {
+  z-index: 1;
+  width: 55%;
+  margin-top: 22%;
+  border-radius: 3.6% / 3.1%;
+  box-shadow: 0 40px 100px rgba(0, 0, 0, 0.6), 0 0 0 1px var(--lp-line-2);
+  transform: rotate(-4deg);
+}
+
+/* Rounded to the capture's own corners (48 of 2356 x 1842 px) so an ordinary shadow follows its outline; a filter
+   shadow on a turned image renders it soft. */
+.card-back {
+  justify-self: end;
+  width: 64%;
+  margin-top: 2%;
+  border-radius: 2.04% / 2.6%;
+  box-shadow: 0 30px 70px rgba(0, 0, 0, 0.55), 0 0 0 1px var(--lp-line-2);
+  transform: rotate(5deg);
+}
+
+.still-cards::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 8% -6% 16%;
+  background: radial-gradient(closest-side, rgba(59, 130, 246, 0.22), transparent), radial-gradient(45% 50% at 70% 70%, rgba(230, 162, 60, 0.1), transparent);
+  filter: blur(40px);
+  pointer-events: none;
+}
+
+/* Everything, after One home: the title, then one spine across the full width with one item of each kind standing on
+   it (quiet cards, each on a stem to its dot in the item's colour), labels beneath; on phones the spine runs down
+   the middle and the items alternate either side. */
+.title-logo {
+  display: inline-block;
+  width: auto;
+  height: 0.82em;
+  margin-right: 0.22em;
+  vertical-align: -0.06em;
+}
+
+/* Desktop: three rows (above the spine, the spine, below it); the items alternate, card above and label below, then
+   the reverse (owner, 2026-11-11). Each item's parts are placed in its column (--col). */
+.ev-track {
+  --dot: 14px;
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-rows: auto var(--dot) auto;
+  column-gap: clamp(12px, 2vw, 28px);
+  margin: clamp(56px, 8vw, 88px) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* The spine, bled to the page edges and fading out there, in the items' colours from left to right. */
+.ev-track::before {
+  content: '';
+  grid-row: 2;
+  grid-column: 1 / -1;
+  align-self: center;
+  height: 4px;
+  margin: 0 calc(50% - 50vw);
+  background: linear-gradient(90deg, transparent, var(--lp-primary) 14%, var(--lp-teal) 32%, var(--lp-amber) 50%, var(--lp-rose) 68%, var(--lp-primary) 86%, transparent);
+  opacity: 0.85;
+}
+
+.ev-item {
+  display: contents;
+}
+
+.ev-card,
+.ev-dot,
+.ev-label {
+  grid-column: var(--col);
+  justify-self: center;
+}
+
+.ev-card {
+  position: relative;
+  grid-row: 1;
+  align-self: end;
+  width: min(100%, 200px);
+  margin-bottom: 22px; /* the stem */
+  padding: 12px 14px;
+  border: 1px solid var(--lp-line-2);
+  border-radius: 10px;
+  background: #1a1a1f;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
+  color: var(--lp-t1);
   text-align: left;
 }
 
-/* Product frames: placeholders until the demo-account captures land. */
-.frame {
-  display: flex;
-  align-items: flex-end;
-  justify-content: flex-start;
-  padding: 18px 22px;
-  border: 1px solid var(--lp-line-2);
-  border-radius: 22px;
-  background:
-    radial-gradient(120% 80% at 50% 0%, rgba(59, 130, 246, 0.06), transparent 60%),
-    var(--lp-surface);
+.ev-card::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  width: 2px;
+  height: 22px;
+  background: color-mix(in srgb, var(--tone) 70%, transparent);
+  transform: translateX(-50%);
 }
 
-.frame-wide {
-  aspect-ratio: 16 / 9;
-  margin-top: clamp(48px, 7vw, 80px);
+.ev-dot {
+  position: relative;
+  z-index: 1;
+  grid-row: 2;
+  width: var(--dot);
+  height: var(--dot);
+  border: 3px solid var(--lp-bg-2); /* the section's ground */
+  border-radius: 50%;
+  background: var(--tone);
 }
 
-.frame-scene {
-  aspect-ratio: 4 / 3;
-}
-
-.frame-note {
-  color: var(--lp-t3);
+.ev-label {
+  grid-row: 3;
+  align-self: start;
+  padding-top: 12px;
+  color: color-mix(in srgb, var(--tone) 55%, white);
   font-family: var(--lp-display);
-  font-size: 12px;
-  letter-spacing: 0.12em;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  line-height: 1.3;
   text-transform: uppercase;
 }
 
-/* II · One home: fragments on the left, the same life kept in order on the right. */
+.ev-item:nth-child(even) .ev-card {
+  grid-row: 3;
+  align-self: start;
+  margin: 22px 0 0;
+}
+
+.ev-item:nth-child(even) .ev-card::after {
+  top: auto;
+  bottom: 100%;
+}
+
+.ev-item:nth-child(even) .ev-label {
+  grid-row: 1;
+  align-self: end;
+  padding: 0 0 12px;
+}
+
+.ev-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--lp-t2);
+  font-family: var(--lp-display);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.ev-meta-split {
+  justify-content: space-between;
+  color: var(--lp-t1);
+  font-size: 13px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.ev-meta-split span {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.ev-emoji {
+  width: 15px;
+  height: 15px;
+}
+
+.ev-text {
+  margin-top: 6px;
+  font-size: 13.5px;
+  line-height: 1.4;
+}
+
+.ev-sub {
+  margin-top: 6px;
+  color: var(--lp-t2);
+  font-size: 12.5px;
+  line-height: 1.3;
+}
+
+.ev-week {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+  margin-top: 10px;
+}
+
+/* A week of check-ins: ticked boxes in the habit's colour, the missed day an empty box. */
+.ev-week i {
+  display: grid;
+  min-width: 0;
+  aspect-ratio: 1;
+  place-items: center;
+  border: 1.5px solid rgba(255, 255, 255, 0.22);
+  border-radius: 5px;
+}
+
+.ev-week i.done {
+  border-color: var(--tone);
+  background: var(--tone);
+  color: #0b0b0d;
+}
+
+/* The tick scales with its box, so seven boxes fit the narrowest card. */
+.ev-week i > * {
+  width: 70%;
+  height: 70%;
+}
+
+.ev-is-milestone .ev-card {
+  text-align: center;
+}
+
+.ev-medal {
+  width: 30px;
+  height: 30px;
+}
+
+.ev-title {
+  margin-top: 4px;
+  font-family: var(--lp-display);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.ev-date {
+  margin-top: 3px;
+  color: var(--lp-t2);
+  font-family: var(--lp-display);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.ev-is-video .ev-card {
+  padding: 5px;
+}
+
+/* Photos: three framed prints across the card's width, a little overlapped and turned. */
+.ev-photos {
+  display: flex;
+  justify-content: center;
+  padding: 4px 0 2px;
+}
+
+.ev-photos img {
+  width: 37%;
+  height: auto;
+  aspect-ratio: 1;
+  border: 2px solid rgba(255, 255, 255, 0.9);
+  border-radius: 5px;
+  object-fit: cover;
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.4);
+}
+
+.ev-photos img + img {
+  margin-left: -7%;
+}
+
+.ev-photos img:nth-child(1) { transform: rotate(-6deg); }
+.ev-photos img:nth-child(2) { z-index: 1; transform: translateY(-3px) rotate(2deg); }
+.ev-photos img:nth-child(3) { transform: rotate(7deg); }
+
+/* Video: the picture across the card's full width, its length in the corner. */
+.ev-media {
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+
+.ev-media img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 3 / 2;
+  border-radius: 6px;
+  object-fit: cover;
+}
+
+.ev-play {
+  position: absolute;
+  display: grid;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  font-size: 16px;
+  backdrop-filter: blur(4px);
+}
+
+.ev-play > * {
+  margin-left: 2px;
+}
+
+.ev-badge {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.6);
+  font-size: 10.5px;
+  font-weight: 600;
+}
+
+/* One home: fragments on the left, the same life kept in order on the right. */
 .gather {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
@@ -908,19 +1160,16 @@ onBeforeUnmount(() => {
   flex-shrink: 0;
 }
 
-/* The turn from scattered to kept: one accent mark between the halves, pointing down once they stack. */
+/* The turn from scattered to kept: one filled primary arrow between the halves, pointing down once they stack. */
 .gather-arrow {
-  display: grid;
-  width: 52px;
-  height: 52px;
   align-self: center;
-  place-items: center;
-  border: 1px solid color-mix(in srgb, var(--lp-accent-text) 35%, transparent);
-  border-radius: 50%;
-  background: rgba(59, 130, 246, 0.1);
-  box-shadow: 0 0 40px rgba(59, 130, 246, 0.2);
-  color: var(--lp-accent-text);
-  font-size: 24px;
+  width: 40px;
+  height: 40px;
+  fill: var(--lp-primary);
+  stroke: var(--lp-primary);
+  stroke-linejoin: round;
+  stroke-width: 2;
+  filter: drop-shadow(0 6px 18px rgba(59, 130, 246, 0.35));
 }
 
 .scatter {
@@ -1169,28 +1418,29 @@ onBeforeUnmount(() => {
   grid-column: 2;
   grid-row: 1 / 3;
   justify-self: center;
-  width: 3px;
-  background: color-mix(in srgb, var(--tone) 70%, transparent);
+  width: 4px;
+  background: color-mix(in srgb, var(--tone) 85%, transparent);
 }
 
 .story-phase:first-child .story-spine {
-  border-radius: 3px 3px 0 0;
+  border-radius: 4px 4px 0 0;
 }
 
 .story-phase:last-child .story-spine {
-  border-radius: 0 0 3px 3px;
+  border-radius: 0 0 4px 4px;
 }
 
+/* A phase as the app's phase card, tinted by its colour. */
 .phase-card {
   z-index: 1;
   grid-column: 1 / -1;
   grid-row: 1;
   justify-self: center;
   margin: 0 0 16px;
-  padding: 10px 22px;
-  border: 1px solid color-mix(in srgb, var(--tone) 40%, transparent);
-  border-radius: 14px;
-  background: color-mix(in srgb, var(--tone) 20%, #141418);
+  padding: 9px 22px 10px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--tone) 30%, #1b1b1f);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
   text-align: center;
 }
 
@@ -1201,24 +1451,19 @@ onBeforeUnmount(() => {
 .phase-title {
   color: var(--lp-t1);
   font-family: var(--lp-display);
-  font-size: 16px;
+  font-size: 15.5px;
   font-weight: 600;
-  letter-spacing: -0.02em;
-  line-height: 1.2;
+  letter-spacing: -0.01em;
+  line-height: 1.3;
 }
 
-.story-date {
-  color: rgba(255, 255, 255, 0.62);
-  font-family: var(--lp-display);
-  font-size: 10.5px;
-  font-weight: 600;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+.phase-dates {
+  margin-top: 2px;
+  color: rgba(255, 255, 255, 0.7);
+  font-size: 11.5px;
+  letter-spacing: 0.03em;
+  line-height: 1.3;
   white-space: nowrap;
-}
-
-.phase-card .story-date {
-  margin-top: 4px;
 }
 
 /* Each memory spans two rows starting one row after the previous, so the two sides interleave like a zigzag. */
@@ -1237,38 +1482,64 @@ onBeforeUnmount(() => {
 .story-left { grid-column: 1; }
 .story-right { grid-column: 3; margin-top: 40px; }
 
+/* A memory as the app draws it: a solid card in the memory's own colour. */
 .memory-card {
   position: relative;
-  border: 1px solid color-mix(in srgb, var(--tone) 30%, transparent);
-  border-radius: 14px;
-  background: color-mix(in srgb, var(--tone) 24%, #141418);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--tone) 48%, #141418);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
 }
 
-/* The ring where the memory meets the spine. */
+/* Its dot on the spine, in its colour. */
 .memory-card::after {
   content: '';
   position: absolute;
-  top: 18px;
-  width: 11px;
-  height: 11px;
-  border: 2px solid var(--tone);
+  top: 16px;
+  width: 14px;
+  height: 14px;
+  border: 3px solid var(--lp-bg);
   border-radius: 50%;
-  background: var(--lp-bg);
+  background: var(--tone);
 }
 
-.memory-card.story-left::after { right: -20px; }
-.memory-card.story-right::after { left: -20px; }
+.memory-card.story-left::after { right: -21px; }
+.memory-card.story-right::after { left: -21px; }
 
-.memory-card img {
+.memory-photo {
+  display: grid;
+  height: 92px;
+  overflow: hidden;
+  place-items: center;
+  border-radius: 10px 10px 0 0;
+  background: #0e0e10;
+}
+
+.memory-photo img {
+  position: relative;
+  z-index: 1;
+  grid-area: 1 / 1;
   display: block;
-  width: 100%;
-  height: 72px;
-  border-radius: 13px 13px 0 0;
+  width: auto;
+  max-width: calc(100% - 24px);
+  height: calc(100% - 14px);
+  border-radius: 6px;
   object-fit: cover;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.4);
+}
+
+.memory-photo img.memory-photo-fill {
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  z-index: 0;
+  border-radius: 0;
+  box-shadow: none;
+  filter: blur(12px) brightness(0.45);
+  transform: scale(1.25);
 }
 
 .memory-body {
-  padding: 10px 12px 12px;
+  padding: 9px 12px 11px;
 }
 
 .memory-head {
@@ -1282,10 +1553,29 @@ onBeforeUnmount(() => {
 .memory-name {
   color: var(--lp-t1);
   font-family: var(--lp-display);
-  font-size: 14.5px;
+  font-size: 14px;
   font-weight: 600;
   letter-spacing: -0.01em;
   line-height: 1.25;
+}
+
+.memory-date {
+  color: rgba(255, 255, 255, 0.85);
+  font-family: var(--lp-display);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.memory-note {
+  margin-top: 7px;
+  padding-top: 7px;
+  border-top: 1px solid rgba(255, 255, 255, 0.16);
+  color: rgba(255, 255, 255, 0.8);
+  font-size: 13px;
+  line-height: 1.45;
 }
 
 .memory-medal {
@@ -1295,7 +1585,7 @@ onBeforeUnmount(() => {
   vertical-align: -0.12em;
 }
 
-/* III–V · scenes: copy and product side by side, alternating. */
+/* Scenes (Begin, Keep, Rediscover): copy and product side by side, alternating. */
 /* Equal halves, so the alternating scenes mirror each other exactly. */
 .scene {
   display: grid;
@@ -1311,10 +1601,6 @@ onBeforeUnmount(() => {
 
 .scene.flip .scene-copy {
   order: 2;
-}
-
-.scene .chapter {
-  justify-content: flex-start;
 }
 
 .scene .accent {
@@ -1383,125 +1669,6 @@ onBeforeUnmount(() => {
   line-height: 1.55;
 }
 
-/* Questions: a list, not cards. */
-.faq {
-  max-width: 820px;
-}
-
-.faq-list {
-  margin-top: 40px;
-  border-top: 1px solid var(--lp-line);
-}
-
-.faq-list details {
-  border-bottom: 1px solid var(--lp-line);
-}
-
-.faq-list summary {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 22px 0;
-  color: var(--lp-t1);
-  font-family: var(--lp-display);
-  font-size: 18px;
-  font-weight: 500;
-  cursor: pointer;
-  list-style: none;
-}
-
-.faq-list summary::-webkit-details-marker {
-  display: none;
-}
-
-.faq-list summary::after {
-  content: '+';
-  color: var(--lp-t2);
-  font-size: 22px;
-  font-weight: 300;
-  line-height: 1;
-}
-
-.faq-list details[open] summary::after {
-  content: '−';
-}
-
-.faq-list p {
-  max-width: 62ch;
-  padding-bottom: 22px;
-  color: var(--lp-t2);
-}
-
-/* Closing */
-.closing {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 18px;
-  padding: clamp(120px, 16vw, 200px) var(--lp-gutter);
-  text-align: center;
-}
-
-.closing-title {
-  font-family: var(--lp-display);
-  font-weight: 500;
-}
-
-.closing-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 8px;
-  margin-top: 12px;
-}
-
-/* Footer */
-.footer {
-  padding: 40px var(--lp-gutter);
-  border-top: 1px solid var(--lp-line);
-}
-
-.footer-inner {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 20px 32px;
-}
-
-.footer-nav {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 22px;
-  color: var(--lp-t2);
-  font-size: 14px;
-}
-
-/* Progressive reveal: hidden only after the observer is live, never for reduced motion. */
-.reveal {
-  transition: opacity 0.9s var(--lp-ease), transform 0.9s var(--lp-ease);
-}
-
-.d1 { transition-delay: 0.08s; }
-.d2 { transition-delay: 0.16s; }
-
-@media (prefers-reduced-motion: no-preference) {
-  .reveal-ready .reveal:not(.in) {
-    opacity: 0;
-    transform: translateY(16px);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .landing-page *,
-  .landing-page *::before,
-  .landing-page *::after {
-    scroll-behavior: auto !important;
-    transition-duration: 0.001ms !important;
-  }
-}
-
 @media (max-width: 900px) {
   .gather,
   .scene {
@@ -1543,13 +1710,89 @@ onBeforeUnmount(() => {
     max-width: 480px;
     margin: 0 auto;
   }
+
+  /* Stacked, the pair has no gap to grow into: the cards take more of its width instead. */
+  .still-cards {
+    width: min(100%, 560px);
+  }
+
+  .card-front {
+    width: 61%;
+  }
+
+  .card-back {
+    width: 70%;
+  }
 }
 
 @media (max-width: 720px) {
-  .nav-links {
-    display: none;
+  /* Phones: one side for readability (owner, 2026-11-11): the spine down the left, each item's dot and label on it
+     with its card beneath; twice the usual edge inset. */
+  .chapter-section.everything {
+    padding-right: calc(2 * var(--lp-gutter));
+    padding-left: calc(2 * var(--lp-gutter));
   }
 
+  .ev-track {
+    grid-template-columns: 28px minmax(0, 1fr);
+    grid-template-rows: none;
+    align-items: center;
+    row-gap: 0;
+    column-gap: 12px;
+  }
+
+  .ev-track::before {
+    position: absolute;
+    grid-area: auto;
+    align-self: stretch;
+    top: 0;
+    bottom: 0;
+    left: 12px;
+    width: 4px;
+    height: auto;
+    margin: 0;
+    background: linear-gradient(180deg, transparent, var(--lp-primary) 10%, var(--lp-teal) 30%, var(--lp-amber) 50%, var(--lp-rose) 70%, var(--lp-primary) 90%, transparent);
+  }
+
+  .ev-dot,
+  .ev-label,
+  .ev-item:nth-child(even) .ev-label {
+    grid-row: var(--label-row);
+    align-self: center;
+  }
+
+  .ev-dot {
+    grid-column: 1;
+    justify-self: center;
+  }
+
+  .ev-label,
+  .ev-item:nth-child(even) .ev-label {
+    grid-column: 2;
+    justify-self: start;
+    padding: 0;
+    text-align: left;
+  }
+
+  .ev-card,
+  .ev-item:nth-child(even) .ev-card {
+    grid-row: var(--card-row);
+    grid-column: 2;
+    align-self: start;
+    justify-self: stretch;
+    width: auto;
+    max-width: 340px;
+    margin: 10px 0 28px;
+  }
+
+  .ev-item:last-child .ev-card {
+    margin-bottom: 0;
+  }
+
+  .ev-card::after,
+  .ev-item:nth-child(even) .ev-card::after {
+    display: none;
+  }
   .pledges li,
   .pledges li:first-child {
     grid-template-columns: 30px minmax(0, 1fr);
@@ -1562,16 +1805,34 @@ onBeforeUnmount(() => {
 }
 
 @media (max-width: 520px) {
-  .nav {
-    height: 67px;
+  /* Phones see the phone alone, its upper part rising from the hero's lower edge (the header and the first two
+     memories), so the hero stays short (owner, 2026-11-11). Only the bottom is clipped, keeping the side shadows. */
+  .hero {
+    padding-bottom: 0;
   }
 
-  .nav-actions {
-    gap: 12px;
-  }
-
-  .brand-word {
+  .hero-laptop {
     display: none;
+  }
+
+  .hero-visual {
+    --phone-screen: min(300px, 100vw - 2 * var(--lp-gutter) - 48px);
+    height: calc(var(--phone-screen) * 1.5);
+    align-items: flex-start;
+    clip-path: inset(-120px -120px 0 -120px);
+  }
+
+  .hero-phone {
+    --phone-screen: inherit;
+  }
+
+  /* The subtext's two set lines would each wrap here, so it flows as one balanced paragraph instead. */
+  .hero-sub {
+    text-wrap: balance;
+  }
+
+  .hero-sub span {
+    display: inline;
   }
 
   .scatter {

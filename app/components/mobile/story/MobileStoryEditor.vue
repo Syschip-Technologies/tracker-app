@@ -12,7 +12,7 @@ import { initializeMobileStoryEditorDates, mobileStoryEditorDateValues } from '~
 import type { MobileStoryEditorFocusTarget, MobileStoryEditorKind, MobileStoryEditorSave } from '~/types/mobileStory'
 import type { MediaUploadProgress as MediaUploadProgressState } from '~/types/mediaUpload'
 import { evaluateStoryPhaseDateRules, evaluateStoryPhaseRules } from '~~/lib/domain/storyPhaseRules'
-import { clonePlainData, type StoryIngestionItem } from '~~/lib/domain/storyIngestion'
+import { clonePlainData, storyIngestionYearHint, type StoryIngestionItem } from '~~/lib/domain/storyIngestion'
 import {
   isStoryDateInputWhollyAfter,
   projectStoryDate,
@@ -354,7 +354,7 @@ function save() {
       </div>
 
       <div class="mobile-story-editor-form-card">
-        <StorySetupDateField v-model="dateInput" :label="dateLabel" required mobile :max-date="today" :week-starts-on="weekStartsOn" :invalid="showMissing && !primaryDate" />
+        <StorySetupDateField v-model="dateInput" :label="dateLabel" required mobile :max-date="today" :week-starts-on="weekStartsOn" :invalid="showMissing && !primaryDate" :hint-year="props.draftItem ? storyIngestionYearHint(props.draftItem, 'primary') : null" />
         <div v-if="currentKind === 'phase'" class="mobile-story-editor-field-divider">
           <StorySetupDateField
             v-model="endDateInput"
@@ -365,6 +365,7 @@ function save() {
             :max-date="today"
             :week-starts-on="weekStartsOn"
             :invalid="showMissing && phaseEndState !== 'ongoing' && !finalDate"
+            :hint-year="props.draftItem ? storyIngestionYearHint(props.draftItem, 'end') : null"
           >
             <template #after-label>
               <div class="mb-2 flex items-center justify-start">

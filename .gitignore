@@ -83,6 +83,7 @@ playwright/.auth
 /markdowner
 build-state-diff.patch
 database.sql
+.env.temp
 
 # OS noise
 .DS_Store
@@ -102,3 +103,5 @@ hpmp.txt
 ios/App/CapApp-SPM/symlinks/
 
 _ops/hotfix-main-pricing/.data
+# Launch film: footage lives in _ops/video (symlinked for staticFile); renders go there too
+/design/video/public/footage

@@ -96,10 +96,10 @@ const segmentStyle = (count: number, total: number, swatch: Parameters<typeof jo
       <div class="mb-2 flex items-center justify-between gap-3">
         <p class="mobile-section-label !mb-0">Tags</p>
       </div>
-      <div class="relative">
+      <div class="flex items-start gap-3">
         <div
           ref="tagRail"
-          class="flex flex-wrap gap-1.5 overflow-hidden pr-8"
+          class="flex min-w-0 flex-1 flex-wrap gap-1.5 overflow-hidden"
           :class="tagsExpanded ? 'max-h-none' : 'max-h-7'"
         >
           <span
@@ -118,7 +118,7 @@ const segmentStyle = (count: number, total: number, swatch: Parameters<typeof jo
           size="xs"
           color="neutral"
           variant="soft"
-          class="mobile-icon-button mobile-icon-button--small mobile-vertical-chevron-button absolute bottom-0 right-0"
+          class="mobile-icon-button mobile-icon-button--small mobile-vertical-chevron-button shrink-0"
           :ui="{ base: 'items-center justify-center', leadingIcon: 'shrink-0' }"
           :aria-label="tagsExpanded ? 'Collapse tags' : 'Expand tags'"
           :aria-expanded="tagsExpanded"

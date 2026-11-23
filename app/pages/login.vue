@@ -4,7 +4,7 @@ import { Browser } from '@capacitor/browser';
 import type { PluginListenerHandle } from '@capacitor/core';
 import { onBeforeUnmount, onMounted } from 'vue';
 import { z } from 'zod';
-import { authErrorAlertClass, authPrimaryButtonClass, authProviderPrimaryButtonClass } from '~/utils/authUi';
+import { authErrorAlertClass, authPrimaryButtonClass, authProviderButtonClass } from '~/utils/authUi';
 import { isAppleSignInCancel, markAppleOAuthStarted } from '~/utils/appleSignIn';
 import { signupLandingTarget } from '~/utils/firstRunLifeSetup';
 
@@ -12,7 +12,9 @@ type AuthFormSubmitEvent = { data?: Record<string, unknown> };
 
 definePageMeta({
   layout: false,
-  middleware: 'guest'
+  middleware: 'guest',
+  colorMode: 'dark',
+  viewTransition: true
 });
 
 const supabase = useSupabaseClient();
@@ -44,6 +46,8 @@ const legalLink = useLegalLink();
 const OAUTH_POPUP_SIGNAL_KEY = 'tracker.auth.oauth.result';
 const NATIVE_AUTH_CALLBACK_URL = 'allmydays://auth/callback';
 const authRedirectTarget = computed(() => sanitizeAuthRedirect(route.query.redirect));
+// A public trial button's attribution (usePublicFunnel), carried through confirmation and the OAuth return.
+const signupAf = computed(() => signupAttributionFromQuery(route.query.af));
 
 const nativeOAuthCompleting = ref(false);
 const isNativeRuntime = computed(() => isCapacitorNativeRuntime());
@@ -95,6 +99,7 @@ const activeTab = ref(0);
 const runtimePlatform = ref<'ios' | 'android' | 'web' | 'unknown'>('unknown');
 
 const trackSignupCandidate = async (userId: string | null | undefined) => {
+  if (userId) void reportPublicSignup(signupAf.value);
   // Session synchronization owns identity and the measurement handshake.
   if (!userId || analyticsConsent.ownerId.value !== userId) return;
   await analyticsConsent.adoptAnonymousChoiceForSignup();
@@ -288,6 +293,8 @@ const handleOAuthResult = (payload?: { type?: string; status?: string; message?:
   }
 
   if (payload.status === 'success') {
+    // The opener outlives the popup and shares its session: count here too (once per account, server-side).
+    void reportPublicSignup(signupAf.value);
     // The provider button keeps spinning until the app replaces this page.
     void navigateTo(authRedirectTarget.value, { replace: true });
     return;
@@ -513,11 +520,13 @@ const handleSignUp = async (event: AuthFormSubmitEvent) => {
     if (authRedirectTarget.value !== '/app') {
       confirmationUrl.searchParams.set('redirect', authRedirectTarget.value);
     }
+    if (signupAf.value) confirmationUrl.searchParams.set('af', signupAf.value);
     const confirmationQuery = {
       source: 'signup',
       ...(authRedirectTarget.value !== '/app'
         ? { redirect: authRedirectTarget.value }
-        : {})
+        : {}),
+      ...(signupAf.value ? { af: signupAf.value } : {})
     };
 
     const { data: signUpData, error: signUpError } = await supabase.auth.signUp({
@@ -627,6 +636,8 @@ const handleOAuthSignIn = async (provider: OAuthProvider) => {
     if (authRedirectTarget.value !== '/app') {
       callbackUrl.searchParams.set('redirect', authRedirectTarget.value);
     }
+    // On either tab: an OAuth sign-in can create the account; the server decides whether it is new.
+    if (signupAf.value) callbackUrl.searchParams.set('af', signupAf.value);
     const redirectTo = callbackUrl.toString();
     const { data, error: oauthError } = await supabase.auth.signInWithOAuth({
       provider,
@@ -699,14 +710,12 @@ const signInFields = computed(() => [
     name: 'email',
     type: 'text' as const,
     label: 'Email',
-    placeholder: 'Enter your email',
     defaultValue: authDraftEmail.value || undefined,
   },
   {
     name: 'password',
     type: 'password' as const,
     label: 'Password',
-    placeholder: 'Enter your password',
   },
 ]);
 
@@ -715,19 +724,18 @@ const signUpFields = [
     name: 'email',
     type: 'text' as const,
     label: 'Email',
-    placeholder: 'Enter your email',
   },
   {
     name: 'password',
     type: 'password' as const,
     label: 'Password',
-    placeholder: 'Create a password',
+    // The only auth placeholder: the creation rule, where a new password is typed.
+    placeholder: '8+ characters, upper, lower and a number',
   },
   {
     name: 'confirmPassword',
     type: 'password' as const,
     label: 'Confirm Password',
-    placeholder: 'Confirm your password',
   },
 ];
 
@@ -735,11 +743,10 @@ const signUpFields = [
 const providerButton = (provider: OAuthProvider) => ({
   label: `${activeTab.value === 1 ? 'Sign up' : 'Continue'} with ${providerLabel(provider)}`,
   icon: provider === 'apple' ? 'i-simple-icons-apple' : 'i-simple-icons-google',
-  color: 'primary' as const,
+  color: 'neutral' as const,
   variant: 'solid' as const,
   size: 'lg' as const,
-  // Apple's guidelines require its logo to match the button title colour.
-  class: provider === 'apple' ? `${authPrimaryButtonClass} py-3` : authProviderPrimaryButtonClass,
+  class: authProviderButtonClass,
   loading: loading.value && loadingProvider.value === provider,
   loadingIcon: 'i-lucide-circle-dashed',
   onClick: () => handleOAuthSignIn(provider),
@@ -769,6 +776,9 @@ watch(activeTab, () => {
     :title="activeTab === 0 ? 'Welcome back' : 'Create your account'"
   >
     <AuthCard body-class="space-y-4">
+      <!-- The pricing page's period toggle (bordered track, 15px Outfit) at the auth 10px radius, segments flush with
+           the track; the selected segment matches the primary action below it (solid action blue, white label). Its pb-2 plus the card's
+           16px rhythm gives 24px to the first provider, the same as the providers' gap to the "or" rule. -->
       <UTabs
         v-model="activeTab"
         :items="tabs"
@@ -777,10 +787,10 @@ watch(activeTab, () => {
         variant="pill"
         class="auth-login-tabs w-full"
         :ui="{
-          root: 'flex w-full flex-col',
-          list: 'relative flex w-full gap-0 !rounded-[10px] bg-[var(--auth-surface-muted)] p-[3px] shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--auth-border)_68%,transparent)]',
+          root: 'flex w-full flex-col pb-2',
+          list: 'relative flex w-full gap-0 overflow-hidden !rounded-[10px] border border-[var(--auth-border)] bg-[var(--auth-surface-muted)] p-0 shadow-none',
           indicator: 'hidden',
-          trigger: 'min-h-10 flex-1 !rounded-[10px] border border-transparent px-3 py-2 text-[13px] font-semibold text-[var(--auth-text-muted)] bg-transparent data-[state=active]:border-[var(--auth-primary)] data-[state=active]:bg-[var(--auth-primary-soft)] data-[state=active]:text-[var(--auth-primary)] data-[state=active]:shadow-none sm:text-sm'
+          trigger: 'min-h-11 flex-1 !rounded-[9px] border-0 bg-transparent px-5 py-[9px] font-display text-[15px] font-semibold text-[var(--auth-text-muted)] transition-colors hover:text-[var(--auth-text)] data-[state=active]:bg-[var(--auth-action)] data-[state=active]:text-[var(--auth-primary-text)] data-[state=active]:shadow-none before:!bg-transparent'
         }"
       />
 
@@ -875,7 +885,7 @@ watch(activeTab, () => {
               <div class="space-y-3" aria-live="polite">
                 <div v-if="signUpPassword || showPasswordRequirements">
                   <div class="-mt-1.5 grid grid-cols-4 gap-1" aria-hidden="true">
-                    <span v-for="index in 4" :key="index" class="h-[3px] rounded-full bg-slate-200 transition-colors duration-150 data-[active=true]:bg-[var(--auth-primary)]" :data-active="passwordStrength >= index" />
+                    <span v-for="index in 4" :key="index" class="h-[3px] rounded-full bg-[var(--auth-border)] transition-colors duration-150 data-[active=true]:bg-[var(--auth-primary)]" :data-active="passwordStrength >= index" />
                   </div>
                   <p class="mt-1.5 text-xs text-[var(--auth-text-faint)]">{{ passwordStrengthLabel }}</p>
                 </div>

@@ -5,6 +5,7 @@ export function useHabitArchiving() {
   const manager = useHabitsManager();
   const billing = useBilling();
   const toast = useToast();
+  const confirmToast = useConfirmationToast();
   const candidate = ref<Habit | null>(null);
   const open = ref(false);
   const pending = ref(false);
@@ -39,7 +40,7 @@ export function useHabitArchiving() {
       await manager.archiveHabit(habit.id);
       open.value = false;
       candidate.value = null;
-      toast.add({ title: 'Habit archived', description: 'History kept. Restore it from Manage habits.', color: 'success' });
+      confirmToast({ title: 'Habit archived', description: 'History kept. Restore it from Manage habits.' });
       void billing.fetchStatus(true).catch(() => undefined);
       return habit.id;
     } catch {

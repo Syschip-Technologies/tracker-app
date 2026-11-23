@@ -36,6 +36,8 @@
     "test:web-billing": "bash scripts/test-web-billing",
     "test:media-upload": "bash scripts/test-media-upload",
     "test:account-data": "bash scripts/test-account-data",
+    "test:public-funnel": "bash scripts/test-public-funnel",
+    "test:day-writes": "bash scripts/test-day-writes",
     "test:notification-retention": "bash scripts/test-notification-retention",
     "test:security-privacy": "bash scripts/test-security-privacy",
     "test:cloudflare-resources": "bash scripts/test-cloudflare-resources",

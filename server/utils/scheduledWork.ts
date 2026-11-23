@@ -53,6 +53,9 @@ export async function runScheduledHour(scheduledAt = new Date()) {
     // Daily: unlinks are atomic now, so this only repairs older leftovers.
     scheduledAt.getUTCHours() === 3
       && isolated('media-reconcile', async () => (await import('../db/repositories/usage')).reconcileUnreferencedMedia()),
+    // Daily: tells the operator when an account nears the 20 GB allowance (storage-tier decision).
+    scheduledAt.getUTCHours() === 4
+      && isolated('storage-watch', async () => (await import('./storageWatch')).reportAccountsNearStorageLimit()),
     isolated('deletion-tombstones', async () => (await import('./accountDeletionJobs')).retireCompletedDeletionTombstones()),
     isolated('analytics-retention', async () => (await import('../db/repositories/billingAnalytics')).cleanupAnalyticsOutbox()),
     isWebSyncConfigured(getBillingConfig())

@@ -317,6 +317,7 @@ export default defineNuxtConfig({
     storageKey: 'nuxt-color-mode'
   },
   app: {
+    viewTransition: false,
     head: {
       meta: [
         { name: 'viewport', content: 'width=device-width, initial-scale=1, viewport-fit=cover' }
@@ -563,7 +564,10 @@ export default defineNuxtConfig({
     hidePoweredBy: true,
     headers: {
       permissionsPolicy: {
-        microphone: ['self']
+        microphone: ['self'],
+        // nuxt-security's default (fullscreen=()) blocked every video's fullscreen control, the landing film's
+        // fullscreen-on-play on phones included; same-origin documents only.
+        fullscreen: ['self']
       },
       contentSecurityPolicy: {
         'default-src': ["'self'"],
@@ -608,6 +612,9 @@ export default defineNuxtConfig({
   routeRules: {
     // Sign-up lives on the login page's second tab; /signup is the shareable address for it.
     '/signup': { redirect: '/login?tab=signup' },
+    // Public account-deletion address (Google Play's deletion URL): the steps live in the Privacy Policy.
+    // 302 so it can become its own page later without browsers having cached the hop.
+    '/delete-account': { redirect: { to: '/privacy#delete-account', statusCode: 302 } },
     '/sentry-example-page': {
       ssr: false,
       robots: { indexable: false }
@@ -716,6 +723,8 @@ export default defineNuxtConfig({
     },
   },
   experimental: {
+    // Off by default (app.viewTransition); the auth pages opt in so the brand stays and the card morphs between them.
+    viewTransition: true,
     buildCache: false,
     payloadExtraction: false,
     typescriptPlugin: true,

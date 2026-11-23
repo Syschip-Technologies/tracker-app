@@ -1,0 +1,63 @@
+// Every piece of footage the film uses, by role. `final` is the capture-day source (owner iPhone or agent web
+// capture of the final account); `standIn` is rehearsal footage used until the final file exists. render.mjs
+// resolves each role on disk and passes the result as input props; final renders refuse stand-ins.
+export type MediaKind = 'image' | 'video';
+export type Crop = { x: number; y: number; w: number; h: number }; // fractions of the source frame
+
+export type Use = 'film' | 'appStore';
+export type ShotSpec = {
+  final: string;
+  standIn: string | null;
+  kind: MediaKind;
+  crop?: Crop;
+  in: Use[]; // compositions that show it: final renders check only these
+  optional?: true; // a final render omits it when its final file is missing (never a stand-in)
+};
+
+export type ResolvedShot = {
+  src: string | null; // path under public/, or null for a slate
+  kind: MediaKind;
+  width: number;
+  height: number;
+  durationInSeconds?: number;
+  standIn: boolean;
+  omitted?: true;
+  crop?: Crop;
+  label: string;
+};
+
+const R = 'footage/rehearsal-archive/web';
+
+export const SHOTS = {
+  phoneStory: { final: 'footage/archive/iphone/story.mp4', standIn: `${R}/phone-story-scroll.mp4`, kind: 'video', in: ['film'] },
+  // Film: browser phone shell (owner, 2026-11-04), spoken via design/video/capture/life-setup-capture.mjs --record (a
+  // synthetic narration into Chrome's fake mic; the app recorded and processed it). life-setup-film.mp4 plays its phases
+  // at 1x with 0.3 s dissolves (ffmpeg xfade of life-setup.mp4 8.4-12.4 Record and recording, 47.2-49.9 stop and Create
+  // draft, 50.0-51.6 processing, 64.8-66.8 the review list). The App Store cut needs a native recording instead.
+  phoneLifeSetup: { final: 'footage/rehearsal-empty/web-record/life-setup-film.mp4', standIn: null, kind: 'video', in: ['film'] },
+  // App Store preview v3: one picture plate cut from the native recordings (story.mp4, the native Life Setup take
+  // life-setup.mp4 on the `rehearsal` account, anniversary.mp4), held frames included; see capture/appstore-plate.sh.
+  appStorePlate: { final: 'footage/appstore/plate.mp4', standIn: null, kind: 'video', in: ['appStore'] },
+  // Film: the same tabs with time to read each (journal.mp4 9.0-15.3 and 17.1-20.9: Summary, Media, Journal, about 3-4 s each).
+  phoneJournalFilm: { final: 'footage/archive/iphone/journal-film.mp4', standIn: `${R}/phone-journal.png`, kind: 'video', in: ['film'] },
+  // Life Setup's last step on the native take (rehearsal-empty/iphone/life-setup.mp4): the review list, the "Add 8
+  // items" tap, "Adding to your story..." and My Story's "Your story has begun" (109.4-110.8 at 1x, 110.8-114.6 at 3x,
+  // 114.6-117.4 at 1.6x, 117.4-119.9 at 1x, last frame held 1.2 s; ffmpeg trim/setpts/tpad). It follows the web cut.
+  phoneSetupAdd: { final: 'footage/rehearsal-empty/iphone/life-setup-add.mp4', standIn: null, kind: 'video', in: ['film'] },
+  phoneHome: { final: 'footage/archive/iphone/anniversary.mp4', standIn: `${R}/phone-home.png`, kind: 'video', in: [] },
+  // Home with Clara's 1-year card (the phone shows it whole; the card is lifted out of it by its crop, fractions of the
+  // 1170x2532 frame).
+  liftedCard: { final: 'footage/archive/iphone/stills/home.png', standIn: null, kind: 'image', crop: { x: 0.02, y: 0.142, w: 0.96, h: 0.512 }, in: ['film'] }
+} satisfies Record<string, ShotSpec>;
+
+export type ShotRole = keyof typeof SHOTS;
+export type ShotMap = Record<ShotRole, ResolvedShot>;
+
+// Whether any shot a composition shows is rehearsal footage (drives its REHEARSAL badge).
+export const usesStandIn = (shots: ShotMap, use: Use) =>
+  (Object.keys(SHOTS) as ShotRole[]).some((role) => (SHOTS[role].in as Use[]).includes(use) && shots[role]?.standIn);
+
+// Studio defaults (no disk access in the browser): every role as a labelled slate.
+export const slateShots = Object.fromEntries(
+  Object.entries(SHOTS).map(([role, spec]) => [role, { src: null, kind: spec.kind, width: 1170, height: 2532, standIn: true, label: role }])
+) as ShotMap;
