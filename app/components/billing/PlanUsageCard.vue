@@ -19,9 +19,10 @@ async function stopRenewal() {
   cancelling.value = true;
   try { await cancelWebSubscription(); confirmingCancel.value = false; } finally { cancelling.value = false; }
 }
-// Web subscriptions are managed inline below; other sources open their store's settings.
+// Web subscriptions are managed inline below; other sources open their store's settings. Granted
+// (promotional) Pro has nothing to manage.
 const sources = computed(() => [...new Set(status.value?.subscriptions.map((subscription) => subscription.source) ?? [])]
-  .filter(source => !(channel === 'web' && source === 'web')));
+  .filter((source): source is 'web' | 'apple' | 'google' => source !== 'promotional' && !(channel === 'web' && source === 'web')));
 const billingPaywall = useBillingPaywall();
 const access = useAccessState();
 function formatStorageGb(bytes: number): string {
@@ -62,7 +63,10 @@ function openPaywall() { billingPaywall.showPlanDetails(); }
               {{ access.planLabel.value }}
             </UBadge>
           </div>
-          <p v-if="status && isPro && status.source" class="text-xs text-muted">
+          <p v-if="status && isPro && status.source === 'promotional'" class="text-xs text-muted">
+            Complimentary Pro<template v-if="status.currentPeriodEndsAt"> until {{ new Date(status.currentPeriodEndsAt).toLocaleDateString() }}</template>
+          </p>
+          <p v-else-if="status && isPro && status.source" class="text-xs text-muted">
             Subscribed via {{ status.source }}
             <span v-if="status.subscriptionState === 'trial' && status.trialEndsAt">
               · Trial ends {{ new Date(status.trialEndsAt).toLocaleDateString() }}

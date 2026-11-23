@@ -75,7 +75,9 @@ const annualFraming = computed(() => annualPlanFraming(
   offers.value.find((offer) => offer.cadence === 'annual'),
   offers.value.find((offer) => offer.cadence === 'monthly')
 ));
-const sources = computed(() => [...new Set(status.value?.subscriptions.map((subscription) => subscription.source) ?? [])]);
+// Store-managed purchases (granted Pro has nothing to manage).
+const sources = computed(() => [...new Set(status.value?.subscriptions.map((subscription) => subscription.source) ?? [])]
+  .filter((source): source is 'web' | 'apple' | 'google' => source !== 'promotional'));
 const busy = computed(() => isPurchasing.value || isRestoring.value);
 const purchaseEnabled = computed(() => status.value?.purchaseChannels[channel].enabled ?? false);
 const [DefineContent, Content] = createReusableTemplate();

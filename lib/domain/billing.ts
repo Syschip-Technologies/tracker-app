@@ -17,7 +17,8 @@ export const TRIAL_REMINDER_LEAD_MS = 24 * 60 * 60 * 1000;
 export const billingCadenceSchema = z.enum(['monthly', 'annual']);
 export type BillingCadence = z.infer<typeof billingCadenceSchema>;
 
-export const billingSourceSchema = z.enum(['web', 'apple', 'google', 'multiple']);
+/** 'promotional': Pro granted in RevenueCat (app testers), never a purchase. */
+export const billingSourceSchema = z.enum(['web', 'apple', 'google', 'promotional', 'multiple']);
 export type BillingSource = z.infer<typeof billingSourceSchema>;
 
 export const billingAccessStatusSchema = z.enum([
@@ -144,11 +145,12 @@ export const billingStatusResponseSchema = z.object({
   lastVerifiedAt: z.string().nullable(),
   pendingSync: z.boolean(),
   subscriptions: z.array(z.object({
-    source: z.enum(['web', 'apple', 'google']),
+    source: z.enum(['web', 'apple', 'google', 'promotional']),
     /** 'sandbox' on production marks operator-approved test access (T0034), never revenue. */
     providerEnvironment: z.enum(['sandbox', 'production']),
     productId: z.string(),
-    cadence: billingCadenceSchema,
+    /** Null for granted (promotional) Pro. */
+    cadence: billingCadenceSchema.nullable(),
     state: subscriptionLifecycleStateSchema,
     currentPeriodEndsAt: z.string().nullable(),
     cancelAtPeriodEnd: z.boolean(),

@@ -2,7 +2,7 @@
 
 What I (the agent) need from you, in order. Tick items off as you go and tell me when one is done.
 
-**Where things stand (2026-11-23):** the Razorpay build is merged to `dev` (PR #103) and running on preview. Preview's upgrade button says "not available" until the steps below are done. Production is untouched.
+**Where things stand (2026-11-23):** six-currency checkout is on `dev` (PR #107) and preview runs it in Razorpay **test mode** (secrets set, webhook verified). The pilot is now two groups: **A**, a login-free payment gateway test on preview with token prices, all refunded; **B**, app testers on production at launch with Pro granted in RevenueCat. Production is untouched.
 
 ## Now: no code needed from you
 
@@ -29,41 +29,25 @@ What I (the agent) need from you, in order. Tick items off as you go and tell me
   - Then add the secret to `.env.local` as `RAZORPAY_TEST_WEBHOOK_SECRET=...`
 - [x] **Approve me setting the preview (staging) secrets for test mode.** I'll set them from `.env.local` without printing anything: the test keys as `RAZORPAY_KEY_ID`/`RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`, and the 12 `RAZORPAY_PLAN_*` test plan IDs (USD, INR, EUR, GBP, CAD and AUD, monthly and annual; all 12 already exist in test mode and match our prices). Reply "approve preview test secrets".
 
-## Before the live friends pilot (real money, on preview)
+## Group A: payment gateway test (preview, real cards, token prices, all refunded)
 
-- [x] **Approve creating 12 live plans** at the real prices (VAT or GST included where it applies). Reply "approve live plans".
+The page is `/pay-test`. Each tester gets their own signed link; it works for 14 days (you choose). They pay a token monthly subscription in their own currency, at most once (twice for a renewal tester), and every payment is refunded. Nothing is created in the app.
 
-  | Currency | Monthly | Annual |
-  | --- | --- | --- |
-  | USD | $7.99 | $49.99 |
-  | INR | ₹299 | ₹1,999 |
-  | EUR | €8.99 | €54.99 |
-  | GBP | £7.99 | £49.99 |
-  | CAD | CA$10.99 | CA$69.99 |
-  | AUD | A$12.99 | A$79.99 |
-  
-- [x] **Confirm the struck-through "regular" prices** on the pricing page for the new currencies. They must be the prices that really apply after launch. I set them in roughly the same ratio as USD ($9.99/$69.99):
-  - **EUR:** €10.99/€76.99
-  - **GBP:** £9.99/£69.99
-  - **CAD:** CA$13.99/CA$97.99
-  - **AUD:** A$15.99/A$109.99
+- [ ] **Turn off the live-mode webhook that points at preview,** if you created it (Razorpay Dashboard → Live mode → Webhooks → disable). Preview checks webhooks with the test secret, so it would reject every live event and Razorpay would eventually disable it. The gateway test doesn't need a webhook. We create the live webhook for **production** at release.
+- [ ] **Approve 6 live token plans,** monthly: ₹10, $1, €1, £1, CA$1, A$1. (All six amounts were accepted in test mode.) Reply "approve gateway token plans".
+- [ ] **Approve the gateway test's secrets on preview.** I set, without printing: `GATEWAY_TEST_RAZORPAY_KEY_ID` / `_SECRET` (your live keys from `.env.local`), `GATEWAY_TEST_LINK_SECRET` (generated), and `GATEWAY_TEST_PLAN_<CURRENCY>` (the 6 plans). I also add the same names to `.env.local` for the refund script. The preview app itself stays in test mode. Reply "approve gateway test secrets".
+- [ ] **Ask Razorpay one more question:** "In test mode, Standard Checkout offers international cards a currency choice (e.g. BRL with a conversion fee, preselected) on a USD subscription. Our account's currency converter is off. Does live mode behave like the account setting, or like test mode?"
+- [ ] **Make your own first payment** with the first link I send you (card, then UPI), before sharing any links.
+- [ ] **Testers:** 6–8 people across US, UK, the euro area (Canada or Australia if you can), other international, Indian credit, Indian debit and UPI. For each one, tell me their name (a label only) and whether they agreed to stay for **one renewal** (one per payment method, if possible). I'll give you their link. Labels show in the report, not to testers.
+- [ ] **Ask international testers about the currency:** "Before you paid, did Razorpay show the same currency and amount as our page, or offer to convert it to another currency?" Expected: the same currency and amount. One tester with a euro or pound card should pick **USD** on our page.
+- [ ] **When the test ends** (a month later, after the renewals): tell me. I remove the link secret so no new payment can start, then run `node scripts/gateway-test.mjs finish --apply` (cancel every subscription, re-check for a late renewal, refund every payment) and export the invite opt-ins with `invites`.
 
-  Change any of them in `lib/domain/webBilling.ts` (`WEB_REGULAR_PRICES`), or tell me.
-- [x] **Create a live-mode webhook**, the same as the test one but in **Live mode**, with the same URL and events and a new secret. Add the secret to `.env.local` as `RAZORPAY_LIVE_WEBHOOK_SECRET=...`
-- [x] **Approve switching preview to live keys** for the pilot, with live keys, the live webhook secret and the live plan IDs. Reply "approve preview live pilot". Preview holds one set of Razorpay keys, so it can't serve test and live subscriptions at once. Your approval covers the whole guarded switch (T0053, "test↔live key cutover"), with the test keys still active throughout:
-  1. I pause new checkouts on preview.
-  2. I wait up to 2.5 hours for in-flight checkouts to settle.
-  3. I close the remaining test subscriptions.
-  4. I confirm in both our ledger and Razorpay that nothing in test mode can still charge.
-  5. I swap the keys, then turn checkout back on.
+## Group B: app testers (production, at launch)
 
-  If any check fails, I stop and tell you.
-- [x] **Don't switch preview back to test keys after the pilot.** Live subscriptions would keep charging with nothing syncing them. At the end of the pilot I turn checkout off and cancel or refund the remaining pilot subscriptions. The live keys and webhook stay on preview so that late refunds and disputes (up to about 120 days) still sync.
-- [ ] **Pilot cohort:** 6–8 friends across US, UK, the euro area (and Canada or Australia if you can), other international, Indian credit, Indian debit and UPI. At least one monthly subscriber per payment method keeps the subscription through the first live renewal; others are refunded. Each one pays in their own currency automatically.
-- [ ] **Ask international testers about the currency.** Each tester notes which currency and amount they picked in All My Days, then answers: "Did Razorpay's checkout show that same currency and amount, or did it offer a different currency before you paid?" Expected: the same currency and amount, with no other currency offered. If Razorpay offers a different currency, DCC is still on for subscriptions; tell me and I'll take it back to Razorpay. One tester with a euro or pound card should pick **USD** in All My Days, to check that Razorpay doesn't then offer to convert it. The card statement isn't evidence: banks convert foreign-currency charges themselves.
-- [ ] **Share the link** `https://preview.allmydays.co/pricing`. Friends sign up, then choose Pro → Subscribe. Preview access is "sandbox" Pro: it unlocks Pro on preview only.
+- [ ] **At launch, grant Pro in RevenueCat** to each app tester: RevenueCat → Customers → the tester → Entitlements → Grant → `pro` → 3 months. Grants must have an end date (lifetime grants are not honoured). I'll give you each tester's RevenueCat customer ID from their account email. The app shows "Complimentary Pro until [date]"; nothing is charged and nothing renews.
+- [ ] **Before inviting them,** make one real purchase yourself on production at the real price, then refund it (14-day money-back).
 
 ## Later
 
 - [ ] **About 3 months after live sales start:** ask Razorpay to re-raise the optional contact field with their acquiring banks.
-- [ ] **Production release (Phase 3):** after the pilot passes and Razorpay has answered. That's a separate approval.
+- [ ] **Production release (Phase 3):** after group A passes and Razorpay has answered. That's a separate approval. It includes creating the 12 live plans at the real prices (you approved them) and the live webhook for production.
