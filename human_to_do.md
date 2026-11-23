@@ -49,8 +49,8 @@ What I (the agent) need from you, in order. Tick items off as you go and tell me
   - **AUD:** A$15.99/A$109.99
 
   Change any of them in `lib/domain/webBilling.ts` (`WEB_REGULAR_PRICES`), or tell me.
-- [ ] **Create a live-mode webhook**, the same as the test one but in **Live mode**, with the same URL and events and a new secret. Add the secret to `.env.local` as `RAZORPAY_LIVE_WEBHOOK_SECRET=...`
-- [ ] **Approve switching preview to live keys** for the pilot, with live keys, the live webhook secret and the live plan IDs. Reply "approve preview live pilot". Preview holds one set of Razorpay keys, so it can't serve test and live subscriptions at once. Your approval covers the whole guarded switch (T0053, "test↔live key cutover"), with the test keys still active throughout:
+- [x] **Create a live-mode webhook**, the same as the test one but in **Live mode**, with the same URL and events and a new secret. Add the secret to `.env.local` as `RAZORPAY_LIVE_WEBHOOK_SECRET=...`
+- [x] **Approve switching preview to live keys** for the pilot, with live keys, the live webhook secret and the live plan IDs. Reply "approve preview live pilot". Preview holds one set of Razorpay keys, so it can't serve test and live subscriptions at once. Your approval covers the whole guarded switch (T0053, "test↔live key cutover"), with the test keys still active throughout:
   1. I pause new checkouts on preview.
   2. I wait up to 2.5 hours for in-flight checkouts to settle.
   3. I close the remaining test subscriptions.
@@ -58,7 +58,7 @@ What I (the agent) need from you, in order. Tick items off as you go and tell me
   5. I swap the keys, then turn checkout back on.
 
   If any check fails, I stop and tell you.
-- [ ] **Don't switch preview back to test keys after the pilot.** Live subscriptions would keep charging with nothing syncing them. At the end of the pilot I turn checkout off and cancel or refund the remaining pilot subscriptions. The live keys and webhook stay on preview so that late refunds and disputes (up to about 120 days) still sync.
+- [x] **Don't switch preview back to test keys after the pilot.** Live subscriptions would keep charging with nothing syncing them. At the end of the pilot I turn checkout off and cancel or refund the remaining pilot subscriptions. The live keys and webhook stay on preview so that late refunds and disputes (up to about 120 days) still sync.
 - [ ] **Pilot cohort:** 6–8 friends across US, UK, the euro area (and Canada or Australia if you can), other international, Indian credit, Indian debit and UPI. At least one monthly subscriber per payment method keeps the subscription through the first live renewal; others are refunded. Each one pays in their own currency automatically.
 - [ ] **Ask international testers about the currency.** Each tester notes which currency and amount they picked in All My Days, then answers: "Did Razorpay's checkout show that same currency and amount, or did it offer a different currency before you paid?" Expected: the same currency and amount, with no other currency offered. If Razorpay offers a different currency, DCC is still on for subscriptions; tell me and I'll take it back to Razorpay. One tester with a euro or pound card should pick **USD** in All My Days, to check that Razorpay doesn't then offer to convert it. The card statement isn't evidence: banks convert foreign-currency charges themselves.
 - [ ] **Share the link** `https://preview.allmydays.co/pricing`. Friends sign up, then choose Pro → Subscribe. Preview access is "sandbox" Pro: it unlocks Pro on preview only.
