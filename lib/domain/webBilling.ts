@@ -125,6 +125,8 @@ export interface WebOffersResponse {
   currencies: WebCurrencyCode[];
   offers: WebOffer[];
   requiresPhone: Record<WebCurrencyCode, boolean>;
+  /** The mobile number this account last used at web checkout, to prefill (authenticated offers only). */
+  savedPhone?: string | null;
 }
 
 export interface WebSubscriptionSummary {

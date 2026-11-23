@@ -78,6 +78,13 @@ async function razorpayPlanFor(config: BillingConfig, currency: WebCurrency, cad
   return planId;
 }
 
+/** Remembers the checkout number on the account so the next checkout is prefilled. Best effort:
+ * a failure here must never block a checkout that is ready to open. */
+async function rememberPhone(userId: string, contact: string) {
+  const { upsertUserPreferences } = await import('~~/server/db/repositories/userPreferences');
+  await upsertUserPreferences(userId, { billingPhone: contact }).catch(() => undefined);
+}
+
 function razorpayStart(config: BillingConfig, row: WebSubscriptionRow, ref: string, email: string, contact: string): WebCheckoutStart {
   return { provider: 'razorpay', subscriptionId: row.id, keyId: config.razorpay.keyId, providerSubscriptionId: ref,
     mode: config.razorpay.mode, prefill: { email, contact } };
@@ -256,7 +263,10 @@ async function startRazorpayCheckout(event: H3Event, userId: string, input: WebC
         const sameOffer = open.cadence === input.cadence && open.currency === input.currency;
         const fresh = !open.checkoutExpiresAt || Date.parse(open.checkoutExpiresAt) - Date.now() > 20 * 60_000;
         const ref = await resolveRazorpayRef(open).catch(() => null);
-        if (sameOffer && fresh && ref) return razorpayStart(config, open, ref, email, contact);
+        if (sameOffer && fresh && ref) {
+          await rememberPhone(userId, contact);
+          return razorpayStart(config, open, ref, email, contact);
+        }
       }
       await cancelProviderMandate(open).catch(() => undefined);
       await syncWebSubscription(open.id);
@@ -296,6 +306,7 @@ async function startRazorpayCheckout(event: H3Event, userId: string, input: WebC
     await setWebProviderRef(id, created.providerRef);
     const bound = await getWebSubscription(id);
     if (bound?.providerRef !== created.providerRef) throw new Error('razorpay_bind_mismatch');
+    await rememberPhone(userId, contact);
     return razorpayStart(config, bound, created.providerRef, email, contact);
   } catch (error) {
     // Only a definite rejection of the create proves no Razorpay subscription exists. A timeout or a
