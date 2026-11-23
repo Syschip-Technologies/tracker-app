@@ -900,12 +900,13 @@ test('payglocal observer: missing and malformed keys, cached imports and the ver
   });
 });
 
-test('INR is offered only to connections from India; production never fails open', () => {
-  assert.equal(inrOfferedFor('IN', true), true);
-  assert.equal(inrOfferedFor('in', true), true);
-  assert.equal(inrOfferedFor('US', true), false);
-  assert.equal(inrOfferedFor('T1', true), false, 'Tor exits do not get INR');
-  assert.equal(inrOfferedFor('XX', false), false);
-  assert.equal(inrOfferedFor(undefined, true), false, 'no country header in production: USD only');
-  assert.equal(inrOfferedFor(undefined, false), true, 'local dev has no edge header');
+test('INR is offered only to connections from India; deployed environments never fail open', () => {
+  assert.equal(inrOfferedFor('IN', false), true);
+  assert.equal(inrOfferedFor('in', false), true);
+  assert.equal(inrOfferedFor('US', false), false);
+  assert.equal(inrOfferedFor('T1', false), false, 'Tor exits do not get INR');
+  assert.equal(inrOfferedFor('XX', true), false, 'a known non-India signal wins even in local dev');
+  assert.equal(inrOfferedFor(undefined, false), false, 'no country on a deployed Worker (preview pilot or production): USD only');
+  assert.equal(inrOfferedFor('', false), false);
+  assert.equal(inrOfferedFor(undefined, true), true, 'local development has no Cloudflare metadata');
 });
