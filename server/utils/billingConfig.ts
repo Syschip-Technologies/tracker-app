@@ -1,7 +1,8 @@
 import { runtimeEnv } from './runtimeEnv';
+import { WEB_CURRENCY_CODES, type WebCurrencyCode } from '~~/lib/domain/webBilling';
 
 export type PurchaseChannel = 'web' | 'apple' | 'google';
-export type WebCurrency = 'USD' | 'INR';
+export type WebCurrency = WebCurrencyCode;
 export type WebProvider = 'razorpay' | 'cashfree';
 
 export interface BillingConfig {
@@ -144,10 +145,10 @@ export function getBillingConfig(): BillingConfig {
       keySecret: envValue('RAZORPAY_KEY_SECRET'),
       webhookSecret: envValue('RAZORPAY_WEBHOOK_SECRET'),
       mode: envValue('RAZORPAY_KEY_ID').startsWith('rzp_live_') ? 'live' : 'test',
-      plans: {
-        USD: { monthly: envValue('RAZORPAY_PLAN_USD_MONTHLY'), annual: envValue('RAZORPAY_PLAN_USD_ANNUAL') },
-        INR: { monthly: envValue('RAZORPAY_PLAN_INR_MONTHLY'), annual: envValue('RAZORPAY_PLAN_INR_ANNUAL') }
-      }
+      // RAZORPAY_PLAN_<CURRENCY>_<MONTHLY|ANNUAL>; a currency without both plans is not offered.
+      plans: Object.fromEntries(WEB_CURRENCY_CODES.map(currency => [currency, {
+        monthly: envValue(`RAZORPAY_PLAN_${currency}_MONTHLY`), annual: envValue(`RAZORPAY_PLAN_${currency}_ANNUAL`)
+      }])) as Record<WebCurrency, { monthly: string; annual: string }>
     },
     cashfree: {
       clientId: envValue('CASHFREE_CLIENT_ID'),
@@ -182,7 +183,9 @@ export function isWebBillingConfigured(config: BillingConfig) {
   const { razorpay } = config;
   const provider = config.webProvider === 'razorpay'
     ? Boolean(razorpay.keyId && razorpay.keySecret && razorpay.webhookSecret
-      && Object.values(razorpay.plans).every(plans => plans.monthly && plans.annual))
+      // USD is the fallback every visitor can buy in; other currencies are offered only where both
+      // of their plans are configured (webCheckout billableCurrencies). Release still requires all.
+      && razorpay.plans.USD.monthly && razorpay.plans.USD.annual)
     : Boolean(config.cashfree.clientId && config.cashfree.clientSecret);
   return Boolean(provider && config.revenueCat.external.secretKey && config.revenueCat.secretKey && config.revenueCat.projectId);
 }

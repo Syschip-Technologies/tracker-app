@@ -18,7 +18,7 @@ const optionsRequested = ref(false);
 const managerRequested = ref(false);
 const habitEditorRequested = ref(false);
 const optionsMounted = ref(false);
-const { pending: optionsLaunchPending } = useOptionsModalLaunch();
+const { pending: optionsLaunchPending, requested: optionsLaunchRequested } = useOptionsModalLaunch();
 const accountData = useAccountDataModal();
 const accountDataAfterOptions = ref<AccountDataView | null>(null);
 watch(managerOpen, value => { if (value) managerRequested.value = true }, { immediate: true });
@@ -56,6 +56,9 @@ const onOpenOptionsModal = (event?: Event) => {
   optionsRequested.value = true;
   if (optionsMounted.value) void finishOptionsLaunch();
 };
+
+// A section request (e.g. the upgrade link sending a Pro member to Plan) opens Settings; Settings selects it.
+watch(optionsLaunchRequested, () => { if (import.meta.client && !useMobileShell.value) onOpenOptionsModal(); });
 
 const onOptionsMounted = () => {
   optionsMounted.value = true;

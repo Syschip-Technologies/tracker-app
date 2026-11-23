@@ -12,6 +12,7 @@ _As of 2026-11-23._ **Phase 1 landed on `dev` (PR #103, merged) and deployed to 
 - **Renewal bridge:** cannot produce an inverted RevenueCat period.
 - **Webhooks:** acknowledged after the durable wake-up. Lost disputes are resolved through the subscription's notes.
 - **Key cutover:** a guarded freeze, drain and inventory procedure (Decisions).
+- **Six currencies:** USD, INR, EUR, GBP, CAD and AUD, chosen automatically by location. All 12 test plans exist and are verified. Committed, waiting for review before merge.
 
 Tests pass: web-billing 35/35, billing 68/68, and the gate. Preview's web upgrade says "not available" until the Razorpay secrets are set. **BLOCKED on owner prerequisites in `human_to_do.md`.** Next is the preview test-mode checklist (A1, A4–A6, A8, plus checkout through stacked dialogs).
 
@@ -60,8 +61,16 @@ Owner actions are tracked in `human_to_do.md` (repo root).
 - Settled: **phone.** Collected in our modal and prefilled read-only, so Razorpay shows no phone pop-up. INR requires a +91 number (a foreign contact breaks Indian-card checkout).
 - Settled: **browser verification: runtime** (preview test mode, then the pilot). Developer, 2026-11-23.
 - Deferred: **persisting unresolved lost disputes.** A lost dispute whose ownership can't be resolved within about 3.5s answers 503, so Razorpay redelivers. Razorpay retries for about 24h, so the event is lost only if Razorpay's API stays unreachable from us for that whole window. A durable dispute inbox (new table) is the fix if pilot logs show `razorpay_dispute` 503s. Source: review follow-up on F5.
-- Settled: **DCC is off.** Razorpay disabled the currency converter at the account level (support email, 2026-11-23). Standard Checkout follows the account setting, and we pass no DCC option. Customers pay the USD price, and their bank does any conversion. Live confirmation comes from the pilot tester question in `human_to_do.md`. International settlement is T+7 working days, net of the platform fee.
-- Open: Razorpay's answers on optional contact (forwarded), all-in pricing (ticket #21996710), reserves, premium cards and Amex/Diners on subscriptions. Owner. They gate Phase 3, not the pilot.
+- Settled: **international pricing: local currency in six markets** (owner, 2026-11-23; this replaces the staged plan). Each visitor is charged in their local currency where we price one, with USD offered as the alternative. Everyone else pays USD, and so does anyone whose country is unknown on a deployed Worker.
+  - **Markets:** USD; INR for India; EUR for the euro area; GBP for the UK and Crown Dependencies; CAD for Canada; AUD for Australia. Each has round charm prices near the local App Store price.
+  - **Tax:** prices include VAT or GST where it applies and say so in one line. There's no breakdown, because EU and UK rules require the total as the headline price.
+  - **Rules:** the country→currency map and prices live in `lib/domain/webBilling.ts`. A currency is offered only when both of its Razorpay plans are configured, and checkout refuses any currency the visitor isn't offered.
+  - **DCC** stays off. Country-specific price levels come only once data supports a test.
+  - **Pilot VAT:** exposure is accepted under K10.
+  - **Evidence:** in Stripe's randomised test, local currency gave about 5% more revenue per checkout. Round numbers alone show no reliable effect.
+  - Source: Astra; owner.
+- Settled: **DCC is off.** Razorpay disabled the currency converter at the account level (support email, 2026-11-23). Standard Checkout follows the account setting, and we pass no DCC option. Customers pay in the currency they chose in All My Days (local or USD), and their bank converts any charge in a currency other than the card's. Live confirmation comes from the pilot tester question in `human_to_do.md`. International settlement is T+7 working days, net of the platform fee.
+- Open: Razorpay's answers on optional contact (rejected by their banks on 2026-11-23; to be re-raised after about 3 months of volume), all-in pricing (ticket #21996710), reserves, premium cards and Amex/Diners on subscriptions. Owner. They gate Phase 3, not the pilot.
 - Prerequisite: test-mode webhook plus preview secrets, then live plans, keys and webhook. Owner, via `human_to_do.md`.
 
 ### Owners and contracts
@@ -97,6 +106,7 @@ Owner actions are tracked in `human_to_do.md` (repo root).
 | Criteria | Check and expected result | Actual evidence |
 | --- | --- | --- |
 | A2–A4, A10 | `node --test` ledger cases in `tests/web-billing.test.ts` (provider mode plus the existing Cashfree cases) | **Passed** 2026-11-23: `pnpm test:web-billing` 35/35 after both reviews' fixes (bridge and its boundaries, confirmed and pinned cancel, payment and dispute routing, lingering-mandate guard incl. abandoned rows); `pnpm test:billing` 68/68; `tests/release.test.mjs` 8/8; typecheck and lint clean. |
+| Multi-currency | `pnpm test:web-billing` currency tests, plus `_ops/razorpay/adapter-check/currencies.ts` against the test API | **Passed** 2026-11-23: the 8 new test plans (EUR, GBP, CAD, AUD) match `WEB_PRICES`; a test EUR subscription was created and cancel confirmed. |
 | A1, A5–A9 | Unit tests with a stubbed Razorpay fetch; adapter checked against the real Razorpay test API (create, snapshot, cancel, refund) | **Passed (adapter level)** 2026-11-23, `_ops/razorpay/adapter-check/check.ts` against the test API: 4 plans match `WEB_PRICES`; create, then recovery by `notes.amd_id` finds exactly that `sub_`; double cancel ok (dead); unknown id gives `null` (bug found and fixed: Razorpay answers 400 "could not be found"); renewed sub gives `auth` + `charge` with IST-midnight intervals and `INTL`; refund POSTed twice with one key gives exactly one refund (`rfnd_U3ZrNYOofRRHcn`), found by receipt. Checkout UI (A1) and webhook delivery (A8) pending preview. |
 | A1–A5 | Preview, test mode: subscribe, renew ("Charge this now"), failure to halted, cancel, refund | Pending (owner prerequisites) |
 | Pilot | Live friends pilot on preview; outcomes per payment method | Pending (owner approvals) |

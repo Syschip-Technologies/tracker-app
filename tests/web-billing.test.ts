@@ -16,7 +16,9 @@ import { setRevenueCatExternalFetchForTesting } from '../server/utils/billing/re
 import { disputeOutcome, normalizePayments, verifyWebhook } from '../server/utils/billing/providers/cashfree';
 import crypto from 'node:crypto';
 import { cancelSubscription, fetchPaymentSubscription, normalizeInvoices, verifyRazorpayWebhook, verifyCheckoutSignature, setRazorpayFetchForTesting, planMatches, webhookRefs } from '../server/utils/billing/providers/razorpay';
-import { inrOfferedFor, razorpayContact } from '../lib/domain/webBilling';
+import { formatWebMoney, razorpayContact, WEB_CURRENCY_CODES, WEB_PRICES as DOMAIN_PRICES, WEB_REGULAR_PRICES, webCurrenciesFor, webTaxNote } from '../lib/domain/webBilling';
+import { requiredWorkerSecrets } from '../scripts/lib/release.mjs';
+import { loadPhoneTools } from '../app/utils/phoneInput';
 import { mandateFromRazorpayStatus } from '../server/utils/billing/webLedger';
 import { EventEmitter } from 'node:events';
 import { createEvent as createH3Event } from 'h3';
@@ -900,13 +902,131 @@ test('payglocal observer: missing and malformed keys, cached imports and the ver
   });
 });
 
-test('INR is offered only to connections from India; deployed environments never fail open', () => {
-  assert.equal(inrOfferedFor('IN', false), true);
-  assert.equal(inrOfferedFor('in', false), true);
-  assert.equal(inrOfferedFor('US', false), false);
-  assert.equal(inrOfferedFor('T1', false), false, 'Tor exits do not get INR');
-  assert.equal(inrOfferedFor('XX', true), false, 'a known non-India signal wins even in local dev');
-  assert.equal(inrOfferedFor(undefined, false), false, 'no country on a deployed Worker (preview pilot or production): USD only');
-  assert.equal(inrOfferedFor('', false), false);
-  assert.equal(inrOfferedFor(undefined, true), true, 'local development has no Cloudflare metadata');
+test('each visitor is offered their local currency first, then USD; deployed environments never fail open', () => {
+  assert.deepEqual(webCurrenciesFor('IN', false), ['INR', 'USD']);
+  assert.deepEqual(webCurrenciesFor('de', false), ['EUR', 'USD']);
+  assert.deepEqual(webCurrenciesFor('RE', false), ['EUR', 'USD'], 'French overseas regions use the euro');
+  assert.deepEqual(webCurrenciesFor('GB', false), ['GBP', 'USD']);
+  assert.deepEqual(webCurrenciesFor('JE', false), ['GBP', 'USD']);
+  assert.deepEqual(webCurrenciesFor('CA', false), ['CAD', 'USD']);
+  assert.deepEqual(webCurrenciesFor('AU', false), ['AUD', 'USD']);
+  assert.deepEqual(webCurrenciesFor('US', false), ['USD']);
+  assert.deepEqual(webCurrenciesFor('CH', false), ['USD'], 'no local price: USD only');
+  assert.deepEqual(webCurrenciesFor('T1', false), ['USD'], 'Tor exits get USD');
+  assert.deepEqual(webCurrenciesFor('XX', true), ['USD'], 'a known non-local signal wins even in local dev');
+  assert.deepEqual(webCurrenciesFor(undefined, false), ['USD'], 'no country on a deployed Worker (preview pilot or production): USD only');
+  assert.deepEqual(webCurrenciesFor('', false), ['USD']);
+  assert.deepEqual(webCurrenciesFor(undefined, true), [...WEB_CURRENCY_CODES], 'local development has no Cloudflare metadata');
+});
+
+test('every web currency has a launch and a regular price, a plan secret per cadence, and one money format', () => {
+  for (const currency of WEB_CURRENCY_CODES) {
+    for (const cadence of ['monthly', 'annual'] as const) {
+      assert.ok(DOMAIN_PRICES[currency][cadence] > 0 && WEB_REGULAR_PRICES[currency][cadence] > DOMAIN_PRICES[currency][cadence], `${currency} ${cadence}`);
+    }
+    assert.ok(DOMAIN_PRICES[currency].annual < DOMAIN_PRICES[currency].monthly * 12, `${currency} annual saves on monthly`);
+  }
+  const secrets = requiredWorkerSecrets('production', { NUXT_BILLING_WEB_ENABLED: 'true' });
+  for (const currency of WEB_CURRENCY_CODES) {
+    assert.ok(secrets.includes(`RAZORPAY_PLAN_${currency}_MONTHLY`) && secrets.includes(`RAZORPAY_PLAN_${currency}_ANNUAL`), `release requires ${currency} plans`);
+  }
+  assert.deepEqual(['USD', 'INR', 'EUR', 'GBP', 'CAD', 'AUD'].map(currency => formatWebMoney(DOMAIN_PRICES[currency as 'USD'].monthly, currency)),
+    ['$7.99', '₹299', '€8.99', '£7.99', 'CA$10.99', 'A$12.99']);
+  assert.deepEqual(WEB_CURRENCY_CODES.map(webTaxNote), [null, 'Price includes GST.', 'Price includes VAT.', 'Price includes VAT.', null, null]);
+  assert.equal(planMatches({ id: 'plan_eur', currency: 'EUR', amountMinor: 5499, period: 'yearly', interval: 1 }, 'EUR', 'annual', 5499), true);
+  assert.equal(planMatches({ id: 'plan_eur', currency: 'EUR', amountMinor: 4999, period: 'yearly', interval: 1 }, 'EUR', 'annual', 5499), false, 'a plan billing the wrong amount blocks checkout');
+});
+
+test('phones typed the local way become the international form checkout needs', async () => {
+  const phone = await loadPhoneTools();
+  const e164 = (input: string, country: string | null) => phone.parse(input, country)?.e164 ?? null;
+  assert.equal(e164('07400 123456', 'GB'), '+447400123456', 'UK trunk 0 dropped, +44 added');
+  assert.equal(e164('0151 23456789', 'DE'), '+4915123456789');
+  assert.equal(e164('98765 43210', 'IN'), '+919876543210');
+  assert.equal(e164('(415) 555-0132', 'US'), '+14155550132');
+  assert.equal(e164('0412 345 678', 'AU'), '+61412345678');
+  assert.equal(e164('123', 'GB'), null, 'invalid numbers are refused, never guessed');
+  assert.equal(e164('07400 123456', null), null, 'without a country, a local number cannot be read');
+  assert.deepEqual(phone.parse('+1 415 555 0132', 'GB'), { e164: '+14155550132', country: 'US', national: '415 555 0132' },
+    'a typed +code wins over the picker and names the country it moves to');
+  assert.equal(phone.parse('07400123456', 'GB')?.national, '7400 123456', 'shown back without the code the picker already shows');
+  assert.equal(phone.callingCode('GB'), '+44');
+  assert.equal(phone.callingCode('ZZ'), null);
+  assert.equal(phone.example('GB')?.startsWith('7'), true, 'placeholder without the trunk 0 or the code');
+  const gb = phone.countries.find(item => item.code === 'GB');
+  assert.deepEqual(gb, { code: 'GB', name: 'United Kingdom', dialCode: '+44' });
+  assert.ok(phone.countries.length > 200 && phone.countries[0]!.name < phone.countries[1]!.name, 'every country, sorted by name');
+  assert.equal(razorpayContact('INR', e164('98765 43210', 'IN')), '+919876543210', 'the server accepts what the paywall sends');
+  assert.equal(razorpayContact('GBP', e164('07400 123456', 'GB')), '+447400123456');
+  // Review r20261123125001-4xr F1: a foreign number on a rupee plan is refused, however it is typed.
+  assert.equal(e164('0065 9123 4567', 'IN'), '+6591234567', 'the 00 international prefix is read as a country code');
+  assert.equal(razorpayContact('INR', e164('0065 9123 4567', 'IN')), null);
+  assert.equal(razorpayContact('INR', '+65 9123 4567'), null);
+  assert.equal(razorpayContact('INR', '+91 98765 43210'), '+919876543210');
+  assert.equal(razorpayContact('INR', '98765 43210'), '+919876543210');
+});
+
+test('the checkout number is saved on the account and a stale preference push never clears it', async () => {
+  const db = await setupDb();
+  try {
+    const { upsertUserPreferences, saveBillingPhone, fetchUserPreferences, preferencesForClient } = await import('../server/db/repositories/userPreferences');
+    const saved = async () => (await fetchUserPreferences('user-phone')).prefs.billingPhone;
+    await saveBillingPhone('user-phone', '+447700900123');
+    await upsertUserPreferences('user-phone', { weekStartsOn: 1, billingPhone: null });
+    assert.equal(await saved(), '+447700900123', 'a settings push of null never clears it');
+    await saveBillingPhone('user-phone', '+4915123456789');
+    assert.equal(await saved(), '+4915123456789', 'the next checkout replaces it');
+    // Review r20261123125001-4xr F2: a device holding the older number cannot restore it.
+    await upsertUserPreferences('user-phone', { weekStartsOn: 0, billingPhone: '+447700900123' });
+    assert.equal(await saved(), '+4915123456789', 'settings sync never writes the checkout number');
+    assert.equal((await fetchUserPreferences('user-phone')).prefs.weekStartsOn, 0, 'the rest of that push still applies');
+    assert.equal(preferencesForClient(await fetchUserPreferences('user-phone')).prefs.billingPhone, null, 'the settings API never returns it');
+    await assert.rejects(saveBillingPhone('user-phone', '07700 900123'), 'only the international form is stored');
+  } finally {
+    db.close();
+  }
+});
+
+test('a plan id configured for two offers passes only for the one it bills, in any order and concurrently', async () => {
+  const { razorpayPlanFor, resetRazorpayPlanCacheForTesting } = await import('../server/utils/billing/webPlans');
+  const shared = { monthly: 'plan_m', annual: 'plan_usd_annual' };
+  const config = { razorpay: { keyId: 'rzp_test_x', keySecret: 's', webhookSecret: '', mode: 'test',
+    plans: { USD: shared, GBP: shared } } } as any;
+  let fetches = 0;
+  setRazorpayFetchForTesting(async () => {
+    fetches++;
+    return new Response(JSON.stringify({ id: 'plan_usd_annual', period: 'yearly', interval: 1, item: { amount: 4999, currency: 'USD' } }), { status: 200 });
+  });
+  try {
+    for (const order of [['USD', 'GBP'], ['GBP', 'USD']] as const) {
+      resetRazorpayPlanCacheForTesting();
+      const results = [];
+      for (const currency of order) results.push(await razorpayPlanFor(config, currency, 'annual'));
+      assert.deepEqual(Object.fromEntries(order.map((currency, i) => [currency, results[i]])), { USD: 'plan_usd_annual', GBP: null });
+    }
+    resetRazorpayPlanCacheForTesting();
+    fetches = 0;
+    const [usd, gbp] = await Promise.all([razorpayPlanFor(config, 'USD', 'annual'), razorpayPlanFor(config, 'GBP', 'annual')]);
+    assert.deepEqual([usd, gbp], ['plan_usd_annual', null]);
+    assert.equal(fetches, 1, 'one fetch serves both checks');
+  } finally {
+    setRazorpayFetchForTesting(null);
+  }
+});
+
+test('a missing local plan falls back to USD and never switches off web checkout', async () => {
+  const { billableCurrencies } = await import('../server/utils/billing/webPlans');
+  const { isWebBillingConfigured } = await import('../server/utils/billingConfig');
+  const pair = (id: string) => ({ monthly: `${id}_m`, annual: `${id}_a` });
+  const plans = { USD: pair('usd'), INR: pair('inr'), EUR: pair('eur'), GBP: { monthly: 'gbp_m', annual: '' }, CAD: pair('cad'), AUD: pair('aud') };
+  const config = { webProvider: 'razorpay', razorpay: { keyId: 'k', keySecret: 's', webhookSecret: 'w', plans }, cashfree: {},
+    revenueCat: { external: { secretKey: 'x' }, secretKey: 'y', projectId: 'p' } } as any;
+  assert.equal(isWebBillingConfigured(config), true, 'GBP annual missing: checkout stays on');
+  assert.deepEqual(billableCurrencies(config, webCurrenciesFor('GB', false)), ['USD'], 'UK visitors buy in USD meanwhile');
+  assert.deepEqual(billableCurrencies(config, webCurrenciesFor('DE', false)), ['EUR', 'USD']);
+  assert.deepEqual(billableCurrencies(config, webCurrenciesFor('BG', false)), ['EUR', 'USD'], 'Bulgaria uses the euro since 2026');
+  assert.equal(isWebBillingConfigured({ ...config, razorpay: { ...config.razorpay, plans: { ...plans, USD: { monthly: 'usd_m', annual: '' } } } }), false, 'USD is required');
+  assert.deepEqual(billableCurrencies({ ...config, webProvider: 'cashfree' }, webCurrenciesFor('DE', false)), ['USD'], 'Cashfree bills USD and INR only');
+  assert.equal(formatWebMoney(1050, 'INR'), '₹10.50', 'partial rupees (refunds) stay exact');
+  assert.equal(formatWebMoney(29900, 'INR'), '₹299');
 });

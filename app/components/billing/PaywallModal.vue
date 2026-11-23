@@ -2,9 +2,11 @@
 import { createReusableTemplate } from '@vueuse/core';
 import { appIcons } from '~/utils/appIcons';
 import { useBilling } from '~~/app/composables/useBilling';
-import { annualPlanFraming, formatBytes, PLAN_LIMITS, type BillingCadence } from '~~/lib/domain/billing';
+import { annualPlanFraming, formatBytes, isUnlimitedCount, PLAN_LIMITS, type BillingCadence } from '~~/lib/domain/billing';
 import type { LimitContext } from '~/composables/useBillingPaywall';
-import { INDIAN_STATES, razorpayContact } from '~~/lib/domain/webBilling';
+import { loadPhoneTools, type PhoneTools } from '~/utils/phoneInput';
+import PhoneNumberField from '~/components/billing/PhoneNumberField.vue';
+import { INDIAN_STATES, razorpayContact, WEB_CURRENCY_LABELS, webTaxNote, type WebCurrencyCode } from '~~/lib/domain/webBilling';
 
 const props = defineProps<{ open: boolean; reason?: string | null; context?: LimitContext | null; trigger?: 'contextual' | 'acquisition' | 'settings' }>();
 const emit = defineEmits<{ 'update:open': [value: boolean]; close: []; back: []; success: []; 'after:leave': [] }>();
@@ -19,18 +21,42 @@ const access = useAccessState();
 // Web checkout needs the currency, the State for INR (GST) and a phone for renewal notices. Razorpay
 // gets the phone prefilled read-only, so it must already be valid: Indian mobile for INR, else +country code.
 const showWebForm = computed(() => channel === 'web' && canBuy.value && offers.value.length > 0 && !pendingPurchase.value);
-// INR is offered only to visitors in India (server-decided); elsewhere the picker hides.
-const currencyItems = computed(() => [{ label: 'US dollars ($)', value: 'USD' }, { label: 'Indian rupees (₹)', value: 'INR' }]
-  .filter(item => (webOffers.value?.currencies ?? ['USD', 'INR']).includes(item.value as 'USD' | 'INR')));
+// The server offers the visitor's local currency (first) and USD; with only one, the picker hides.
+const currencyItems = computed(() => (webOffers.value?.currencies ?? ['USD'])
+  .map(value => ({ label: WEB_CURRENCY_LABELS[value], value })));
 const stateItems: Array<{ label: string; value: string }> = INDIAN_STATES.map(state => ({ label: state, value: state }));
 const needsState = computed(() => webCurrency.value === 'INR');
 const needsPhone = computed(() => Boolean(webCurrency.value && webOffers.value?.requiresPhone[webCurrency.value]));
-const phoneValid = computed(() => webOffers.value?.provider === 'razorpay' && webCurrency.value
-  ? razorpayContact(webCurrency.value, webDetails.value.phone) !== null
-  : webDetails.value.phone.replace(/\D/g, '').length >= 7);
+// The phone is a country picker (flag and dialling code) plus the number typed the local way. The
+// country starts at the visitor's (India, locked, for rupee plans: INR needs an Indian mobile) and
+// follows a number typed with its own +code. The phone library loads when the web paywall opens.
+const phoneTools = shallowRef<PhoneTools | null>(null);
+const phoneCountry = computed({
+  get: () => webCurrency.value === 'INR' ? 'IN' : webDetails.value.phoneCountry ?? webOffers.value?.suggestedCountry ?? 'US',
+  set: (value: string) => { webDetails.value.phoneCountry = value; }
+});
+const parsedPhone = computed(() => phoneTools.value?.parse(webDetails.value.phone, phoneCountry.value) ?? null);
+/** The validated contact checkout sends, or null (Razorpay prefills it read-only). */
+const checkoutPhone = computed(() => webCurrency.value && parsedPhone.value
+  ? razorpayContact(webCurrency.value, parsedPhone.value.e164) : null);
+const phoneValid = computed(() => checkoutPhone.value !== null);
+const phonePlaceholder = computed(() => phoneTools.value?.example(phoneCountry.value) ?? '');
 const phoneHelp = computed(() => webCurrency.value === 'INR'
   ? 'An Indian mobile number. Your bank sends renewal notices here.'
-  : 'Include your country code. Your bank sends renewal notices here.');
+  : 'Your bank sends renewal notices here.');
+const phoneError = computed(() => webDetails.value.phone.trim() && phoneTools.value && !phoneValid.value
+  ? webCurrency.value === 'INR' ? 'Enter an Indian mobile number.' : 'Enter a valid mobile number.' : undefined);
+const phoneField = useTemplateRef<{ settle: () => void }>('phoneField');
+function subscribe() {
+  phoneField.value?.settle();
+  // Only a checkout that asks for a phone sends one (a provider with a default keeps its default).
+  webDetails.value.contact = needsPhone.value ? checkoutPhone.value : null;
+  void complete(() => purchase(cadence.value));
+}
+// A saved or pasted +code number shows as the picker's country plus the local part.
+watch([phoneTools, () => webOffers.value], () => {
+  if (webDetails.value.phone.trim().startsWith('+')) phoneField.value?.settle();
+}, { flush: 'post' });
 const webFormValid = computed(() => channel !== 'web'
   || ((!needsState.value || Boolean(webDetails.value.billingState))
     && (!needsPhone.value || phoneValid.value)));
@@ -40,7 +66,8 @@ function selectState(value: unknown) {
   webDetails.value.billingState = typeof value === 'string' ? value : null;
 }
 function selectCurrency(value: unknown) {
-  if (value === 'USD' || value === 'INR') applyWebCurrency(value);
+  const offered = webOffers.value?.currencies ?? [];
+  if (offered.includes(value as WebCurrencyCode)) applyWebCurrency(value as WebCurrencyCode);
 }
 const cadence = ref<BillingCadence>('annual');
 const selected = computed(() => offers.value.find((offer) => offer.cadence === cadence.value));
@@ -58,7 +85,9 @@ const trigger = computed(() => props.trigger ?? (props.reason ? 'contextual' : '
 let viewed = false;
 const usageLimits = computed(() => {
   const usage = status.value?.usage;
-  if (!usage) return [];
+  // Limits are a trial concern: a paid plan's counts are unlimited (also when the store check is
+  // unavailable and isPro is false), and they are never shown as numbers.
+  if (!usage || isUnlimitedCount(usage.activeHabits.limit)) return [];
 
   const formatStorageLimit = (bytes: number) => {
     if (bytes >= 1_000_000_000) return `${Math.round(bytes / 1_000_000_000)} GB`;
@@ -115,6 +144,7 @@ function handleFooterDismiss() {
 watch(() => props.open, (open) => {
   if (!open) { viewed = false; return; }
   cadence.value = 'annual';
+  if (channel === 'web' && !phoneTools.value) loadPhoneTools().then((tools) => { phoneTools.value = tools; }).catch(() => undefined);
   if (!viewed) {
     viewed = true;
     analytics.capture('paywall_viewed', { trigger: trigger.value,
@@ -235,15 +265,15 @@ async function complete(action: () => Promise<unknown>) {
             @update:model-value="selectState"
           />
         </UFormField>
-        <UFormField v-if="needsPhone" label="Mobile number" :help="phoneHelp">
-          <UInput
+        <UFormField v-if="needsPhone" label="Mobile number" :help="phoneError ? undefined : phoneHelp" :error="phoneError">
+          <PhoneNumberField
+            ref="phoneField"
             v-model="webDetails.phone"
-            type="tel"
-            autocomplete="tel"
-            inputmode="tel"
-            :placeholder="webCurrency === 'INR' ? '98765 43210' : '+1 555 123 4567'"
-            class="w-full"
-            :ui="mobileInputUi"
+            v-model:country="phoneCountry"
+            :tools="phoneTools"
+            :country-locked="webCurrency === 'INR'"
+            :placeholder="phonePlaceholder"
+            :input-ui="mobileInputUi"
             :disabled="busy"
           />
         </UFormField>
@@ -302,7 +332,7 @@ async function complete(action: () => Promise<unknown>) {
       <!-- Subsection: Details & Disclosures -->
       <div class="space-y-2">
         <p v-if="selected && canBuy" class="text-caption text-muted">
-          {{ selected.trial ? 'Payment method required for trial. ' : '' }}Renews at {{ selected.price }} / {{ cadence === 'annual' ? 'year' : 'month' }} unless cancelled.{{ channel === 'web' && webCurrency === 'INR' ? ' Price includes GST.' : '' }}
+          {{ selected.trial ? 'Payment method required for trial. ' : '' }}Renews at {{ selected.price }} / {{ cadence === 'annual' ? 'year' : 'month' }} unless cancelled.{{ channel === 'web' && webCurrency && webTaxNote(webCurrency) ? ` ${webTaxNote(webCurrency)}` : '' }}
         </p>
         <p v-if="error" role="status" class="text-xs text-error">{{ error }}</p>
 
@@ -322,7 +352,7 @@ async function complete(action: () => Promise<unknown>) {
     <div class="w-full space-y-3">
       <UButton
         v-if="canBuy && !pendingPurchase && purchaseEnabled" block size="lg" variant="solid" :loading="isPurchasing"
-        :disabled="!canPurchase || !selected || !webFormValid" @click="complete(() => purchase(cadence))">
+        :disabled="!canPurchase || !selected || !webFormValid" @click="subscribe">
         {{ selected?.trial ? 'Start free trial' : 'Subscribe' }}
       </UButton>
       <div v-if="sources.length || pendingPurchase || status?.accessStatus === 'verification_unavailable' || !status || (purchaseEnabled && !offers.length && !isPro && !isCatalogLoading)" class="flex flex-wrap items-center gap-2">
