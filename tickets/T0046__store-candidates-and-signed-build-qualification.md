@@ -5,13 +5,14 @@ Created: 2026-10-14 18:45 · Split from [T0039](archive/T0039__ios-setup-and-mob
 
 ## Status
 
-_As of 2026-10-28._
+_As of 2026-11-23._
 - **Scope:** stage 3 of [T0045](T0045__production-beta-and-public-release.md): production-backed signed builds pass the packaged checklist and the stores are ready for the external beta (includes T0036/T0043 A12 device checks).
-- **Needs first:** D-U-N-S (K20/K21: Apple organisation membership, Play account), T0034 sandbox policy and products, T0035 production release. Signed builds must include Capacitor ≥8.4.3.
+- **Needs first:** T0034 sandbox policy and products, T0035 production release. Signed builds must include Capacitor ≥8.4.3.
+- **D-U-N-S received (2026-11-23):** owner registers the Play organisation account (K21) and requests Apple's conversion (K20); steps in `HUMAN_TO_DO.md`. Next: a Play internal-testing build on preview (Play-signed install, Play Billing sandbox).
 - **TestFlight on preview:** Apple sign-in, saves, photo upload and sign-out revocation work; Capacitor 8.4.3, image swipe and the Apple credential save pass (2026-10-28). Deletion → Apple revocation still needs a disposable Apple account.
-- **iOS push fixed (2026-10-28):** Firebase's Production APNs key slot was empty; after the owner filled it, a test send to the TestFlight iPhone was accepted. Rejections log `[reminders] device_send_failed`.
+- **iOS push fixed (2026-10-28):** Firebase's Production APNs key slot was empty; after the owner filled it, a test send to the TestFlight iPhone was accepted.
 - **Media (2026-10-28, advisors consulted):** viewer reworked (swipes, centred play/pause, iOS fullscreen rotation, recent videos kept loaded); needs an iPhone check. Faststart (Astra-reviewed): uploads rearrange tail-index MP4/MOV losslessly (export v9 `container-normalized`, migration 0060); the account move does the same for 5 of preview's 7 tail-index videos (2 refused: C2PA, unknown box).
-- **Remaining:** everything below. Store submission only on explicit instruction (T0045).
+- **Remaining:** everything below; store submission only on explicit instruction (T0045).
 
 ## Acceptance criteria
 
@@ -28,7 +29,7 @@ Owner, outside the repo:
 2. RevenueCat: confirm the IAP key validates; attach both products to entitlement `pro` and a current offering; copy the `appl_` public key into the build inputs.
 3. TestFlight Test Information: beta description, feedback email, review contact, a working **demo account** for reviewers, privacy policy URL (T0040); create the external group with builds from a **Production** Xcode Cloud workflow only (`AMD_MOBILE_ENV=production`, after T0035 production bring-up; sequence in [T0045](T0045__production-beta-and-public-release.md)) and submit for Beta App Review. Export compliance is answered by `ITSAppUsesNonExemptEncryption=false` in `Info.plist`.
 4. Before any production-backed build: set the production FCM secret.
-5. Android, once the Play organisation account exists (KIM K21, blocked on the D-U-N-S number): Play App Signing → register app-signing fingerprints with Firebase/Google → Play products/RevenueCat → Internal testing → closed testing. Play requires the store listing basics (icon, feature graphic, two or more screenshots, descriptions), Data safety and a deletion URL before any closed track.
+5. Android, once the Play organisation account exists (KIM K21): upload key and Play App Signing → first AAB to Internal testing (Play allows subscriptions only after an upload with the billing permission) → licence testers → subscription `pro_subscription` with base plans `monthly`/`annual` → RevenueCat Play app (service account, real-time notifications, `goog_` key) → closed testing. No fingerprint registration is needed today: Google sign-in runs in the system browser and returns by the `allmydays://` scheme, and FCM does not check signatures; add it only with App Links or native Google sign-in. Play requires the store listing basics (icon, feature graphic, two or more screenshots, descriptions), Data safety and a deletion URL before any closed track.
 
 Repo work (agent): the iOS launch blockers below are implemented (unqualified until device tests); remaining are purchase/restore/manage qualification and the packaged checklist on both platforms. The privacy manifest (`ios/App/App/PrivacyInfo.xcprivacy`) must match the App Store Connect privacy answers; review both together.
 
