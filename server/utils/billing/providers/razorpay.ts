@@ -196,8 +196,7 @@ export async function fetchRazorpaySnapshot(config: RazorpayConfig, providerRef:
   try {
     subscription = await request(config, 'GET', `/subscriptions/${encodeURIComponent(providerRef)}`);
   } catch (error) {
-    // Razorpay answers an unknown id with 400 "The ID provided is invalid or could not be found".
-    if (error instanceof RazorpayError && (error.status === 404 || (error.status === 400 && /could_not_be_found|does_not_exist|not_found|invalid_id/i.test(error.code)))) return null;
+    if (isRazorpayNotFound(error)) return null;
     throw error;
   }
   const status = String(subscription?.status || 'created').toLowerCase();
@@ -231,12 +230,52 @@ export async function fetchRazorpaySnapshot(config: RazorpayConfig, providerRef:
 }
 
 /** Cancels now: no further charges. Access to the paid-through date is AMD's ledger, not Razorpay's. */
+/** Statuses after which Razorpay never charges the subscription again. */
+export const RAZORPAY_TERMINAL_STATUSES = new Set(['cancelled', 'completed', 'expired']);
+
+/** The subscription's current Razorpay status (lowercase), or null when these keys do not know the
+ * id (deleted, or created with the other mode's keys). */
+export async function fetchRazorpaySubscriptionStatus(config: RazorpayConfig, providerRef: string): Promise<string | null> {
+  try {
+    const subscription = await request<Record<string, any>>(config, 'GET', `/subscriptions/${encodeURIComponent(providerRef)}`);
+    return String(subscription?.status || 'created').toLowerCase();
+  } catch (error) {
+    if (isRazorpayNotFound(error)) return null;
+    throw error;
+  }
+}
+
+function isRazorpayNotFound(error: unknown) {
+  // Razorpay answers an unknown id with 400 "The ID provided is invalid or could not be found".
+  return error instanceof RazorpayError
+    && (error.status === 404 || (error.status === 400 && /could_not_be_found|does_not_exist|not_found|invalid_id/i.test(error.code)));
+}
+
+/** Cancels immediately. A rejection counts as done only when a fresh read shows the subscription
+ * already terminal; any other rejection is reported, never swallowed, so
+ * no caller can treat a still-renewable subscription as ended. */
 export async function cancelSubscription(config: RazorpayConfig, providerRef: string) {
   try {
     await request(config, 'POST', `/subscriptions/${encodeURIComponent(providerRef)}/cancel`, { cancel_at_cycle_end: 0 });
   } catch (error) {
-    // Already cancelled/completed/expired subscriptions reject the call; the next snapshot confirms the final state.
-    if (error instanceof RazorpayError && !error.retryable && error.status >= 400 && error.status < 500) return;
+    if (!(error instanceof RazorpayError) || error.retryable || error.status < 400 || error.status >= 500) throw error;
+    const status = await fetchRazorpaySubscriptionStatus(config, providerRef);
+    if (status !== null && RAZORPAY_TERMINAL_STATUSES.has(status)) return;
+    throw new RazorpayError('razorpay_cancel_unconfirmed', false, error.status);
+  }
+}
+
+/** The Razorpay subscription a payment belongs to (via its invoice), or null for a payment that is
+ * not a subscription charge or is unknown to these keys. */
+export async function fetchPaymentSubscriptionRef(config: RazorpayConfig, paymentId: string): Promise<string | null> {
+  try {
+    const payment = await request<Record<string, any>>(config, 'GET', `/payments/${encodeURIComponent(paymentId)}`);
+    const invoiceId = typeof payment?.invoice_id === 'string' && payment.invoice_id ? payment.invoice_id : null;
+    if (!invoiceId) return null;
+    const invoice = await request<Record<string, any>>(config, 'GET', `/invoices/${encodeURIComponent(invoiceId)}`);
+    return typeof invoice?.subscription_id === 'string' && invoice.subscription_id ? invoice.subscription_id : null;
+  } catch (error) {
+    if (isRazorpayNotFound(error)) return null;
     throw error;
   }
 }
@@ -277,12 +316,13 @@ export function webhookRefs(payload: unknown) {
   const invoice = inner.invoice?.entity ?? null;
   const payment = inner.payment?.entity ?? null;
   const dispute = inner.dispute?.entity ?? null;
+  const refund = inner.refund?.entity ?? null;
   const str = (value: unknown) => (typeof value === 'string' && value ? value : null);
   return {
     event: String(body.event || '').slice(0, 60),
     subscriptionRef: str(subscription?.id) ?? str(invoice?.subscription_id) ?? null,
     amdId: str(subscription?.notes?.amd_id) ?? str(payment?.notes?.amd_id) ?? null,
-    paymentId: str(dispute?.payment_id) ?? str(payment?.id) ?? null,
+    paymentId: str(dispute?.payment_id) ?? str(refund?.payment_id) ?? str(payment?.id) ?? null,
     dispute: dispute ? {
       id: str(dispute.id),
       amountMinor: Number.isFinite(Number(dispute.amount)) && Number(dispute.amount) > 0 ? Math.round(Number(dispute.amount)) : null,

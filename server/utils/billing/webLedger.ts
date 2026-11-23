@@ -130,6 +130,12 @@ const RENEWAL_REMINDER_DAYS = 30;
 const ON_HOLD_GIVE_UP_DAYS = 30;
 const REFUND_CONFIRM_MS = 60 * 60_000;
 const DAY = 24 * 60 * 60_000;
+// Provider-billed renewals are charged at the cycle boundary, so the paid invoice (and the grace
+// sync) can only land after RevenueCat's period would expire. Shortly before paid-through, a
+// renewing subscription's current period is extended by a bridge; the sync after paid-through
+// replaces it with the next paid period or with grace. Cancelled subscriptions are never bridged.
+const PROVIDER_BRIDGE_LEAD_MS = 60 * 60_000;
+const PROVIDER_BRIDGE_MS = DAY;
 const paymentKey = (payment: Pick<LedgerPayment, 'providerPaymentId' | 'kind'>) => `${payment.kind}:${payment.providerPaymentId}`;
 const iso = (ms: number) => new Date(ms).toISOString();
 const ms = (value: string) => Date.parse(value);
@@ -345,11 +351,15 @@ export function deriveWebLedger(
 
   if (rc.start) {
     const rcCurrentRevoked = revokedFrom.has(rc.start);
+    // Provider mode states its period end from the paid coverage, so a bridge is undone exactly.
+    const periodEnd = providerBilled && paidThrough !== null && !rcCurrentRevoked ? iso(paidThrough) : rc.end!;
+    const bridging = providerBilled && state === 'active' && autoRenew && paidThrough !== null
+      && now >= paidThrough - PROVIDER_BRIDGE_LEAD_MS;
     const desired = rcCurrentRevoked || state === 'expired' || state === 'abandoned'
-      ? { status: 'expired', givesAccess: false, end: rc.end! }
+      ? { status: 'expired', givesAccess: false, end: periodEnd }
       : state === 'grace' ? { status: 'in_grace_period', givesAccess: true, end: graceEndsAt! }
-        : state === 'on_hold' ? { status: 'in_billing_retry', givesAccess: false, end: rc.end! }
-          : { status: 'active', givesAccess: true, end: rc.end! };
+        : state === 'on_hold' ? { status: 'in_billing_retry', givesAccess: false, end: periodEnd }
+          : { status: 'active', givesAccess: true, end: bridging ? iso(paidThrough! + PROVIDER_BRIDGE_MS) : periodEnd };
     const desiredAutoRenew = autoRenew && !rcCurrentRevoked && state !== 'expired';
     if (desired.status !== rc.status || Number(desired.givesAccess) !== rc.givesAccess
       || desired.end !== rc.end || Number(desiredAutoRenew) !== rc.autoRenew) {
@@ -400,7 +410,13 @@ export function deriveWebLedger(
   const candidates: number[] = [];
   if (row.cadence === 'annual' && autoRenew && reminderFrom !== null && now < reminderFrom) candidates.push(reminderFrom);
   if (state === 'checkout') candidates.push(now + 5 * 60_000);
-  if (state === 'active' && paidThrough !== null) candidates.push(raiseAt ?? paidThrough + 15 * 60_000, now + DAY);
+  if (state === 'active' && paidThrough !== null) {
+    if (providerBilled) {
+      // Bridge shortly before the boundary, then settle (next period or grace) right after it.
+      if (autoRenew && now < paidThrough - PROVIDER_BRIDGE_LEAD_MS) candidates.push(paidThrough - PROVIDER_BRIDGE_LEAD_MS);
+      candidates.push(paidThrough + 60_000, now + DAY);
+    } else candidates.push(raiseAt ?? paidThrough + 15 * 60_000, now + DAY);
+  }
   if (state === 'grace') candidates.push(ms(graceEndsAt!), now + 6 * 60 * 60_000);
   if (state === 'on_hold') candidates.push(now + DAY);
   if (payments.some(payment => payment.kind === 'refund' && payment.status === 'pending')) candidates.push(now + REFUND_CONFIRM_MS);
@@ -434,7 +450,7 @@ export function deriveWebLedger(
   };
 }
 
-function mandateFromStored(provider: string | undefined, status: string): MandateState {
+export function mandateFromStored(provider: string | undefined, status: string): MandateState {
   return provider === 'razorpay' ? mandateFromRazorpayStatus(status) : mandateFromCashfreeStatus(status);
 }
 

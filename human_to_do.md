@@ -28,7 +28,8 @@ What I (the agent) need from you, in order. Tick items off as you go and tell me
 
 - [ ] **Approve creating 4 live plans** at the real prices: USD $7.99/month and $49.99/year; INR ₹299/month and ₹1,999/year (incl. GST). Reply "approve live plans".
 - [ ] **Create a live-mode webhook**, the same as the test one but in **Live mode**, with the same URL and events and a new secret. Add the secret to `.env.local` as `RAZORPAY_LIVE_WEBHOOK_SECRET=...`
-- [ ] **Approve switching preview to live keys** for the pilot, with live keys, the live webhook secret and the live plan IDs. Reply "approve preview live pilot".
+- [ ] **Approve switching preview to live keys** for the pilot, with live keys, the live webhook secret and the live plan IDs. Reply "approve preview live pilot". Before switching, I close every open test-mode Razorpay subscription on preview (with the test keys still active) and confirm none remain. Preview holds one set of Razorpay keys, so it can't serve test and live subscriptions at once.
+- [ ] **Don't switch preview back to test keys while any pilot subscription is open.** Live subscriptions would keep charging with nothing syncing them. At the end of the pilot, cancel or refund them first.
 - [ ] **Pilot cohort:** 6–8 friends across US, UK/EU, other international, Indian credit, Indian debit and UPI. At least one monthly subscriber per payment method keeps the subscription through the first live renewal; others are refunded.
 - [ ] **Share the link** `https://preview.allmydays.co/pricing`. Friends sign up, then choose Pro → Subscribe. Preview access is "sandbox" Pro: it unlocks Pro on preview only.
 
