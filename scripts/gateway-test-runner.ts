@@ -1,7 +1,7 @@
 // T0053 payment gateway test ledger (server/utils/billing/gatewayTest.ts). Razorpay is the record,
 // read per gateway-test plan. Mutating commands are dry runs unless --apply.
-//   link [--renewal] [--days 14] [--label NAME] [--base URL]   a signed invitation link for one tester
-//   report                              every gateway-test subscription and payment, per currency
+//   link [--days 14] [--cap 20] [--label NAME] [--base URL]   the one signed link every tester opens
+//   report                              every gateway-test subscription (tester name, renewal or not) and payment
 //   refund [--apply]                    refund every captured payment not yet fully refunded
 //   finish [--apply] [--keep sub_a,…]   end the test: cancel every renewable subscription (except kept
 //                                       ones), re-read payments to catch a renewal in flight, refund all
@@ -33,7 +33,7 @@ if (command === 'link') {
   const days = Number(option('days') ?? 14);
   if (!(days > 0 && days <= 60)) throw new Error('--days must be between 1 and 60');
   const token = createGatewayTestToken(secret, {
-    cohort: flag('renewal') ? 'renewal' : 'single', expiresAt: Date.now() / 1000 + days * 86400, label: option('label') ?? ''
+    expiresAt: Date.now() / 1000 + days * 86400, cap: Number(option('cap') ?? 20), label: option('label') ?? ''
   });
   console.log(`${(option('base') ?? 'https://preview.allmydays.co').replace(/\/$/, '')}/pay-test#t=${token}`);
   process.exit(0);
@@ -121,7 +121,7 @@ async function settledUp(rows: Awaited<ReturnType<typeof inventory>>, keep: Set<
 const rows = await inventory();
 if (command === 'report') {
   for (const { currency, subscription, payments } of rows) {
-    console.log([subscription.id, currency, subscription.status, subscription.notes.cohort ?? '?', subscription.notes.label || '-',
+    console.log([subscription.id, currency, subscription.status, subscription.notes.name || subscription.notes.label || '-', subscription.notes.cohort ?? '?',
       `invite=${subscription.notes.invite ?? 'no'}`,
       ...payments.map(p => `${p.id}:${p.method}:${p.status}:${p.amountMinor}${p.refundedMinor ? `(refunded ${p.refundedMinor})` : ''}`)].join('  '));
   }
