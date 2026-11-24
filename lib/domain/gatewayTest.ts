@@ -28,6 +28,8 @@ export const gatewayTestOfferSchema = z.object({ token: tokenSchema });
 
 export const gatewayTestStartSchema = z.object({
   token: tokenSchema,
+  /** A random id this browser keeps for the test: only the browser that opened a checkout can resume or replace it. */
+  session: z.string().regex(/^[A-Za-z0-9_-]{16,64}$/),
   currency: webCurrencySchema,
   name: gatewayTesterNameSchema,
   email: z.string().trim().email().max(254),

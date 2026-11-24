@@ -46,3 +46,8 @@ export function readGatewayTestToken(secret: string, token: unknown, nowSeconds 
 export function gatewayTesterKey(secret: string, email: string) {
   return crypto.createHmac('sha256', secret).update(`tester|${email.trim().toLowerCase()}`).digest('base64url').slice(0, 22);
 }
+
+/** The browser session that owns an unpaid attempt (notes.session), keyed so the notes cannot be replayed as a session id. */
+export function gatewaySessionKey(secret: string, session: string) {
+  return crypto.createHmac('sha256', secret).update(`session|${session}`).digest('base64url').slice(0, 22);
+}

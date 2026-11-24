@@ -306,12 +306,12 @@ export async function fetchRazorpaySubscriptionStatus(config: RazorpayConfig, pr
   }
 }
 
-/** A subscription's status, plan and notes (null when these keys do not know the id). */
+/** A subscription's status, plan, charges made and notes (null when these keys do not know the id). */
 export async function fetchSubscriptionFacts(config: RazorpayConfig, providerRef: string) {
   try {
     const subscription = await request<Record<string, any>>(config, 'GET', `/subscriptions/${encodeURIComponent(providerRef)}`);
     const notes = subscription?.notes && typeof subscription.notes === 'object' && !Array.isArray(subscription.notes) ? subscription.notes : {};
-    return { status: String(subscription?.status || 'created').toLowerCase(), planId: String(subscription?.plan_id || ''), notes: notes as Record<string, string> };
+    return { status: String(subscription?.status || 'created').toLowerCase(), planId: String(subscription?.plan_id || ''), paidCount: Number(subscription?.paid_count ?? 0), notes: notes as Record<string, string> };
   } catch (error) {
     if (isRazorpayNotFound(error)) return null;
     throw error;
