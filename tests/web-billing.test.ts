@@ -1328,6 +1328,20 @@ test('gateway test refunds settle only on processed refunds; failed refunds retr
   assert.deepEqual(refundStanding(payment, [{ id: 'rfnd_1', amountMinor: 40, status: 'processed' }]), { state: 'owed', dueMinor: 60, refundKey: 'gwt-pay_gw1-0' });
 });
 
+test('finish leaves a renewal tester running until the weekly renewal and its retries are over', async () => {
+  const { renewalDueUntil, GATEWAY_RENEWAL_WINDOW_SECONDS } = await import('../server/utils/billing/gatewayTestLedger');
+  const day = 86400;
+  const joined = 1_800_000_000;
+  const renewing = { status: 'active', paidCount: 1, createdAt: joined, notes: { cohort: 'renewal' } };
+  assert.equal(renewalDueUntil(renewing, joined + 7 * day), joined + GATEWAY_RENEWAL_WINDOW_SECONDS, 'a day-8 signup is still waiting at the day-15 renewal');
+  assert.equal(renewalDueUntil({ ...renewing, status: 'pending' }, joined + 9 * day), joined + GATEWAY_RENEWAL_WINDOW_SECONDS, 'a failed renewal is being retried');
+  assert.equal(renewalDueUntil(renewing, joined + 12 * day), null, 'retries are over');
+  assert.equal(renewalDueUntil({ ...renewing, paidCount: 2 }, joined + day), null, 'already renewed');
+  assert.equal(renewalDueUntil({ ...renewing, notes: { cohort: 'single' } }, joined + day), null);
+  assert.equal(renewalDueUntil({ ...renewing, status: 'created', paidCount: 0 }, joined + day), null, 'never paid: cancel it');
+  assert.equal(renewalDueUntil({ ...renewing, status: 'completed' }, joined + day), null);
+});
+
 test('replacing a failing web mandate is refused before any change when the refresh failed or Pro comes from elsewhere', async () => {
   const { replacementRefusal } = await import('../server/utils/billing/webPlans');
   const startedAt = Date.parse('2026-11-23T12:00:00.000Z');
