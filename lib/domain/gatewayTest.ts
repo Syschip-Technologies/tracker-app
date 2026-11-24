@@ -10,11 +10,20 @@ export const GATEWAY_TEST_PRICES: Record<WebCurrencyCode, number> = {
   USD: 100, INR: 1000, EUR: 100, GBP: 100, CAD: 100, AUD: 100
 };
 
+/** Does a gateway-test plan bill exactly the token price in `currency` once per its cycle: monthly
+ * for one charge, weekly for a tester who also tests a renewal (so it comes 7 days later)? */
+export function gatewayPlanMatches(plan: { currency: string; amountMinor: number; period: string; interval: number }, currency: WebCurrencyCode, renewal: boolean) {
+  return plan.currency === currency && plan.amountMinor === GATEWAY_TEST_PRICES[currency]
+    && plan.period === (renewal ? 'weekly' : 'monthly') && plan.interval === 1;
+}
+
 export interface GatewayTestOffer {
   /** The visitor's local currency first, then USD (same rule as web checkout). */
   currencies: WebCurrencyCode[];
   suggestedCountry: string | null;
   prices: Partial<Record<WebCurrencyCode, number>>;
+  /** Currencies whose testers can also test a renewal (a weekly plan exists): charged again 7 days later. */
+  renewalCurrencies: WebCurrencyCode[];
   /** As many testers have paid on this link as it allows (best effort: false when Razorpay is unreachable). */
   full: boolean;
 }
@@ -34,7 +43,7 @@ export const gatewayTestStartSchema = z.object({
   name: gatewayTesterNameSchema,
   email: z.string().trim().email().max(254),
   phone: z.string().trim().min(1).max(32),
-  /** The tester agreed to one renewal a month later: Razorpay may charge twice instead of once. */
+  /** The tester agreed to one renewal a week later (weekly plan): Razorpay may charge twice instead of once. */
   renewal: z.boolean().default(false),
   invite: z.boolean().default(false)
 });

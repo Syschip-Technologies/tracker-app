@@ -81,8 +81,10 @@ let session = '';
 const stage = ref<'form' | 'paying' | 'done'>('form');
 /** After checkout: captured, still confirming at the bank, or our check could not confirm it. */
 const result = ref<'paid' | 'pending' | 'unconfirmed'>('paid');
+const renewalOffered = computed(() => Boolean(currency.value && offer.value?.renewalCurrencies.includes(currency.value)));
+watch(renewalOffered, (offered) => { if (!offered) renewal.value = false; });
 const chargeNote = computed(() => renewal.value
-  ? `Razorpay charges ${amount.value} today and once more in a month, then never again.`
+  ? `Razorpay charges ${amount.value} today and once more in a week, then never again.`
   : `Razorpay charges ${amount.value} once, and never again.`);
 const message = ref<string | null>(null);
 const busy = computed(() => stage.value === 'paying');
@@ -176,7 +178,7 @@ async function pay() {
         <div class="space-y-1">
           <h1 class="font-display text-lg font-semibold text-highlighted">Help us test payments</h1>
           <p class="text-sm text-muted">
-            Pay <span class="font-semibold text-highlighted">{{ amount }}</span> as a monthly subscription with your
+            Pay <span class="font-semibold text-highlighted">{{ amount }}</span> as a {{ renewal ? 'weekly' : 'monthly' }} subscription with your
             usual card or UPI. We refund every payment and cancel the subscription when the test ends.
           </p>
           <p class="text-sm text-muted">{{ chargeNote }}</p>
@@ -206,8 +208,8 @@ async function pay() {
           />
         </UFormField>
         <UCheckbox
-          v-model="renewal" :disabled="busy"
-          label="I'll also test a renewal" :description="`Razorpay charges ${amount} again in a month, refunded too.`" />
+          v-if="renewalOffered" v-model="renewal" :disabled="busy"
+          label="I'll also test a renewal" :description="`Razorpay charges ${amount} again in a week, refunded too.`" />
         <UCheckbox v-model="invite" :disabled="busy" label="Email me an invite to try All My Days, with 3 months of Pro free, when it launches." />
 
         <p v-if="message" role="status" class="text-xs text-error">{{ message }}</p>
