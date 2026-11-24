@@ -9,9 +9,9 @@ export default defineEventHandler(async (event) => {
   assertTrustedPublicMutationOrigin(event);
   await enforceBurstRateLimit(event, 'public');
   const body = await readBoundedJsonBody(event, 4 * 1024, 'Request is too large') as { token?: unknown };
-  const { config, invite } = requireGatewayTest(body?.token);
+  const { config, link } = requireGatewayTest(body?.token);
   const parsed = gatewayTestStartSchema.safeParse(body);
-  if (!parsed.success) throw createError({ statusCode: 400, statusMessage: 'Check your email and mobile number.' });
+  if (!parsed.success) throw createError({ statusCode: 400, statusMessage: 'Check your name, email and mobile number.' });
   setResponseHeader(event, 'Cache-Control', 'no-store');
-  return await startGatewayTest(event, config, invite, parsed.data);
+  return await startGatewayTest(event, config, link, parsed.data);
 });

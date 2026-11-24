@@ -15,19 +15,25 @@ export interface GatewayTestOffer {
   currencies: WebCurrencyCode[];
   suggestedCountry: string | null;
   prices: Partial<Record<WebCurrencyCode, number>>;
-  /** The most Razorpay can ever charge on this invitation: 1, or 2 when the tester agreed to one renewal. */
-  charges: 1 | 2;
+  /** As many testers have paid on this link as it allows (best effort: false when Razorpay is unreachable). */
+  full: boolean;
 }
 
-/** The signed invitation from the page's URL fragment (server/utils/billing/gatewayTestToken.ts). */
+/** A tester's name for the ledger: free text, but no control characters or markup. */
+export const gatewayTesterNameSchema = z.string().trim().min(1).max(40).refine(value => !/[\p{Cc}<>]/u.test(value));
+
+/** The signed shared link from the page's URL fragment (server/utils/billing/gatewayTestToken.ts). */
 const tokenSchema = z.string().min(1).max(600);
 export const gatewayTestOfferSchema = z.object({ token: tokenSchema });
 
 export const gatewayTestStartSchema = z.object({
   token: tokenSchema,
   currency: webCurrencySchema,
+  name: gatewayTesterNameSchema,
   email: z.string().trim().email().max(254),
   phone: z.string().trim().min(1).max(32),
+  /** The tester agreed to one renewal a month later: Razorpay may charge twice instead of once. */
+  renewal: z.boolean().default(false),
   invite: z.boolean().default(false)
 });
 export type GatewayTestStart = z.infer<typeof gatewayTestStartSchema>;

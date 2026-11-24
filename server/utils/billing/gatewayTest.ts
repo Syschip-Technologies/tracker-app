@@ -6,24 +6,27 @@
  * Invariants:
  * - Runs only on preview (billing environment 'staging') and local development, and only with every
  *   GATEWAY_TEST_* setting present; production refuses it here and at release (scripts/lib/release.mjs).
- * - Every request carries a signed, unexpired per-tester invitation (gatewayTestToken.ts); anything
- *   else answers 404, exactly like the feature being off.
+ * - Every request carries the signed, unexpired shared link (gatewayTestToken.ts); anything else
+ *   answers 404, exactly like the feature being off. Testers identify themselves on the page.
  * - The charge is bounded at creation, not by cleanup: each plan must bill exactly
- *   GATEWAY_TEST_PRICES once a month, and the subscription allows 1 charge (2 for the renewal cohort).
- * - At most one subscription per invitation can be paid. Razorpay is the record (notes.invitation):
- *   a start resumes the invitation's unpaid attempt, refuses once anything was paid, and replaces
- *   an unpaid attempt in another currency only after Razorpay confirms it cancelled. Concurrent
- *   starts converge: each creator re-lists and keeps only the oldest live attempt, cancelling its
- *   own before its id ever reaches a browser.
+ *   GATEWAY_TEST_PRICES once a month, and the subscription allows 1 charge, or 2 when the tester
+ *   ticked the renewal box (the page states which before Pay).
+ * - At most one subscription per tester (email, across every link) can be paid. Razorpay is the record
+ *   (notes.tester, a keyed hash of the email): a start resumes the tester's unpaid attempt, refuses once
+ *   anything was paid, and replaces an unpaid attempt with other terms (currency or renewal) only after
+ *   Razorpay confirms it cancelled. Concurrent starts converge: each creator re-lists and keeps only
+ *   the oldest live attempt, cancelling its own before its id ever reaches a browser.
+ * - A link admits at most its cap of paying testers. The cap is soft: it counts testers who have paid
+ *   or authorised, so starts already in flight when it fills can still pay (all refunded alike).
  * - "Paid" is shown only for a payment Razorpay signed for a subscription on a gateway-test plan
- *   created by this server. */
+ *   started from this link. */
 import { createError, type H3Event } from 'h3';
 import { GATEWAY_TEST_PRICES, type GatewayTestConfirmed, type GatewayTestOffer, type GatewayTestStart, type GatewayTestStarted } from '~~/lib/domain/gatewayTest';
 import { razorpayContact, WEB_CURRENCY_CODES, webCurrenciesFor, type WebCurrencyCode } from '~~/lib/domain/webBilling';
 import { getBillingConfig } from '~~/server/utils/billingConfig';
 import { runtimeEnv } from '~~/server/utils/runtimeEnv';
 import * as razorpay from './providers/razorpay';
-import { readGatewayTestToken, type GatewayTestInvite } from './gatewayTestToken';
+import { gatewayTesterKey, readGatewayTestToken, type GatewayTestLink } from './gatewayTestToken';
 import { connectionCountryRaw, requestCountry } from './visitorCountry';
 
 /** How long a started test checkout can be paid (Razorpay refuses it afterwards). */
@@ -59,12 +62,12 @@ export function getGatewayTestConfig(env: (name: string) => string = runtimeEnv,
   };
 }
 
-/** The config and invitation for a valid token; 404 otherwise (410 for a genuine but expired one). */
-export function requireGatewayTest(token: unknown, config = getGatewayTestConfig()): { config: GatewayTestConfig; invite: GatewayTestInvite } {
-  const invite = config ? readGatewayTestToken(config.linkSecret, token) : null;
-  if (invite === 'expired') throw createError({ statusCode: 410, statusMessage: 'This link has expired. Ask for a new one.' });
-  if (!config || !invite) throw createError({ statusCode: 404, statusMessage: 'Not found' });
-  return { config, invite };
+/** The config and link for a valid token; 404 otherwise (410 for a genuine but expired one). */
+export function requireGatewayTest(token: unknown, config = getGatewayTestConfig()): { config: GatewayTestConfig; link: GatewayTestLink } {
+  const link = config ? readGatewayTestToken(config.linkSecret, token) : null;
+  if (link === 'expired') throw createError({ statusCode: 410, statusMessage: 'This link has expired. Ask for a new one.' });
+  if (!config || !link) throw createError({ statusCode: 404, statusMessage: 'Not found' });
+  return { config, link };
 }
 
 /** Local currency first, then USD, among the currencies that have a gateway-test plan. */
@@ -72,36 +75,41 @@ export function gatewayTestCurrencies(event: H3Event, config: GatewayTestConfig)
   return webCurrenciesFor(connectionCountryRaw(event), import.meta.dev === true).filter(currency => Boolean(config.plans[currency]));
 }
 
-const chargesFor = (invite: GatewayTestInvite) => invite.cohort === 'renewal' ? 2 : 1;
+const TERMINAL = new Set(['cancelled', 'completed', 'expired']);
+/** A mandate was set up or a charge made: the tester has used their turn. */
+const USED = new Set(['authenticated', 'active', 'pending', 'halted', 'paused']);
+type Attempt = Awaited<ReturnType<typeof razorpay.listPlanSubscriptions>>[number] & { planId: string };
+const used = (attempt: Attempt) => attempt.paidCount > 0 || USED.has(attempt.status);
 
-export function gatewayTestOffer(event: H3Event, config: GatewayTestConfig, invite: GatewayTestInvite): GatewayTestOffer {
+/** Every gateway-test subscription across the gateway-test plans, oldest first. */
+async function gatewayAttempts(config: GatewayTestConfig): Promise<Attempt[]> {
+  const planIds = [...new Set(Object.values(config.plans))] as string[];
+  const lists = await Promise.all(planIds.map(async planId =>
+    (await razorpay.listPlanSubscriptions(config.razorpay, planId)).map(subscription => ({ ...subscription, planId }))));
+  return lists.flat().filter(attempt => attempt.notes.purpose === 'gateway-test')
+    .sort((a, b) => a.createdAt - b.createdAt || a.id.localeCompare(b.id));
+}
+
+/** Testers who have paid (or authorised a mandate) on this link. */
+const payingTesters = (attempts: Attempt[], link: GatewayTestLink) =>
+  new Set(attempts.filter(attempt => attempt.notes.link === link.id && used(attempt)).map(attempt => attempt.notes.tester)).size;
+
+export async function gatewayTestOffer(event: H3Event, config: GatewayTestConfig, link: GatewayTestLink): Promise<GatewayTestOffer> {
   const currencies = gatewayTestCurrencies(event, config);
+  const full = await gatewayAttempts(config).then(attempts => payingTesters(attempts, link) >= link.cap).catch(() => false);
   return {
     currencies,
     suggestedCountry: requestCountry(event),
     prices: Object.fromEntries(currencies.map(currency => [currency, GATEWAY_TEST_PRICES[currency]])),
-    charges: chargesFor(invite)
+    full
   };
 }
 
-const TERMINAL = new Set(['cancelled', 'completed', 'expired']);
-/** A mandate was set up or a charge made: the invitation has been used. */
-const USED = new Set(['authenticated', 'active', 'pending', 'halted', 'paused']);
+const alreadyUsed = () => createError({ statusCode: 409, statusMessage: 'This email has already been used to pay. Thank you! If something looks wrong, contact the person who sent you the link.' });
+const testFull = () => createError({ statusCode: 409, statusMessage: 'This test is full. Thank you for helping!' });
+const otherTab = () => createError({ statusCode: 409, statusMessage: 'This payment is already open in another tab or window. Finish there, or close it and try again in a few minutes.' });
 
-/** The invitation's attempts across every gateway-test plan, oldest first. */
-async function invitationAttempts(config: GatewayTestConfig, invitationId: string) {
-  const attempts = [];
-  for (const planId of new Set(Object.values(config.plans))) {
-    for (const subscription of await razorpay.listPlanSubscriptions(config.razorpay, planId!)) {
-      if (subscription.notes.purpose === 'gateway-test' && subscription.notes.invitation === invitationId) attempts.push({ ...subscription, planId: planId! });
-    }
-  }
-  return attempts.sort((a, b) => a.createdAt - b.createdAt || a.id.localeCompare(b.id));
-}
-
-const alreadyUsed = () => createError({ statusCode: 409, statusMessage: 'This link has already been used to pay. Thank you! If something looks wrong, contact the person who sent it.' });
-
-export async function startGatewayTest(event: H3Event, config: GatewayTestConfig, invite: GatewayTestInvite, input: GatewayTestStart): Promise<GatewayTestStarted> {
+export async function startGatewayTest(event: H3Event, config: GatewayTestConfig, link: GatewayTestLink, input: GatewayTestStart): Promise<GatewayTestStarted> {
   if (!gatewayTestCurrencies(event, config).includes(input.currency)) {
     throw createError({ statusCode: 400, statusMessage: 'That currency is not offered where you are. Refresh and choose again.' });
   }
@@ -110,6 +118,9 @@ export async function startGatewayTest(event: H3Event, config: GatewayTestConfig
     throw createError({ statusCode: 400, statusMessage: input.currency === 'INR' ? 'Enter an Indian mobile number.' : 'Enter a valid mobile number with its country code.' });
   }
   const planId = config.plans[input.currency]!;
+  const tester = gatewayTesterKey(config.linkSecret, input.email);
+  const cohort = input.renewal ? 'renewal' : 'single';
+  const sameTerms = (attempt: Attempt) => attempt.planId === planId && attempt.notes.cohort === cohort;
   const started = (subscriptionId: string): GatewayTestStarted => ({ keyId: config.razorpay.keyId, subscriptionId, prefill: { email: input.email, contact } });
   try {
     const plan = await razorpay.fetchPlan(config.razorpay, planId);
@@ -117,32 +128,34 @@ export async function startGatewayTest(event: H3Event, config: GatewayTestConfig
       console.error('[gateway-test] plan_mismatch', { currency: input.currency });
       throw createError({ statusCode: 503, statusMessage: 'This test is not available right now.' });
     }
-    const attempts = await invitationAttempts(config, invite.id);
-    if (attempts.some(attempt => attempt.paidCount > 0 || USED.has(attempt.status))) throw alreadyUsed();
-    const unpaid = attempts.filter(attempt => attempt.status === 'created');
+    const attempts = await gatewayAttempts(config);
+    const mine = attempts.filter(attempt => attempt.notes.tester === tester);
+    if (mine.some(used)) throw alreadyUsed();
+    if (payingTesters(attempts, link) >= link.cap) throw testFull();
+    const unpaid = mine.filter(attempt => attempt.status === 'created');
     // Resume only while comfortably inside its payment window (Razorpay refuses it after expire_by).
     const fresh = (createdAt: number) => createdAt + CHECKOUT_TTL_SECONDS - 10 * 60 > Date.now() / 1000;
-    const resumable = unpaid.find(attempt => attempt.planId === planId && fresh(attempt.createdAt));
+    const resumable = unpaid.find(attempt => sameTerms(attempt) && attempt.notes.link === link.id && fresh(attempt.createdAt));
     if (resumable) return started(resumable.id);
-    // Another currency's unpaid attempt ends first; cancelSubscription throws unless Razorpay confirms it.
+    // An attempt with other terms ends first; cancelSubscription throws unless Razorpay confirms it.
     for (const attempt of unpaid) await razorpay.cancelSubscription(config.razorpay, attempt.id);
     const created = await razorpay.createSubscription(config.razorpay, {
       planId,
       cadence: 'monthly',
-      totalCount: chargesFor(invite),
+      totalCount: input.renewal ? 2 : 1,
       expireBy: Math.floor(Date.now() / 1000) + CHECKOUT_TTL_SECONDS,
       environment: 'gateway-test',
-      notes: { purpose: 'gateway-test', invitation: invite.id, cohort: invite.cohort, label: invite.label, invite: input.invite ? 'yes' : 'no' }
+      notes: { purpose: 'gateway-test', link: link.id, tester, name: input.name, cohort, invite: input.invite ? 'yes' : 'no' }
     });
-    const live = (await invitationAttempts(config, invite.id)).filter(attempt => !TERMINAL.has(attempt.status));
+    const live = (await gatewayAttempts(config)).filter(attempt => attempt.notes.tester === tester && !TERMINAL.has(attempt.status));
     const oldest = live[0];
     if (oldest && oldest.id !== created.providerRef) {
       await razorpay.cancelSubscription(config.razorpay, created.providerRef);
-      if (oldest.paidCount > 0 || USED.has(oldest.status)) throw alreadyUsed();
-      if (oldest.planId !== planId) throw createError({ statusCode: 409, statusMessage: 'This link is already open in another tab or window. Finish there, or close it and try again in a few minutes.' });
+      if (used(oldest)) throw alreadyUsed();
+      if (!sameTerms(oldest) || oldest.notes.link !== link.id) throw otherTab();
       return started(oldest.id);
     }
-    console.info('[gateway-test] started', { currency: input.currency, cohort: invite.cohort });
+    console.info('[gateway-test] started', { currency: input.currency, cohort });
     return started(created.providerRef);
   } catch (error) {
     if ((error as { statusCode?: number })?.statusCode) throw error;
@@ -152,16 +165,16 @@ export async function startGatewayTest(event: H3Event, config: GatewayTestConfig
 }
 
 /** Checks the checkout's signature (Razorpay's proof this payment is for this subscription), that the
- * subscription is a gateway-test one on a configured plan, and whether the charge is captured yet.
+ * subscription is a gateway-test one from this link on a configured plan, and whether the charge is captured yet.
  * Informational for the tester only: nothing is granted or stored. */
-export async function confirmGatewayTest(config: GatewayTestConfig, invite: GatewayTestInvite, input: { subscriptionId: string; paymentId: string; signature: string }): Promise<GatewayTestConfirmed> {
+export async function confirmGatewayTest(config: GatewayTestConfig, link: GatewayTestLink, input: { subscriptionId: string; paymentId: string; signature: string }): Promise<GatewayTestConfirmed> {
   if (!razorpay.verifyCheckoutSignature(input.paymentId, input.subscriptionId, input.signature, config.razorpay.keySecret)) {
     throw createError({ statusCode: 400, statusMessage: 'This payment could not be verified.' });
   }
   const unverified = () => createError({ statusCode: 400, statusMessage: 'This payment could not be verified.' });
   try {
     const facts = await razorpay.fetchSubscriptionFacts(config.razorpay, input.subscriptionId);
-    if (!facts || facts.notes.purpose !== 'gateway-test' || facts.notes.invitation !== invite.id || !Object.values(config.plans).includes(facts.planId)) throw unverified();
+    if (!facts || facts.notes.purpose !== 'gateway-test' || facts.notes.link !== link.id || !Object.values(config.plans).includes(facts.planId)) throw unverified();
     const payment = await razorpay.fetchPaymentStatus(config.razorpay, input.paymentId);
     const status = payment === 'captured' || payment === 'refunded' ? 'paid' : payment === 'failed' ? 'failed' : 'pending';
     console.info('[gateway-test] confirmed', { status, payment });

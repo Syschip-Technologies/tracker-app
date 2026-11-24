@@ -8,7 +8,7 @@ Created: 2026-11-23 15:30
 _As of 2026-11-23._ **Six-currency checkout, phone picker and Pro-member upgrade link are on `dev`** (PR #107); preview runs Razorpay test mode with all secrets set and its webhook verified.
 
 **New plan (owner, 2026-11-23): two tester groups instead of a live pilot in the app.**
-- **Group A, gateway test (preview, no login):** `/pay-test` with a signed per-tester link; a token monthly subscription in the tester's currency (₹10, $1, €1, £1, CA$1, A$1), capped at 1 charge (2 for a renewal tester), all refunded and cancelled by `scripts/gateway-test.mjs`. Built and run end to end in Razorpay test mode.
+- **Group A, gateway test (preview, no login):** `/pay-test` behind one signed shared link (expiry and a soft cap of paying testers, default 20); each tester enters name, email and number, and pays a token monthly subscription in their currency (₹10, $1, €1, £1, CA$1, A$1), capped at 1 charge or 2 if they tick the renewal box; one payment per email across links; all refunded and cancelled by `scripts/gateway-test.mjs`. Built and run end to end in Razorpay test mode.
 - **Group B, app testers (production at launch):** Pro granted in RevenueCat (e.g. 3 months), now honoured by the app.
 
 Also fixed: web purchases could not be saved (the deployed `billing_entitlements.source` CHECK rejects `web`); stored as NULL and derived on read.
