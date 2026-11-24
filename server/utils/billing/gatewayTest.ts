@@ -12,10 +12,16 @@
  *   GATEWAY_TEST_PRICES once a month, and the subscription allows 1 charge, or 2 when the tester
  *   ticked the renewal box (the page states which before Pay).
  * - At most one subscription per tester (email, across every link) can be paid. Razorpay is the record
- *   (notes.tester, a keyed hash of the email): a start resumes the tester's unpaid attempt, refuses once
- *   anything was paid, and replaces an unpaid attempt with other terms (currency or renewal) only after
- *   Razorpay confirms it cancelled. Concurrent starts converge: each creator re-lists and keeps only
- *   the oldest live attempt, cancelling its own before its id ever reaches a browser.
+ *   (notes.tester, a keyed hash of the email): a start refuses once anything was paid, resumes the
+ *   tester's unpaid attempt when nothing changed (currency, renewal, name, invite consent), and otherwise
+ *   replaces it only after Razorpay confirms the cancel and a re-read shows no charge landed meanwhile.
+ *   After creating, it re-lists every attempt of the tester (cancelled ones included) and backs out if
+ *   any was paid. Concurrent starts converge: each creator keeps only the oldest live attempt,
+ *   cancelling its own before its id ever reaches a browser. A charge still in flight on a cancelled
+ *   attempt is not visible to these checks; it is caught and refunded by `finish`, like every charge.
+ * - An unpaid attempt belongs to the browser that opened it (notes.session, a keyed hash of a random
+ *   id the page keeps): another browser entering the same email cannot resume or cancel it, and is
+ *   told to finish there or wait until its payment window closes.
  * - A link admits at most its cap of paying testers. The cap is soft: it counts testers who have paid
  *   or authorised, so starts already in flight when it fills can still pay (all refunded alike).
  * - "Paid" is shown only for a payment Razorpay signed for a subscription on a gateway-test plan
@@ -26,7 +32,7 @@ import { razorpayContact, WEB_CURRENCY_CODES, webCurrenciesFor, type WebCurrency
 import { getBillingConfig } from '~~/server/utils/billingConfig';
 import { runtimeEnv } from '~~/server/utils/runtimeEnv';
 import * as razorpay from './providers/razorpay';
-import { gatewayTesterKey, readGatewayTestToken, type GatewayTestLink } from './gatewayTestToken';
+import { gatewaySessionKey, gatewayTesterKey, readGatewayTestToken, type GatewayTestLink } from './gatewayTestToken';
 import { connectionCountryRaw, requestCountry } from './visitorCountry';
 
 /** How long a started test checkout can be paid (Razorpay refuses it afterwards). */
@@ -107,6 +113,7 @@ export async function gatewayTestOffer(event: H3Event, config: GatewayTestConfig
 
 const alreadyUsed = () => createError({ statusCode: 409, statusMessage: 'This email has already been used to pay. Thank you! If something looks wrong, contact the person who sent you the link.' });
 const testFull = () => createError({ statusCode: 409, statusMessage: 'This test is full. Thank you for helping!' });
+const openElsewhere = () => createError({ statusCode: 409, statusMessage: 'A payment for this email is already open in another browser. Finish it there, or try again in two hours.' });
 const otherTab = () => createError({ statusCode: 409, statusMessage: 'This payment is already open in another tab or window. Finish there, or close it and try again in a few minutes.' });
 
 export async function startGatewayTest(event: H3Event, config: GatewayTestConfig, link: GatewayTestLink, input: GatewayTestStart): Promise<GatewayTestStarted> {
@@ -119,8 +126,21 @@ export async function startGatewayTest(event: H3Event, config: GatewayTestConfig
   }
   const planId = config.plans[input.currency]!;
   const tester = gatewayTesterKey(config.linkSecret, input.email);
+  const session = gatewaySessionKey(config.linkSecret, input.session);
   const cohort = input.renewal ? 'renewal' : 'single';
-  const sameTerms = (attempt: Attempt) => attempt.planId === planId && attempt.notes.cohort === cohort;
+  const invite = input.invite ? 'yes' : 'no';
+  // Everything written at creation: any change replaces the attempt, so the ledger and invite export match what was paid.
+  const sameTerms = (attempt: Attempt) => attempt.planId === planId && attempt.notes.link === link.id && attempt.notes.cohort === cohort
+    && attempt.notes.name === input.name && attempt.notes.invite === invite;
+  /** Cancels an unpaid attempt, then re-reads it: a charge that landed meanwhile means the tester has paid. */
+  const endUnpaid = async (id: string) => {
+    await razorpay.cancelSubscription(config.razorpay, id);
+    const facts = await razorpay.fetchSubscriptionFacts(config.razorpay, id);
+    if (!facts) throw Object.assign(new Error('gateway_attempt_unreadable'), { code: 'gateway_attempt_unreadable' });
+    if (facts.paidCount > 0) throw alreadyUsed();
+    const charged = new Set(['authorized', 'captured', 'refunded']);
+    if ((await razorpay.listSubscriptionPayments(config.razorpay, id)).some(payment => charged.has(payment.status))) throw alreadyUsed();
+  };
   const started = (subscriptionId: string): GatewayTestStarted => ({ keyId: config.razorpay.keyId, subscriptionId, prefill: { email: input.email, contact } });
   try {
     const plan = await razorpay.fetchPlan(config.razorpay, planId);
@@ -135,24 +155,29 @@ export async function startGatewayTest(event: H3Event, config: GatewayTestConfig
     const unpaid = mine.filter(attempt => attempt.status === 'created');
     // Resume only while comfortably inside its payment window (Razorpay refuses it after expire_by).
     const fresh = (createdAt: number) => createdAt + CHECKOUT_TTL_SECONDS - 10 * 60 > Date.now() / 1000;
-    const resumable = unpaid.find(attempt => sameTerms(attempt) && attempt.notes.link === link.id && fresh(attempt.createdAt));
+    if (unpaid.some(attempt => attempt.notes.session !== session && fresh(attempt.createdAt))) throw openElsewhere();
+    const resumable = unpaid.find(attempt => sameTerms(attempt) && fresh(attempt.createdAt));
     if (resumable) return started(resumable.id);
-    // An attempt with other terms ends first; cancelSubscription throws unless Razorpay confirms it.
-    for (const attempt of unpaid) await razorpay.cancelSubscription(config.razorpay, attempt.id);
+    // Anything else of this tester's that is unpaid ends first (this browser's, or past its window).
+    for (const attempt of unpaid) await endUnpaid(attempt.id);
     const created = await razorpay.createSubscription(config.razorpay, {
       planId,
       cadence: 'monthly',
       totalCount: input.renewal ? 2 : 1,
       expireBy: Math.floor(Date.now() / 1000) + CHECKOUT_TTL_SECONDS,
       environment: 'gateway-test',
-      notes: { purpose: 'gateway-test', link: link.id, tester, name: input.name, cohort, invite: input.invite ? 'yes' : 'no' }
+      notes: { purpose: 'gateway-test', link: link.id, tester, session, name: input.name, cohort, invite }
     });
-    const live = (await gatewayAttempts(config)).filter(attempt => attempt.notes.tester === tester && !TERMINAL.has(attempt.status));
-    const oldest = live[0];
+    const after = (await gatewayAttempts(config)).filter(attempt => attempt.notes.tester === tester);
+    if (after.some(attempt => attempt.id !== created.providerRef && used(attempt))) {
+      await razorpay.cancelSubscription(config.razorpay, created.providerRef);
+      throw alreadyUsed();
+    }
+    const oldest = after.filter(attempt => !TERMINAL.has(attempt.status))[0];
     if (oldest && oldest.id !== created.providerRef) {
       await razorpay.cancelSubscription(config.razorpay, created.providerRef);
-      if (used(oldest)) throw alreadyUsed();
-      if (!sameTerms(oldest) || oldest.notes.link !== link.id) throw otherTab();
+      if (oldest.notes.session !== session) throw openElsewhere();
+      if (!sameTerms(oldest)) throw otherTab();
       return started(oldest.id);
     }
     console.info('[gateway-test] started', { currency: input.currency, cohort });

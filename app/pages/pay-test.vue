@@ -65,6 +65,19 @@ const phoneError = computed(() => phone.value.trim() && tools.value && !contact.
 const phoneField = useTemplateRef<{ settle: () => void }>('phoneField');
 const inputUi = { base: 'text-base sm:text-sm' };
 
+/** This browser's id for the test (gatewayTest.ts): only it can resume or replace the checkout it opened. */
+function browserSession() {
+  const fresh = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, '0')).join('');
+  try {
+    const stored = localStorage.getItem('amd-pay-test-session');
+    if (stored && /^[a-f0-9]{32}$/.test(stored)) return stored;
+    const created = fresh();
+    localStorage.setItem('amd-pay-test-session', created);
+    return created;
+  } catch { return fresh(); }
+}
+let session = '';
+
 const stage = ref<'form' | 'paying' | 'done'>('form');
 /** After checkout: captured, still confirming at the bank, or our check could not confirm it. */
 const result = ref<'paid' | 'pending' | 'unconfirmed'>('paid');
@@ -79,11 +92,12 @@ async function pay() {
   if (!currency.value || !contact.value || !emailValid.value || !nameValid.value || busy.value) return;
   stage.value = 'paying';
   message.value = null;
+  session ||= browserSession();
   try {
     const started = await $fetch<GatewayTestStarted>('/api/gateway-test/start', {
       method: 'POST',
       body: {
-        token: token.value, currency: currency.value, name: name.value.trim(), email: email.value.trim(), phone: contact.value,
+        token: token.value, session, currency: currency.value, name: name.value.trim(), email: email.value.trim(), phone: contact.value,
         renewal: renewal.value, invite: invite.value
       }
     });
