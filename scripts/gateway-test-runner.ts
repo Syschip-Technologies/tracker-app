@@ -3,8 +3,9 @@
 //   link [--days 14] [--cap 20] [--label NAME] [--base URL]   the one signed link every tester opens
 //   report                              every gateway-test subscription (tester name, renewal or not) and payment
 //   refund [--apply]                    refund every captured payment not yet fully refunded
-//   finish [--apply] [--keep sub_a,…]   end the test: cancel every renewable subscription (except kept
-//                                       ones), re-read payments to catch a renewal in flight, refund all
+//   finish [--apply] [--keep sub_a,…] [--force]   end the test: cancel every renewable subscription (except
+//                                       kept ones, and renewal testers still inside their renewal window
+//                                       unless --force), re-read payments to catch a renewal in flight, refund all
 //   invites                             emails of payers who asked for a launch invite (CSV)
 // Before `finish`, remove GATEWAY_TEST_LINK_SECRET from preview so no new attempt can start.
 // Keys, plans and the link secret come from GATEWAY_TEST_* in the env file (default .env.local);
@@ -14,7 +15,7 @@ import { WEB_CURRENCY_CODES } from '../lib/domain/webBilling';
 import { gatewayPlanMatches } from '../lib/domain/gatewayTest';
 import * as rz from '../server/utils/billing/providers/razorpay';
 import { createGatewayTestToken } from '../server/utils/billing/gatewayTestToken';
-import { refundStanding } from '../server/utils/billing/gatewayTestLedger';
+import { refundStanding, renewalDueUntil } from '../server/utils/billing/gatewayTestLedger';
 
 const args = process.argv.slice(2);
 const command = args.find(arg => !arg.startsWith('--') && !args[args.indexOf(arg) - 1]?.startsWith('--')) ?? 'report';
@@ -51,7 +52,6 @@ const plans = WEB_CURRENCY_CODES.flatMap(currency => [false, true].flatMap((rene
   return planId ? [{ currency, renewal, planId }] : [];
 }));
 if (!plans.length) throw new Error(`No GATEWAY_TEST_PLAN_<CURRENCY> in ${envFile}`);
-const planIds = new Set(plans.map(plan => plan.planId));
 // stderr, so `invites > file.csv` holds only the CSV.
 console.error(`Razorpay ${config.mode.toUpperCase()} mode, ${plans.length} gateway-test plans${['refund', 'finish'].includes(command) ? `, ${apply ? 'APPLYING' : 'dry run'}` : ''}`);
 
@@ -69,12 +69,22 @@ async function withRetry<T>(call: () => Promise<T>): Promise<T> {
 }
 const settled = (payment: rz.SubscriptionPayment) => payment.status === 'captured' || payment.status === 'refunded';
 
+let failures = 0;
+
+// Each configured plan is checked against its slot; a wrong entry is reported (and fails the run) but
+// never stops cleanup of the plans that did verify, e.g. a weekly slot pointing at a monthly plan.
+const verified = new Map<string, string>();
+for (const { currency, renewal, planId } of plans) {
+  const plan = await withRetry(() => rz.fetchPlan(config, planId));
+  if (gatewayPlanMatches(plan, currency, renewal)) verified.set(planId, currency);
+  else { failures += 1; console.error(`GATEWAY_TEST_${renewal ? 'RENEWAL_' : ''}PLAN_${currency} does not bill the token price ${renewal ? 'weekly' : 'monthly'}; its subscriptions are only cleaned up if another slot verifies the same plan`); }
+}
+const planIds = new Set(verified.keys());
+
 async function inventory() {
   const seen = new Set<string>();
   const rows = [];
-  for (const { currency, renewal, planId } of plans) {
-    const plan = await withRetry(() => rz.fetchPlan(config, planId));
-    if (!gatewayPlanMatches(plan, currency, renewal)) throw new Error(`The ${renewal ? 'weekly renewal' : 'monthly'} plan for ${currency} does not bill the token price on that cycle`);
+  for (const [planId, currency] of verified) {
     for (const subscription of await withRetry(() => rz.listPlanSubscriptions(config, planId))) {
       if (subscription.notes.purpose !== 'gateway-test' || seen.has(subscription.id)) continue;
       seen.add(subscription.id);
@@ -90,7 +100,6 @@ async function stillOurs(id: string) {
   return facts && facts.notes.purpose === 'gateway-test' && planIds.has(facts.planId) ? facts : null;
 }
 
-let failures = 0;
 const standing = async (payment: rz.SubscriptionPayment) => refundStanding(payment, await withRetry(() => rz.listPaymentRefunds(config, payment.id)));
 
 async function refundAll(rows: Awaited<ReturnType<typeof inventory>>) {
@@ -137,6 +146,11 @@ if (command === 'report') {
   const keep = new Set((option('keep') ?? '').split(',').map(id => id.trim()).filter(Boolean));
   for (const { subscription } of rows) {
     if (TERMINAL.has(subscription.status) || keep.has(subscription.id)) continue;
+    const due = flag('force') ? null : renewalDueUntil(subscription);
+    if (due) {
+      console.log(`wait ${subscription.id} (${subscription.notes.name || '-'}): renewal test runs until ${new Date(due * 1000).toISOString().slice(0, 16)}Z; re-run after that, or --force`);
+      continue;
+    }
     console.log(`${apply ? 'cancel' : 'would cancel'} ${subscription.id} (${subscription.status})`);
     if (!apply) continue;
     if (!await stillOurs(subscription.id)) { failures += 1; console.error('  skipped: not a gateway-test subscription on these plans'); continue; }

@@ -23,3 +23,14 @@ export function refundStanding(payment: Pick<SubscriptionPayment, 'id' | 'status
   // the same key and amount, and a refund it did create shows up as pending on the next read.
   return { state: 'owed', dueMinor: due, refundKey: `gwt-${payment.id}-${refunds.filter(refund => refund.status === 'failed').length}` };
 }
+
+/** A renewal tester's second charge is due 7 days after the first, and Razorpay retries a failed one
+ * for up to 3 days: until then (plus a day's margin) `finish` leaves the subscription running.
+ * Returns that time (epoch seconds) while it is still ahead, else null. */
+export const GATEWAY_RENEWAL_WINDOW_SECONDS = 11 * 86400;
+export function renewalDueUntil(subscription: { status: string; paidCount: number; createdAt: number; notes: Record<string, string> }, nowSeconds = Date.now() / 1000) {
+  const until = subscription.createdAt + GATEWAY_RENEWAL_WINDOW_SECONDS;
+  const awaiting = subscription.notes.cohort === 'renewal' && ['authenticated', 'active', 'pending', 'halted'].includes(subscription.status)
+    && subscription.paidCount >= 1 && subscription.paidCount < 2;
+  return awaiting && until > nowSeconds ? until : null;
+}
