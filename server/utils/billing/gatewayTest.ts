@@ -8,9 +8,10 @@
  *   GATEWAY_TEST_* setting present; production refuses it here and at release (scripts/lib/release.mjs).
  * - Every request carries the signed, unexpired shared link (gatewayTestToken.ts); anything else
  *   answers 404, exactly like the feature being off. Testers identify themselves on the page.
- * - The charge is bounded at creation, not by cleanup: each plan must bill exactly
- *   GATEWAY_TEST_PRICES once a month, and the subscription allows 1 charge, or 2 when the tester
- *   ticked the renewal box (the page states which before Pay).
+ * - The charge is bounded at creation, not by cleanup: each plan must bill exactly GATEWAY_TEST_PRICES,
+ *   once a month (GATEWAY_TEST_PLAN_*, 1 charge) or, for a tester who ticked the renewal box, once a
+ *   week (GATEWAY_TEST_RENEWAL_PLAN_*, 2 charges, so the renewal comes 7 days later). The page states
+ *   which before Pay; the renewal box shows only for currencies with a weekly plan.
  * - At most one subscription per tester (email, across every link) can be paid. Razorpay is the record
  *   (notes.tester, a keyed hash of the email): a start refuses once anything was paid, resumes the
  *   tester's unpaid attempt when nothing changed (currency, renewal, name, invite consent), and otherwise
@@ -27,7 +28,7 @@
  * - "Paid" is shown only for a payment Razorpay signed for a subscription on a gateway-test plan
  *   started from this link. */
 import { createError, type H3Event } from 'h3';
-import { GATEWAY_TEST_PRICES, type GatewayTestConfirmed, type GatewayTestOffer, type GatewayTestStart, type GatewayTestStarted } from '~~/lib/domain/gatewayTest';
+import { GATEWAY_TEST_PRICES, gatewayPlanMatches, type GatewayTestConfirmed, type GatewayTestOffer, type GatewayTestStart, type GatewayTestStarted } from '~~/lib/domain/gatewayTest';
 import { razorpayContact, WEB_CURRENCY_CODES, webCurrenciesFor, type WebCurrencyCode } from '~~/lib/domain/webBilling';
 import { getBillingConfig } from '~~/server/utils/billingConfig';
 import { runtimeEnv } from '~~/server/utils/runtimeEnv';
@@ -42,8 +43,15 @@ const ALLOWED_ENVIRONMENTS = new Set(['staging', 'development', 'test']);
 export interface GatewayTestConfig {
   linkSecret: string;
   razorpay: Parameters<typeof razorpay.createSubscription>[0];
+  /** Monthly token plans (one charge). */
   plans: Partial<Record<WebCurrencyCode, string>>;
+  /** Weekly token plans for testers who also test a renewal (two charges, 7 days apart). */
+  renewalPlans: Partial<Record<WebCurrencyCode, string>>;
 }
+
+/** Every gateway-test plan id: the whole ledger the refund script and the per-tester checks read. */
+export const gatewayPlanIds = (config: Pick<GatewayTestConfig, 'plans' | 'renewalPlans'>) =>
+  [...new Set([...Object.values(config.plans), ...Object.values(config.renewalPlans)])] as string[];
 
 export function getGatewayTestConfig(env: (name: string) => string = runtimeEnv, environment = getBillingConfig().environment): GatewayTestConfig | null {
   if (!ALLOWED_ENVIRONMENTS.has(environment)) return null;
@@ -52,15 +60,19 @@ export function getGatewayTestConfig(env: (name: string) => string = runtimeEnv,
   const linkSecret = env('GATEWAY_TEST_LINK_SECRET');
   if (!/^rzp_(test|live)_/.test(keyId) || !keySecret || linkSecret.length < 32) return null;
   const plans: Partial<Record<WebCurrencyCode, string>> = {};
+  const renewalPlans: Partial<Record<WebCurrencyCode, string>> = {};
   for (const currency of WEB_CURRENCY_CODES) {
     const plan = env(`GATEWAY_TEST_PLAN_${currency}`);
     if (plan) plans[currency] = plan;
+    const renewalPlan = env(`GATEWAY_TEST_RENEWAL_PLAN_${currency}`);
+    if (plan && renewalPlan) renewalPlans[currency] = renewalPlan;
   }
   if (!plans.USD) return null;
   const empty = { monthly: '', annual: '' };
   return {
     linkSecret,
     plans,
+    renewalPlans,
     razorpay: {
       keyId, keySecret, webhookSecret: '', mode: keyId.startsWith('rzp_live_') ? 'live' : 'test',
       plans: { USD: empty, INR: empty, EUR: empty, GBP: empty, CAD: empty, AUD: empty }
@@ -89,7 +101,7 @@ const used = (attempt: Attempt) => attempt.paidCount > 0 || USED.has(attempt.sta
 
 /** Every gateway-test subscription across the gateway-test plans, oldest first. */
 async function gatewayAttempts(config: GatewayTestConfig): Promise<Attempt[]> {
-  const planIds = [...new Set(Object.values(config.plans))] as string[];
+  const planIds = gatewayPlanIds(config);
   const lists = await Promise.all(planIds.map(async planId =>
     (await razorpay.listPlanSubscriptions(config.razorpay, planId)).map(subscription => ({ ...subscription, planId }))));
   return lists.flat().filter(attempt => attempt.notes.purpose === 'gateway-test')
@@ -107,6 +119,7 @@ export async function gatewayTestOffer(event: H3Event, config: GatewayTestConfig
     currencies,
     suggestedCountry: requestCountry(event),
     prices: Object.fromEntries(currencies.map(currency => [currency, GATEWAY_TEST_PRICES[currency]])),
+    renewalCurrencies: currencies.filter(currency => Boolean(config.renewalPlans[currency])),
     full
   };
 }
@@ -124,7 +137,8 @@ export async function startGatewayTest(event: H3Event, config: GatewayTestConfig
   if (!contact) {
     throw createError({ statusCode: 400, statusMessage: input.currency === 'INR' ? 'Enter an Indian mobile number.' : 'Enter a valid mobile number with its country code.' });
   }
-  const planId = config.plans[input.currency]!;
+  const planId = (input.renewal ? config.renewalPlans : config.plans)[input.currency];
+  if (!planId) throw createError({ statusCode: 400, statusMessage: 'The renewal test is not offered in this currency. Untick it or choose another currency.' });
   const tester = gatewayTesterKey(config.linkSecret, input.email);
   const session = gatewaySessionKey(config.linkSecret, input.session);
   const cohort = input.renewal ? 'renewal' : 'single';
@@ -144,7 +158,7 @@ export async function startGatewayTest(event: H3Event, config: GatewayTestConfig
   const started = (subscriptionId: string): GatewayTestStarted => ({ keyId: config.razorpay.keyId, subscriptionId, prefill: { email: input.email, contact } });
   try {
     const plan = await razorpay.fetchPlan(config.razorpay, planId);
-    if (!razorpay.planMatches(plan, input.currency, 'monthly', GATEWAY_TEST_PRICES[input.currency])) {
+    if (!gatewayPlanMatches(plan, input.currency, input.renewal)) {
       console.error('[gateway-test] plan_mismatch', { currency: input.currency });
       throw createError({ statusCode: 503, statusMessage: 'This test is not available right now.' });
     }
@@ -199,7 +213,7 @@ export async function confirmGatewayTest(config: GatewayTestConfig, link: Gatewa
   const unverified = () => createError({ statusCode: 400, statusMessage: 'This payment could not be verified.' });
   try {
     const facts = await razorpay.fetchSubscriptionFacts(config.razorpay, input.subscriptionId);
-    if (!facts || facts.notes.purpose !== 'gateway-test' || facts.notes.link !== link.id || !Object.values(config.plans).includes(facts.planId)) throw unverified();
+    if (!facts || facts.notes.purpose !== 'gateway-test' || facts.notes.link !== link.id || !gatewayPlanIds(config).includes(facts.planId)) throw unverified();
     const payment = await razorpay.fetchPaymentStatus(config.razorpay, input.paymentId);
     const status = payment === 'captured' || payment === 'refunded' ? 'paid' : payment === 'failed' ? 'failed' : 'pending';
     console.info('[gateway-test] confirmed', { status, payment });

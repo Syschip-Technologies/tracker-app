@@ -1043,7 +1043,8 @@ function gatewayEvent(country: string) {
 const GATEWAY_SECRET = 'x'.repeat(40);
 const gatewayEnv = (overrides: Record<string, string> = {}) => (name: string) => ({
   GATEWAY_TEST_RAZORPAY_KEY_ID: 'rzp_test_gw', GATEWAY_TEST_RAZORPAY_KEY_SECRET: 'gw-secret', GATEWAY_TEST_LINK_SECRET: GATEWAY_SECRET,
-  GATEWAY_TEST_PLAN_USD: 'plan_gw_usd', GATEWAY_TEST_PLAN_INR: 'plan_gw_inr', GATEWAY_TEST_PLAN_GBP: 'plan_gw_gbp', ...overrides
+  GATEWAY_TEST_PLAN_USD: 'plan_gw_usd', GATEWAY_TEST_PLAN_INR: 'plan_gw_inr', GATEWAY_TEST_PLAN_GBP: 'plan_gw_gbp',
+  GATEWAY_TEST_RENEWAL_PLAN_INR: 'plan_gw_inr_wk', GATEWAY_TEST_RENEWAL_PLAN_GBP: 'plan_gw_gbp_wk', ...overrides
 } as Record<string, string>)[name] ?? '';
 
 test('the gateway test link is signed, expiring, carries its cap, and testers are keyed by email', async () => {
@@ -1091,7 +1092,10 @@ test('the gateway test runs only on preview or local, fully configured, and answ
 
 /** A tiny Razorpay for the gateway test: plans, subscriptions (created/listed/cancelled) and payments. */
 function fakeRazorpay(extra: (url: URL, init?: RequestInit) => Response | null = () => null, usdAmount = 100) {
-  const plans: Record<string, [string, number]> = { plan_gw_gbp: ['GBP', 100], plan_gw_inr: ['INR', 1000], plan_gw_usd: ['USD', usdAmount] };
+  const plans: Record<string, [string, number, string]> = {
+    plan_gw_gbp: ['GBP', 100, 'monthly'], plan_gw_inr: ['INR', 1000, 'monthly'], plan_gw_usd: ['USD', usdAmount, 'monthly'],
+    plan_gw_gbp_wk: ['GBP', 100, 'weekly'], plan_gw_inr_wk: ['INR', 1000, 'weekly']
+  };
   const subscriptions: Array<Record<string, any>> = [];
   const creates: Array<Record<string, any>> = [];
   const cancels: string[] = [];
@@ -1101,7 +1105,7 @@ function fakeRazorpay(extra: (url: URL, init?: RequestInit) => Response | null =
     const custom = extra(parsed, init);
     if (custom) return custom;
     const planMatch = /\/plans\/(plan_\w+)$/.exec(parsed.pathname);
-    if (planMatch) { const [currency, amount] = plans[planMatch[1]!]!; return new Response(JSON.stringify({ id: planMatch[1], period: 'monthly', interval: 1, item: { amount, currency } })); }
+    if (planMatch) { const [currency, amount, period] = plans[planMatch[1]!]!; return new Response(JSON.stringify({ id: planMatch[1], period, interval: 1, item: { amount, currency } })); }
     if (parsed.pathname.endsWith('/subscriptions') && init?.method === 'POST') {
       const body = JSON.parse(String(init.body));
       creates.push(body);
@@ -1137,11 +1141,11 @@ test('a gateway test subscription is capped at 1 charge, or 2 when the tester ch
   try {
     const link = gatewayLink();
     const offer = await gatewayTestOffer(gatewayEvent('GB'), config, link);
-    assert.deepEqual([offer.currencies, offer.prices, offer.full], [['GBP', 'USD'], { GBP: 100, USD: 100 }, false]);
+    assert.deepEqual([offer.currencies, offer.prices, offer.renewalCurrencies, offer.full], [['GBP', 'USD'], { GBP: 100, USD: 100 }, ['GBP'], false], 'a renewal only where a weekly plan exists');
     const started = await startGatewayTest(gatewayEvent('GB'), config, link, gatewayStart({ invite: true }));
     assert.deepEqual(started, { keyId: 'rzp_test_gw', subscriptionId: 'sub_gw1xxxxx', prefill: { email: 'ben@example.com', contact: '+447400123456' } });
     await startGatewayTest(gatewayEvent('IN'), config, link, gatewayStart({ currency: 'INR', name: 'Asha', email: 'asha@example.com', phone: '98765 43210', renewal: true }));
-    assert.deepEqual(razorpay.creates.map(body => body.total_count), [1, 2], 'one charge, or one plus one renewal');
+    assert.deepEqual(razorpay.creates.map(body => [body.plan_id, body.total_count]), [['plan_gw_gbp', 1], ['plan_gw_inr_wk', 2]], 'one charge on the monthly plan, or two on the weekly one (renewal 7 days later)');
     const notes = razorpay.creates[0]!.notes;
     assert.deepEqual([notes.purpose, notes.link, notes.tester, notes.name, notes.cohort, notes.invite],
       ['gateway-test', 'campaign-00001', gatewayTesterKey(GATEWAY_SECRET, 'ben@example.com'), 'Ben', 'single', 'yes']);
@@ -1151,6 +1155,9 @@ test('a gateway test subscription is capped at 1 charge, or 2 when the tester ch
     assert.equal(await gatewayStatus(() => startGatewayTest(gatewayEvent('GB'), config, link, gatewayStart({ ...someone, currency: 'INR', phone: '98765 43210' }))), 400, 'INR is not offered in the UK');
     assert.equal(await gatewayStatus(() => startGatewayTest(gatewayEvent('IN'), config, link, gatewayStart({ ...someone, currency: 'INR', phone: '+65 9123 4567' }))), 400, 'INR needs an Indian mobile');
     assert.equal(await gatewayStatus(() => startGatewayTest(gatewayEvent('US'), config, link, gatewayStart({ ...someone, currency: 'USD', phone: '+14155550132' }))), 503, 'a plan billing the wrong amount is refused');
+    assert.equal(await gatewayStatus(() => startGatewayTest(gatewayEvent('US'), config, link, gatewayStart({ ...someone, currency: 'USD', phone: '+14155550132', renewal: true }))), 400, 'no weekly USD plan, no renewal in USD');
+    const misconfigured = getGatewayTestConfig(gatewayEnv({ GATEWAY_TEST_RENEWAL_PLAN_GBP: 'plan_gw_gbp' }), 'staging')!;
+    assert.equal(await gatewayStatus(() => startGatewayTest(gatewayEvent('GB'), misconfigured, link, gatewayStart({ ...someone, renewal: true }))), 503, 'a renewal plan that is not weekly is refused');
     assert.equal(razorpay.creates.length, 2, 'refusals create nothing');
   } finally {
     setRazorpayFetchForTesting(null);
@@ -1171,7 +1178,7 @@ test('each email can pay at most once across links: retries resume, changed term
     assert.equal(razorpay.creates.length, 1);
     const renewing = await startGatewayTest(gatewayEvent('GB'), config, link, gatewayStart({ renewal: true }));
     assert.deepEqual(razorpay.cancels, [first.subscriptionId], 'changing the renewal choice ends the unpaid attempt first');
-    const usd = await startGatewayTest(gatewayEvent('GB'), config, link, gatewayStart({ renewal: true, currency: 'USD', phone: '+14155550132' }));
+    const usd = await startGatewayTest(gatewayEvent('GB'), config, link, gatewayStart({ currency: 'USD', phone: '+14155550132' }));
     assert.deepEqual(razorpay.cancels, [first.subscriptionId, renewing.subscriptionId], 'so does switching currency');
     razorpay.subscriptions.find(item => item.id === usd.subscriptionId)!.status = 'active';
     razorpay.subscriptions.find(item => item.id === usd.subscriptionId)!.paid_count = 1;

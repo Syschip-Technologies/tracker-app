@@ -11,7 +11,7 @@
 // their values are never printed.
 import { readFileSync } from 'node:fs';
 import { WEB_CURRENCY_CODES } from '../lib/domain/webBilling';
-import { GATEWAY_TEST_PRICES } from '../lib/domain/gatewayTest';
+import { gatewayPlanMatches } from '../lib/domain/gatewayTest';
 import * as rz from '../server/utils/billing/providers/razorpay';
 import { createGatewayTestToken } from '../server/utils/billing/gatewayTestToken';
 import { refundStanding } from '../server/utils/billing/gatewayTestLedger';
@@ -45,7 +45,11 @@ if (!/^rzp_(test|live)_/.test(keyId) || !keySecret) throw new Error(`GATEWAY_TES
 const empty = { monthly: '', annual: '' };
 const config = { keyId, keySecret, webhookSecret: '', mode: keyId.startsWith('rzp_live_') ? 'live' : 'test',
   plans: { USD: empty, INR: empty, EUR: empty, GBP: empty, CAD: empty, AUD: empty } } as Parameters<typeof rz.fetchPlan>[0];
-const plans = WEB_CURRENCY_CODES.flatMap(currency => env[`GATEWAY_TEST_PLAN_${currency}`] ? [{ currency, planId: env[`GATEWAY_TEST_PLAN_${currency}`]! }] : []);
+// Monthly plans (one charge) and weekly renewal plans (two charges, 7 days apart).
+const plans = WEB_CURRENCY_CODES.flatMap(currency => [false, true].flatMap((renewal) => {
+  const planId = env[`GATEWAY_TEST_${renewal ? 'RENEWAL_' : ''}PLAN_${currency}`];
+  return planId ? [{ currency, renewal, planId }] : [];
+}));
 if (!plans.length) throw new Error(`No GATEWAY_TEST_PLAN_<CURRENCY> in ${envFile}`);
 const planIds = new Set(plans.map(plan => plan.planId));
 // stderr, so `invites > file.csv` holds only the CSV.
@@ -68,9 +72,9 @@ const settled = (payment: rz.SubscriptionPayment) => payment.status === 'capture
 async function inventory() {
   const seen = new Set<string>();
   const rows = [];
-  for (const { currency, planId } of plans) {
+  for (const { currency, renewal, planId } of plans) {
     const plan = await withRetry(() => rz.fetchPlan(config, planId));
-    if (!rz.planMatches(plan, currency, 'monthly', GATEWAY_TEST_PRICES[currency])) throw new Error(`Plan for ${currency} does not bill ${GATEWAY_TEST_PRICES[currency]} monthly`);
+    if (!gatewayPlanMatches(plan, currency, renewal)) throw new Error(`The ${renewal ? 'weekly renewal' : 'monthly'} plan for ${currency} does not bill the token price on that cycle`);
     for (const subscription of await withRetry(() => rz.listPlanSubscriptions(config, planId))) {
       if (subscription.notes.purpose !== 'gateway-test' || seen.has(subscription.id)) continue;
       seen.add(subscription.id);
