@@ -246,7 +246,11 @@ Play Console → app → **Grow users** → **Store presence** → **Main store 
   - short description (≤80 characters);
   - full description.
 - [ ] **Privacy policy:** `https://allmydays.co/privacy`
-- [ ] **App access:** "All or some functionality is restricted" → add the reviewer demo account. Its login is in `_ops/demo/accounts.json`; copy it from there yourself.
+- [ ] **App access:** "All or some functionality is restricted" → **Add sign-in details**:
+  - Name: `Reviewer account`; username: `review@allmydays.co` (a Purelymail alias to your mailbox); password: a new unique one from your password manager. Record it in `_ops/demo/accounts.json` yourself; never paste it into chat.
+  - Create this account in the **production** app (or allmydays.co) with **email and password**, not Google, shortly before the first closed-testing submission, so its 7-day trial is live during review. Then tell the agent, which approves it for sandbox purchases (needs your OK). See T0046 item 6 for what happens when the trial ends.
+  - Instructions field: the agent drafts it (sign in with email and password; 7-day trial; Pro is a Google Play subscription).
+  - Not needed for internal testing: that track is not reviewed, and its builds use the preview backend.
 - [ ] **Ads:** No ads.
 - [ ] **Content rating:** questionnaire (I'll give the answers).
 - [ ] **Target audience:** 18 and over.
