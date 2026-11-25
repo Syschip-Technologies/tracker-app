@@ -226,8 +226,8 @@ async function pay() {
         <details class="text-sm text-muted">
           <summary class="cursor-pointer">How we use your information</summary>
           <p class="mt-2 text-xs">
-            Your name, email and number go to Razorpay, our payment provider, to process this payment. We use them only for
-            this test, the refund and, if you tick the box, your invite.
+            We share your name, email and phone number with Razorpay, our payment provider, to run the test and process your refund.
+            If you choose to receive an invite, we'll also use your email to contact you when All My Days launches.
             <NuxtLink v-bind="legalLink('/privacy', { newTab: true })" class="underline underline-offset-2 hover:text-default">Privacy Policy</NuxtLink>
           </p>
         </details>
