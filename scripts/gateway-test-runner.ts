@@ -1,6 +1,6 @@
 // T0053 payment gateway test ledger (server/utils/billing/gatewayTest.ts). Razorpay is the record,
 // read per gateway-test plan. Mutating commands are dry runs unless --apply.
-//   link [--days 14] [--cap 20] [--label NAME] [--base URL]   the one signed link every tester opens
+//   link [--days 14] [--cap 20] [--base URL]   the one short signed link every tester opens
 //   report                              every gateway-test subscription (tester name, renewal or not) and payment
 //   refund [--apply]                    refund every captured payment not yet fully refunded
 //   finish [--apply] [--keep sub_a,…] [--force]   end the test: cancel every renewable subscription (except
@@ -14,7 +14,7 @@ import { readFileSync } from 'node:fs';
 import { WEB_CURRENCY_CODES } from '../lib/domain/webBilling';
 import { gatewayPlanMatches } from '../lib/domain/gatewayTest';
 import * as rz from '../server/utils/billing/providers/razorpay';
-import { createGatewayTestToken } from '../server/utils/billing/gatewayTestToken';
+import { createGatewayTestToken, readGatewayTestToken } from '../server/utils/billing/gatewayTestToken';
 import { refundStanding, renewalDueUntil } from '../server/utils/billing/gatewayTestLedger';
 
 const args = process.argv.slice(2);
@@ -33,10 +33,10 @@ if (command === 'link') {
   if (secret.length < 32) throw new Error(`GATEWAY_TEST_LINK_SECRET (32+ characters) missing in ${envFile}`);
   const days = Number(option('days') ?? 14);
   if (!(days > 0 && days <= 60)) throw new Error('--days must be between 1 and 60');
-  const token = createGatewayTestToken(secret, {
-    expiresAt: Date.now() / 1000 + days * 86400, cap: Number(option('cap') ?? 20), label: option('label') ?? ''
-  });
-  console.log(`${(option('base') ?? 'https://preview.allmydays.co').replace(/\/$/, '')}/pay-test#t=${token}`);
+  const token = createGatewayTestToken(secret, { expiresAt: Date.now() / 1000 + days * 86400, cap: Number(option('cap') ?? 20) });
+  const link = readGatewayTestToken(secret, token);
+  if (link && link !== 'expired') console.error(`link ${link.id} (notes.link), up to ${link.cap} testers, expires ${new Date(link.expiresAt * 1000).toISOString().slice(0, 16)}Z`);
+  console.log(`${(option('base') ?? 'https://preview.allmydays.co').replace(/\/$/, '')}/pay-test#${token}`);
   process.exit(0);
 }
 

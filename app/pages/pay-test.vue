@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /** Invariants: T0053 payment gateway test page (lib/domain/gatewayTest.ts). Login-free and unlisted
  * (noindex). One shared link serves every tester: it works only with the signed link token in the URL
- * fragment (#t=…), which is read once, removed from the address bar (kept in this tab's sessionStorage
+ * fragment (#<token>), which is read once, removed from the address bar (kept in this tab's sessionStorage
  * so a refresh works) and sent only in POST bodies, so it never reaches request logs. Each tester
  * gives their name, email and number, picks a currency and whether to stay for one renewal, and pays a token monthly subscription through the same Razorpay
  * Checkout the app uses; the page states the most Razorpay can ever charge before Pay. One payment
@@ -12,7 +12,11 @@ import { loadPhoneTools, type PhoneTools } from '~/utils/phoneInput';
 import PhoneNumberField from '~/components/billing/PhoneNumberField.vue';
 
 definePageMeta({ layout: false });
-useSeoMeta({ title: 'Payment test · All My Days', robots: 'noindex, nofollow' });
+useSeoMeta({
+  title: 'Payment test · All My Days', robots: 'noindex, nofollow',
+  // The card chat apps show for the shared link.
+  ogTitle: 'Help All My Days test payments', ogDescription: 'A small test payment, refunded in full.'
+});
 
 const legalLink = useLegalLink();
 const token = ref('');
@@ -32,7 +36,7 @@ async function loadOffer() {
 /** This tab's copy of the link token, so a refresh still works after the fragment is removed. */
 const TOKEN_KEY = 'amd-pay-test-link';
 onMounted(() => {
-  const fromLink = new URLSearchParams(window.location.hash.slice(1)).get('t') ?? '';
+  const fromLink = window.location.hash.slice(1);
   try {
     if (fromLink) sessionStorage.setItem(TOKEN_KEY, fromLink);
     token.value = fromLink || sessionStorage.getItem(TOKEN_KEY) || '';
