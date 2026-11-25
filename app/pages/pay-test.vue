@@ -210,7 +210,7 @@ async function pay() {
             :disabled="busy"
           />
         </UFormField>
-        <hr class="border-default/60">
+        <hr class="border-t border-default/60">
         <UCheckbox
           v-if="renewalOffered" v-model="renewal" :disabled="busy"
           label="I'll also test a renewal" :description="`This helps the developer test renewals. Razorpay charges ${amount} again in a week, refunded too.`" />
