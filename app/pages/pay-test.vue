@@ -224,7 +224,7 @@ async function pay() {
           {{ renewal ? `Pay ${amount} today + ${amount} in a week` : `Pay ${amount} once` }}
         </UButton>
         <details class="text-sm text-muted">
-          <summary class="cursor-pointer">How we use your information</summary>
+          <summary class="cursor-pointer text-dimmed">How we use your information</summary>
           <p class="mt-2 text-xs">
             We share your name, email and phone number with Razorpay, our payment provider, to run the test and process your refund.
             If you choose to receive an invite, we'll also use your email to contact you when All My Days launches.
