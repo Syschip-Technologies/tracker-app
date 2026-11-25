@@ -11,6 +11,7 @@ Details to fill:
 - [ ] **Razorpay questions.** These gate the production release (Phase 3), not the pilot. From the call and email of 2026-11-23:
   - **Answered.**
     - DCC: the currency converter is disabled on our account. Standard Checkout follows the account setting, so there's nothing to change in our code. The pilot tester question below confirms it live.
+      **Contradicted live on 2026-11-25:** the account's checkout preferences report `dcc: true`, and checkout offered USD beside INR on an INR subscription (INR preselected).
     - INR to Indian instruments only: not possible. We handle it on our side (INR only for visitors in India; foreign cards flagged).
     - International settlement: T+7 working days, net of the platform fee.
   - **With Razorpay.**
@@ -54,5 +55,6 @@ The page is `/pay-test`. Everyone gets the **same link**; it works for 14 days a
 ## Later
 
 - [ ] **About 3 months after live sales start:** ask Razorpay to re-raise the optional contact field with their acquiring banks.
-- [ ] **Before the production release, ask Razorpay** (moved from group A on 2026-11-24; send it with whatever group A showed in live mode): "In test mode, Standard Checkout offers international cards a currency choice (e.g. BRL with a conversion fee, preselected) on a USD subscription. Our account's currency converter is off. Does live mode behave like the account setting, or like test mode?"
+- [ ] **Ask Razorpay now: enable recurring card payments in USD, EUR, GBP, CAD and AUD (international recurring for Subscriptions).** Live on 2026-11-25 a $1 USD subscription failed before the card was even checked: `recurring_payment_not_enabled`, source `business` (`pay_U4T7s8YSEKcWAC`). INR recurring works. This blocks every non-INR tester in group A and every non-INR web subscription at launch. Also ask: once enabled, can an **Indian-issued** card pay a USD subscription, or only foreign cards?
+- [ ] **Before the production release, ask Razorpay** (moved from group A on 2026-11-24; send it with whatever group A showed in live mode): "In test mode, Standard Checkout offers international cards a currency choice (e.g. BRL with a conversion fee, preselected) on a USD subscription. Our account's currency converter is off. Does live mode behave like the account setting, or like test mode?" Live update: checkout preferences report `dcc: true`, and an Indian card on an INR subscription was offered USD (INR preselected), so ask them to turn the converter off, or confirm what choosing another currency does to a subscription and its renewals.
 - [ ] **Production release (Phase 3):** after group A passes. That's a separate approval. It includes creating the 12 live plans at the real prices (you approved them) and the live webhook for production.
