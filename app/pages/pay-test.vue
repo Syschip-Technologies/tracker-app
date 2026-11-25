@@ -181,19 +181,21 @@ async function pay() {
         <UButton variant="outline" @click="loadOffer">Try again</UButton>
       </div>
 
-      <div v-else-if="stage === 'done'" class="space-y-2 rounded-card border border-default/60 bg-elevated/70 p-5 text-center">
-        <UIcon name="i-lucide-check-circle-2" class="size-8 text-primary" aria-hidden="true" />
-        <h1 class="font-display text-lg font-semibold text-highlighted">
-          {{ result === 'paid' ? 'Payment received. Thank you!' : result === 'pending' ? 'Thank you! Your bank is confirming the payment.' : "We couldn't confirm this payment yet" }}
-        </h1>
+      <div v-else-if="stage === 'done'" class="space-y-4 rounded-card border border-default/60 bg-elevated/70 p-5 text-center">
+        <div class="space-y-2">
+          <UIcon name="i-lucide-check-circle-2" class="size-8 text-primary" aria-hidden="true" />
+          <h1 class="font-display text-lg font-semibold text-highlighted">
+            {{ result === 'paid' ? 'Payment received. Thank you!' : result === 'pending' ? 'Thank you! Your bank is confirming the payment.' : "We couldn't confirm this payment yet" }}
+          </h1>
+        </div>
         <p v-if="result === 'unconfirmed'" class="text-sm text-muted">
-          Please don't pay again. Tell the person who sent you the link; they can see whether it went through.
+          Please don't pay again. Tell whoever sent you the link; they can check it.
         </p>
-        <p class="text-sm text-muted">
-          We'll refund every charge and cancel the subscription when the test ends. Refunds take about 5–7 working days
-          to reach a card; UPI is usually faster.
-        </p>
-        <p v-if="invite" class="text-sm text-muted">We'll email your invite when All My Days launches.</p>
+        <div class="space-y-1 text-sm text-muted">
+          <p>We'll refund every charge and cancel the subscription after the test.</p>
+          <p>Card refunds take 5–7 working days; UPI is faster.</p>
+        </div>
+        <p v-if="invite" class="text-sm text-muted">Your invite will arrive by email at launch.</p>
       </div>
 
       <form v-else class="space-y-4 rounded-card border border-default/60 bg-elevated/70 p-5" @submit.prevent="pay">
