@@ -563,6 +563,12 @@ export default defineNuxtConfig({
     },
     hidePoweredBy: true,
     headers: {
+      // Razorpay and Cashfree checkouts run in cross-origin frames and popups. nuxt-security's default COEP
+      // (credentialless) makes browsers refuse any frame that does not itself send COEP and CORP, which
+      // theirs don't ("api.razorpay.com refused to connect"); nothing here needs cross-origin isolation.
+      // COOP still keeps other sites' windows away from ours, while our checkout popups keep their opener.
+      crossOriginEmbedderPolicy: false,
+      crossOriginOpenerPolicy: 'same-origin-allow-popups',
       permissionsPolicy: {
         microphone: ['self'],
         // nuxt-security's default (fullscreen=()) blocked every video's fullscreen control, the landing film's
