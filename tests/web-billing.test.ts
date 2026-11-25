@@ -1047,27 +1047,35 @@ const gatewayEnv = (overrides: Record<string, string> = {}) => (name: string) =>
   GATEWAY_TEST_RENEWAL_PLAN_INR: 'plan_gw_inr_wk', GATEWAY_TEST_RENEWAL_PLAN_GBP: 'plan_gw_gbp_wk', ...overrides
 } as Record<string, string>)[name] ?? '';
 
-test('the gateway test link is signed, expiring, carries its cap, and testers are keyed by email', async () => {
+test('the gateway test link is short, signed, expiring, carries its cap, and testers are keyed by email', async () => {
   const { createGatewayTestToken, readGatewayTestToken, gatewayTesterKey } = await import('../server/utils/billing/gatewayTestToken');
   const now = 1_800_000_000;
-  const token = createGatewayTestToken(GATEWAY_SECRET, { id: 'campaign-00001', expiresAt: now + 60, cap: 20, label: 'friends' });
-  assert.deepEqual(readGatewayTestToken(GATEWAY_SECRET, token, now), { id: 'campaign-00001', expiresAt: now + 60, cap: 20, label: 'friends' });
-  const a = readGatewayTestToken(GATEWAY_SECRET, createGatewayTestToken(GATEWAY_SECRET, { expiresAt: now + 60, cap: 5, label: '' }), now);
-  const b = readGatewayTestToken(GATEWAY_SECRET, createGatewayTestToken(GATEWAY_SECRET, { expiresAt: now + 60, cap: 5, label: '' }), now);
+  const token = createGatewayTestToken(GATEWAY_SECRET, { id: 'campaign', expiresAt: now + 60, cap: 20 });
+  assert.match(token, /^[A-Za-z0-9_-]{31}$/, 'short enough to share in a chat');
+  assert.deepEqual(readGatewayTestToken(GATEWAY_SECRET, token, now), { id: 'campaign', expiresAt: now + 60, cap: 20 });
+  const a = readGatewayTestToken(GATEWAY_SECRET, createGatewayTestToken(GATEWAY_SECRET, { expiresAt: now + 60, cap: 5 }), now);
+  const b = readGatewayTestToken(GATEWAY_SECRET, createGatewayTestToken(GATEWAY_SECRET, { expiresAt: now + 60, cap: 5 }), now);
   assert.ok(a && b && a !== 'expired' && b !== 'expired' && a.id !== b.id, 'every link has its own id');
-  const legacy = Buffer.from(JSON.stringify({ i: 'invitation-0001', c: 'single', e: now + 60, l: '' })).toString('base64url');
-  const legacySig = crypto.createHmac('sha256', GATEWAY_SECRET).update(`gwt1.${legacy}`).digest('base64url');
-  assert.equal(readGatewayTestToken(GATEWAY_SECRET, `${legacy}.${legacySig}`, now), null, 'the earlier per-tester links no longer work');
-  assert.equal(readGatewayTestToken(GATEWAY_SECRET, token, now + 61), 'expired');
+  const legacy = Buffer.from(JSON.stringify({ i: 'campaign-00001', e: now + 60, n: 20, l: '' })).toString('base64url');
+  const legacySig = crypto.createHmac('sha256', GATEWAY_SECRET).update(`gwt2.${legacy}`).digest('base64url');
+  assert.equal(readGatewayTestToken(GATEWAY_SECRET, `${legacy}.${legacySig}`, now), null, 'the earlier long links no longer work');
+  assert.equal(readGatewayTestToken(GATEWAY_SECRET, token, now + 60), 'expired');
   assert.equal(readGatewayTestToken('y'.repeat(40), token, now), null, 'another secret');
-  const [payload, signature] = token.split('.');
-  const forged = Buffer.from(JSON.stringify({ i: 'campaign-00001', e: now + 60, n: 200, l: 'friends' })).toString('base64url');
-  assert.equal(readGatewayTestToken(GATEWAY_SECRET, `${forged}.${signature}`, now), null, 'a raised cap fails the signature');
-  assert.equal(readGatewayTestToken(GATEWAY_SECRET, `${payload}.${signature}.x`, now), null);
+  const bytes = Buffer.from(token, 'base64url');
+  const raised = Buffer.from(bytes); raised.writeUInt8(200, 10);
+  assert.equal(readGatewayTestToken(GATEWAY_SECRET, raised.toString('base64url'), now), null, 'a raised cap fails the signature');
+  const extended = Buffer.from(bytes); extended.writeUInt32BE(now + 86400 * 365, 6);
+  assert.equal(readGatewayTestToken(GATEWAY_SECRET, extended.toString('base64url'), now), null, 'a later expiry fails the signature');
+  const respelled = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_'].map(c => token.slice(0, -1) + c)
+    .find(other => other !== token && Buffer.from(other, 'base64url').equals(bytes));
+  assert.ok(respelled);
+  assert.equal(readGatewayTestToken(GATEWAY_SECRET, respelled, now), null, 'one spelling per token');
+  assert.equal(readGatewayTestToken(GATEWAY_SECRET, `${token}A`, now), null);
   assert.equal(readGatewayTestToken(GATEWAY_SECRET, undefined, now), null);
-  assert.throws(() => createGatewayTestToken(GATEWAY_SECRET, { expiresAt: now, cap: 5, label: '<script>' }));
-  assert.throws(() => createGatewayTestToken(GATEWAY_SECRET, { expiresAt: now, cap: 0, label: '' }));
-  assert.throws(() => createGatewayTestToken(GATEWAY_SECRET, { expiresAt: now, cap: 1.5, label: '' }));
+  assert.throws(() => createGatewayTestToken(GATEWAY_SECRET, { id: 'too-long-id', expiresAt: now, cap: 5 }));
+  assert.throws(() => createGatewayTestToken(GATEWAY_SECRET, { expiresAt: now, cap: 0 }));
+  assert.throws(() => createGatewayTestToken(GATEWAY_SECRET, { expiresAt: now, cap: 1.5 }));
+  assert.throws(() => createGatewayTestToken(GATEWAY_SECRET, { expiresAt: now, cap: 201 }));
   assert.equal(gatewayTesterKey(GATEWAY_SECRET, ' Ben@Example.com '), gatewayTesterKey(GATEWAY_SECRET, 'ben@example.com'), 'case and spaces do not make a new tester');
   assert.notEqual(gatewayTesterKey(GATEWAY_SECRET, 'ben@example.com'), gatewayTesterKey(GATEWAY_SECRET, 'asha@example.com'));
   assert.ok(!gatewayTesterKey(GATEWAY_SECRET, 'ben@example.com').includes('ben'), 'the email is not readable in Razorpay notes');
@@ -1082,7 +1090,7 @@ test('the gateway test runs only on preview or local, fully configured, and answ
   assert.equal(getGatewayTestConfig(gatewayEnv({ GATEWAY_TEST_PLAN_USD: '' }), 'staging'), null, 'USD is the fallback every visitor can pay in');
   assert.equal(getGatewayTestConfig(gatewayEnv({ GATEWAY_TEST_RAZORPAY_KEY_ID: 'key_x' }), 'staging'), null);
   const config = getGatewayTestConfig(gatewayEnv(), 'staging')!;
-  const link = (expiresAt: number) => createGatewayTestToken(GATEWAY_SECRET, { expiresAt, cap: 20, label: '' });
+  const link = (expiresAt: number) => createGatewayTestToken(GATEWAY_SECRET, { expiresAt, cap: 20 });
   const status = (fn: () => unknown) => { try { fn(); return 200; } catch (error) { return (error as { statusCode?: number }).statusCode; } };
   assert.equal(status(() => requireGatewayTest('nope', config)), 404);
   assert.equal(status(() => requireGatewayTest(link(Date.now() / 1000 + 60), null)), 404, 'off looks the same as a bad link');
@@ -1126,7 +1134,7 @@ function fakeRazorpay(extra: (url: URL, init?: RequestInit) => Response | null =
   return { subscriptions, creates, cancels, setClock: (value: number) => { clock = value; } };
 }
 
-const gatewayLink = (overrides: Partial<{ id: string; cap: number }> = {}) => ({ id: 'campaign-00001', expiresAt: 0, cap: 20, label: '', ...overrides });
+const gatewayLink = (overrides: Partial<{ id: string; cap: number }> = {}) => ({ id: 'campaign-00001', expiresAt: 0, cap: 20, ...overrides });
 const gatewayStart = (overrides: Record<string, unknown> = {}) => ({
   token: 't', session: 'browser-session-0001', currency: 'GBP' as const, name: 'Ben', email: 'ben@example.com', phone: '+447400123456', renewal: false, invite: false, ...overrides
 }) as any;
