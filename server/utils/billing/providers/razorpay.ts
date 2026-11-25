@@ -56,12 +56,17 @@ async function request<T>(config: RazorpayConfig, method: 'GET' | 'POST', path: 
 export const RAZORPAY_TOTAL_COUNT: Record<BillingCadence, number> = { monthly: 120, annual: 10 };
 
 export interface CreateSubscriptionInput {
-  amdId: string;
+  /** The AMD attempt (notes.amd_id), which webhooks use to find the ledger row; omitted for subscriptions outside the ledger. */
+  amdId?: string;
   planId: string;
   cadence: BillingCadence;
   /** Unix seconds after which the authorisation payment is refused (checkout TTL). */
   expireBy: number;
   environment: string;
+  /** Extra notes (e.g. the gateway test's purpose and invite opt-in); never override amd_id or environment. */
+  notes?: Record<string, string>;
+  /** Billing cycles; defaults to RAZORPAY_TOTAL_COUNT for the cadence. The gateway test caps it (1 or 2). */
+  totalCount?: number;
 }
 
 /** Creates the Razorpay subscription the checkout opens on. Razorpay has no idempotency key here:
@@ -70,11 +75,11 @@ export interface CreateSubscriptionInput {
 export async function createSubscription(config: RazorpayConfig, input: CreateSubscriptionInput) {
   const result = await request<Record<string, any>>(config, 'POST', '/subscriptions', {
     plan_id: input.planId,
-    total_count: RAZORPAY_TOTAL_COUNT[input.cadence],
+    total_count: input.totalCount ?? RAZORPAY_TOTAL_COUNT[input.cadence],
     quantity: 1,
     customer_notify: true,
     expire_by: input.expireBy,
-    notes: { amd_id: input.amdId, environment: input.environment }
+    notes: { ...input.notes, ...(input.amdId ? { amd_id: input.amdId } : {}), environment: input.environment }
   });
   const id = typeof result?.id === 'string' && result.id.startsWith('sub_') ? result.id : '';
   if (!id) throw new RazorpayError('razorpay_missing_subscription_id', true);
@@ -95,6 +100,62 @@ export async function findSubscriptionsByAmdId(config: RazorpayConfig, amdId: st
     if (batch.length < PAGE_SIZE) break;
   }
   return matches;
+}
+
+/** Every subscription on `planId`, all pages (the gateway test's plans are used for nothing else,
+ * so this is its whole ledger). Throws past MAX_PAGES rather than return a partial list. */
+export async function listPlanSubscriptions(config: RazorpayConfig, planId: string) {
+  const MAX_PAGES = 50;
+  const items: Array<{ id: string; status: string; createdAt: number; paidCount: number; notes: Record<string, string> }> = [];
+  for (let page = 0; ; page += 1) {
+    if (page >= MAX_PAGES) throw new RazorpayError('razorpay_too_many_subscriptions', false);
+    const result = await request<{ items?: Array<Record<string, any>> }>(config, 'GET',
+      `/subscriptions?plan_id=${encodeURIComponent(planId)}&count=${PAGE_SIZE}&skip=${page * PAGE_SIZE}`);
+    const batch = Array.isArray(result?.items) ? result.items : [];
+    for (const item of batch) {
+      if (typeof item?.id !== 'string' || !item.id.startsWith('sub_') || item.plan_id !== planId) continue;
+      items.push({ id: item.id, status: String(item.status || '').toLowerCase(), createdAt: Number(item.created_at ?? 0), paidCount: Number(item.paid_count ?? 0),
+        notes: item.notes && typeof item.notes === 'object' && !Array.isArray(item.notes) ? item.notes : {} });
+    }
+    if (batch.length < PAGE_SIZE) return items;
+  }
+}
+
+export interface SubscriptionPayment {
+  id: string;
+  status: string;
+  amountMinor: number;
+  refundedMinor: number;
+  currency: string;
+  method: string;
+  email: string | null;
+}
+
+/** The payments behind a subscription's invoices (first charge and renewals), with refund state. */
+export async function listSubscriptionPayments(config: RazorpayConfig, subscriptionId: string): Promise<SubscriptionPayment[]> {
+  const invoices = await request<{ items?: Array<Record<string, any>> }>(config, 'GET',
+    `/invoices?subscription_id=${encodeURIComponent(subscriptionId)}&count=${PAGE_SIZE}`);
+  const paymentIds = [...new Set((invoices?.items ?? []).map(invoice => invoice?.payment_id)
+    .filter((id): id is string => typeof id === 'string' && id.startsWith('pay_')))];
+  const payments: SubscriptionPayment[] = [];
+  for (const id of paymentIds) {
+    const payment = await request<Record<string, any>>(config, 'GET', `/payments/${encodeURIComponent(id)}`);
+    payments.push({
+      id, status: String(payment?.status || ''), amountMinor: Number(payment?.amount ?? 0),
+      refundedMinor: Number(payment?.amount_refunded ?? 0), currency: String(payment?.currency || '').toUpperCase(),
+      method: String(payment?.method || ''), email: typeof payment?.email === 'string' && payment.email ? payment.email : null
+    });
+  }
+  return payments;
+}
+
+export interface PaymentRefund { id: string; amountMinor: number; status: string }
+
+/** A payment's refunds with Razorpay's status for each ('pending', 'processed' or 'failed'). */
+export async function listPaymentRefunds(config: RazorpayConfig, paymentId: string): Promise<PaymentRefund[]> {
+  const result = await request<{ items?: Array<Record<string, any>> }>(config, 'GET', `/payments/${encodeURIComponent(paymentId)}/refunds?count=${PAGE_SIZE}`);
+  return (result?.items ?? []).filter(item => typeof item?.id === 'string')
+    .map(item => ({ id: item.id, amountMinor: Number(item.amount ?? 0), status: String(item.status || '').toLowerCase() }));
 }
 
 export interface RazorpayPlan { id: string; currency: string; amountMinor: number; period: string; interval: number }
@@ -239,6 +300,29 @@ export async function fetchRazorpaySubscriptionStatus(config: RazorpayConfig, pr
   try {
     const subscription = await request<Record<string, any>>(config, 'GET', `/subscriptions/${encodeURIComponent(providerRef)}`);
     return String(subscription?.status || 'created').toLowerCase();
+  } catch (error) {
+    if (isRazorpayNotFound(error)) return null;
+    throw error;
+  }
+}
+
+/** A subscription's status, plan, charges made and notes (null when these keys do not know the id). */
+export async function fetchSubscriptionFacts(config: RazorpayConfig, providerRef: string) {
+  try {
+    const subscription = await request<Record<string, any>>(config, 'GET', `/subscriptions/${encodeURIComponent(providerRef)}`);
+    const notes = subscription?.notes && typeof subscription.notes === 'object' && !Array.isArray(subscription.notes) ? subscription.notes : {};
+    return { status: String(subscription?.status || 'created').toLowerCase(), planId: String(subscription?.plan_id || ''), paidCount: Number(subscription?.paid_count ?? 0), notes: notes as Record<string, string> };
+  } catch (error) {
+    if (isRazorpayNotFound(error)) return null;
+    throw error;
+  }
+}
+
+/** A payment's status ('authorized', 'captured', 'failed', 'refunded'…), or null when unknown to these keys. */
+export async function fetchPaymentStatus(config: RazorpayConfig, paymentId: string) {
+  try {
+    const payment = await request<Record<string, any>>(config, 'GET', `/payments/${encodeURIComponent(paymentId)}`);
+    return String(payment?.status || '').toLowerCase();
   } catch (error) {
     if (isRazorpayNotFound(error)) return null;
     throw error;

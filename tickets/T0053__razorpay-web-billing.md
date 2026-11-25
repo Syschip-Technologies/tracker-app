@@ -5,27 +5,25 @@ Created: 2026-11-23 15:30
 
 ## Status
 
-_As of 2026-11-23._ **Phase 1 landed on `dev` (PR #103, merged) and deployed to preview.** Two completion reviews (r20261123102136-yfn, then r20261123104430-dpa of the fixes) are addressed:
-- **Checkout frame:** usable through open dialogs, for pointer, focus and assistive technology.
-- **Card replacement:** only on a fresh `halted`, with the cancel confirmed and pinned to that subscription.
-- **Lingering mandates:** a new or resumed checkout waits until no closed mandate can charge, including legacy abandoned rows. A checkout slot is never freed on its TTL alone.
-- **Renewal bridge:** cannot produce an inverted RevenueCat period.
-- **Webhooks:** acknowledged after the durable wake-up. Lost disputes are resolved through the subscription's notes.
-- **Key cutover:** a guarded freeze, drain and inventory procedure (Decisions).
-- **Six currencies:** USD, INR, EUR, GBP, CAD and AUD, chosen automatically by location. All 12 test plans exist and are verified. Committed, waiting for review before merge.
+_As of 2026-11-23._ **Six-currency checkout, phone picker and Pro-member upgrade link are on `dev`** (PR #107); preview runs Razorpay test mode with all secrets set and its webhook verified.
 
-Tests pass: web-billing 35/35, billing 68/68, and the gate. Preview's web upgrade says "not available" until the Razorpay secrets are set. **BLOCKED on owner prerequisites in `human_to_do.md`.** Next is the preview test-mode checklist (A1, A4–A6, A8, plus checkout through stacked dialogs).
+**New plan (owner, 2026-11-23): two tester groups instead of a live pilot in the app.**
+- **Group A, gateway test (preview, no login):** `/pay-test` behind one signed shared link (expiry and a soft cap of paying testers, default 20); each tester enters name, email and number, and pays a token monthly subscription in their currency (₹10, $1, €1, £1, CA$1, A$1), capped at 1 charge on a monthly plan, or 2 on a weekly plan if they tick the renewal box (the renewal comes 7 days later; the monthly plans still prove monthly mandate registration); one payment per email across links; all refunded and cancelled by `scripts/gateway-test.mjs`. Built and run end to end in Razorpay test mode.
+- **Group B, app testers (production at launch):** Pro granted in RevenueCat (e.g. 3 months), now honoured by the app.
 
-- **Phase 1 (this pass):** Razorpay adapter on the existing provider-neutral ledger, checkout, webhook, refunds, legal disclosures and tests. Uses test keys, so no live money.
-- **Phase 2:** preview in Razorpay test mode, then the **live friends pilot on preview**: one link, friends sign up, tap Go Pro and pay with real cards. Needs the owner's approvals in `human_to_do.md`.
-- **Phase 3:** production release, after the pilot passes and Razorpay answers the open questions.
+Also fixed: web purchases could not be saved (the deployed `billing_entitlements.source` CHECK rejects `web`); stored as NULL and derived on read.
+
+Committed, waiting for completion review before landing. Live steps (6 token plans, gateway secrets) need the owner's approval in `human_to_do.md`.
+
+- **Phase 2:** group A on preview (live token plans).
+- **Phase 3:** production release, then group B with granted Pro, after group A passes. The test-mode currency-conversion offer (BRL on a USD subscription) is checked in live mode by group A across every card/currency combination testers can reach; Razorpay is asked about the rest before release.
 
 Owner actions are tracked in `human_to_do.md` (repo root).
 
 ## User Summary
 
 - Web visitors subscribe to Pro (monthly or annual) in USD with international cards, or in INR with Indian cards or UPI AutoPay. Razorpay renews automatically and Pro follows on every platform through the existing ledger and RevenueCat bridge.
-- The pilot uses the real flow: one shareable preview link, and every attempt is tracked against the friend's account.
+- Pilot (revised 2026-11-23): gateway testers pay token amounts on a login-free page and are refunded; app testers get Pro granted in RevenueCat on production.
 
 ## Worker Instructions
 
@@ -36,6 +34,9 @@ Owner actions are tracked in `human_to_do.md` (repo root).
 
 ### Decisions and dependencies
 
+- Settled: **pilot in two groups** (owner, 2026-11-23): a login-free gateway test on preview with token prices, refunded (Razorpay is its ledger: plans used only by it, notes `purpose: gateway-test`; charges capped at creation with `total_count` 1 or 2; signed expiring links in the URL fragment; preview-only and refused at release), and app testers on production with RevenueCat-granted Pro. Replaces the live friends pilot in the app and the preview test→live key switch. Source: owner; Astra (`_ops/astra/01a2097c-…`).
+- Settled: **granted Pro** counts only as a promotional product of the Pro entitlement (`rc_promo_pro_*`) with a finite expiry, from production; no cadence, never renews, no purchase analytics, nothing to manage. Source: RevenueCat docs; Astra.
+- Settled: **`billing_entitlements.source` stays as deployed** (CHECK: paddle/apple/google/multiple). `web` and `promotional` are stored as NULL and derived from `subscriptions_json` on read; no table rebuild. Source: deployed schema read 2026-11-23.
 - Settled: **Razorpay owns charging and retries.** It charges at each cycle end and retries T+1..T+3, then `halted`. AMD never raises charges for Razorpay rows (ledger `billing: 'provider'`). Source: Razorpay docs and test-mode evidence (T0041); Astra.
 - Settled: **coverage comes from each paid invoice's `billing_start`/`billing_end`**, not our `addCadence` chain. Razorpay cycles end at IST midnight: in test, the first cycle ended 19h27m before paid_at + 1 month. Access is the contiguous paid block containing now. Source: Astra; test runs `_ops/razorpay/runs.json`.
 - Settled: **first-period classification.** An invoice whose `billing_start` equals the subscription's `start_at` is the first-period payment (`auth`); every other paid invoice is a `charge`. This is stable across replays (verified on two test subscriptions).
@@ -69,7 +70,7 @@ Owner actions are tracked in `human_to_do.md` (repo root).
   - **Pilot VAT:** exposure is accepted under K10.
   - **Evidence:** in Stripe's randomised test, local currency gave about 5% more revenue per checkout. Round numbers alone show no reliable effect.
   - Source: Astra; owner.
-- Settled: **DCC is off.** Razorpay disabled the currency converter at the account level (support email, 2026-11-23). Standard Checkout follows the account setting, and we pass no DCC option. Customers pay in the currency they chose in All My Days (local or USD), and their bank converts any charge in a currency other than the card's. Live confirmation comes from the pilot tester question in `human_to_do.md`. International settlement is T+7 working days, net of the platform fee.
+- Settled: **DCC is off.** Razorpay disabled the currency converter at the account level (support email, 2026-11-23). Standard Checkout follows the account setting, and we pass no DCC option. Customers pay in the currency they chose in All My Days (local or USD), and their bank converts any charge in a currency other than the card's. Live confirmation comes from group A's per-payment currency record in `human_to_do.md`; test mode still offered a conversion (BRL, preselected) on a USD subscription, so Razorpay is asked before the production release. International settlement is T+7 working days, net of the platform fee.
 - Open: Razorpay's answers on optional contact (rejected by their banks on 2026-11-23; to be re-raised after about 3 months of volume), all-in pricing (ticket #21996710), reserves, premium cards and Amex/Diners on subscriptions. Owner. They gate Phase 3, not the pilot.
 - Prerequisite: test-mode webhook plus preview secrets, then live plans, keys and webhook. Owner, via `human_to_do.md`.
 

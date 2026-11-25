@@ -1030,3 +1030,378 @@ test('a missing local plan falls back to USD and never switches off web checkout
   assert.equal(formatWebMoney(1050, 'INR'), '₹10.50', 'partial rupees (refunds) stay exact');
   assert.equal(formatWebMoney(29900, 'INR'), '₹299');
 });
+
+// ---------------------------------------------------------------------------------------------
+// T0053 payment gateway test: one signed shared link, one payment per email, a cap, preview-only config, bounded charges, Razorpay as ledger.
+// ---------------------------------------------------------------------------------------------
+
+function gatewayEvent(country: string) {
+  const request = new EventEmitter() as any;
+  Object.assign(request, { method: 'POST', url: '/api/gateway-test/start', headers: { 'cf-ipcountry': country } });
+  return createH3Event(request, new EventEmitter() as any);
+}
+const GATEWAY_SECRET = 'x'.repeat(40);
+const gatewayEnv = (overrides: Record<string, string> = {}) => (name: string) => ({
+  GATEWAY_TEST_RAZORPAY_KEY_ID: 'rzp_test_gw', GATEWAY_TEST_RAZORPAY_KEY_SECRET: 'gw-secret', GATEWAY_TEST_LINK_SECRET: GATEWAY_SECRET,
+  GATEWAY_TEST_PLAN_USD: 'plan_gw_usd', GATEWAY_TEST_PLAN_INR: 'plan_gw_inr', GATEWAY_TEST_PLAN_GBP: 'plan_gw_gbp',
+  GATEWAY_TEST_RENEWAL_PLAN_INR: 'plan_gw_inr_wk', GATEWAY_TEST_RENEWAL_PLAN_GBP: 'plan_gw_gbp_wk', ...overrides
+} as Record<string, string>)[name] ?? '';
+
+test('the gateway test link is signed, expiring, carries its cap, and testers are keyed by email', async () => {
+  const { createGatewayTestToken, readGatewayTestToken, gatewayTesterKey } = await import('../server/utils/billing/gatewayTestToken');
+  const now = 1_800_000_000;
+  const token = createGatewayTestToken(GATEWAY_SECRET, { id: 'campaign-00001', expiresAt: now + 60, cap: 20, label: 'friends' });
+  assert.deepEqual(readGatewayTestToken(GATEWAY_SECRET, token, now), { id: 'campaign-00001', expiresAt: now + 60, cap: 20, label: 'friends' });
+  const a = readGatewayTestToken(GATEWAY_SECRET, createGatewayTestToken(GATEWAY_SECRET, { expiresAt: now + 60, cap: 5, label: '' }), now);
+  const b = readGatewayTestToken(GATEWAY_SECRET, createGatewayTestToken(GATEWAY_SECRET, { expiresAt: now + 60, cap: 5, label: '' }), now);
+  assert.ok(a && b && a !== 'expired' && b !== 'expired' && a.id !== b.id, 'every link has its own id');
+  const legacy = Buffer.from(JSON.stringify({ i: 'invitation-0001', c: 'single', e: now + 60, l: '' })).toString('base64url');
+  const legacySig = crypto.createHmac('sha256', GATEWAY_SECRET).update(`gwt1.${legacy}`).digest('base64url');
+  assert.equal(readGatewayTestToken(GATEWAY_SECRET, `${legacy}.${legacySig}`, now), null, 'the earlier per-tester links no longer work');
+  assert.equal(readGatewayTestToken(GATEWAY_SECRET, token, now + 61), 'expired');
+  assert.equal(readGatewayTestToken('y'.repeat(40), token, now), null, 'another secret');
+  const [payload, signature] = token.split('.');
+  const forged = Buffer.from(JSON.stringify({ i: 'campaign-00001', e: now + 60, n: 200, l: 'friends' })).toString('base64url');
+  assert.equal(readGatewayTestToken(GATEWAY_SECRET, `${forged}.${signature}`, now), null, 'a raised cap fails the signature');
+  assert.equal(readGatewayTestToken(GATEWAY_SECRET, `${payload}.${signature}.x`, now), null);
+  assert.equal(readGatewayTestToken(GATEWAY_SECRET, undefined, now), null);
+  assert.throws(() => createGatewayTestToken(GATEWAY_SECRET, { expiresAt: now, cap: 5, label: '<script>' }));
+  assert.throws(() => createGatewayTestToken(GATEWAY_SECRET, { expiresAt: now, cap: 0, label: '' }));
+  assert.throws(() => createGatewayTestToken(GATEWAY_SECRET, { expiresAt: now, cap: 1.5, label: '' }));
+  assert.equal(gatewayTesterKey(GATEWAY_SECRET, ' Ben@Example.com '), gatewayTesterKey(GATEWAY_SECRET, 'ben@example.com'), 'case and spaces do not make a new tester');
+  assert.notEqual(gatewayTesterKey(GATEWAY_SECRET, 'ben@example.com'), gatewayTesterKey(GATEWAY_SECRET, 'asha@example.com'));
+  assert.ok(!gatewayTesterKey(GATEWAY_SECRET, 'ben@example.com').includes('ben'), 'the email is not readable in Razorpay notes');
+});
+
+test('the gateway test runs only on preview or local, fully configured, and answers 404 without a valid link', async () => {
+  const { getGatewayTestConfig, requireGatewayTest } = await import('../server/utils/billing/gatewayTest');
+  const { createGatewayTestToken } = await import('../server/utils/billing/gatewayTestToken');
+  assert.equal(getGatewayTestConfig(gatewayEnv(), 'production'), null, 'never on production');
+  assert.ok(getGatewayTestConfig(gatewayEnv(), 'staging'));
+  assert.equal(getGatewayTestConfig(gatewayEnv({ GATEWAY_TEST_LINK_SECRET: 'short' }), 'staging'), null);
+  assert.equal(getGatewayTestConfig(gatewayEnv({ GATEWAY_TEST_PLAN_USD: '' }), 'staging'), null, 'USD is the fallback every visitor can pay in');
+  assert.equal(getGatewayTestConfig(gatewayEnv({ GATEWAY_TEST_RAZORPAY_KEY_ID: 'key_x' }), 'staging'), null);
+  const config = getGatewayTestConfig(gatewayEnv(), 'staging')!;
+  const link = (expiresAt: number) => createGatewayTestToken(GATEWAY_SECRET, { expiresAt, cap: 20, label: '' });
+  const status = (fn: () => unknown) => { try { fn(); return 200; } catch (error) { return (error as { statusCode?: number }).statusCode; } };
+  assert.equal(status(() => requireGatewayTest('nope', config)), 404);
+  assert.equal(status(() => requireGatewayTest(link(Date.now() / 1000 + 60), null)), 404, 'off looks the same as a bad link');
+  assert.equal(status(() => requireGatewayTest(link(Date.now() / 1000 - 1), config)), 410);
+  assert.equal(status(() => requireGatewayTest(link(Date.now() / 1000 + 60), config)), 200);
+});
+
+/** A tiny Razorpay for the gateway test: plans, subscriptions (created/listed/cancelled) and payments. */
+function fakeRazorpay(extra: (url: URL, init?: RequestInit) => Response | null = () => null, usdAmount = 100) {
+  const plans: Record<string, [string, number, string]> = {
+    plan_gw_gbp: ['GBP', 100, 'monthly'], plan_gw_inr: ['INR', 1000, 'monthly'], plan_gw_usd: ['USD', usdAmount, 'monthly'],
+    plan_gw_gbp_wk: ['GBP', 100, 'weekly'], plan_gw_inr_wk: ['INR', 1000, 'weekly']
+  };
+  const subscriptions: Array<Record<string, any>> = [];
+  const creates: Array<Record<string, any>> = [];
+  const cancels: string[] = [];
+  let clock = 1_800_000_000;
+  setRazorpayFetchForTesting(async (url, init) => {
+    const parsed = new URL(String(url));
+    const custom = extra(parsed, init);
+    if (custom) return custom;
+    const planMatch = /\/plans\/(plan_\w+)$/.exec(parsed.pathname);
+    if (planMatch) { const [currency, amount, period] = plans[planMatch[1]!]!; return new Response(JSON.stringify({ id: planMatch[1], period, interval: 1, item: { amount, currency } })); }
+    if (parsed.pathname.endsWith('/subscriptions') && init?.method === 'POST') {
+      const body = JSON.parse(String(init.body));
+      creates.push(body);
+      const subscription = { id: `sub_gw${creates.length}xxxxx`, plan_id: body.plan_id, status: 'created', paid_count: 0, created_at: clock++, notes: body.notes };
+      subscriptions.push(subscription);
+      return new Response(JSON.stringify(subscription));
+    }
+    if (parsed.pathname.endsWith('/subscriptions')) {
+      return new Response(JSON.stringify({ items: subscriptions.filter(item => item.plan_id === parsed.searchParams.get('plan_id')) }));
+    }
+    const cancel = /\/subscriptions\/(sub_\w+)\/cancel$/.exec(parsed.pathname);
+    if (cancel) { cancels.push(cancel[1]!); subscriptions.find(item => item.id === cancel[1])!.status = 'cancelled'; return new Response('{}'); }
+    const one = /\/subscriptions\/(sub_\w+)$/.exec(parsed.pathname);
+    if (one) { const found = subscriptions.find(item => item.id === one[1]); return found ? new Response(JSON.stringify(found)) : new Response('{}', { status: 404 }); }
+    if (parsed.pathname.endsWith('/invoices')) return new Response(JSON.stringify({ items: [] }));
+    return new Response('{}', { status: 404 });
+  });
+  return { subscriptions, creates, cancels, setClock: (value: number) => { clock = value; } };
+}
+
+const gatewayLink = (overrides: Partial<{ id: string; cap: number }> = {}) => ({ id: 'campaign-00001', expiresAt: 0, cap: 20, label: '', ...overrides });
+const gatewayStart = (overrides: Record<string, unknown> = {}) => ({
+  token: 't', session: 'browser-session-0001', currency: 'GBP' as const, name: 'Ben', email: 'ben@example.com', phone: '+447400123456', renewal: false, invite: false, ...overrides
+}) as any;
+const gatewayStatus = async (fn: () => Promise<unknown>) => { try { await fn(); return 200; } catch (error) { return (error as { statusCode?: number }).statusCode; } };
+
+test('a gateway test subscription is capped at 1 charge, or 2 when the tester chose a renewal, and notes who started it', async () => {
+  const { getGatewayTestConfig, startGatewayTest, gatewayTestOffer } = await import('../server/utils/billing/gatewayTest');
+  const { gatewayTesterKey } = await import('../server/utils/billing/gatewayTestToken');
+  const config = getGatewayTestConfig(gatewayEnv(), 'staging')!;
+  const razorpay = fakeRazorpay(undefined, 799);
+  razorpay.setClock(Math.floor(Date.now() / 1000));
+  try {
+    const link = gatewayLink();
+    const offer = await gatewayTestOffer(gatewayEvent('GB'), config, link);
+    assert.deepEqual([offer.currencies, offer.prices, offer.renewalCurrencies, offer.full], [['GBP', 'USD'], { GBP: 100, USD: 100 }, ['GBP'], false], 'a renewal only where a weekly plan exists');
+    const started = await startGatewayTest(gatewayEvent('GB'), config, link, gatewayStart({ invite: true }));
+    assert.deepEqual(started, { keyId: 'rzp_test_gw', subscriptionId: 'sub_gw1xxxxx', prefill: { email: 'ben@example.com', contact: '+447400123456' } });
+    await startGatewayTest(gatewayEvent('IN'), config, link, gatewayStart({ currency: 'INR', name: 'Asha', email: 'asha@example.com', phone: '98765 43210', renewal: true }));
+    assert.deepEqual(razorpay.creates.map(body => [body.plan_id, body.total_count]), [['plan_gw_gbp', 1], ['plan_gw_inr_wk', 2]], 'one charge on the monthly plan, or two on the weekly one (renewal 7 days later)');
+    const notes = razorpay.creates[0]!.notes;
+    assert.deepEqual([notes.purpose, notes.link, notes.tester, notes.name, notes.cohort, notes.invite],
+      ['gateway-test', 'campaign-00001', gatewayTesterKey(GATEWAY_SECRET, 'ben@example.com'), 'Ben', 'single', 'yes']);
+    assert.equal(razorpay.creates[1]!.notes.cohort, 'renewal');
+    assert.ok(razorpay.creates.every(body => !('amd_id' in body.notes)), 'webhooks never mistake it for a checkout');
+    const someone = { name: 'Cleo', email: 'cleo@example.com' };
+    assert.equal(await gatewayStatus(() => startGatewayTest(gatewayEvent('GB'), config, link, gatewayStart({ ...someone, currency: 'INR', phone: '98765 43210' }))), 400, 'INR is not offered in the UK');
+    assert.equal(await gatewayStatus(() => startGatewayTest(gatewayEvent('IN'), config, link, gatewayStart({ ...someone, currency: 'INR', phone: '+65 9123 4567' }))), 400, 'INR needs an Indian mobile');
+    assert.equal(await gatewayStatus(() => startGatewayTest(gatewayEvent('US'), config, link, gatewayStart({ ...someone, currency: 'USD', phone: '+14155550132' }))), 503, 'a plan billing the wrong amount is refused');
+    assert.equal(await gatewayStatus(() => startGatewayTest(gatewayEvent('US'), config, link, gatewayStart({ ...someone, currency: 'USD', phone: '+14155550132', renewal: true }))), 400, 'no weekly USD plan, no renewal in USD');
+    const misconfigured = getGatewayTestConfig(gatewayEnv({ GATEWAY_TEST_RENEWAL_PLAN_GBP: 'plan_gw_gbp' }), 'staging')!;
+    assert.equal(await gatewayStatus(() => startGatewayTest(gatewayEvent('GB'), misconfigured, link, gatewayStart({ ...someone, renewal: true }))), 503, 'a renewal plan that is not weekly is refused');
+    assert.equal(razorpay.creates.length, 2, 'refusals create nothing');
+  } finally {
+    setRazorpayFetchForTesting(null);
+  }
+});
+
+test('each email can pay at most once across links: retries resume, changed terms replace, a paid email is refused, concurrent starts converge', async () => {
+  const { getGatewayTestConfig, startGatewayTest } = await import('../server/utils/billing/gatewayTest');
+  const { gatewayTesterKey, gatewaySessionKey } = await import('../server/utils/billing/gatewayTestToken');
+  const config = getGatewayTestConfig(gatewayEnv(), 'staging')!;
+  const link = gatewayLink();
+  let razorpay = fakeRazorpay();
+  razorpay.setClock(Math.floor(Date.now() / 1000));
+  try {
+    const first = await startGatewayTest(gatewayEvent('GB'), config, link, gatewayStart());
+    const again = await startGatewayTest(gatewayEvent('GB'), config, link, gatewayStart({ email: 'BEN@example.com ' }));
+    assert.equal(again.subscriptionId, first.subscriptionId, 'the same email (any case) resumes the unpaid attempt');
+    assert.equal(razorpay.creates.length, 1);
+    const renewing = await startGatewayTest(gatewayEvent('GB'), config, link, gatewayStart({ renewal: true }));
+    assert.deepEqual(razorpay.cancels, [first.subscriptionId], 'changing the renewal choice ends the unpaid attempt first');
+    const usd = await startGatewayTest(gatewayEvent('GB'), config, link, gatewayStart({ currency: 'USD', phone: '+14155550132' }));
+    assert.deepEqual(razorpay.cancels, [first.subscriptionId, renewing.subscriptionId], 'so does switching currency');
+    razorpay.subscriptions.find(item => item.id === usd.subscriptionId)!.status = 'active';
+    razorpay.subscriptions.find(item => item.id === usd.subscriptionId)!.paid_count = 1;
+    assert.equal(await gatewayStatus(() => startGatewayTest(gatewayEvent('GB'), config, link, gatewayStart())), 409, 'a paid email cannot pay again');
+    assert.equal(await gatewayStatus(() => startGatewayTest(gatewayEvent('GB'), config, gatewayLink({ id: 'campaign-00002' }), gatewayStart())), 409, 'not on another link either');
+    razorpay.subscriptions.find(item => item.id === usd.subscriptionId)!.status = 'cancelled';
+    assert.equal(await gatewayStatus(() => startGatewayTest(gatewayEvent('GB'), config, link, gatewayStart())), 409, 'still refused after the test cancels it');
+    assert.equal(razorpay.subscriptions.length, 3, 'nothing new was created for a paid email');
+    const other = await startGatewayTest(gatewayEvent('GB'), config, link, gatewayStart({ name: 'Asha', email: 'asha@example.com' }));
+    assert.equal(other.subscriptionId, 'sub_gw4xxxxx', 'another email on the same link pays normally');
+
+    // Two tabs: an older attempt appears between our listing and our create; ours is cancelled and the older one returned.
+    setRazorpayFetchForTesting(null);
+    let injected = false;
+    const tester = gatewayTesterKey(GATEWAY_SECRET, 'race@example.com');
+    const session = gatewaySessionKey(GATEWAY_SECRET, 'browser-session-0001');
+    razorpay = fakeRazorpay((url, init) => {
+      if (!injected && url.pathname.endsWith('/subscriptions') && init?.method === 'POST') {
+        injected = true;
+        razorpay.subscriptions.push({ id: 'sub_othertab01', plan_id: 'plan_gw_gbp', status: 'created', paid_count: 0, created_at: 1, notes: { purpose: 'gateway-test', link: link.id, tester, session, name: 'Ben', cohort: 'single', invite: 'no' } });
+      }
+      return null;
+    });
+    razorpay.setClock(Math.floor(Date.now() / 1000));
+    const race = await startGatewayTest(gatewayEvent('GB'), config, link, gatewayStart({ email: 'race@example.com' }));
+    assert.equal(race.subscriptionId, 'sub_othertab01', 'both tabs converge on the oldest attempt');
+    assert.deepEqual(razorpay.cancels, ['sub_gw1xxxxx'], 'our own newer attempt is cancelled before its id leaves the server');
+
+    // An unpaid attempt past its payment window is not resumed; it is ended and replaced.
+    setRazorpayFetchForTesting(null);
+    razorpay = fakeRazorpay();
+    razorpay.subscriptions.push({ id: 'sub_oldattempt', plan_id: 'plan_gw_gbp', status: 'created', paid_count: 0, created_at: Math.floor(Date.now() / 1000) - 3 * 3600,
+      notes: { purpose: 'gateway-test', link: link.id, tester: gatewayTesterKey(GATEWAY_SECRET, 'late@example.com'), cohort: 'single' } });
+    razorpay.setClock(Math.floor(Date.now() / 1000));
+    const late = await startGatewayTest(gatewayEvent('GB'), config, link, gatewayStart({ email: 'late@example.com' }));
+    assert.deepEqual([late.subscriptionId, razorpay.cancels], ['sub_gw1xxxxx', ['sub_oldattempt']]);
+  } finally {
+    setRazorpayFetchForTesting(null);
+  }
+});
+
+test('replacing a gateway test attempt never hands out a second checkout once a charge landed, and stale terms are never paid', async () => {
+  const { getGatewayTestConfig, startGatewayTest } = await import('../server/utils/billing/gatewayTest');
+  const config = getGatewayTestConfig(gatewayEnv(), 'staging')!;
+  const link = gatewayLink();
+  // The tester pays the first attempt while their retry (another currency) is cancelling it.
+  let chargeOnCancel = true;
+  const razorpay = fakeRazorpay((url) => {
+    const cancel = /\/subscriptions\/(sub_\w+)\/cancel$/.exec(url.pathname);
+    if (cancel && chargeOnCancel) {
+      const item = razorpay.subscriptions.find(entry => entry.id === cancel[1])!;
+      Object.assign(item, { status: 'cancelled', paid_count: 1 });
+      razorpay.cancels.push(item.id);
+      return new Response('{}');
+    }
+    return null;
+  });
+  razorpay.setClock(Math.floor(Date.now() / 1000));
+  try {
+    await startGatewayTest(gatewayEvent('GB'), config, link, gatewayStart());
+    assert.equal(await gatewayStatus(() => startGatewayTest(gatewayEvent('GB'), config, link, gatewayStart({ currency: 'USD', phone: '+14155550132' }))), 409);
+    assert.equal(razorpay.creates.length, 1, 'no second checkout is created');
+
+    // A paid attempt that is already cancelled still counts after our create (the post-create check sees terminal ones too).
+    chargeOnCancel = false;
+    const fresh = { email: 'late-charge@example.com' };
+    const first = await startGatewayTest(gatewayEvent('GB'), config, link, gatewayStart(fresh));
+    let injected = false;
+    setRazorpayFetchForTesting(null);
+    const replay = fakeRazorpay((url, init) => {
+      if (!injected && url.pathname.endsWith('/subscriptions') && init?.method === 'POST') {
+        injected = true;
+        replay.subscriptions.push({ ...razorpay.subscriptions.find(entry => entry.id === first.subscriptionId)!, id: 'sub_paidgone01', status: 'cancelled', paid_count: 1 });
+      }
+      return null;
+    });
+    replay.setClock(Math.floor(Date.now() / 1000));
+    assert.equal(await gatewayStatus(() => startGatewayTest(gatewayEvent('GB'), config, link, gatewayStart(fresh))), 409);
+    assert.deepEqual(replay.cancels, ['sub_gw1xxxxx'], 'our new attempt is cancelled before its id leaves the server');
+    setRazorpayFetchForTesting(null);
+
+    // Correcting the name or withdrawing invite consent replaces the attempt, so the ledger matches what was paid.
+    const terms = fakeRazorpay();
+    terms.setClock(Math.floor(Date.now() / 1000));
+    const opted = await startGatewayTest(gatewayEvent('GB'), config, link, gatewayStart({ name: 'Bne', invite: true }));
+    const corrected = await startGatewayTest(gatewayEvent('GB'), config, link, gatewayStart({ name: 'Ben', invite: false }));
+    assert.notEqual(corrected.subscriptionId, opted.subscriptionId);
+    assert.deepEqual(terms.cancels, [opted.subscriptionId]);
+    assert.deepEqual([terms.creates[1]!.notes.name, terms.creates[1]!.notes.invite], ['Ben', 'no']);
+  } finally {
+    setRazorpayFetchForTesting(null);
+  }
+});
+
+test('another browser with the shared link cannot resume or cancel a tester\'s open checkout', async () => {
+  const { getGatewayTestConfig, startGatewayTest } = await import('../server/utils/billing/gatewayTest');
+  const config = getGatewayTestConfig(gatewayEnv(), 'staging')!;
+  const link = gatewayLink();
+  const razorpay = fakeRazorpay();
+  razorpay.setClock(Math.floor(Date.now() / 1000));
+  try {
+    const mine = await startGatewayTest(gatewayEvent('GB'), config, link, gatewayStart());
+    for (const change of [{}, { renewal: true }, { currency: 'USD', phone: '+14155550132' }]) {
+      assert.equal(await gatewayStatus(() => startGatewayTest(gatewayEvent('GB'), config, link, gatewayStart({ session: 'someone-else-00001', ...change }))), 409);
+    }
+    assert.deepEqual([razorpay.creates.length, razorpay.cancels], [1, []], 'the first browser\'s checkout is untouched');
+    assert.equal((await startGatewayTest(gatewayEvent('GB'), config, link, gatewayStart())).subscriptionId, mine.subscriptionId, 'its own browser still resumes it');
+  } finally {
+    setRazorpayFetchForTesting(null);
+  }
+});
+
+test('a link admits at most its cap of paying testers; unpaid attempts and other links do not count', async () => {
+  const { getGatewayTestConfig, startGatewayTest, gatewayTestOffer } = await import('../server/utils/billing/gatewayTest');
+  const config = getGatewayTestConfig(gatewayEnv(), 'staging')!;
+  const link = gatewayLink({ cap: 2 });
+  const razorpay = fakeRazorpay();
+  razorpay.setClock(Math.floor(Date.now() / 1000));
+  const pay = (id: string) => { const item = razorpay.subscriptions.find(entry => entry.id === id)!; item.status = 'active'; item.paid_count = 1; };
+  try {
+    const a = await startGatewayTest(gatewayEvent('GB'), config, link, gatewayStart({ email: 'a@example.com' }));
+    const b = await startGatewayTest(gatewayEvent('GB'), config, link, gatewayStart({ email: 'b@example.com' }));
+    await startGatewayTest(gatewayEvent('GB'), config, link, gatewayStart({ email: 'c@example.com' }));
+    pay(a.subscriptionId);
+    const elsewhere = await startGatewayTest(gatewayEvent('GB'), config, gatewayLink({ id: 'campaign-00002' }), gatewayStart({ email: 'd@example.com' }));
+    pay(elsewhere.subscriptionId);
+    assert.equal((await gatewayTestOffer(gatewayEvent('GB'), config, link)).full, false, 'one paid here; unpaid and other-link payments do not count');
+    pay(b.subscriptionId);
+    assert.equal((await gatewayTestOffer(gatewayEvent('GB'), config, link)).full, true);
+    const created = razorpay.creates.length;
+    assert.equal(await gatewayStatus(() => startGatewayTest(gatewayEvent('GB'), config, link, gatewayStart({ email: 'e@example.com' }))), 409, 'a new tester is turned away');
+    assert.equal(razorpay.creates.length, created, 'nothing is created once full');
+  } finally {
+    setRazorpayFetchForTesting(null);
+  }
+});
+
+test('gateway test refunds settle only on processed refunds; failed refunds retry under a new key, unclear ones under the same', async () => {
+  const { refundStanding } = await import('../server/utils/billing/gatewayTestLedger');
+  const payment = { id: 'pay_gw1', status: 'captured', amountMinor: 100 };
+  assert.deepEqual(refundStanding(payment, []), { state: 'owed', dueMinor: 100, refundKey: 'gwt-pay_gw1-0' });
+  assert.deepEqual(refundStanding(payment, [{ id: 'rfnd_1', amountMinor: 100, status: 'pending' }]), { state: 'processing', pendingMinor: 100 }, 'pending is not finished');
+  assert.deepEqual(refundStanding(payment, [{ id: 'rfnd_1', amountMinor: 100, status: 'failed' }]), { state: 'owed', dueMinor: 100, refundKey: 'gwt-pay_gw1-1' }, 'a failed refund is retried under a new key');
+  assert.deepEqual(refundStanding({ ...payment, status: 'refunded' }, [{ id: 'rfnd_1', amountMinor: 100, status: 'processed' }]), { state: 'settled' });
+  assert.deepEqual(refundStanding({ ...payment, status: 'authorized' }, []), { state: 'capturable' }, 'a late capture keeps cleanup open');
+  assert.deepEqual(refundStanding({ ...payment, status: 'failed' }, []), { state: 'not_charged' });
+  assert.deepEqual(refundStanding(payment, [{ id: 'rfnd_1', amountMinor: 40, status: 'processed' }]), { state: 'owed', dueMinor: 60, refundKey: 'gwt-pay_gw1-0' });
+});
+
+test('finish leaves a renewal tester running until the weekly renewal and its retries are over', async () => {
+  const { renewalDueUntil, GATEWAY_RENEWAL_WINDOW_SECONDS } = await import('../server/utils/billing/gatewayTestLedger');
+  const day = 86400;
+  const joined = 1_800_000_000;
+  const renewing = { status: 'active', paidCount: 1, createdAt: joined, notes: { cohort: 'renewal' } };
+  assert.equal(renewalDueUntil(renewing, joined + 7 * day), joined + GATEWAY_RENEWAL_WINDOW_SECONDS, 'a day-8 signup is still waiting at the day-15 renewal');
+  assert.equal(renewalDueUntil({ ...renewing, status: 'pending' }, joined + 9 * day), joined + GATEWAY_RENEWAL_WINDOW_SECONDS, 'a failed renewal is being retried');
+  assert.equal(renewalDueUntil(renewing, joined + 12 * day), null, 'retries are over');
+  assert.equal(renewalDueUntil({ ...renewing, paidCount: 2 }, joined + day), null, 'already renewed');
+  assert.equal(renewalDueUntil({ ...renewing, notes: { cohort: 'single' } }, joined + day), null);
+  assert.equal(renewalDueUntil({ ...renewing, status: 'created', paidCount: 0 }, joined + day), null, 'never paid: cancel it');
+  assert.equal(renewalDueUntil({ ...renewing, status: 'completed' }, joined + day), null);
+});
+
+test('replacing a failing web mandate is refused before any change when the refresh failed or Pro comes from elsewhere', async () => {
+  const { replacementRefusal } = await import('../server/utils/billing/webPlans');
+  const startedAt = Date.parse('2026-11-23T12:00:00.000Z');
+  const web = { isActive: true, source: 'web' };
+  const fresh = '2026-11-23T12:00:01.000Z';
+  assert.equal(replacementRefusal({ lastVerifiedAt: fresh, subscriptions: [web] }, startedAt), null);
+  assert.equal(replacementRefusal({ lastVerifiedAt: '2026-11-23T11:00:00.000Z', subscriptions: [web] }, startedAt)?.statusCode, 503, 'a failed refresh returns cached state');
+  assert.equal(replacementRefusal({ lastVerifiedAt: null, subscriptions: [web] }, startedAt)?.statusCode, 503);
+  assert.equal(replacementRefusal({ lastVerifiedAt: fresh, subscriptions: [web, { isActive: true, source: 'promotional' }] }, startedAt)?.statusCode, 409, 'granted Pro');
+  assert.equal(replacementRefusal({ lastVerifiedAt: fresh, subscriptions: [web, { isActive: true, source: 'apple' }] }, startedAt)?.statusCode, 409);
+  assert.equal(replacementRefusal({ lastVerifiedAt: fresh, subscriptions: [web, { isActive: false, source: 'promotional' }] }, startedAt), null, 'an ended grant does not block');
+});
+
+test('the gateway test shows "paid" only for a signed payment on its own plans', async () => {
+  const { getGatewayTestConfig, confirmGatewayTest } = await import('../server/utils/billing/gatewayTest');
+  const config = getGatewayTestConfig(gatewayEnv(), 'staging')!;
+  const sign = (pay: string, sub: string) => crypto.createHmac('sha256', 'gw-secret').update(`${pay}|${sub}`).digest('hex');
+  const link = gatewayLink();
+  let subscription: Record<string, unknown> = { status: 'active', plan_id: 'plan_gw_usd', notes: { purpose: 'gateway-test', link: link.id } };
+  let payment = 'captured';
+  setRazorpayFetchForTesting(async (url) => new Response(JSON.stringify(String(url).includes('/payments/') ? { status: payment } : subscription)));
+  try {
+    const input = { subscriptionId: 'sub_gwtest01', paymentId: 'pay_gwtest01', signature: sign('pay_gwtest01', 'sub_gwtest01') };
+    assert.deepEqual(await confirmGatewayTest(config, link, input), { status: 'paid' });
+    payment = 'authorized';
+    assert.deepEqual(await confirmGatewayTest(config, link, input), { status: 'pending' });
+    payment = 'failed';
+    assert.deepEqual(await confirmGatewayTest(config, link, input), { status: 'failed' });
+    await assert.rejects(confirmGatewayTest(config, link, { ...input, signature: sign('pay_other', 'sub_gwtest01') }), 'a signature for another payment');
+    await assert.rejects(confirmGatewayTest(config, gatewayLink({ id: 'campaign-00002' }), input), 'another link\'s subscription');
+    subscription = { status: 'active', plan_id: 'plan_usd_live_checkout', notes: { purpose: 'gateway-test', link: link.id } };
+    await assert.rejects(confirmGatewayTest(config, link, input), 'a subscription on another plan');
+    subscription = { status: 'active', plan_id: 'plan_gw_usd', notes: {} };
+    await assert.rejects(confirmGatewayTest(config, link, input), 'a subscription this server did not create');
+  } finally {
+    setRazorpayFetchForTesting(null);
+  }
+});
+
+test('the gateway test ledger lists every subscription on a plan across pages, and each payment with its refund state', async () => {
+  const { listPlanSubscriptions, listSubscriptionPayments } = await import('../server/utils/billing/providers/razorpay');
+  const config = { keyId: 'rzp_test_gw', keySecret: 's', webhookSecret: '', mode: 'test', plans: {} } as any;
+  const skips: number[] = [];
+  setRazorpayFetchForTesting(async (url) => {
+    const parsed = new URL(String(url));
+    if (parsed.pathname.endsWith('/subscriptions')) {
+      const skip = Number(parsed.searchParams.get('skip'));
+      skips.push(skip);
+      const size = skip === 0 ? 100 : 1;
+      return new Response(JSON.stringify({ items: Array.from({ length: size }, (_, i) => ({ id: `sub_${skip + i}x`, plan_id: i === 0 && skip === 100 ? 'plan_other' : 'plan_gw', status: 'active', notes: { purpose: 'gateway-test' } })) }));
+    }
+    if (parsed.pathname.endsWith('/invoices')) return new Response(JSON.stringify({ items: [{ payment_id: 'pay_a' }, { payment_id: 'pay_a' }, { payment_id: null }] }));
+    return new Response(JSON.stringify({ status: 'captured', amount: 100, amount_refunded: 40, currency: 'usd', method: 'card', email: 'a@example.com' }));
+  });
+  try {
+    const subscriptions = await listPlanSubscriptions(config, 'plan_gw');
+    assert.deepEqual(skips, [0, 100], 'pages until a short page');
+    assert.equal(subscriptions.length, 100, 'another plan\'s subscription is dropped');
+    assert.deepEqual(await listSubscriptionPayments(config, 'sub_1x'), [{ id: 'pay_a', status: 'captured', amountMinor: 100, refundedMinor: 40, currency: 'USD', method: 'card', email: 'a@example.com' }]);
+  } finally {
+    setRazorpayFetchForTesting(null);
+  }
+});

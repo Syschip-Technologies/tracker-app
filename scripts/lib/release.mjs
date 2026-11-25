@@ -159,6 +159,10 @@ export function checkLiveIdentity(environment, vars, served, secretNames) {
   const keyRef = /^eyJ/.test(served.supabaseKey || '') ? (() => { try { return JSON.parse(Buffer.from(served.supabaseKey.split('.')[1], 'base64url')).ref; } catch { return null; } })() : undefined;
   if (keyRef !== undefined && keyRef !== supabaseProjectRef(served.supabaseUrl)) problems.push('served Supabase key belongs to another project');
   if (environment === 'production' && !served.sentryDsn) problems.push('production serves no Sentry DSN');
+  // The T0053 payment gateway test (server/utils/billing/gatewayTest.ts) is preview-only: production
+  // must hold none of its settings, as vars or secrets (names only).
+  const gatewayTest = [...Object.keys(vars || {}), ...secretNames].filter(name => name.startsWith('GATEWAY_TEST_'));
+  if (environment === 'production' && gatewayTest.length) problems.push(`production must not set the gateway test: ${[...new Set(gatewayTest)].join(', ')}`);
   return problems;
 }
 
