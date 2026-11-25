@@ -132,7 +132,9 @@ async function pay() {
     });
     if (outcome.status !== 'paid') {
       stage.value = 'form';
-      message.value = 'Payment not completed. You can try again.';
+      // After a failed UPI attempt, the UPI network briefly refuses a new mandate ("UPI mandate already
+      // created") until the pending request lapses; retries on the same subscription succeed minutes later.
+      message.value = 'Payment not completed. You can try again. If UPI says a mandate already exists, wait a few minutes or pay by card.';
       return;
     }
     const confirmed = await $fetch<GatewayTestConfirmed>('/api/gateway-test/confirm', {
