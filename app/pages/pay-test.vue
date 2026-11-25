@@ -211,7 +211,11 @@ async function pay() {
         <UCheckbox
           v-if="renewalOffered" v-model="renewal" :disabled="busy"
           label="I'll also test a renewal" :description="`This helps the developer test renewals. Razorpay charges ${amount} again in a week, refunded too.`" />
-        <UCheckbox v-model="invite" :disabled="busy" label="Email me an invite to try All My Days, with 3 months of Pro free, when it launches." />
+        <UCheckbox v-model="invite" :disabled="busy" label="Email me an invite to try All My Days, with 3 months of Pro free, when it launches.">
+          <template #label>
+            Email me an invite to try <NuxtLink to="https://preview.allmydays.co/" target="_blank" rel="noopener noreferrer" class="underline underline-offset-2 hover:text-highlighted" @click.stop>All My Days</NuxtLink>, with 3 months of Pro free, when it launches.
+          </template>
+        </UCheckbox>
 
         <p v-if="message" role="status" class="text-xs text-error">{{ message }}</p>
         <UButton type="submit" block size="lg" :loading="busy" :disabled="!contact || !emailValid || !nameValid || !currency">
