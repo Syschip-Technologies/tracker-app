@@ -195,6 +195,7 @@ async function pay() {
         </UFormField>
         <UFormField
           label="Mobile number" :error="phoneError"
+          :ui="{ help: 'text-right text-dimmed' }"
           :help="phoneError ? undefined : currency === 'INR' ? 'An Indian mobile number. Your bank may send a code here.' : 'Your bank may send a code here.'">
           <PhoneNumberField
             ref="phoneField"
