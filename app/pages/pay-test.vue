@@ -217,11 +217,14 @@ async function pay() {
         <UButton type="submit" block size="lg" :loading="busy" :disabled="!contact || !emailValid || !nameValid || !currency">
           Pay {{ amount }}
         </UButton>
-        <p class="text-caption text-muted">
-          Your name, email and number go to Razorpay, our payment provider, to process this payment. We use them only for
-          this test, the refund and, if you tick the box, your invite.
-          <NuxtLink v-bind="legalLink('/privacy', { newTab: true })" class="underline underline-offset-2 hover:text-default">Privacy Policy</NuxtLink>
-        </p>
+        <details class="text-sm text-muted">
+          <summary class="cursor-pointer">How we use your information</summary>
+          <p class="mt-2 text-xs">
+            Your name, email and number go to Razorpay, our payment provider, to process this payment. We use them only for
+            this test, the refund and, if you tick the box, your invite.
+            <NuxtLink v-bind="legalLink('/privacy', { newTab: true })" class="underline underline-offset-2 hover:text-default">Privacy Policy</NuxtLink>
+          </p>
+        </details>
       </form>
     </div>
   </main>
