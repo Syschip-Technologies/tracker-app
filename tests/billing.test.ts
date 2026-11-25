@@ -295,6 +295,27 @@ async function grant(userId: string, pro: boolean) {
   assert.equal(await saveBillingEntitlement(userId, snapshot(pro), lease), true);
 }
 
+test('granted Pro persists despite the deployed source CHECK, reads back as promotional and gets Pro limits', async () => {
+  const db = await setup();
+  try {
+    await syncBillingRuntimeProjection();
+    const until = new Date(Date.now() + 30 * 86_400_000).toISOString();
+    const lease = await claimEntitlementRefresh('granted-user');
+    assert.ok(lease);
+    const granted: NormalizedEntitlementSnapshot = { ...snapshot(true), cadence: null, source: 'promotional', productId: 'rc_promo_pro_monthly',
+      currentPeriodEndsAt: until, cancelAtPeriodEnd: true,
+      subscriptions: [{ source: 'promotional', providerEnvironment: 'production', productId: 'rc_promo_pro_monthly', cadence: null,
+        state: 'active', currentPeriodEndsAt: until, cancelAtPeriodEnd: true, isActive: true }] };
+    assert.equal(await saveBillingEntitlement('granted-user', granted, lease), true);
+    const stored = (await db.client.execute("SELECT source FROM billing_entitlements WHERE user_id='granted-user'")).rows[0];
+    assert.equal(stored?.source, null, 'stored as NULL: the deployed CHECK admits only paddle/apple/google/multiple');
+    const status = await getAccountBillingStatus('granted-user');
+    assert.deepEqual([status.plan, status.source, status.usage.storageBytes.limitBytes], ['pro', 'promotional', 20_000_000_000]);
+  } finally {
+    db.close();
+  }
+});
+
 test('storage quota is 20 decimal GB for Pro, 2 GB in the trial and none in the archive', async () => {
   assert.equal(PLAN_LIMITS.pro.maxStorageBytes, 20_000_000_000);
   assert.equal(PLAN_LIMITS.trial.maxStorageBytes, 2_000_000_000);
@@ -2613,4 +2634,35 @@ test('the archive still deletes days and definitions, settles paid uncertainty f
     assert.equal(await trialReminderStillDue('r', { endsAt }), false);
     assert.equal(await trialReminderStillDue('x', { endsAt: '2026-01-01T00:00:00.000Z' }), false);
   } finally { db.close(); }
+});
+
+test('Pro granted in RevenueCat counts as finite, non-renewing access on production only, alongside paid access', () => {
+  const production = { ...getBillingConfig(), environment: 'production' as const };
+  const now = new Date('2026-07-01T12:00:00.000Z');
+  const grantUntil = '2026-09-30T12:00:00.000Z';
+  const grant = { store: 'promotional', is_sandbox: false, period_type: 'normal', purchase_date: '2026-06-30T12:00:00.000Z', expires_date: grantUntil };
+  const record = (subscriptions: Record<string, unknown>, productId = 'rc_promo_pro_three_month', entitlements = true) => ({
+    subscriber: { entitlements: entitlements ? { pro: { product_identifier: productId, expires_date: grantUntil } } : {}, subscriptions }
+  });
+
+  const granted = normalizeCustomerInfo(record({ rc_promo_pro_three_month: grant }), production, now);
+  assert.deepEqual([granted.isPro, granted.plan, granted.source, granted.cadence, granted.currentPeriodEndsAt, granted.cancelAtPeriodEnd],
+    [true, 'pro', 'promotional', null, grantUntil, true], 'grant-only Pro: no cadence, ends at the grant, never renews');
+  assert.equal(normalizeCustomerInfo(record({ rc_promo_pro_three_month: grant }), production, new Date(grantUntil)).isPro, false, 'ends exactly at its expiry');
+  assert.equal(normalizeCustomerInfo(record({ rc_promo_pro_lifetime: { ...grant, expires_date: null } }, 'rc_promo_pro_lifetime'), production, now).isPro, false, 'a lifetime grant is not admitted');
+  assert.equal(normalizeCustomerInfo(record({ rc_promo_other_monthly: grant }, 'rc_promo_other_monthly'), production, now).isPro, false, 'a grant of another entitlement');
+  assert.equal(normalizeCustomerInfo(record({ rc_promo_pro_three_month: grant }, 'rc_promo_pro_three_month', false), production, now).isPro, false, 'no Pro entitlement on the customer');
+  assert.throws(() => normalizeCustomerInfo(record({ rc_promo_pro_three_month: { ...grant, store: 'app_store' } }), production, now),
+    /product mapping/, 'a store product named like a grant is an unmapped store product (configuration error), never a grant');
+  assert.equal(normalizeCustomerInfo(record({ rc_promo_pro_three_month: grant }), getBillingConfig(), now).isPro, false, 'non-production deployments admit sandbox only');
+  assert.equal(normalizeCustomerInfo(record({ rc_promo_pro_three_month: { ...grant, refunded_at: '2026-07-01T00:00:00.000Z' } }), production, now).isPro, false, 'revoked');
+
+  // Paid access survives the grant ending or being revoked; the union keeps the later end.
+  const paidUntil = '2026-07-31T12:00:00.000Z';
+  const paid = { store: 'app_store', is_sandbox: false, expires_date: paidUntil, purchase_date: '2026-07-01T00:00:00.000Z' };
+  const apple = getBillingConfig().catalog.products.apple.monthly;
+  const both = normalizeCustomerInfo(record({ rc_promo_pro_three_month: grant, [apple]: paid }), production, now);
+  assert.deepEqual([both.isPro, both.source, both.currentPeriodEndsAt], [true, 'multiple', grantUntil]);
+  const revokedGrant = normalizeCustomerInfo(record({ rc_promo_pro_three_month: { ...grant, refunded_at: '2026-07-01T00:00:00.000Z' }, [apple]: paid }, apple), production, now);
+  assert.deepEqual([revokedGrant.isPro, revokedGrant.source, revokedGrant.cadence, revokedGrant.currentPeriodEndsAt], [true, 'apple', 'monthly', paidUntil]);
 });

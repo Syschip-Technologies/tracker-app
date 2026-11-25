@@ -36,3 +36,20 @@ export async function razorpayPlanFor(config: BillingConfig, currency: WebCurren
   }
   return planId;
 }
+
+/** Whether replacing a failing web mandate must be refused before anything changes: when the
+ * forced refresh did not verify during this call (a failed refresh returns cached state, which may
+ * predate a new grant), or when Pro already comes from another source (a store subscription or
+ * granted Pro). */
+export function replacementRefusal(
+  status: { lastVerifiedAt: string | null; subscriptions: Array<{ isActive: boolean; source: string }> },
+  refreshStartedAt: number
+): { statusCode: number; statusMessage: string } | null {
+  if (!(Date.parse(status.lastVerifiedAt ?? '') >= refreshStartedAt - 1000)) {
+    return { statusCode: 503, statusMessage: 'Purchases could not be verified. Try again in a minute.' };
+  }
+  if (status.subscriptions.some(subscription => subscription.isActive && subscription.source !== 'web')) {
+    return { statusCode: 409, statusMessage: 'You already have Pro' };
+  }
+  return null;
+}

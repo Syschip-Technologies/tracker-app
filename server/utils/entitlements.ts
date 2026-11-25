@@ -21,7 +21,7 @@ import {
 } from '../db/repositories/billing';
 import { enqueueBillingAnalytics } from '../db/repositories/billingAnalytics';
 import { ensureAccountTrial, getAccountTrial, trialIsActive } from '../db/repositories/accountTrials';
-import { fetchRevenueCatCustomerInfo, parseStoredSubscriptions } from './revenueCat';
+import { fetchRevenueCatCustomerInfo, parseStoredSubscriptions, summarizeSubscriptions } from './revenueCat';
 import { sandboxPurchasesAllowed } from '../db/repositories/billingSandboxApprovals';
 import { getBillingConfig, getPurchaseChannelStatus } from './billingConfig';
 import {
@@ -242,6 +242,7 @@ export async function getAccountBillingStatus(userId: string, forceRefresh = fal
         ? 'confirmed_pro'
         : trialActive ? 'trial' : 'archived';
   const enforcing = Boolean(runtime.quotaEnforcementEnabled);
+  const storedSubscriptions = parseStoredSubscriptions(entitlement?.subscriptionsJson, runtime.environment);
 
   return {
     quotaEnforcementEnabled: Boolean(runtime.quotaEnforcementEnabled),
@@ -250,14 +251,15 @@ export async function getAccountBillingStatus(userId: string, forceRefresh = fal
     plan,
     trial: trial ? { startsAt: trial.startsAt, endsAt: trial.endsAt } : null,
     cadence: (entitlement?.cadence as BillingStatusResponse['cadence']) ?? null,
-    source: (entitlement?.source as BillingStatusResponse['source']) ?? null,
+    // Stored only when the table's CHECK allows it (billing.ts storedEntitlementSource); else derived.
+    source: (entitlement?.source as BillingStatusResponse['source']) ?? summarizeSubscriptions(storedSubscriptions).source,
     subscriptionState: (entitlement?.status as BillingStatusResponse['subscriptionState']) ?? null,
     trialEndsAt: entitlement?.trialEndsAt ?? null,
     currentPeriodEndsAt: entitlement?.currentPeriodEndsAt ?? null,
     cancelAtPeriodEnd: Boolean(entitlement?.cancelAtPeriodEnd),
     lastVerifiedAt: entitlement?.lastVerifiedAt === '1970-01-01T00:00:00.000Z' ? null : entitlement?.lastVerifiedAt ?? null,
     pendingSync: Boolean(entitlement?.pendingSync),
-    subscriptions: parseStoredSubscriptions(entitlement?.subscriptionsJson, runtime.environment),
+    subscriptions: storedSubscriptions,
     hasUsedTrial: Boolean(entitlement?.trialEverStartedAt),
     purchaseChannels: getPurchaseChannelStatus(config),
     usage,
