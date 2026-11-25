@@ -13,7 +13,7 @@ _As of 2026-11-23._ **Six-currency checkout, phone picker and Pro-member upgrade
 
 Also fixed: web purchases could not be saved (the deployed `billing_entitlements.source` CHECK rejects `web`); stored as NULL and derived on read.
 
-**2026-11-25: group A is live on preview** (short shared link; COEP header that blocked Razorpay's checkout frame removed). Owner's INR card payment captured (renewal due ~2 Dec). **Blocker: non-INR recurring is not enabled on the Razorpay account** (`recurring_payment_not_enabled` on a $1 USD subscription), so only INR testers can pay, and non-INR web subscriptions would fail at launch until Razorpay enables it. The account also reports DCC on (checkout offered USD on INR).
+**2026-11-25: group A is live on preview** (short shared link; COEP header that blocked Razorpay's checkout frame removed). Owner's INR card payment captured (renewal due ~2 Dec). **Blocker: non-INR recurring is not enabled on the Razorpay account** (`recurring_payment_not_enabled` on a $1 USD subscription), so only INR testers can pay, and non-INR web subscriptions would fail at launch until Razorpay enables it. The live account also reports DCC on (`dcc: true`); not yet seen live (Indian card on INR saw INR only).
 
 - **Phase 2:** group A on preview (live token plans).
 - **Phase 3:** production release, then group B with granted Pro, after group A passes. The test-mode currency-conversion offer (BRL on a USD subscription) is checked in live mode by group A across every card/currency combination testers can reach; Razorpay is asked about the rest before release.
