@@ -1,9 +1,9 @@
 <script setup lang="ts">
 /** Invariants: T0053 payment gateway test page (lib/domain/gatewayTest.ts). Login-free and unlisted
  * (noindex). One shared link serves every tester: it works only with the signed link token in the URL
- * fragment (#t=…), which is read once, removed from the address bar and sent only in POST bodies, so
- * it never reaches request logs. Each tester gives their name, email and number, picks a currency and
- * whether to stay for one renewal, and pays a token monthly subscription through the same Razorpay
+ * fragment (#t=…), which is read once, removed from the address bar (kept in this tab's sessionStorage
+ * so a refresh works) and sent only in POST bodies, so it never reaches request logs. Each tester
+ * gives their name, email and number, picks a currency and whether to stay for one renewal, and pays a token monthly subscription through the same Razorpay
  * Checkout the app uses; the page states the most Razorpay can ever charge before Pay. One payment
  * per email. Every payment is refunded and every subscription cancelled afterwards. It grants nothing in the app. */
 import type { GatewayTestConfirmed, GatewayTestOffer, GatewayTestStarted } from '~~/lib/domain/gatewayTest';
@@ -29,8 +29,14 @@ async function loadOffer() {
     offerState.value = status === 404 ? 'inactive' : status === 410 ? 'expired' : 'error';
   }
 }
+/** This tab's copy of the link token, so a refresh still works after the fragment is removed. */
+const TOKEN_KEY = 'amd-pay-test-link';
 onMounted(() => {
-  token.value = new URLSearchParams(window.location.hash.slice(1)).get('t') ?? '';
+  const fromLink = new URLSearchParams(window.location.hash.slice(1)).get('t') ?? '';
+  try {
+    if (fromLink) sessionStorage.setItem(TOKEN_KEY, fromLink);
+    token.value = fromLink || sessionStorage.getItem(TOKEN_KEY) || '';
+  } catch { token.value = fromLink; }
   // Keep the invitation out of the address bar, history and anything copied from it.
   if (window.location.hash) history.replaceState(history.state, '', window.location.pathname);
   void loadOffer();
@@ -50,8 +56,11 @@ const renewal = ref(false);
 const invite = ref(false);
 const tools = shallowRef<PhoneTools | null>(null);
 onMounted(() => { loadPhoneTools().then((loaded) => { tools.value = loaded; }).catch(() => undefined); });
+/** With no detected country (local development, unknown IPs), the chosen currency's home country. */
+const CURRENCY_COUNTRY: Partial<Record<WebCurrencyCode, string>> = { USD: 'US', GBP: 'GB', CAD: 'CA', AUD: 'AU' };
 const phoneCountry = computed({
-  get: () => currency.value === 'INR' ? 'IN' : chosenCountry.value ?? offer.value?.suggestedCountry ?? 'US',
+  get: () => currency.value === 'INR' ? 'IN'
+    : chosenCountry.value ?? offer.value?.suggestedCountry ?? (currency.value && CURRENCY_COUNTRY[currency.value]) ?? 'US',
   set: (value: string) => { chosenCountry.value = value; }
 });
 const contact = computed(() => {
@@ -175,8 +184,8 @@ async function pay() {
       </div>
 
       <form v-else class="space-y-4 rounded-card border border-default/60 bg-elevated/70 p-5" @submit.prevent="pay">
+        <h1 class="text-center font-display text-2xl font-bold leading-tight text-highlighted">Help us test payments</h1>
         <div class="space-y-1">
-          <h1 class="mb-4 text-center font-display text-2xl font-bold leading-tight text-highlighted">Help us test payments</h1>
           <p class="text-sm text-muted">
             Pay <span class="font-semibold text-highlighted">{{ amount }}</span> as a {{ renewal ? 'weekly' : 'monthly' }} subscription with your
             usual card or UPI. We refund every payment and cancel the subscription when the test ends.
