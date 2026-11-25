@@ -34,13 +34,13 @@ _Written 2026-11-23 for T0046 (K20, K21)._ Tick items as you go and tell me when
 7. Google then verifies the organisation. If it asks for documents, upload an official company document (for example the Certificate of Incorporation). If it asks you to **verify the website**, it opens Google Search Console. Choose the **DNS record** method; the record goes in Cloudflare DNS for `allmydays.co`. You can add it yourself, or send me the record and approve me adding it.
 8. Wait for the "identity verified" email. You can do A2 to A5 meanwhile; some buttons stay greyed out until verification ends.
 
-- [ ] A1 done (account created; verification submitted)
+- [x] A1 done (account created; verification submitted)
 
 ### A2. Confirm you're exempt from the 12-testers/14-days rule (2 min)
 
 The rule applies only to **personal** accounts created after 13 Nov 2023. Once verified, open Play Console → **Dashboard**. If it shows a task like "Run a closed test with at least 12 testers for 14 days" before production access, tell me; then the account was set up as personal.
 
-- [ ] A2 done (no 12/14 requirement shown)
+- [x] A2 done (no 12/14 requirement shown)
 
 ### A3. Create the app record (5 min)
 
@@ -54,13 +54,17 @@ Play Console → **Home** → **Create app**:
 
 The package name is set by the first upload in A6. It will be `co.allmydays.app` and can never change.
 
-- [ ] A3 done
+- [x] A3 done
 
 ### A4. Set up the merchant account, so the app can sell subscriptions (10 min, then bank verification)
 
 Play Console → **Settings** (left menu, account level) → **Payments profile** → **Set up a merchant account** (if offered). Add the company bank account for payouts. Google may make small test deposits to verify it, which takes a few days.
 
-- [ ] A4 done
+Public merchant profile (shared by every app on this developer account): keep "Use legal business info" ticked; website `https://allmydays.co`; customer support email `support@allmydays.co`; statement name `ALLMYDAYS`.
+
+**BillDesk verification (start now, it can take weeks):** RBI cross-border rules mean an Indian merchant cannot sell to users outside India until BillDesk verifies it; Indian sales and licence-tester purchases are unaffected. Start it from the banner under **Settings → Payments profile**; BillDesk emails the payments profile's primary contact from onboarding@billdesk.com. It may ask for company documents, a live video call and location checks. For "Link of Google Play App Listing" enter `https://play.google.com/store/apps/details?id=co.allmydays.app` (the address is fixed by the package name but shows "not found" until the production release); if BillDesk rejects it for that reason, resubmit after release. Source: support.google.com/paymentscenter/answer/7421525.
+
+- [ ] A4 done (BillDesk: submitted / verified)
 
 ### A5. Create the upload key (10 min; secrets stay with you)
 
