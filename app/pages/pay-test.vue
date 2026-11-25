@@ -133,7 +133,7 @@ async function pay() {
 </script>
 
 <template>
-  <main class="min-h-dvh bg-default px-4 py-10 text-default">
+  <main class="pay-test min-h-dvh bg-default px-4 py-10 text-default">
     <div class="mx-auto w-full max-w-md space-y-5">
       <div class="flex items-center justify-center gap-2">
         <img src="/icon-512.png" alt="" class="size-8 rounded-lg">
@@ -225,3 +225,11 @@ async function pay() {
     </div>
   </main>
 </template>
+
+<style scoped>
+.pay-test {
+  --font-sans: var(--font-sans-default);
+  --font-display: var(--font-sans-default);
+  font-family: var(--font-sans);
+}
+</style>
