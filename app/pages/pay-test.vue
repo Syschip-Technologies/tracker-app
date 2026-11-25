@@ -176,7 +176,7 @@ async function pay() {
 
       <form v-else class="space-y-4 rounded-card border border-default/60 bg-elevated/70 p-5" @submit.prevent="pay">
         <div class="space-y-1">
-          <h1 class="font-display text-lg font-semibold text-highlighted">Help us test payments</h1>
+          <h1 class="font-display text-2xl font-bold leading-tight text-highlighted">Help us test payments</h1>
           <p class="text-sm text-muted">
             Pay <span class="font-semibold text-highlighted">{{ amount }}</span> as a {{ renewal ? 'weekly' : 'monthly' }} subscription with your
             usual card or UPI. We refund every payment and cancel the subscription when the test ends.
