@@ -80,6 +80,15 @@ const phoneError = computed(() => phone.value.trim() && tools.value && !contact.
   ? currency.value === 'INR' ? 'Enter an Indian mobile number.' : 'Enter a valid mobile number.' : undefined);
 const phoneField = useTemplateRef<{ settle: () => void }>('phoneField');
 const inputUi = { base: 'text-base sm:text-sm' };
+const fieldUi = { help: 'text-right text-dimmed', error: 'text-right' };
+/** A field's error (message and red outline) shows once the tester has left it, never while they are typing in it. */
+const editing = ref<string | null>(null);
+const left = reactive(new Set<string>());
+const shown = (field: string, error: string | undefined) => editing.value !== field && left.has(field) ? error : undefined;
+const track = (field: string) => ({
+  onFocusin: () => { editing.value = field; },
+  onFocusout: () => { if (editing.value === field) editing.value = null; left.add(field); }
+});
 
 /** This browser's id for the test (gatewayTest.ts): only it can resume or replace the checkout it opened. */
 function browserSession() {
@@ -196,16 +205,15 @@ async function pay() {
         <UFormField v-if="currencyItems.length > 1" label="Pay in">
           <USelect :model-value="currency ?? undefined" :items="currencyItems" value-key="value" label-key="label" class="w-full" :ui="inputUi" :disabled="busy" @update:model-value="(value: unknown) => { if (offer?.currencies.includes(value as WebCurrencyCode)) currency = value as WebCurrencyCode; }" />
         </UFormField>
-        <UFormField label="Your name" :error="name.trim() && !nameValid ? 'Up to 40 characters.' : undefined">
+        <UFormField label="Your name" :ui="fieldUi" :error="shown('name', name.trim() && !nameValid ? 'Up to 40 characters.' : undefined)" v-bind="track('name')">
           <UInput v-model="name" autocomplete="name" maxlength="40" class="w-full" :ui="inputUi" :disabled="busy" />
         </UFormField>
-        <UFormField label="Email" :error="email.trim() && !emailValid ? 'Enter a valid email.' : undefined">
+        <UFormField label="Email" :ui="fieldUi" :error="shown('email', email.trim() && !emailValid ? 'Enter a valid email.' : undefined)" v-bind="track('email')">
           <UInput v-model="email" type="email" autocomplete="email" class="w-full" :ui="inputUi" :disabled="busy" />
         </UFormField>
         <UFormField
-          label="Mobile number" :error="phoneError"
-          :ui="{ help: 'text-right text-dimmed' }"
-          :help="phoneError ? undefined : 'Your bank may send a code here.'">
+          label="Mobile number" :error="shown('phone', phoneError)" :ui="fieldUi"
+          :help="shown('phone', phoneError) ? undefined : 'Your bank may send a code here.'" v-bind="track('phone')">
           <PhoneNumberField
             ref="phoneField"
             v-model="phone"
