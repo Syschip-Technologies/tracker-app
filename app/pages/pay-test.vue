@@ -14,8 +14,9 @@ import PhoneNumberField from '~/components/billing/PhoneNumberField.vue';
 definePageMeta({ layout: false });
 useSeoMeta({
   title: 'Payment test · All My Days', robots: 'noindex, nofollow',
-  // The card chat apps show for the shared link.
-  ogTitle: 'Help All My Days test payments', ogDescription: 'A small test payment, refunded in full.'
+  // The card chat apps show for the shared link (og:url without the token; WhatsApp requires it).
+  ogTitle: 'Help All My Days test payments', ogDescription: 'A small test payment, refunded in full.',
+  ogUrl: `${useRequestURL().origin}/pay-test`
 });
 
 const legalLink = useLegalLink();
@@ -37,12 +38,14 @@ async function loadOffer() {
 const TOKEN_KEY = 'amd-pay-test-link';
 onMounted(() => {
   const fromLink = window.location.hash.slice(1);
+  let saved = false;
   try {
-    if (fromLink) sessionStorage.setItem(TOKEN_KEY, fromLink);
+    if (fromLink) { sessionStorage.setItem(TOKEN_KEY, fromLink); saved = true; }
     token.value = fromLink || sessionStorage.getItem(TOKEN_KEY) || '';
   } catch { token.value = fromLink; }
-  // Keep the invitation out of the address bar, history and anything copied from it.
-  if (window.location.hash) history.replaceState(history.state, '', window.location.pathname);
+  // Keep the invitation out of the address bar, history and anything copied from it, unless the tab
+  // could not keep a copy: then the fragment is what lets a refresh work.
+  if (saved) history.replaceState(history.state, '', window.location.pathname);
   void loadOffer();
 });
 
