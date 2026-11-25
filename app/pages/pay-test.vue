@@ -92,9 +92,6 @@ const stage = ref<'form' | 'paying' | 'done'>('form');
 const result = ref<'paid' | 'pending' | 'unconfirmed'>('paid');
 const renewalOffered = computed(() => Boolean(currency.value && offer.value?.renewalCurrencies.includes(currency.value)));
 watch(renewalOffered, (offered) => { if (!offered) renewal.value = false; });
-const chargeNote = computed(() => renewal.value
-  ? `Razorpay charges ${amount.value} today and once more in a week, then never again.`
-  : `Razorpay charges ${amount.value} once, and never again.`);
 const message = ref<string | null>(null);
 const busy = computed(() => stage.value === 'paying');
 
@@ -185,13 +182,9 @@ async function pay() {
 
       <form v-else class="space-y-4 rounded-card border border-default/60 bg-elevated/70 p-5" @submit.prevent="pay">
         <h1 class="text-center font-display text-2xl font-bold leading-tight text-highlighted">Help us test payments</h1>
-        <div class="space-y-1">
-          <p class="text-sm text-muted">
-            Pay <span class="font-semibold text-highlighted">{{ amount }}</span> as a {{ renewal ? 'weekly' : 'monthly' }} subscription with your
-            usual card or UPI. We refund every payment and cancel the subscription when the test ends.
-          </p>
-          <p class="text-sm text-muted">{{ chargeNote }}</p>
-        </div>
+        <p class="text-sm text-muted">
+          Test a subscription payment with your card or UPI. We'll refund every payment and cancel the subscription when the test ends.
+        </p>
 
         <UFormField v-if="currencyItems.length > 1" label="Pay in">
           <USelect :model-value="currency ?? undefined" :items="currencyItems" value-key="value" label-key="label" class="w-full" :ui="inputUi" :disabled="busy" @update:model-value="(value: unknown) => { if (offer?.currencies.includes(value as WebCurrencyCode)) currency = value as WebCurrencyCode; }" />
@@ -228,7 +221,7 @@ async function pay() {
 
         <p v-if="message" role="status" class="text-xs text-error">{{ message }}</p>
         <UButton type="submit" block size="lg" :loading="busy" :disabled="!contact || !emailValid || !nameValid || !currency">
-          Pay {{ amount }}
+          {{ renewal ? `Pay ${amount} today + ${amount} in a week` : `Pay ${amount} once` }}
         </UButton>
         <details class="text-sm text-muted">
           <summary class="cursor-pointer">How we use your information</summary>
