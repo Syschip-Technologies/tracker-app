@@ -4,6 +4,8 @@ What I (the agent) need from you, in order. Tick items off as you go and tell me
 
 **Where things stand (2026-11-23):** six-currency checkout is on `dev` (PR #107) and preview runs it in Razorpay **test mode** (secrets set, webhook verified). The pilot is now two groups: **A**, a login-free payment gateway test on preview with token prices, all refunded; **B**, app testers on production at launch with Pro granted in RevenueCat. Production is untouched.
 
+Details to fill:
+1. name - R
 ## Now: no code needed from you
 
 - [ ] **Razorpay questions.** These gate the production release (Phase 3), not the pilot. From the call and email of 2026-11-23:
