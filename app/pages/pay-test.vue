@@ -210,7 +210,7 @@ async function pay() {
         </UFormField>
         <UCheckbox
           v-if="renewalOffered" v-model="renewal" :disabled="busy"
-          label="I'll also test a renewal" :description="`Razorpay charges ${amount} again in a week, refunded too.`" />
+          label="I'll also test a renewal" :description="`This helps the developer test renewals. Razorpay charges ${amount} again in a week, refunded too.`" />
         <UCheckbox v-model="invite" :disabled="busy" label="Email me an invite to try All My Days, with 3 months of Pro free, when it launches." />
 
         <p v-if="message" role="status" class="text-xs text-error">{{ message }}</p>
