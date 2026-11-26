@@ -8,7 +8,7 @@ Created: 2026-10-14 18:45 · Split from [T0039](archive/T0039__ios-setup-and-mob
 _As of 2026-11-23._
 - **Scope:** stage 3 of [T0045](T0045__production-beta-and-public-release.md): production-backed signed builds pass the packaged checklist and the stores are ready for the external beta (includes T0036/T0043 A12 device checks).
 - **Needs first:** T0034 sandbox policy and products, T0035 production release. Signed builds must include Capacitor ≥8.4.3.
-- **D-U-N-S received (2026-11-23):** owner registers the Play organisation account (K21) and requests Apple's conversion (K20); steps in `HUMAN_TO_DO.md`. Next: a Play internal-testing build on preview (Play-signed install, Play Billing sandbox).
+- **D-U-N-S received (2026-11-23):** owner registers the Play organisation account (K21) and requests Apple's conversion (K20); steps in `human_to_do.md` (root checkout), tracks 2–7. Next: a Play internal-testing build on preview (Play-signed install, Play Billing sandbox).
 - **TestFlight on preview:** Apple sign-in, saves, photo upload and sign-out revocation work; Capacitor 8.4.3, image swipe and the Apple credential save pass (2026-10-28). Deletion → Apple revocation still needs a disposable Apple account.
 - **iOS push fixed (2026-10-28):** Firebase's Production APNs key slot was empty; after the owner filled it, a test send to the TestFlight iPhone was accepted.
 - **Media (2026-10-28, advisors consulted):** viewer reworked (swipes, centred play/pause, iOS fullscreen rotation, recent videos kept loaded); needs an iPhone check. Faststart (Astra-reviewed): uploads rearrange tail-index MP4/MOV losslessly (export v9 `container-normalized`, migration 0060); the account move does the same for 5 of preview's 7 tail-index videos (2 refused: C2PA, unknown box).
