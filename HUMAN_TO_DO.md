@@ -35,9 +35,10 @@ Tracks are independent unless a box says "needs". Long outside waits come first,
 - [x] ⏳ A1 Google's "identity verified" email
 - [x] A2 Confirm there's no 12-testers/14-days rule
 - [x] A3 Create the app record
-- [x] A4a Set up the merchant account: bank account and public merchant profile
+- [x] A4a Set up the merchant account and public merchant profile
+- [ ] A4a Add the bank account for India payouts (any time before the first payout; where: A4a below)
 - [x] ⏳ A4a Bank account verified (Google's test deposits, a few days; this gates payouts only)
-- [ ] A4c Optional: enrol for the 15% service fee (Payments profile → **Manage account group**, accept Google's terms). Subscriptions already pay 15%, so this only matters for one-time products, which we don't sell.
+- [x] A4c Optional: enrol for the 15% service fee (Payments profile → **Manage account group**, accept Google's terms). Subscriptions already pay 15%, so this only matters for one-time products, which we don't sell. Enrolled 2026-11-26: account group "Syschip Technologies Private Limited" holds only this account (you confirmed the company owns no other Play developer account and no other account uses the All My Days brand). If either ever changes, add that account to the group (Developer account → Associated developer accounts).
 
 ### 4. BillDesk (T0046; gates Play sales outside India after the production release, nothing before it)
 - [x] A4b Start BillDesk verification from the Payments profile banner (it appears once A4a's merchant account exists)
@@ -49,7 +50,7 @@ Tracks are independent unless a box says "needs". Long outside waits come first,
 - [x] ⏳ A6 Agent: bundle ready
 - [ ] A6 Sign it and publish it to Internal testing (needs A5)
 - [ ] A6 App installed on a phone from Play
-- [ ] A6 Your own quick check on that phone passes, then add the other testers (where: A6 step 4)
+- [ ] A6 3-minute check: it opens and you can sign in. Nothing more; build 3 gets your test pass (where: A6 step 7)
 - [ ] A7 Add licence testers (any time)
 
 ### 6. Play billing (T0046)
@@ -58,13 +59,14 @@ Tracks are independent unless a box says "needs". Long outside waits come first,
 - [ ] A10 Connect Play to RevenueCat (needs A9; its last step, importing the products, needs A8)
 - [ ] ⏳ A10 RevenueCat accepts the credentials (up to 36 h)
 - [ ] A10 Send me the `goog_` key and say "approve Play billing on preview"
-- [ ] ⏳ A11 Agent: build 3 with Play Billing ready
-- [ ] A11 Android check, together
+- [ ] ⏳ A11 Agent: build 3 with Play Billing ready, automated tests passed
+- [ ] A11 Your one Android test pass, together (Android-specific items only)
+- [ ] A11 Only if the pass found bugs: one fix build, re-check just those items
 
 ### 7. Play listing and forms (T0046; all needed before the first closed-testing review, none for internal testing)
 - [x] C Agent: fill every form with a settled answer (2026-11-26; Data safety and the store listing saved as drafts)
-- [ ] C1 Answer the four questions under C1 below, in chat
-- [ ] ⏳ C1 Agent: content rating, Health and Free pricing saved
+- [x] C1 Answer the four questions under C1 below, in chat
+- [x] ⏳ C1 Agent: content rating, Health and Free pricing saved
 - [ ] C2 Add the reviewer's sign-in details (any time; this unlocks Target audience)
 - [ ] ⏳ C2 Agent: Target audience saved and Data safety submitted
 - [ ] C3 Choose how to make the phone screenshots, in chat
@@ -79,8 +81,11 @@ Tracks are independent unless a box says "needs". Long outside waits come first,
 ### 9. Launch (T0053 group B and release)
 - [ ] R7 Before the production release: ask Razorpay about currency conversion (DCC), with group A's results
 - [ ] R8 Approve the Razorpay production release (Phase 3), after group A passes
+- [ ] Q1 Before inviting app testers: choose one place for beta bug reports and a cut-off date (write both under Notes)
+- [ ] Q2 Before inviting app testers: 10-minute check of the production builds, Android and iPhone (needs T0035 production and the production-backed builds)
 - [ ] R9 Before inviting app testers: make one real purchase on production at the real price, then refund it
 - [ ] R10 At launch: grant Pro in RevenueCat to each app tester
+- [ ] Q3 After the beta fixes: the same 10-minute check on the release builds, then release
 - [ ] R11 About 3 months after live sales start: ask Razorpay to re-raise the optional contact field
 
 ---
@@ -194,6 +199,8 @@ Play Console → **Settings** (left menu, account level) → **Payments profile*
 
 Public merchant profile (shared by every app on this developer account): keep "Use legal business info" ticked; website `https://allmydays.co`; customer support email `support@allmydays.co`; statement name `ALLMYDAYS`.
 
+The Payments profile lists two payments accounts. Both show "Issue with account" until BillDesk verifies (A4b). **Cross border** pays out through BillDesk, so it needs nothing here. **India only** pays Indian sales to your bank and has no bank account yet: Payments profile → arrow at the end of the **India only** row → **How you get paid** → **Add payment method**. Payouts start once earnings pass ₹100.
+
 ### A4b. BillDesk verification (start as soon as the banner appears; it can take weeks)
 
 RBI cross-border rules mean an Indian merchant cannot sell to users outside India until BillDesk verifies it; Indian sales and licence-tester purchases are unaffected. Start it from the banner under **Settings → Payments profile**; BillDesk emails the payments profile's primary contact from onboarding@billdesk.com. It may ask for company documents, a live video call and location checks. For "Link of Google Play App Listing" enter `https://play.google.com/store/apps/details?id=co.allmydays.app` (the address is fixed by the package name but shows "not found" until the production release); if BillDesk rejects it for that reason, resubmit after release. Source: support.google.com/paymentscenter/answer/7421525.
@@ -244,23 +251,23 @@ Back up both files (the `.jks` and its passwords) in your password manager or an
 
    The file is `android/app/build/outputs/bundle/release/app-release.aab`. From Windows it's at `\\wsl$\<distro>\home\myuser\projects\tracker-app\_slots\w2\android\app\build\outputs\bundle\release\`.
 3. Play Console → **All My Days** → **Test and release** → **Testing** → **Internal testing**.
-4. **Testers** tab → **Create email list** → name it `Core testers` → add **only your own Gmail** for now → **Save**. Tick the list → **Save**.
-   - Internal testing reaches only the addresses on this list, so you test first and nobody else sees the build.
-   - After your quick check passes (open, sign in, add an entry with a photo and a video), add the other testers' Gmail addresses to this list. They get the build already on Play; no new upload.
+4. **Testers** tab → **Create email list** → name it `Core testers` → add **only your own Gmail** → **Save**. Tick the list → **Save**.
+   - Internal testing reaches only the addresses on this list. Beta testers don't join here: they get the production builds at launch (track 9).
 5. **Releases** tab → **Create new release**.
    - If asked about app signing: **Choose signing key** → **Use Google-generated key** (recommended) → **Save**.
    - **Upload** `app-release.aab`.
    - Release name: leave the default. Release notes: `First internal build.`
    - **Next** → **Save and publish** (or **Start rollout**).
    - If Play blocks the rollout, it lists the missing items under **Publishing overview** / **Dashboard**. Fill the ones it names from track 7, and tell me if any is unclear.
-6. On the **Testers** tab, copy the **Join on Android** link. Open it on each test phone, signed in with a listed Gmail → **Accept** → **Download it on Google Play**.
+6. On the **Testers** tab, copy the **Join on Android** link. Open it on your phone, signed in with that Gmail → **Accept** → **Download it on Google Play**.
    - First, **uninstall any sideloaded All My Days build** from that phone; a differently signed copy blocks the Play install.
    - The first internal release can take up to a few hours to appear.
+7. **3-minute check:** it opens and you can sign in. Stop there: this build exists so Play lets you create the subscription (A8), and build 3 gets your real test pass (A11).
 
 **Fixing what you find (fast loop).** Don't upload a build for each fix:
 - Plug the phone into the PC with USB debugging on, and say "android live on w2". The agent runs `./agent mobile w2 android-live`: a debug copy that loads w2's dev server, so code changes show on the phone within seconds (hot reload).
 - It can't test Play billing or the Play install, and it's signed with a different key: switching between it and the Play copy means uninstalling first, which signs you out.
-- When the fixes look right, say "prepare the Play build" for the next build number and repeat steps 2 and 5. Internal testing has no review, so later builds usually reach testers within minutes; they update from Play.
+- When the fixes look right, say "prepare the Play build" for the next build number and repeat steps 2 and 5. Internal testing has no review, so later builds usually reach you within minutes; update from Play.
 
 ### A7. Licence testers: free test purchases (3 min)
 
@@ -310,9 +317,9 @@ Play Console → app → **Monetise with Play** → **Products** → **Subscript
    - put the `goog_` key in the preview mobile build inputs;
    - set the preview Worker variable `NUXT_BILLING_GOOGLE_ENABLED=true`.
 
-### A11. The closer-to-production Android check (45 min, together)
+### A11. Your one Android test pass (45 min, together)
 
-**Agent** prepares build 3 with Play Billing on. You sign it (A6 step 2), upload it to Internal testing and update the app from Play on the phone. Then we run through:
+**Agent** prepares build 3 with Play Billing on and runs the automated tests first. You sign it (A6 step 2), upload it to Internal testing and update the app from Play on the phone. Your own user testing has passed and the screens are shared with iOS and the web, so this pass covers only what's Android-specific:
 
 - Install and update from Play; the app opens portrait-only, with no notch overlap.
 - Sign in with Google (returns to the app), with Apple, and with email; still signed in after closing and reopening the app.
@@ -320,8 +327,10 @@ Play Console → app → **Monetise with Play** → **Products** → **Subscript
 - Let it renew (a few minutes in test) → **Cancel** in Play's subscription manager → the app shows the end date → it expires → Free again.
 - **Restore purchases** on a second phone or after reinstalling.
 - Settings → Plan → **Manage subscription** opens Play's page.
-- Photo upload, reminders (allow notifications when asked; check a reminder arrives with the app closed), journal saves offline then sync.
+- Attach a photo and a video to an entry (Android 13+ uses the system picker; the app no longer asks for media permissions), reminders (allow notifications when asked; check a reminder arrives with the app closed), journal saves offline then sync.
 - Account deletion with an active Play subscription shows the "cancel in Google Play" notice.
+
+If something fails: fix it with the fast loop (A6), put all the fixes in one build, and re-check only the items that failed.
 
 ---
 
@@ -363,7 +372,9 @@ Play Console → All My Days → **Policy and programmes** → **App content**, 
 
 **Done (2026-11-26):** privacy policy and Ads (you); Advertising ID "no", Government apps "no", Financial features "none", trader status "yes" with Terms URL `https://allmydays.co/terms`, category **Lifestyle**, contact email `support@allmydays.co` and website (agent). **Saved as drafts:** Data safety (matches `docs/legal-launch.md`, deletion URL `https://allmydays.co/delete-account`) and the default store listing (name, short and full description, icon, feature graphic).
 
-### C1. Four questions (answer in chat)
+### C1. Four questions (answered 2026-11-26)
+
+Result: listing copy approved; **Free**; Health "no health features" (if Health Connect or Fitbit data is added later, see K37 in `tickets/README.md`); content rating Everyone, PEGI 3, USK 0 and 3+ elsewhere, Brazil 14+ because of in-app purchases. Life Setup's AI drafts were declared as online content (no violence, sex, language or drugs), which didn't change the ratings. All of these can be changed later: retake the rating questionnaire or edit the declarations in App content; only Free can't go back to Paid.
 
 1. **Listing copy:** read the short and full description in **Store listings** → **Default store listing** and approve or edit them. They follow the landing page's approved lines.
 2. **Content rating:** Play's first step makes you tick "I agree to the IARC Terms of Use". OK for me to tick it and submit? My answers: category "All other app types"; no violence, sexual content, bad language, drugs or gambling; users can't talk to each other or share content; digital purchases yes; contact email `support@allmydays.co`.
@@ -388,6 +399,18 @@ Play needs 2–8 phone screenshots (9:16, PNG or JPEG) before the first review, 
 Create `review@allmydays.co` in the **production** app or on allmydays.co with **email and password** (the C2 password), not Google. Play says reviewers can't use free trials, so the account needs Pro that doesn't expire: decide T0046 item 6, then say "grant reviewer Pro". Also needed before that review: production must serve `https://allmydays.co/delete-account` (Play got a 404 on 2026-11-26; it ships with T0035).
 
 ---
+
+## Details: testing plan (Q1–Q3, agreed 2026-11-26)
+
+One test pass by you (A11), then the beta, then release. Your own user testing has passed and iOS testing is mostly done, so later builds get a 10-minute check, not another full pass. Before any build reaches you, the agent runs the automated tests, so your checks only look for problems on the phone itself.
+
+**Q1.** One place for beta bug reports (for example one form or one chat group) and a cut-off date after which only blockers get fixed. Without both, the beta doesn't end.
+
+**Q2 and Q3. The 10-minute check**, on each production build (Android from Play, iPhone from TestFlight). It checks the production setup (servers, keys, store products), the only thing that differs from the builds you already tested:
+1. Install or update; it opens without errors.
+2. Sign in (one method is enough).
+3. Add an entry with a photo.
+4. Buy Monthly (free for licence testers on Android and in TestFlight) → Pro unlocks; then **Restore purchases**. iPhone purchases need B3's agreements.
 
 ## Not covered here (still needed before the real beta)
 
