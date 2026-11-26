@@ -249,19 +249,21 @@ Back up both files (the `.jks` and its passwords) in your password manager or an
    ./gradlew bundleRelease
    ```
 
-   The file is `android/app/build/outputs/bundle/release/app-release.aab`. From Windows it's at `\\wsl$\<distro>\home\myuser\projects\tracker-app\_slots\w2\android\app\build\outputs\bundle\release\`.
+   The file is `android/app/build/outputs/bundle/release/app-release.aab`. From Windows, paste this into the file picker's name box: `\\wsl.localhost\Ubuntu-22.04\home\myuser\projects\tracker-app\_slots\w2\android\app\build\outputs\bundle\release\app-release.aab`.
 3. Play Console → **All My Days** → **Test and release** → **Testing** → **Internal testing**.
 4. **Testers** tab → **Create email list** → name it `Core testers` → add **only your own Gmail** → **Save**. Tick the list → **Save**.
    - Internal testing reaches only the addresses on this list. Beta testers don't join here: they get the production builds at launch (track 9).
 5. **Releases** tab → **Create new release**.
-   - If asked about app signing: **Choose signing key** → **Use Google-generated key** (recommended) → **Save**.
-   - **Upload** `app-release.aab`.
-   - Release name: leave the default. Release notes: `First internal build.`
-   - **Next** → **Save and publish** (or **Start rollout**).
+   - Play App Signing is already on (the page says "Releases are signed by Google Play"), so Play doesn't ask about keys.
+   - **Upload** → pick `app-release.aab` (path in step 2). Wait for the upload to finish processing.
+   - Release name: leave the default (`2 (1.0.0)`). Release notes: keep the `<en-US>` and `</en-US>` lines and replace only the line between them with `First internal build.`
+   - **Next** → **Preview and confirm**. Warnings (for example about debug symbols or a deobfuscation file) are fine for internal testing; an error blocks the release, so tell me what it says.
+   - **Save and publish**.
    - If Play blocks the rollout, it lists the missing items under **Publishing overview** / **Dashboard**. Fill the ones it names from track 7, and tell me if any is unclear.
-6. On the **Testers** tab, copy the **Join on Android** link. Open it on your phone, signed in with that Gmail → **Accept** → **Download it on Google Play**.
+6. **Testers** tab → **How testers join your test** → **Copy link** (labelled "Join on the web"; it appears once the release is published). Open it on your phone, signed in with that Gmail → **Accept** → **Download it on Google Play**.
    - First, **uninstall any sideloaded All My Days build** from that phone; a differently signed copy blocks the Play install.
    - The first internal release can take up to a few hours to appear.
+   - Until the store listing is complete and reviewed, Play shows testers a temporary app name. That's expected.
 7. **3-minute check:** it opens and you can sign in. Stop there: this build exists so Play lets you create the subscription (A8), and build 3 gets your real test pass (A11).
 
 **Fixing what you find (fast loop).** Don't upload a build for each fix:
