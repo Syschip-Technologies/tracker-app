@@ -260,7 +260,7 @@ Back up both files (the `.jks` and its passwords) in your password manager or an
    - **Next** → **Preview and confirm**. Warnings (for example about debug symbols or a deobfuscation file) are fine for internal testing; an error blocks the release, so tell me what it says.
    - **Save and publish**.
    - If Play blocks the rollout, it lists the missing items under **Publishing overview** / **Dashboard**. Fill the ones it names from track 7, and tell me if any is unclear.
-6. **Testers** tab → **How testers join your test** → **Copy link** (labelled "Join on the web"; it appears once the release is published). Open it on your phone, signed in with that Gmail → **Accept** → **Download it on Google Play**.
+6. Open the internal-test link on your phone: <https://play.google.com/apps/internaltest/4701024227924359107> (also under **Testers** tab → **How testers join your test** → **Copy link**; it stays the same for later builds). Sign in to the Play Store with that Gmail → **Accept** → **Download it on Google Play**.
    - First, **uninstall any sideloaded All My Days build** from that phone; a differently signed copy blocks the Play install.
    - The first internal release can take up to a few hours to appear.
    - Until the store listing is complete and reviewed, Play shows testers a temporary app name. That's expected.
