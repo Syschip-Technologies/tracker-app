@@ -43,6 +43,7 @@ Run them in this order of priority. Each has a cap and a stop rule.
 
 ## Not doing
 - **Cold paid traffic at scale.** Exception (owner, 2026-11-13): small capped search-ad tests, run one at a time from the ₹50k ceiling, only once web checkout works and the consent-free counters are live, so purchases can be traced ([T0054](../tickets/T0054__comparison-pages-and-search-basics.md)). Google Search comes first; Apple Search Ads waits for a live listing.
+  - **Google Ads credit (Play Console offer, seen 2026-11-26):** spend ₹20,000 and Google adds ₹20,000 of credit, for App campaigns (Android or iOS installs). New advertisers only, so the first Google Ads account we open, even for the Search test, claims or forfeits it: open that account from the offer's link and read its deadline first. Use it only for a test that fits the rules above: the ₹20k comes from the ₹50k ceiling, the Play listing is live, and Ads counts purchases, not just installs (Play and RevenueCat or Firebase conversions linked). An install-optimised campaign with no purchase data is the cold traffic we don't buy.
 - **A cheap Meta "diagnostic":** cheap Indian clicks can't tell whether overseas buyers will pay.
 - **Boosting posts for views.**
 - **Celebrity-timeline or prompt SEO, and directory tours:** weak buyer intent.
