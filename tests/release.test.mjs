@@ -152,4 +152,9 @@ test('live configuration requires the secrets each enabled feature reads and the
   const foreign = `eyJhbGciOiJIUzI1NiJ9.${Buffer.from(JSON.stringify({ ref: 'zzzzzzzzzzzzzzzzzzzz', role: 'anon' })).toString('base64url')}.sig`;
   assert.ok(checkLiveIdentity('production', vars, servedPublicConfig(page(foreign)), secrets).some(p => p.includes('another project')));
   assert.equal(checkLiveIdentity('production', vars, servedPublicConfig(''), secrets).length, 5);
+  // T0053 gateway test is preview-only: any GATEWAY_TEST_* var or secret blocks a production release.
+  const gateway = checkLiveIdentity('production', vars, servedPublicConfig(page(anon)), [...secrets, 'GATEWAY_TEST_RAZORPAY_KEY_SECRET']);
+  assert.deepEqual(gateway, ['production must not set the gateway test: GATEWAY_TEST_RAZORPAY_KEY_SECRET']);
+  assert.equal(checkLiveIdentity('production', { ...vars, GATEWAY_TEST_PLAN_USD: 'plan_x' }, servedPublicConfig(page(anon)), secrets).length, 1);
+  assert.deepEqual(checkLiveIdentity('preview', vars, { ...servedPublicConfig(page(anon)), appEnv: 'preview' }, [...secrets, 'GATEWAY_TEST_LINK_SECRET']).filter(p => p.includes('gateway')), []);
 });

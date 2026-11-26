@@ -33,7 +33,9 @@ const deletionStage = computed(() => !account.challenge.value
   ? 'explain'
   : account.deletionProof.value ? 'confirm' : 'verify')
 const activeSubscriptions = computed(() => billing.status.value?.subscriptions.filter(subscription => subscription.isActive) ?? [])
-const storeSubscriptions = computed(() => activeSubscriptions.value.filter(subscription => subscription.source !== 'web'))
+// App Store and Google Play renew outside the app; web is cancelled with the account and granted Pro never renews.
+const storeSubscriptions = computed(() => activeSubscriptions.value.filter((subscription): subscription is typeof subscription & { source: 'apple' | 'google' } =>
+  subscription.source === 'apple' || subscription.source === 'google'))
 const webSubscription = computed(() => activeSubscriptions.value.find(subscription => subscription.source === 'web') ?? null)
 const storeLabel = (source: string) => source === 'apple' ? 'the App Store' : 'Google Play'
 const stoppingRenewal = ref(false)

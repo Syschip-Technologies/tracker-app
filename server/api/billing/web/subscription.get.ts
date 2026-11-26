@@ -15,7 +15,22 @@ export default defineEventHandler(async (event): Promise<{ subscription: WebSubs
       id: row.id, state: row.state as WebSubscriptionSummary['state'], cadence: row.cadence as WebSubscriptionSummary['cadence'],
       currency: row.currency as WebSubscriptionSummary['currency'], amountMinor: row.amountMinor, autoRenew: row.autoRenew === 1,
       paidThroughAt: row.paidThroughAt, graceEndsAt: row.graceEndsAt,
-      canCancel: ['active', 'grace', 'on_hold'].includes(row.state) && row.autoRenew === 1
+      canCancel: ['active', 'grace', 'on_hold'].includes(row.state) && row.autoRenew === 1,
+      // Razorpay retries a failing renewal for three days; replacing the card is offered only once
+      // it has halted, so a renewal that may still pay is never cancelled (see webCheckout).
+      canReplace: row.provider === 'razorpay'
+        ? row.state === 'on_hold' || (row.state === 'grace' && String(row.mandateStatus).toLowerCase() === 'halted')
+        : row.state === 'grace' || row.state === 'on_hold',
+      paymentIssue: paymentIssue(row.provider, row.state, row.mandateStatus)
     }
   };
 });
+
+function paymentIssue(provider: string, state: string, mandateStatus: string | null): WebSubscriptionSummary['paymentIssue'] {
+  if (provider === 'razorpay') {
+    // Grace starts at paid-through while Razorpay is still charging; only its own status says it failed.
+    const status = String(mandateStatus).toLowerCase();
+    return status === 'halted' ? 'halted' : status === 'pending' ? 'retrying' : 'none';
+  }
+  return state === 'on_hold' ? 'halted' : state === 'grace' ? 'retrying' : 'none';
+}
