@@ -35,10 +35,9 @@ Tracks are independent unless a box says "needs". Long outside waits come first,
 - [x] ⏳ A1 Google's "identity verified" email
 - [x] A2 Confirm there's no 12-testers/14-days rule
 - [x] A3 Create the app record
-- [x] A4a Set up the merchant account and public merchant profile
-- [ ] A4a Add the bank account for India payouts (any time before the first payout; where: A4a below)
-- [ ] ⏳ A4a Bank account verified (Google's test deposits, a few days; this gates payouts only)
-- [ ] A4c Optional: enrol for the 15% service fee (Payments profile → **Manage account group**, accept Google's terms). Subscriptions already pay 15%, so this only matters for one-time products, which we don't sell.
+- [x] A4a Set up the merchant account: bank account and public merchant profile
+- [x] ⏳ A4a Bank account verified (Google's test deposits, a few days; this gates payouts only)
+- [x] A4c Optional: enrol for the 15% service fee (Payments profile → **Manage account group**, accept Google's terms). Subscriptions already pay 15%, so this only matters for one-time products, which we don't sell. Enrolled 2026-11-26: account group "Syschip Technologies Private Limited" holds only this account (you confirmed the company owns no other Play developer account and no other account uses the All My Days brand). If either ever changes, add that account to the group (Developer account → Associated developer accounts).
 
 ### 4. BillDesk (T0046; gates Play sales outside India after the production release, nothing before it)
 - [x] A4b Start BillDesk verification from the Payments profile banner (it appears once A4a's merchant account exists)
@@ -63,8 +62,8 @@ Tracks are independent unless a box says "needs". Long outside waits come first,
 
 ### 7. Play listing and forms (T0046; all needed before the first closed-testing review, none for internal testing)
 - [x] C Agent: fill every form with a settled answer (2026-11-26; Data safety and the store listing saved as drafts)
-- [x] C1 Answer the four questions under C1 below, in chat
-- [x] ⏳ C1 Agent: content rating, Health and Free pricing saved
+- [ ] C1 Answer the four questions under C1 below, in chat
+- [ ] ⏳ C1 Agent: content rating, Health and Free pricing saved
 - [ ] C2 Add the reviewer's sign-in details (any time; this unlocks Target audience)
 - [ ] ⏳ C2 Agent: Target audience saved and Data safety submitted
 - [ ] C3 Choose how to make the phone screenshots, in chat
@@ -193,8 +192,6 @@ Play Console → **Home** → **Create app**: app name `All My Days`; default la
 Play Console → **Settings** (left menu, account level) → **Payments profile** → **Set up a merchant account** (if offered). Add the company bank account for payouts. Google may make small test deposits to verify it, which takes a few days. Per Google's help (support.google.com/googleplay/android-developer/answer/13628312), the merchant account is what lets the app sell; the bank verification is for payouts.
 
 Public merchant profile (shared by every app on this developer account): keep "Use legal business info" ticked; website `https://allmydays.co`; customer support email `support@allmydays.co`; statement name `ALLMYDAYS`.
-
-The Payments profile lists two payments accounts. Both show "Issue with account" until BillDesk verifies (A4b). **Cross border** pays out through BillDesk, so it needs nothing here. **India only** pays Indian sales to your bank and has no bank account yet: Payments profile → arrow at the end of the **India only** row → **How you get paid** → **Add payment method**. Payouts start once earnings pass ₹100.
 
 ### A4b. BillDesk verification (start as soon as the banner appears; it can take weeks)
 
@@ -357,9 +354,7 @@ Play Console → All My Days → **Policy and programmes** → **App content**, 
 
 **Done (2026-11-26):** privacy policy and Ads (you); Advertising ID "no", Government apps "no", Financial features "none", trader status "yes" with Terms URL `https://allmydays.co/terms`, category **Lifestyle**, contact email `support@allmydays.co` and website (agent). **Saved as drafts:** Data safety (matches `docs/legal-launch.md`, deletion URL `https://allmydays.co/delete-account`) and the default store listing (name, short and full description, icon, feature graphic).
 
-### C1. Four questions (answered 2026-11-26)
-
-Result: listing copy approved; **Free**; Health "no health features" (if Health Connect or Fitbit data is added later, see K37 in `tickets/README.md`); content rating Everyone, PEGI 3, USK 0 and 3+ elsewhere, Brazil 14+ because of in-app purchases. Life Setup's AI drafts were declared as online content (no violence, sex, language or drugs), which didn't change the ratings. All of these can be changed later: retake the rating questionnaire or edit the declarations in App content; only Free can't go back to Paid.
+### C1. Four questions (answer in chat)
 
 1. **Listing copy:** read the short and full description in **Store listings** → **Default store listing** and approve or edit them. They follow the landing page's approved lines.
 2. **Content rating:** Play's first step makes you tick "I agree to the IARC Terms of Use". OK for me to tick it and submit? My answers: category "All other app types"; no violence, sexual content, bad language, drugs or gambling; users can't talk to each other or share content; digital purchases yes; contact email `support@allmydays.co`.
