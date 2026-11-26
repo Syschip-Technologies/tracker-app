@@ -520,7 +520,7 @@ export const expectedSchema = {
       is_pro INTEGER NOT NULL DEFAULT 0,
       plan TEXT NOT NULL DEFAULT 'free',
       cadence TEXT,
-      source TEXT,
+      source TEXT CHECK (source IS NULL OR source IN ('paddle', 'apple', 'google', 'multiple')),
       status TEXT NOT NULL,
       product_id TEXT,
       subscriptions_json TEXT NOT NULL DEFAULT '[]',

@@ -76,11 +76,11 @@ const providers = [
     link: 'https://www.apple.com/legal/privacy/'
   },
   {
-    name: 'Cashfree Payments',
-    purpose: 'Web payments. Cashfree also acts on its own account under Indian payment rules.',
-    data: 'We send your email address, mobile number and subscription instructions. Cashfree collects payment credentials through its own checkout and returns payment and subscription information to us.',
+    name: 'Razorpay',
+    purpose: 'Web payments (cards and UPI). Razorpay also acts on its own account under Indian payment rules.',
+    data: 'We send your email address, mobile number and subscription instructions. Razorpay collects payment credentials through its own checkout and returns payment and subscription information to us.',
     location: 'India.',
-    link: 'https://www.cashfree.com/privacy-policy/'
+    link: 'https://razorpay.com/privacy/'
   },
   {
     name: 'Sentry',
@@ -155,7 +155,7 @@ const providers = [
     </LegalSection>
 
     <LegalSection v-bind="s.essentialServices">
-      <p>The service providers that run All My Days for us receive personal data, each for a set purpose: hosting, storage and app email (Cloudflare), sign-in (Supabase), encrypted backups (Backblaze), push notifications (Google Firebase and Apple), AI drafts (Google Gemini, only when you use Life Setup), error reports (Sentry), optional analytics (PostHog), support email (Purelymail) and payments (Apple, Google, Cashfree and RevenueCat). <a href="#service-providers">Service providers</a>, below, lists each one with what it receives and where. Apple, Google and Cashfree also act on their own account for payments, under their own privacy policies.</p>
+      <p>The service providers that run All My Days for us receive personal data, each for a set purpose: hosting, storage and app email (Cloudflare), sign-in (Supabase), encrypted backups (Backblaze), push notifications (Google Firebase and Apple), AI drafts (Google Gemini, only when you use Life Setup), error reports (Sentry), optional analytics (PostHog), support email (Purelymail) and payments (Apple, Google, Razorpay and RevenueCat). <a href="#service-providers">Service providers</a>, below, lists each one with what it receives and where. Apple, Google and Razorpay also act on their own account for payments, under their own privacy policies.</p>
       <p>Sentry receives narrowly sanitized error reports. Reports use stable error types, safe route templates and source locations, and may use a random account identifier; request bodies, headers, cookies, query values, journal or Story content, uploaded-file names, raw URLs, console output, replays, tracing and profiling are designed to be removed or disabled before anything is sent to Sentry.</p>
       <p>We may also disclose information when the law requires it, to protect people from harm, or as part of a sale or reorganisation of our business, in which case this policy continues to apply to your data.</p>
     </LegalSection>

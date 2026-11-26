@@ -7,6 +7,8 @@ Hands off to: T0034 for real-provider qualification, deletion/cancellation order
 
 ## Status
 
+_As of 2026-11-23._ **Superseded for the provider decision: Razorpay is the lead web provider (owner, 2026-11-23), built in [T0053](T0053__razorpay-web-billing.md); PayGlocal is paused ([T0052](T0052__payglocal-web-billing-provider.md)).** This ticket stays the decision record. Its provider-neutral ledger, sync and RevenueCat outbox are reused by T0053, and the Cashfree adapter is kept but no longer selected. The Razorpay test findings below (re-test after international enablement) are the evidence behind T0053.
+
 _As of 2026-11-06._ **Settled (owner, 2026-11-06): Cashfree and Razorpay are out.** The provider-neutral ledger, sync and RevenueCat outbox stay; the Cashfree adapter will be replaced. Candidates: PayGlocal for international cards (UAT dashboard access 2026-11-11; reference and test plan `docs/payglocal-uat.md`, local probe `_ops/payglocal/uat.mjs`; our signing works and one-off USD/INR payments initiate; SI is not enabled on the UAT MID, so recurring tests wait on PayGlocal; the PayGlocal provider build is [T0052](T0052__payglocal-web-billing-provider.md)), with quotes to request from Unlimit India and Pine Labs Online. INR provider still open. Creem is the MoR fallback.
 
 _Earlier, as of 2026-10-21._ **Provider re-evaluation (owner, 2026-10-21): paused until the providers answer the written questions in §Provider re-evaluation.** Cashfree stays the first candidate; PayGlocal is the international challenger; Stripe India (invite requested) is a backup. Analysis and data: `_ops/artifacts/payments/` (fee model, Reddit archive) and Astra sessions 01a15e82, 01a15ea3.

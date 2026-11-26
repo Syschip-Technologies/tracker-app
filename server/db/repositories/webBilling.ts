@@ -35,16 +35,13 @@ export interface NewCheckout {
 
 /** Creates the ledger row before the provider subscription, so its id doubles as the provider
  * subscription id and checkout retries are idempotent. One open subscription per account and
- * environment is enforced by a partial unique index. Expired checkouts are abandoned first. */
+ * environment is enforced by a partial unique index. An earlier checkout still holds the slot until
+ * a sync confirms its mandate dead (never on its local TTL alone, which could free the slot while
+ * the old checkout can still be paid). */
 export async function createCheckoutRow(input: NewCheckout) {
   const now = nowIso();
   try {
     await executeD1Batch([
-      {
-        sql: `UPDATE billing_web_subscriptions SET state='abandoned', next_sync_at=NULL, updated_at=?
-          WHERE environment=? AND user_id=? AND state='checkout' AND checkout_expires_at<=?`,
-        params: [now, input.environment, input.userId, now]
-      },
       {
         sql: `INSERT INTO billing_web_subscriptions (id,user_id,environment,provider,app_user_id,customer_email,cadence,currency,amount_minor,
           catalog_version,state,auto_renew,checkout_expires_at,next_sync_at,billing_country,billing_state,ip_country,created_at,updated_at)
@@ -103,11 +100,12 @@ export async function listDueWebSyncs(environment: string, limit = 10) {
 }
 
 /** Records the user's cancellation intent; the sync turns it into a provider cancel and keeps
- * retrying until the mandate is dead. Access continues to the paid-through date. */
-export async function requestWebCancel(userId: string, environment: string) {
+ * retrying until the mandate is dead. Access continues to the paid-through date. `expectedId`
+ * limits it to the row the caller already checked, so a row opened since then is never cancelled. */
+export async function requestWebCancel(userId: string, environment: string, expectedId?: string) {
   const now = nowIso();
   const open = await getOpenWebSubscription(userId, environment);
-  if (!open || open.state === 'checkout') return null;
+  if (!open || open.state === 'checkout' || (expectedId && open.id !== expectedId)) return null;
   await getDb().update(billingWebSubscriptions).set({ cancelRequestedAt: now, nextSyncAt: now, updatedAt: now })
     .where(and(eq(billingWebSubscriptions.id, open.id), sql`${billingWebSubscriptions.cancelRequestedAt} IS NULL`)).run();
   return open.id;
@@ -151,13 +149,19 @@ export async function commitWebSync(row: WebSubscriptionRow, leaseToken: string,
   const statements: D1BatchStatement[] = [{
     sql: `UPDATE billing_web_subscriptions SET state=?, auto_renew=?, mandate_status=?, first_charge_at=?, paid_through_at=?,
       grace_ends_at=?, retries_in_cycle=?, last_retry_at=?, rc_status=?, rc_gives_access=?, rc_auto_renew=?, rc_period_starts_at=?,
-      rc_period_ends_at=?, rc_updated_at=?, next_sync_at=?, instrument_country=COALESCE(?, instrument_country),
+      rc_period_ends_at=?, rc_updated_at=?,
+      next_sync_at=CASE WHEN next_sync_at IS NOT NULL AND next_sync_at IS NOT ? AND (? IS NULL OR next_sync_at < ?) THEN next_sync_at ELSE ? END,
+      instrument_country=COALESCE(?, instrument_country),
       revision=?, sync_lease_token=?, sync_lease_expires_at=NULL, updated_at=?
       WHERE id=? AND revision=? AND sync_lease_token=?`,
     params: [patch.state, patch.autoRenew, patch.mandateStatus ?? null, patch.firstChargeAt ?? null, patch.paidThroughAt ?? null,
       patch.graceEndsAt ?? null, patch.retriesInCycle ?? 0, patch.lastRetryAt ?? null, patch.rcStatus ?? null,
       patch.rcGivesAccess ?? null, patch.rcAutoRenew ?? null, patch.rcPeriodStartsAt ?? null, patch.rcPeriodEndsAt ?? null,
-      patch.rcUpdatedAt ?? null, patch.nextSyncAt, patch.instrumentCountry ?? null, next, commitToken, now, row.id, row.revision, leaseToken]
+      patch.rcUpdatedAt ?? null,
+      // A wake-up (webhook, cancel) recorded after this sync claimed the row moved next_sync_at
+      // away from the claimed value; keep the earlier of it and the derived time so it is not lost.
+      row.nextSyncAt ?? null, patch.nextSyncAt, patch.nextSyncAt, patch.nextSyncAt,
+      patch.instrumentCountry ?? null, next, commitToken, now, row.id, row.revision, leaseToken]
   }];
   for (const payment of result.payments) {
     statements.push({
@@ -332,3 +336,20 @@ export function webSubscriptionIsOpen(state: string) {
 }
 
 export { ledgerKey };
+
+/** A settled first-period or renewal payment by the provider's payment id (Razorpay `pay_…`). */
+export async function findWebPaymentByProviderId(environment: string, provider: string, providerPaymentId: string) {
+  return await getDb().select().from(billingWebPayments).where(and(
+    eq(billingWebPayments.environment, environment), eq(billingWebPayments.provider, provider),
+    eq(billingWebPayments.providerPaymentId, providerPaymentId),
+    sql`${billingWebPayments.kind} IN ('auth','charge')`
+  )).get() ?? null;
+}
+
+/** The ledger row bound to a provider subscription (Razorpay `sub_…`). */
+export async function findWebSubscriptionByProviderRef(environment: string, provider: string, providerRef: string) {
+  return await getDb().select().from(billingWebSubscriptions).where(and(
+    eq(billingWebSubscriptions.environment, environment), eq(billingWebSubscriptions.provider, provider),
+    eq(billingWebSubscriptions.providerRef, providerRef)
+  )).get() ?? null;
+}

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, onMounted, computed } from 'vue';
 import { PLAN_LIMITS, isUnlimitedCount } from '~~/lib/domain/billing';
+import { formatWebMoney } from '~~/lib/domain/webBilling';
 import { useBilling } from '~~/app/composables/useBilling';
 
 const { status, isLoading, isPro, usage, error, fetchStatus, manageSubscription, channel,
@@ -9,8 +10,7 @@ const showWebSubscription = computed(() => channel === 'web' && (returningFromCh
   || (webSubscription.value !== null && !['expired', 'abandoned'].includes(webSubscription.value.state))));
 const historyLabel = (item: { kind: string; status: string }) => item.status === 'failed' ? 'Payment failed'
   : item.kind === 'refund' ? 'Refund' : item.kind === 'chargeback' ? 'Chargeback' : 'Payment';
-const formatAmount = (amountMinor: number, currency: string) => new Intl.NumberFormat(undefined, {
-  style: 'currency', currency, minimumFractionDigits: currency === 'INR' ? 0 : 2 }).format(amountMinor / 100);
+const formatAmount = formatWebMoney;
 const confirmingCancel = ref(false);
 const cancelling = ref(false);
 const webPaidThrough = computed(() => webSubscription.value?.paidThroughAt
@@ -19,9 +19,16 @@ async function stopRenewal() {
   cancelling.value = true;
   try { await cancelWebSubscription(); confirmingCancel.value = false; } finally { cancelling.value = false; }
 }
-// Web subscriptions are managed inline below; other sources open their store's settings.
+// Web subscriptions are managed inline below; other sources open their store's settings. Granted
+// (promotional) Pro has nothing to manage.
 const sources = computed(() => [...new Set(status.value?.subscriptions.map((subscription) => subscription.source) ?? [])]
-  .filter(source => !(channel === 'web' && source === 'web')));
+  .filter((source): source is 'web' | 'apple' | 'google' => source !== 'promotional' && !(channel === 'web' && source === 'web')));
+// Renewal copy comes from the paid subscription itself (latest-ending active one), never from a
+// complimentary grant that may end later; the grant's own end date is shown separately.
+const latest = <T extends { currentPeriodEndsAt: string | null }>(items: T[]) =>
+  [...items].sort((a, b) => String(b.currentPeriodEndsAt).localeCompare(String(a.currentPeriodEndsAt)))[0] ?? null;
+const paidAccess = computed(() => latest((status.value?.subscriptions ?? []).filter(item => item.isActive && item.source !== 'promotional')));
+const grantAccess = computed(() => latest((status.value?.subscriptions ?? []).filter(item => item.isActive && item.source === 'promotional')));
 const billingPaywall = useBillingPaywall();
 const access = useAccessState();
 function formatStorageGb(bytes: number): string {
@@ -62,7 +69,21 @@ function openPaywall() { billingPaywall.showPlanDetails(); }
               {{ access.planLabel.value }}
             </UBadge>
           </div>
-          <p v-if="status && isPro && status.source" class="text-xs text-muted">
+          <p v-if="status && isPro && (paidAccess || grantAccess)" class="text-xs text-muted">
+            <template v-if="paidAccess">
+              Subscribed via {{ paidAccess.source }}
+              <span v-if="paidAccess.state === 'trial' && status.trialEndsAt">
+                · Trial ends {{ new Date(status.trialEndsAt).toLocaleDateString() }}
+              </span>
+              <span v-else-if="paidAccess.currentPeriodEndsAt">
+                · {{ paidAccess.cancelAtPeriodEnd ? 'Access until' : 'Renews' }} {{ new Date(paidAccess.currentPeriodEndsAt).toLocaleDateString() }}
+              </span>
+            </template>
+            <template v-if="grantAccess">
+              {{ paidAccess ? ' · ' : '' }}Complimentary Pro<template v-if="grantAccess.currentPeriodEndsAt"> until {{ new Date(grantAccess.currentPeriodEndsAt).toLocaleDateString() }}</template>
+            </template>
+          </p>
+          <p v-else-if="status && isPro && status.source" class="text-xs text-muted">
             Subscribed via {{ status.source }}
             <span v-if="status.subscriptionState === 'trial' && status.trialEndsAt">
               · Trial ends {{ new Date(status.trialEndsAt).toLocaleDateString() }}
@@ -113,7 +134,7 @@ function openPaywall() { billingPaywall.showPlanDetails(); }
       </div>
     </div>
 
-    <!-- Web subscription (Cashfree) -->
+    <!-- Web subscription (Razorpay; Cashfree when selected) -->
     <div
       v-if="showWebSubscription"
       class="grid grid-cols-1 sm:grid-cols-[145px_minmax(0,1fr)] items-start gap-2 sm:gap-4 py-4.5 border-b border-default/40">
@@ -122,13 +143,19 @@ function openPaywall() { billingPaywall.showPlanDetails(); }
         <p v-if="returningFromCheckout" class="text-sm text-muted" role="status">Confirming your payment… Do not pay again.</p>
         <template v-else-if="webSubscription">
           <p v-if="webSubscription.state === 'checkout'" class="text-sm text-muted">Payment is processing. This can take a few minutes; do not pay again.</p>
+          <p v-else-if="webSubscription.state === 'grace' && webSubscription.paymentIssue === 'none'" class="text-sm text-muted">
+            Your renewal is processing. Pro continues in the meantime.
+          </p>
+          <p v-else-if="webSubscription.state === 'grace' && webSubscription.paymentIssue === 'halted'" class="text-sm text-warning">
+            Your renewal payment failed after several attempts. Use a different card to keep Pro after {{ new Date(webSubscription.graceEndsAt!).toLocaleDateString() }}.
+          </p>
           <p v-else-if="webSubscription.state === 'grace'" class="text-sm text-warning">
-            Your last renewal payment failed. We'll retry automatically; Pro continues until {{ new Date(webSubscription.graceEndsAt!).toLocaleDateString() }}.
+            Your last renewal payment failed. It's retried automatically, and you can update your card from the payment email; Pro continues until {{ new Date(webSubscription.graceEndsAt!).toLocaleDateString() }}.
           </p>
           <p v-else-if="webSubscription.state === 'on_hold'" class="text-sm text-warning">Renewal payment failed. Subscribe again with a different card to restore Pro.</p>
           <p v-else-if="webSubscription.autoRenew" class="text-sm text-muted">Renews {{ webPaidThrough }} ({{ webSubscription.cadence === 'annual' ? 'yearly' : 'monthly' }}).</p>
           <p v-else class="text-sm text-muted">Renewal stopped. Pro continues until {{ webPaidThrough }}.</p>
-          <AppButton v-if="webSubscription.state === 'grace' || webSubscription.state === 'on_hold'" tone="secondary" size="sm" @click="openPaywall()">
+          <AppButton v-if="webSubscription.canReplace" tone="secondary" size="sm" @click="openPaywall()">
             Use a different card
           </AppButton>
           <div v-if="webSubscription.canCancel" class="flex flex-wrap items-center gap-2">

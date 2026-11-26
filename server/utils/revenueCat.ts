@@ -4,13 +4,16 @@ import { getBillingConfig, type BillingConfig } from './billingConfig';
 import type { BillingCadence, BillingSource, SubscriptionLifecycleState } from '~~/lib/domain/billing';
 
 export type ProviderEnvironment = 'sandbox' | 'production';
+/** A source that sells products (granted Pro has none). */
+type StoreSource = Exclude<BillingSource, 'multiple' | 'promotional'>;
 
 export interface NormalizedSubscription {
   source: Exclude<BillingSource, 'multiple'>;
   /** Store environment of this purchase. The deployment `environment` stays the row namespace. */
   providerEnvironment: ProviderEnvironment;
   productId: string;
-  cadence: BillingCadence;
+  /** Null for granted (promotional) Pro, which has no billing cadence. */
+  cadence: BillingCadence | null;
   state: SubscriptionLifecycleState;
   currentPeriodEndsAt: string | null;
   cancelAtPeriodEnd: boolean;
@@ -80,7 +83,7 @@ export function verifyWebhookSignature(
   });
 }
 
-function sourceForStore(store: unknown): Exclude<BillingSource, 'multiple'> | null {
+function sourceForStore(store: unknown): StoreSource | null {
   const normalized = String(store || '').toLowerCase();
   if (normalized === 'app_store' || normalized === 'mac_app_store') return 'apple';
   if (normalized === 'play_store') return 'google';
@@ -89,7 +92,7 @@ function sourceForStore(store: unknown): Exclude<BillingSource, 'multiple'> | nu
 
 function configuredProduct(
   productId: string,
-  source: Exclude<BillingSource, 'multiple'>,
+  source: StoreSource,
   config: BillingConfig,
   productPlanIdentifier?: unknown
 ): BillingCadence | null {
@@ -107,7 +110,7 @@ function configuredProduct(
 
 /** External Purchases (Cashfree via AMD) carry an undocumented store value; recognize them by
  * the External Source product ids instead. */
-function sourceFor(store: unknown, productId: string, config: BillingConfig): Exclude<BillingSource, 'multiple'> | null {
+function sourceFor(store: unknown, productId: string, config: BillingConfig): StoreSource | null {
   const native = sourceForStore(store);
   if (native) return native;
   const web = config.catalog.products.web;
@@ -178,6 +181,32 @@ export function summarizeSubscriptions(subscriptions: NormalizedSubscription[]) 
   };
 }
 
+/** Pro granted in RevenueCat (dashboard or API: "promotional"), e.g. for app testers. It counts as
+ * access only when it is a promotional product for the configured Pro entitlement
+ * (`rc_promo_<entitlement>_<duration>`, and the customer has that entitlement), with a finite
+ * expiry; a lifetime grant (no expiry) is not admitted. It has no cadence and never renews, so it
+ * is never a purchase: no conversion or revenue analytics, no store to manage. Expiry or an early
+ * revocation (RevenueCat removes it or moves its expiry) ends it; paid access from any other
+ * source is unaffected because access is the union of admitted entries. */
+function promotionalGrant(productId: string, facts: Record<string, any>, config: BillingConfig, hasEntitlement: boolean, nowMs: number): NormalizedSubscription | null {
+  const pattern = new RegExp(`^rc_promo_${config.catalog.entitlementId.replace(/[^\w]/g, '')}_[a-z0-9_]+$`);
+  if (!hasEntitlement || !pattern.test(productId)) return null;
+  const expiresAt = validIso(facts?.expires_date);
+  if (!expiresAt) return null;
+  const revoked = Boolean(validIso(facts?.refunded_at));
+  const active = !revoked && Date.parse(expiresAt) > nowMs;
+  return {
+    source: 'promotional',
+    providerEnvironment: facts?.is_sandbox ? 'sandbox' : 'production',
+    productId,
+    cadence: null,
+    state: revoked ? 'refunded' : active ? 'active' : 'expired',
+    currentPeriodEndsAt: expiresAt,
+    cancelAtPeriodEnd: true,
+    isActive: active
+  };
+}
+
 export function normalizeCustomerInfo(
   customerData: Record<string, any>,
   config: BillingConfig = getBillingConfig(),
@@ -201,6 +230,12 @@ export function normalizeCustomerInfo(
   const nowMs = now.getTime();
 
   for (const [productId, facts] of Object.entries<Record<string, any>>(subscriptions)) {
+    if (String(facts?.store || '').toLowerCase() === 'promotional') {
+      if (!providerEnvironmentAdmitted(Boolean(facts?.is_sandbox), config.environment, allowSandbox)) continue;
+      const grant = promotionalGrant(productId, facts, config, Boolean(entitlement), nowMs);
+      if (grant) normalized.push(grant);
+      continue;
+    }
     const source = sourceFor(facts?.store, productId, config);
     const isSandbox = Boolean(facts?.is_sandbox);
     if (!source || !providerEnvironmentAdmitted(isSandbox, config.environment, allowSandbox)) continue;
