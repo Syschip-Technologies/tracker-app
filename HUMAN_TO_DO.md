@@ -37,16 +37,16 @@ Tracks are independent unless a box says "needs". Long outside waits come first,
 - [x] A3 Create the app record
 - [x] A4a Set up the merchant account: bank account and public merchant profile
 - [x] ⏳ A4a Bank account verified (Google's test deposits, a few days; this gates payouts only)
-- [x] A4c Optional: enrol for the 15% service fee (Payments profile → **Manage account group**, accept Google's terms). Subscriptions already pay 15%, so this only matters for one-time products, which we don't sell. Enrolled 2026-11-26: account group "Syschip Technologies Private Limited" holds only this account (you confirmed the company owns no other Play developer account and no other account uses the All My Days brand). If either ever changes, add that account to the group (Developer account → Associated developer accounts).
+- [ ] A4c Optional: enrol for the 15% service fee (Payments profile → **Manage account group**, accept Google's terms). Subscriptions already pay 15%, so this only matters for one-time products, which we don't sell.
 
 ### 4. BillDesk (T0046; gates Play sales outside India after the production release, nothing before it)
 - [x] A4b Start BillDesk verification from the Payments profile banner (it appears once A4a's merchant account exists)
 - [ ] ⏳ A4b BillDesk verified (can take weeks; they may ask for documents and a video call)
 
 ### 5. Android build (T0046)
-- [ ] A5 Create the upload key
-- [ ] A6 Say "prepare the Play build" (fine to do alongside A5)
-- [ ] ⏳ A6 Agent: bundle ready
+- [x] A5 Create the upload key
+- [x] A6 Say "prepare the Play build" (fine to do alongside A5)
+- [x] ⏳ A6 Agent: bundle ready
 - [ ] A6 Sign it and publish it to Internal testing (needs A5)
 - [ ] A6 App installed on a phone from Play
 - [ ] A7 Add licence testers (any time)
@@ -236,6 +236,7 @@ Back up both files (the `.jks` and its passwords) in your password manager or an
 
    ```bash
    cd ~/projects/tracker-app/_slots/w2/android
+   export JAVA_HOME=~/.local/android-dev/jdk-21
    set -a; . ~/.secrets/android/upload-signing.env; set +a
    ./gradlew bundleRelease
    ```
