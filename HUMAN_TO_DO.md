@@ -1,9 +1,3 @@
-# Human to-do
-
-What only you can do: your accounts, identity, approvals and secrets. This is the one list for the whole project; agents keep it, you tick boxes and write notes.
-
-**Canonical copy:** `human_to_do.md` in the root checkout (`~/projects/tracker-app`). Copies inside `_slots/` are stale snapshots; don't edit them.
-
 ## How to use
 
 - **What next:** in any track, do the first unticked box. A box starting with ⏳ means someone else acts next (Google, Apple, Razorpay, BillDesk or the agent): tick it when that happens, and meanwhile move to another track.
@@ -25,27 +19,28 @@ What only you can do: your accounts, identity, approvals and secrets. This is th
 Tracks are independent unless a box says "needs". Long outside waits come first, so they start early.
 
 ### 1. Razorpay international payments (T0053)
-- [ ] R1 Ask Razorpay to enable international recurring payments (USD, EUR, GBP, CAD, AUD). Blocks every non-INR tester and every non-INR web subscription.
+- [x] R1 Ask Razorpay to enable international recurring payments (USD, EUR, GBP, CAD, AUD). Blocks every non-INR tester and every non-INR web subscription.
 - [ ] ⏳ R1 Razorpay confirms it's enabled
 - [ ] R2 Send the "still to ask" email, quoting ticket #21996710
 - [ ] ⏳ R2 Razorpay answers (paste the answers here as a note, or tell me)
 
 ### 2. Apple organisation membership (T0046, K20)
-- [ ] B1 Apple's D-U-N-S lookup finds the company
-- [ ] B2 Submit the conversion request (put the case number in Notes)
+- [x] B1 Apple's D-U-N-S lookup finds the company
+- [x] B2 Submit the conversion request (put the case number in Notes)
 - [ ] ⏳ B2 Apple approves (days to weeks; answer their calls and emails promptly)
 - [ ] B3 After approval: agreements, bank and tax as the company; check the seller name; tell me "Apple converted"
 
 ### 3. Play account and merchant (T0046, K21)
 - [x] A1 Register the organisation developer account
-- [ ] ⏳ A1 Google's "identity verified" email
+- [x] ⏳ A1 Google's "identity verified" email
 - [x] A2 Confirm there's no 12-testers/14-days rule
 - [x] A3 Create the app record
-- [ ] A4a Set up the merchant account: bank account and public merchant profile
+- [x] A4a Set up the merchant account: bank account and public merchant profile
 - [ ] ⏳ A4a Bank account verified (Google's test deposits, a few days; this gates payouts only)
+- [ ] A4c Optional: enrol for the 15% service fee (Payments profile → **Manage account group**, accept Google's terms). Subscriptions already pay 15%, so this only matters for one-time products, which we don't sell.
 
 ### 4. BillDesk (T0046; gates Play sales outside India after the production release, nothing before it)
-- [ ] A4b Start BillDesk verification from the Payments profile banner (it appears once A4a's merchant account exists)
+- [x] A4b Start BillDesk verification from the Payments profile banner (it appears once A4a's merchant account exists)
 - [ ] ⏳ A4b BillDesk verified (can take weeks; they may ask for documents and a video call)
 
 ### 5. Android build (T0046)
@@ -65,19 +60,14 @@ Tracks are independent unless a box says "needs". Long outside waits come first,
 - [ ] ⏳ A11 Agent: build 3 with Play Billing ready
 - [ ] A11 Android check, together
 
-### 7. Play listing and forms (T0046; before the closed-testing track, internal testing needs few or none)
-- [ ] C Say "draft the Play forms"
-- [ ] ⏳ C Agent: drafts ready
-- [ ] C Paste and submit each form:
-  - [ ] Store listing
-  - [ ] Privacy policy
-  - [ ] Ads
-  - [ ] Content rating
-  - [ ] Target audience
-  - [ ] Data safety
-  - [ ] Account deletion URL
-  - [ ] Health, financial features and government apps declarations
-- [ ] C App access: create the reviewer account and add its sign-in details (shortly before the first closed-testing submission; its trial lasts 7 days)
+### 7. Play listing and forms (T0046; all needed before the first closed-testing review, none for internal testing)
+- [x] C Agent: fill every form with a settled answer (2026-11-26; Data safety and the store listing saved as drafts)
+- [ ] C1 Answer the four questions under C1 below, in chat
+- [ ] ⏳ C1 Agent: content rating, Health and Free pricing saved
+- [ ] C2 Add the reviewer's sign-in details (any time; this unlocks Target audience)
+- [ ] ⏳ C2 Agent: Target audience saved and Data safety submitted
+- [ ] C3 Choose how to make the phone screenshots, in chat
+- [ ] C4 Create the reviewer account on production and say "grant reviewer Pro" (needs T0035 production and your item-6 decision; before the first closed-testing review)
 
 ### 8. Razorpay gateway test, group A (T0053)
 - [ ] R3 Make your own first payment on the shared link (INR works now)
@@ -359,23 +349,33 @@ Open <https://developer.apple.com/enroll/duns-lookup/>. Enter the legal entity n
 
 ## Details: Play listing and policy forms (T0046)
 
-**Agent** drafts all text and form answers from `docs/legal-launch.md` (it already maps our data to Play's Data safety categories) and `docs/landing-strategy.md`; you paste them in and press Submit.
+Play Console → All My Days → **Policy and programmes** → **App content**, and **Grow users** → **Store presence**. Saved forms wait in **Publishing overview**; nothing goes to Google until someone sends changes for review.
 
-Play Console → app → **Grow users** → **Store presence** → **Main store listing**, then **Policy and programs** → **App content**:
+**Done (2026-11-26):** privacy policy and Ads (you); Advertising ID "no", Government apps "no", Financial features "none", trader status "yes" with Terms URL `https://allmydays.co/terms`, category **Lifestyle**, contact email `support@allmydays.co` and website (agent). **Saved as drafts:** Data safety (matches `docs/legal-launch.md`, deletion URL `https://allmydays.co/delete-account`) and the default store listing (name, short and full description, icon, feature graphic).
 
-- **Store listing:** icon 512×512; feature graphic 1024×500; at least 2 phone screenshots; short description (≤80 characters); full description.
-- **Privacy policy:** `https://allmydays.co/privacy`
-- **Ads:** No ads.
-- **Content rating:** questionnaire (I'll give the answers).
-- **Target audience:** 18 and over.
-- **Data safety:** from my draft. Data is collected but not "shared", and deletion is available in the app and on the web.
-- **Account deletion URL:** `https://allmydays.co/delete-account`
-- **Health apps**, **financial features**, **government apps** declarations: from my draft (all "no" unless I flag otherwise).
-- **App access:** "All or some functionality is restricted" → **Add sign-in details**:
-  - Name: `Reviewer account`; username: `review@allmydays.co` (a Purelymail alias to your mailbox); password: a new unique one from your password manager. Record it in `_ops/demo/accounts.json` yourself; never paste it into chat.
-  - Create this account in the **production** app (or allmydays.co) with **email and password**, not Google, shortly before the first closed-testing submission, so its 7-day trial is live during review. Then tell the agent, which approves it for sandbox purchases (needs your OK). See T0046 item 6 for what happens when the trial ends.
-  - Instructions field: the agent drafts it (sign in with email and password; 7-day trial; Pro is a Google Play subscription).
-  - Not needed for internal testing: that track is not reviewed, and its builds use the preview backend.
+### C1. Four questions (answer in chat)
+
+1. **Listing copy:** read the short and full description in **Store listings** → **Default store listing** and approve or edit them. They follow the landing page's approved lines.
+2. **Content rating:** Play's first step makes you tick "I agree to the IARC Terms of Use". OK for me to tick it and submit? My answers: category "All other app types"; no violence, sexual content, bad language, drugs or gambling; users can't talk to each other or share content; digital purchases yes; contact email `support@allmydays.co`.
+3. **Health apps:** I suggest "My app does not have any health features". Google's categories describe apps built for fitness, sleep or mental health; ours is a journal with optional habits and a mood tag. The cautious alternative is to tick "Activity and fitness".
+4. **Price:** the app record is set to **Paid**, but subscriptions are sold inside a free app (A3). OK to switch it to **Free**? Once free, an app can never become paid again.
+
+### C2. Reviewer sign-in details (5 min, any time)
+
+App content → **Sign-in details** → **Yes** → **Add details**:
+- Name `Reviewer account`; username `review@allmydays.co` (a Purelymail alias to your mailbox); password: a new unique one from your password manager. Record it in `_ops/demo/accounts.json` yourself; never paste it into chat.
+- Any other information: `Sign in with the email and password fields (not Google or Apple). This account has Pro, so every feature is available without a purchase. Subscriptions are sold through Google Play.`
+- **Save**, then say "sign-in details saved"; I fill Target audience (18 and over) and submit Data safety.
+
+The account only has to work when a review happens (closed testing, not internal testing), so saving the details now is fine; C4 creates it.
+
+### C3. Phone screenshots
+
+Play needs 2–8 phone screenshots (9:16, PNG or JPEG) before the first review, and none exist for Android yet (T0044). Options: (a) capture them on the Android phone from the Play internal-testing build with a freshly seeded demo account (recommended; needs A6); (b) reuse the iPhone stills from T0044's capture day (fast, but they show iOS); (c) browser captures in the app's mobile layout (rehearsal quality). Play also lists 7- and 10-inch tablet screenshots; check at submission whether it insists on them.
+
+### C4. Reviewer account (before the first closed-testing review)
+
+Create `review@allmydays.co` in the **production** app or on allmydays.co with **email and password** (the C2 password), not Google. Play says reviewers can't use free trials, so the account needs Pro that doesn't expire: decide T0046 item 6, then say "grant reviewer Pro". Also needed before that review: production must serve `https://allmydays.co/delete-account` (Play got a 404 on 2026-11-26; it ships with T0035).
 
 ---
 
