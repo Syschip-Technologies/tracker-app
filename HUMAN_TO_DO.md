@@ -49,6 +49,7 @@ Tracks are independent unless a box says "needs". Long outside waits come first,
 - [x] ⏳ A6 Agent: bundle ready
 - [ ] A6 Sign it and publish it to Internal testing (needs A5)
 - [ ] A6 App installed on a phone from Play
+- [ ] A6 Your own quick check on that phone passes, then add the other testers (where: A6 step 4)
 - [ ] A7 Add licence testers (any time)
 
 ### 6. Play billing (T0046)
@@ -243,7 +244,9 @@ Back up both files (the `.jks` and its passwords) in your password manager or an
 
    The file is `android/app/build/outputs/bundle/release/app-release.aab`. From Windows it's at `\\wsl$\<distro>\home\myuser\projects\tracker-app\_slots\w2\android\app\build\outputs\bundle\release\`.
 3. Play Console → **All My Days** → **Test and release** → **Testing** → **Internal testing**.
-4. **Testers** tab → **Create email list** → name it `Core testers` → add the Gmail addresses signed in to the test phones → **Save**. Tick the list → **Save**.
+4. **Testers** tab → **Create email list** → name it `Core testers` → add **only your own Gmail** for now → **Save**. Tick the list → **Save**.
+   - Internal testing reaches only the addresses on this list, so you test first and nobody else sees the build.
+   - After your quick check passes (open, sign in, add an entry with a photo and a video), add the other testers' Gmail addresses to this list. They get the build already on Play; no new upload.
 5. **Releases** tab → **Create new release**.
    - If asked about app signing: **Choose signing key** → **Use Google-generated key** (recommended) → **Save**.
    - **Upload** `app-release.aab`.
@@ -253,6 +256,11 @@ Back up both files (the `.jks` and its passwords) in your password manager or an
 6. On the **Testers** tab, copy the **Join on Android** link. Open it on each test phone, signed in with a listed Gmail → **Accept** → **Download it on Google Play**.
    - First, **uninstall any sideloaded All My Days build** from that phone; a differently signed copy blocks the Play install.
    - The first internal release can take up to a few hours to appear.
+
+**Fixing what you find (fast loop).** Don't upload a build for each fix:
+- Plug the phone into the PC with USB debugging on, and say "android live on w2". The agent runs `./agent mobile w2 android-live`: a debug copy that loads w2's dev server, so code changes show on the phone within seconds (hot reload).
+- It can't test Play billing or the Play install, and it's signed with a different key: switching between it and the Play copy means uninstalling first, which signs you out.
+- When the fixes look right, say "prepare the Play build" for the next build number and repeat steps 2 and 5. Internal testing has no review, so later builds usually reach testers within minutes; they update from Play.
 
 ### A7. Licence testers: free test purchases (3 min)
 
