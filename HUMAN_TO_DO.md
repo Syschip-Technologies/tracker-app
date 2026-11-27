@@ -1,10 +1,3 @@
-## How to use
-
-- **What next:** in any track, do the first unticked box. A box starting with ⏳ means someone else acts next (Google, Apple, Razorpay, BillDesk or the agent): tick it when that happens, and meanwhile move to another track.
-- **Done:** change `[ ]` to `[x]`. Where a step says "say …" or "tell me", also tell an agent in chat.
-- **Notes:** write anything for the agents under *Notes for the agent*, starting with the step ID (for example `A4a: Google asked for a bank statement`).
-- **Details:** every ID has full instructions further down (search for `A5.`, `R2.` and so on).
-
 ## Notes for the agent
 
 <!-- Yours. Agents read these before related work and never rewrite them. -->
@@ -12,7 +5,9 @@
 - (2026-11-26, from your T0053 notes) Blockers:
   - international Recurring payments need to be enabled the Razorpay side
 - (2026-11-26, from chat) A4 needs a couple of days on your side.
-- B2 case number: ________
+
+Proposed long-term changes
+- Consider making the whole app more voice-centric, with the today page being modified to just take voice input and then fill the relevant fields automatically. 
 
 ## Tracks
 
