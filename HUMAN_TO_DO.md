@@ -71,7 +71,7 @@ Tracks are independent unless a box says "needs". Long outside waits come first,
 
 ### 8. Razorpay gateway test, group A (T0053)
 - [ ] R3 Make your own first payment on the shared link (INR works now)
-- [ ] R4 Send the link to 6–8 testers (non-INR testers need R1)
+- [ ] R4 Send the link to 6–8 testers (non-INR currencies need a foreign card: Razorpay says Indian cards can't pay them)
 - [ ] R5 Collect each tester's currency answer and record the checkout currency
 - [ ] R6 Tell me when the test ends; I close intake and refund everything
 
@@ -261,7 +261,7 @@ Back up both files (the `.jks` and its passwords) in your password manager or an
    - First, **uninstall any sideloaded All My Days build** from that phone; a differently signed copy blocks the Play install.
    - The first internal release can take up to a few hours to appear.
    - Until the store listing is complete and reviewed, Play shows testers a temporary app name. That's expected.
-   3. **Android test, part 1 (12 min).** It checks only what can break in an app installed from Play; the screens shared with iOS and the web are already tested, and billing waits for part 2 (A11). Keep this order: it fits the other checks into the wait for the reminder.
+7. **Android test, part 1 (12 min).** It checks only what can break in an app installed from Play; the screens shared with iOS and the web are already tested, and billing waits for part 2 (A11). Keep this order: it fits the other checks into the wait for the reminder.
 	   1. **User notes** live build, not play build:
 		   1. The new time picker is a bit ugly because it uses the built-in Android. If that is better in terms of UI, we can keep that but I'm also okay going with the number and AMPM picker separately if you think that's fine. 
 		   2. Does clicking "Enable Reminders" in the habit creation flow, edit habit creation flow, and notifications trigger the notification permission if it's disabled? I don't think it does so wire it in where possible after ensuring your logic is airtight. 
