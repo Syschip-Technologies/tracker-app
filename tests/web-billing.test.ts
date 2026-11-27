@@ -903,7 +903,7 @@ test('payglocal observer: missing and malformed keys, cached imports and the ver
 });
 
 test('each visitor is offered their local currency first, then USD; deployed environments never fail open', () => {
-  assert.deepEqual(webCurrenciesFor('IN', false), ['INR', 'USD']);
+  assert.deepEqual(webCurrenciesFor('IN', false), ['INR'], 'India: INR only (an Indian card cannot pay a foreign-currency subscription)');
   assert.deepEqual(webCurrenciesFor('de', false), ['EUR', 'USD']);
   assert.deepEqual(webCurrenciesFor('RE', false), ['EUR', 'USD'], 'French overseas regions use the euro');
   assert.deepEqual(webCurrenciesFor('GB', false), ['GBP', 'USD']);
