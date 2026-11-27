@@ -68,8 +68,18 @@ const CURRENCY_COUNTRY: Partial<Record<WebCurrencyCode, string>> = { USD: 'US', 
 const phoneCountry = computed({
   get: () => currency.value === 'INR' ? 'IN'
     : chosenCountry.value ?? offer.value?.suggestedCountry ?? (currency.value && CURRENCY_COUNTRY[currency.value]) ?? 'US',
-  set: (value: string) => { chosenCountry.value = value; }
+  set: (value: string) => {
+    chosenCountry.value = value;
+    // INR needs an Indian mobile, so a foreign number moves the price to that country's currency, or USD.
+    if (currency.value !== 'INR' || value === 'IN') return;
+    const offered = offer.value?.currencies ?? [];
+    const home = (Object.keys(CURRENCY_COUNTRY) as WebCurrencyCode[]).find(code => CURRENCY_COUNTRY[code] === value);
+    const next = home && offered.includes(home) ? home : offered.includes('USD') ? 'USD' : null;
+    if (next) currency.value = next;
+  }
 });
+/** Fixed to India only when INR is the sole currency on offer. */
+const countryLocked = computed(() => currency.value === 'INR' && !(offer.value?.currencies ?? []).some(code => code !== 'INR'));
 const contact = computed(() => {
   const parsed = tools.value?.parse(phone.value, phoneCountry.value);
   return parsed && currency.value ? razorpayContact(currency.value, parsed.e164) : null;
@@ -223,7 +233,7 @@ async function pay() {
             v-model="phone"
             v-model:country="phoneCountry"
             :tools="tools"
-            :country-locked="currency === 'INR'"
+            :country-locked="countryLocked"
             :placeholder="tools?.example(phoneCountry) ?? ''"
             :input-ui="inputUi"
             :disabled="busy"
