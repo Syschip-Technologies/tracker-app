@@ -12,6 +12,7 @@ Implemented in w2, not landed; Sol reviewed the plan (2026-11-27). Owner re-chec
 - Video: loading disc is a tappable play/pause with a ring; poster until the first frame; an explicit pause clears autoplay (can-play restarted it). Judge smoothness on build 3, not the live build (streams through WSL).
 - Black tile: day cover = first photo, else first item (server + both editors); video covers get a play mark.
 - "Failed to fetch": dev error overlay for the popup's signup count cancelled by `window.close()`; the opener now reports once.
+- Review r20261127073008-69l: F1–F5 fixed (playback intent + one centre button; cover dimensions; failed-poster video tile; landing route own keys).
 
 ## User Summary
 
@@ -62,6 +63,9 @@ Implemented in w2, not landed; Sol reviewed the plan (2026-11-27). Owner re-chec
 | A5 | `tests/media-upload.test.ts` `dayCoverMedia` (photo beats earlier video; gallery order; video-only) | Passed 12/12 |
 | A6 | `scripts/test-public-funnel` | Passed 6/6 (no test covers the popup path; inspected) |
 | — | `scripts/test-notification-retention`; Vue SFC compile of the 10 changed components | Passed 96/96; all compile |
+| A4 (review F1, F3) | `tests/video-player-client.test.ts`: Pause during a slow first load holds through can-play and a renewed URL; a playing video survives renewal | Passed 2/2 |
+| Review F5 | `tests/security-privacy.test.ts` landing videos: inherited names 404 with no ASSETS fetch | Passed |
+| Review F2, F4 | Inspection: cover width/height travel with the cover summary; video fallback tile only on failure or missing thumb | Inspected |
 
 ### Development plan
 

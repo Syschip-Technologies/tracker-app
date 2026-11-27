@@ -123,7 +123,7 @@ const emit = defineEmits<{
   requestTab: [tab: MobileJournalEntryTab]
   createEntry: []
   dismissExample: []
-  'media-change': [payload: { count: number; firstThumbUrl: string | null; firstThumbKind: MediaKind | null; firstThumbDurationMs: number | null }]
+  'media-change': [payload: { count: number; firstThumbUrl: string | null; firstThumbKind: MediaKind | null; firstThumbDurationMs: number | null; firstThumbWidth: number | null; firstThumbHeight: number | null }]
 }>()
 
 const {
@@ -624,7 +624,8 @@ const navigate = async (direction: -1 | 1) => {
 
 const emitMediaSummary = () => {
   const cover = dayCoverMedia(mediaItems.value)
-  emit('media-change', { count: mediaItems.value.length, firstThumbUrl: cover?.thumbUrl ?? null, firstThumbKind: cover?.mediaKind ?? null, firstThumbDurationMs: cover?.durationMs ?? null })
+  // The cover's dimensions travel with it: they decide the list row's wide or side-tile layout.
+  emit('media-change', { count: mediaItems.value.length, firstThumbUrl: cover?.thumbUrl ?? null, firstThumbKind: cover?.mediaKind ?? null, firstThumbDurationMs: cover?.durationMs ?? null, firstThumbWidth: cover?.width ?? null, firstThumbHeight: cover?.height ?? null })
 }
 const cleanupBlob = async (pathname: string | null | undefined) => { if (!pathname) return; const encoded = pathname.split('/').filter(Boolean).map(encodeURIComponent).join('/'); await appApi.fetchApi(`/api/media/blob/remove/${encoded}`, { method: 'DELETE' }).catch(() => undefined) }
 const friendlyUploadFailure = (stage: UploadFailureStage) => {

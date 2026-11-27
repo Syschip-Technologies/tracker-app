@@ -72,6 +72,8 @@ const emit = defineEmits<{
     firstThumbUrl: string | null;
     firstThumbKind: MediaKind | null;
     firstThumbDurationMs: number | null;
+    firstThumbWidth: number | null;
+    firstThumbHeight: number | null;
   }];
 }>();
 
@@ -265,7 +267,10 @@ function mediaSummaryFor(items: DayMediaItem[]) {
     count: items.length,
     firstThumbUrl: cover?.thumbUrl ?? null,
     firstThumbKind: cover?.mediaKind ?? null,
-    firstThumbDurationMs: cover?.durationMs ?? null
+    firstThumbDurationMs: cover?.durationMs ?? null,
+    // The cover's dimensions travel with it: they decide the list row's layout.
+    firstThumbWidth: cover?.width ?? null,
+    firstThumbHeight: cover?.height ?? null
   };
 }
 const hasJournalContent = computed(() => journalEntry.value.trim().length > 0);
