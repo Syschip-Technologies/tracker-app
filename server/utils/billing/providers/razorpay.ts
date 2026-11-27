@@ -102,24 +102,33 @@ export async function findSubscriptionsByAmdId(config: RazorpayConfig, amdId: st
   return matches;
 }
 
-/** Every subscription on `planId`, all pages (the gateway test's plans are used for nothing else,
- * so this is its whole ledger). Throws past MAX_PAGES rather than return a partial list. */
-export async function listPlanSubscriptions(config: RazorpayConfig, planId: string) {
+/** Every subscription on `planIds`, all pages (the gateway test's plans are used for nothing else,
+ * so this is its whole ledger). One plan is filtered by Razorpay; several are read in one
+ * account-wide scan, since a request per plan at once trips Razorpay's rate limit (429). Throws
+ * past MAX_PAGES rather than return a partial list. */
+export async function listPlansSubscriptions(config: RazorpayConfig, planIds: readonly string[]) {
   const MAX_PAGES = 50;
-  const items: Array<{ id: string; status: string; createdAt: number; paidCount: number; notes: Record<string, string> }> = [];
+  const wanted = new Set(planIds);
+  const filter = planIds.length === 1 ? `plan_id=${encodeURIComponent(planIds[0]!)}&` : '';
+  const items: Array<{ id: string; planId: string; status: string; createdAt: number; paidCount: number; notes: Record<string, string> }> = [];
+  if (!wanted.size) return items;
   for (let page = 0; ; page += 1) {
     if (page >= MAX_PAGES) throw new RazorpayError('razorpay_too_many_subscriptions', false);
     const result = await request<{ items?: Array<Record<string, any>> }>(config, 'GET',
-      `/subscriptions?plan_id=${encodeURIComponent(planId)}&count=${PAGE_SIZE}&skip=${page * PAGE_SIZE}`);
+      `/subscriptions?${filter}count=${PAGE_SIZE}&skip=${page * PAGE_SIZE}`);
     const batch = Array.isArray(result?.items) ? result.items : [];
     for (const item of batch) {
-      if (typeof item?.id !== 'string' || !item.id.startsWith('sub_') || item.plan_id !== planId) continue;
-      items.push({ id: item.id, status: String(item.status || '').toLowerCase(), createdAt: Number(item.created_at ?? 0), paidCount: Number(item.paid_count ?? 0),
+      if (typeof item?.id !== 'string' || !item.id.startsWith('sub_') || typeof item.plan_id !== 'string' || !wanted.has(item.plan_id)) continue;
+      // Newest first: one created mid-scan shifts the rest down a page, so an item can repeat.
+      if (items.some(seen => seen.id === item.id)) continue;
+      items.push({ id: item.id, planId: item.plan_id, status: String(item.status || '').toLowerCase(), createdAt: Number(item.created_at ?? 0), paidCount: Number(item.paid_count ?? 0),
         notes: item.notes && typeof item.notes === 'object' && !Array.isArray(item.notes) ? item.notes : {} });
     }
     if (batch.length < PAGE_SIZE) return items;
   }
 }
+
+export const listPlanSubscriptions = (config: RazorpayConfig, planId: string) => listPlansSubscriptions(config, [planId]);
 
 export interface SubscriptionPayment {
   id: string;

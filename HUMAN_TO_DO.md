@@ -6,8 +6,9 @@
   - international Recurring payments need to be enabled the Razorpay side
 - (2026-11-26, from chat) A4 needs a couple of days on your side.
 
-Proposed long-term changes
+Proposed long-term changes (not the current release)
 - Consider making the whole app more voice-centric, with the today page being modified to just take voice input and then fill the relevant fields automatically. UI further optimized for easy daily logging, with visual UI updated automatically for user interaction. 
+- In the habit dropdown add a separate "Add Reminder" link that opens Settings Notifications for that habit. 
 
 ## Tracks
 
@@ -262,15 +263,12 @@ Back up both files (the `.jks` and its passwords) in your password manager or an
    - Until the store listing is complete and reviewed, Play shows testers a temporary app name. That's expected.
    3. **Android test, part 1 (12 min).** It checks only what can break in an app installed from Play; the screens shared with iOS and the web are already tested, and billing waits for part 2 (A11). Keep this order: it fits the other checks into the wait for the reminder.
 	   1. **User notes** live build, not play build:
-		   1. The black on black for the auth screen needs some changes. Keep the same style on desktop and mobile. Maybe we can add some kind of secondary color to the background, and also on the phone we need to size and change the layout a bit (subtly, nothing major) to make sure all the elements are sized appropriately for mobile. 
-		   2. Changing the AM or PM in either the notifications or the edit habit flow is both not intuitive. Change that. Can't even change it right now on Android but I don't think I had that problem on iOS. 
-		   3. Point 4 There is this full-screen spinner that is appearing, which I don't remember coding at all. There is already a progress bar behind it, which is what I designed, so this overlay has to be removed. ![[Screenshot_20261127-103945.png]]
-		   4. Point 4: Video play black is not smooth. It's stuttering and pausing and replaying all the time. Also video upload is a bit slower than I'd like. We also need to have a pause button while it's loading. There is that small flash of the play button and a black screen that, I think, usually appears when a generic video is loading. 
-		   5. This is not a great display. It works as intended but because the video is not showing a thumbnail, it just shows as a black bar. See if we can improve that logic to reduce the instances where this kind of preview is shown. ![[Pasted image 20261127104718.png]]
-		   6. There is a momentary "fail to fetch" error when I sign in with Google OAuth but it seems to auto-clear and then pass into the app correctly. Check why that "fail to fetch" error shows up and if we can avoid that. Clearly observed on the web but likely on mobile as well. Look up slot 2 logs as needed. 
+		   1. The new time picker is a bit ugly because it uses the built-in Android. If that is better in terms of UI, we can keep that but I'm also okay going with the number and AMPM picker separately if you think that's fine. 
+		   2. Does clicking "Enable Reminders" in the habit creation flow, edit habit creation flow, and notifications trigger the notification permission if it's disabled? I don't think it does so wire it in where possible after ensuring your logic is airtight. 
+		   3. For the video preview image you've smartly switched to the photo when there is a photo and video. But I think the better principle solution (for example, when there's only a video) might be to take the preview shot from somewhere deeper in the video, right? Or if you have a better solution, implement that. 
 	   2. ~~**Open and sign in (1 min).**~~ Open the app from its icon. The icon and splash look right, the app stays portrait, and nothing sits under the status bar or notch. Sign in with Google: the browser returns you to the app. Skip the sign-in if you already did it on this build.
 	   3. **Set a reminder (1 min).** Open a habit you haven't ticked today → **Reminder** → set it for **6 minutes from now** → tap **Allow notifications** when it appears → save. Leave the habit unticked. Use a habit, not the daily check-in: the check-in is skipped if you've had Today open in the last 10 minutes.
-	   4. **Photo and video (2 min).** Journal → today's entry → add media → choose one photo and one short video together in the system picker. Both upload, and the video plays.
+	   4. **~~Photo and video (2 min)~~.** Journal → today's entry → add media → choose one photo and one short video together in the system picker. Both upload, and the video plays.
 	   5. **~~Offline journal (2 min)~~.** With today's entry open, turn on airplane mode → type a line you'll recognise. The keyboard doesn't cover it → turn airplane mode off with the entry still open → it saves → Android **Back** closes the entry, not the app.
 	   6. **Reminder with the app closed.** Before the reminder time, swipe the app away in Recents. The notification arrives with the app's icon (not a grey square). Tapping it opens that habit, and you're still signed in.
 	   7. **New-user voice (4 min).** Every new tester starts with Life Setup, and only a brand-new account sees it.

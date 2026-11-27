@@ -15,6 +15,8 @@ Also fixed: web purchases could not be saved (the deployed `billing_entitlements
 
 **2026-11-25: group A is live on preview** (short shared link; COEP header that blocked Razorpay's checkout frame removed). Owner's INR card payment captured (renewal due ~2 Dec). **Blocker: non-INR recurring is not enabled on the Razorpay account** (`recurring_payment_not_enabled` on a $1 USD subscription), so only INR testers can pay, and non-INR web subscriptions would fail at launch until Razorpay enables it. The live account also reports DCC on (`dcc: true`); not yet seen live (Indian card on INR saw INR only).
 
+**2026-11-27:** Razorpay says international recurring is on but works only with foreign cards (an Indian card on USD still gets `recurring_payment_not_enabled`). The first foreign tester (Singapore, USD) could not start: Razorpay rate-limited (429) the start's 12 parallel plan listings. Fixed on a local commit (one account-wide listing, reads retried on 429/5xx), not yet on preview; the foreign-card USD test is still to run.
+
 - **Phase 2:** group A on preview (live token plans).
 - **Phase 3:** production release, then group B with granted Pro, after group A passes. The test-mode currency-conversion offer (BRL on a USD subscription) is checked in live mode by group A across every card/currency combination testers can reach; Razorpay is asked about the rest before release.
 
