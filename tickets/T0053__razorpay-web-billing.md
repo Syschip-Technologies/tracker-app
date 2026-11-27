@@ -13,12 +13,14 @@ _As of 2026-11-23._ **Six-currency checkout, phone picker and Pro-member upgrade
 
 Also fixed: web purchases could not be saved (the deployed `billing_entitlements.source` CHECK rejects `web`); stored as NULL and derived on read.
 
-Committed, waiting for completion review before landing. Live steps (6 token plans, gateway secrets) need the owner's approval in `human_to_do.md`.
+**2026-11-25: group A is live on preview** (short shared link; COEP header that blocked Razorpay's checkout frame removed). Owner's INR card payment captured (renewal due ~2 Dec). **Blocker: non-INR recurring is not enabled on the Razorpay account** (`recurring_payment_not_enabled` on a $1 USD subscription), so only INR testers can pay, and non-INR web subscriptions would fail at launch until Razorpay enables it. The live account also reports DCC on (`dcc: true`); not yet seen live (Indian card on INR saw INR only).
+
+**2026-11-27:** Razorpay says international recurring is on but works only with foreign cards (an Indian card on USD still gets `recurring_payment_not_enabled`). The first foreign tester (Singapore, USD) could not start: Razorpay rate-limited (429) the start's 12 parallel plan listings. Fixed on a local commit (one account-wide listing, reads retried on 429/5xx), not yet on preview; the foreign-card USD test is still to run.
 
 - **Phase 2:** group A on preview (live token plans).
 - **Phase 3:** production release, then group B with granted Pro, after group A passes. The test-mode currency-conversion offer (BRL on a USD subscription) is checked in live mode by group A across every card/currency combination testers can reach; Razorpay is asked about the rest before release.
 
-Owner actions are tracked in `human_to_do.md` (repo root).
+Owner actions are tracked in `HUMAN_TO_DO.md` (repo root).
 
 ## User Summary
 
@@ -70,9 +72,9 @@ Owner actions are tracked in `human_to_do.md` (repo root).
   - **Pilot VAT:** exposure is accepted under K10.
   - **Evidence:** in Stripe's randomised test, local currency gave about 5% more revenue per checkout. Round numbers alone show no reliable effect.
   - Source: Astra; owner.
-- Settled: **DCC is off.** Razorpay disabled the currency converter at the account level (support email, 2026-11-23). Standard Checkout follows the account setting, and we pass no DCC option. Customers pay in the currency they chose in All My Days (local or USD), and their bank converts any charge in a currency other than the card's. Live confirmation comes from group A's per-payment currency record in `human_to_do.md`; test mode still offered a conversion (BRL, preselected) on a USD subscription, so Razorpay is asked before the production release. International settlement is T+7 working days, net of the platform fee.
+- Settled: **DCC is off.** Razorpay disabled the currency converter at the account level (support email, 2026-11-23). Standard Checkout follows the account setting, and we pass no DCC option. Customers pay in the currency they chose in All My Days (local or USD), and their bank converts any charge in a currency other than the card's. Live confirmation comes from group A's per-payment currency record in `HUMAN_TO_DO.md`; test mode still offered a conversion (BRL, preselected) on a USD subscription, so Razorpay is asked before the production release. International settlement is T+7 working days, net of the platform fee.
 - Open: Razorpay's answers on optional contact (rejected by their banks on 2026-11-23; to be re-raised after about 3 months of volume), all-in pricing (ticket #21996710), reserves, premium cards and Amex/Diners on subscriptions. Owner. They gate Phase 3, not the pilot.
-- Prerequisite: test-mode webhook plus preview secrets, then live plans, keys and webhook. Owner, via `human_to_do.md`.
+- Prerequisite: test-mode webhook plus preview secrets, then live plans, keys and webhook. Owner, via `HUMAN_TO_DO.md`.
 
 ### Owners and contracts
 
