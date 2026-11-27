@@ -1157,13 +1157,15 @@ const handleModalMediaCountChange = (payload: {
   firstThumbUrl: string | null;
   firstThumbKind: 'image' | 'video' | null;
   firstThumbDurationMs: number | null;
+  firstThumbWidth: number | null;
+  firstThumbHeight: number | null;
 }) => {
   if (!selectedEntry.value || isSelectedEntryExample.value) {
     return;
   }
 
   const dateKey = selectedEntry.value;
-  const { count, firstThumbUrl, firstThumbKind, firstThumbDurationMs } = payload;
+  const { count, firstThumbUrl, firstThumbKind, firstThumbDurationMs, firstThumbWidth, firstThumbHeight } = payload;
   const existing = getDay(dateKey);
   const now = new Date().toISOString();
 
@@ -1187,6 +1189,8 @@ const handleModalMediaCountChange = (payload: {
           mediaThumbPreviewUrl: null,
           mediaThumbKind: firstThumbKind,
           mediaThumbDurationMs: firstThumbDurationMs,
+          mediaThumbWidth: firstThumbWidth,
+          mediaThumbHeight: firstThumbHeight,
           createdAt: now,
           updatedAt: now
         }
@@ -1222,7 +1226,9 @@ const handleModalMediaCountChange = (payload: {
               ? day.mediaThumbPreviewUrl ?? null
               : null,
             mediaThumbKind: count > 0 ? firstThumbKind : null,
-            mediaThumbDurationMs: count > 0 ? firstThumbDurationMs : null
+            mediaThumbDurationMs: count > 0 ? firstThumbDurationMs : null,
+            mediaThumbWidth: count > 0 ? firstThumbWidth : null,
+            mediaThumbHeight: count > 0 ? firstThumbHeight : null
           }
         : day
     ))

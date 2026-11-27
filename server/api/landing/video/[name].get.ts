@@ -30,7 +30,9 @@ async function readVideo(event: H3Event, path: string) {
 }
 
 export default defineEventHandler(async (event) => {
-  const path = VIDEOS[getRouterParam(event, 'name') ?? '']
+  const name = getRouterParam(event, 'name') ?? ''
+  // Own keys only: an inherited name such as `constructor` must be a 404, never an asset lookup.
+  const path = Object.hasOwn(VIDEOS, name) ? VIDEOS[name] : undefined
   if (!path) throw createError({ statusCode: 404, statusMessage: 'Not found' })
   const video = await readVideo(event, path)
   // Without the binding the static file still plays (unseekable) rather than leaving the landing without its film.

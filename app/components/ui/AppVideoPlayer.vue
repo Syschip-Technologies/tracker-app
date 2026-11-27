@@ -6,11 +6,13 @@
   never scrubs on a swipe, because the viewer owns horizontal swipes for moving between items.
   Fullscreen never locks orientation (WebKit rejects the lock): iOS opens its native player, which AppDelegate lets
   rotate; Capacitor's Android WebView cannot enter fullscreen, so the button is hidden there.
-  Loading and rebuffering follow Vidstack's normalised state (data-buffering: not yet playable, or waiting while
-  playing): on mobile a delayed spinning ring around the centred play/pause disc, which stays tappable, so a loading
-  video can always be paused (owner, 2026-11-27); a pending autoplay start shows no play button first. The poster
-  covers the video until its first frame is drawn (no black flash). A media error offers Retry.
-  An explicit pause clears autoplay, so a later can-play or source/poster update never restarts playback.
+  Playback follows the viewer's intent (wantsPlayback), not the provider's readiness: autoplay or Play sets it, Pause,
+  the end or deactivation clears it, and autoplay follows it, so can-play, a slow start or a renewed signed URL never
+  restarts a paused video. Mobile has one centred play/pause disc showing the intent (a pending start shows Pause, so
+  it can be cancelled; owner, 2026-11-27): with the controls, or alone after a short delay while loading (not yet
+  playable, waiting, or a requested start not yet begun) with a spinning ring around it; hidden and unfocusable
+  otherwise. Desktop shows a delayed spinner. The poster covers the video until its first frame is drawn (no black
+  flash). A media error offers Retry.
   playback-enabled gates playback (an inactive retained player stays muted and paused); autoplay only decides whether
   enabling it starts playing.
 -->
@@ -33,6 +35,7 @@ const emit = defineEmits<{
   'controls-change': [visible: boolean];
 }>();
 
+type PlayerState = { canPlay: boolean; waiting: boolean; started: boolean; controlsVisible: boolean };
 const player = ref<HTMLElement & {
   src?: unknown;
   poster?: string;
@@ -42,6 +45,7 @@ const player = ref<HTMLElement & {
   currentTime?: number;
   play?: () => Promise<void>;
   pause?: () => Promise<void> | void;
+  subscribe?: (callback: (state: Readonly<PlayerState>) => void) => () => void;
 } | null>(null);
 const sourceType = computed(() => props.contentType || 'video/mp4');
 const preloadMode = computed(() => props.preload || 'metadata');
@@ -50,22 +54,66 @@ const mediaError = ref(false);
 const runtimeReady = ref(false);
 // Mobile: the poster stays over the video until a frame has been drawn (playing or seeked).
 const frameShown = ref(false);
+// The viewer's intent, apart from the provider's readiness: true once autoplay is requested or Play is pressed, false
+// after Pause, the end or deactivation. Autoplay follows it, so a slow load, can-play or a renewed signed URL for the
+// same item never overrides a pause (players are keyed by media id, so a new src here is the same item).
+const wantsPlayback = ref(false);
+// Vidstack's state, for the mobile centre button.
+const canPlay = ref(false);
+const waiting = ref(false);
+const started = ref(false);
+const controlsVisible = ref(false);
 // Retry remounts the player element so a failed load starts from a clean provider.
 const playerKey = ref(0);
 let appliedSourceKey = '';
 let componentDisposed = false;
 let mutedBeforeDisable: boolean | null = null;
 let playbackEnabledOverride: boolean | null = null;
+// Between a new source and its can-play, a provider pause (from the reload) is not the viewer's.
+let sourceSwitching = false;
+let stopStateSubscription: (() => void) | null = null;
+let subscribedPlayer: unknown = null;
+let loadingTimer: ReturnType<typeof setTimeout> | null = null;
 
 const playbackIsEnabled = () => playbackEnabledOverride ?? props.playbackEnabled !== false;
 // Capacitor's Android WebView ends every fullscreen request as it starts (BridgeWebChromeClient.onShowCustomView), so
 // the button would do nothing there.
 const fullscreenAvailable = getCapacitorNativePlatform() !== 'android';
 
+// Not yet playable, waiting while meant to play, or a requested start that hasn't begun.
+const loading = computed(() => !runtimeError.value && !mediaError.value
+  && (!canPlay.value || (wantsPlayback.value && (waiting.value || !started.value))));
+// Shown after a short delay, so quick waits stay silent.
+const loadingShown = ref(false);
+// One centre button (mobile): with the controls, or alone while loading; never focusable while hidden.
+const centerVisible = computed(() => controlsVisible.value || loadingShown.value);
+
+function applyAutoplayIntent() {
+  const el = player.value;
+  if (!el) return;
+  const shouldPlay = wantsPlayback.value && playbackIsEnabled();
+  el.autoplay = shouldPlay;
+  el.toggleAttribute('autoplay', shouldPlay);
+}
+
+function subscribePlayerState() {
+  const el = player.value;
+  if (!el || subscribedPlayer === el || typeof el.subscribe !== 'function') return;
+  stopStateSubscription?.();
+  subscribedPlayer = el;
+  stopStateSubscription = el.subscribe((state) => {
+    canPlay.value = state.canPlay;
+    waiting.value = state.waiting;
+    started.value = state.started;
+    controlsVisible.value = state.controlsVisible;
+  });
+}
+
 function syncPlayerSource() {
   if (!runtimeReady.value) return;
   const el = player.value;
   if (!el) return;
+  subscribePlayerState();
   // A renewed poster URL must not reload the video, so the poster is applied separately.
   el.poster = props.poster || '';
   const sourceKey = `${props.src}\u0000${sourceType.value}`;
@@ -73,31 +121,21 @@ function syncPlayerSource() {
   appliedSourceKey = sourceKey;
   mediaError.value = false;
   frameShown.value = false;
+  sourceSwitching = true;
   el.src = { src: props.src, type: sourceType.value };
-  const shouldPlay = props.autoplay === true && playbackIsEnabled();
-  el.autoplay = shouldPlay;
-  el.toggleAttribute('autoplay', shouldPlay);
+  applyAutoplayIntent();
 }
 
-async function playIfRequested(force = false) {
+async function playIfRequested() {
   const el = player.value;
-  if (
-    (!force && !props.autoplay)
-    || !playbackIsEnabled()
-    || el?.autoplay === false
-    || !el?.play
-  ) return;
+  if (!wantsPlayback.value || !playbackIsEnabled() || !el?.play) return;
   try {
     await el.play();
   } catch {
     // Browser autoplay policies can still reject if no user activation is available.
   } finally {
-    if (
-      componentDisposed
-      || (!force && !props.autoplay)
-      || !playbackIsEnabled()
-      || !el.hasAttribute('autoplay')
-    ) {
+    // Paused (or deactivated) while the start was pending: stay paused.
+    if (componentDisposed || !wantsPlayback.value || !playbackIsEnabled()) {
       await Promise.resolve(el.pause?.()).catch(() => undefined);
     }
   }
@@ -117,6 +155,7 @@ function pausePlayer() {
 function setPlaybackEnabled(enabled: boolean) {
   playbackEnabledOverride = enabled;
   const el = player.value;
+  if (!enabled) wantsPlayback.value = false;
   if (!el) return;
   el.dataset.playbackEnabled = enabled ? 'true' : 'false';
   const video = el.querySelector<HTMLVideoElement>('video');
@@ -136,11 +175,25 @@ function setPlaybackEnabled(enabled: boolean) {
   }
 }
 
+// The mobile centre button acts on the intent, so it can cancel a start that is still loading.
+function togglePlayback() {
+  if (wantsPlayback.value) {
+    wantsPlayback.value = false;
+    pausePlayer();
+    return;
+  }
+  if (!playbackIsEnabled()) return;
+  wantsPlayback.value = true;
+  applyAutoplayIntent();
+  void playIfRequested();
+}
+
 function handlePlay() {
   if (!playbackIsEnabled()) {
     setPlaybackEnabled(false);
     return;
   }
+  wantsPlayback.value = true;
   emit('play');
 }
 
@@ -159,19 +212,24 @@ function markFrameShown() {
   frameShown.value = true;
 }
 
-// A pause (by the viewer or at the end) clears autoplay, so can-play and source/poster updates don't restart it.
+// A pause by the viewer (or at the end) ends the intent, so can-play and source/poster updates don't restart it.
 function handlePause() {
-  const el = player.value;
-  if (el) {
-    el.autoplay = false;
-    el.toggleAttribute('autoplay', false);
+  if (!sourceSwitching) {
+    wantsPlayback.value = false;
+    applyAutoplayIntent();
   }
   emit('pause');
 }
 
 function handleCanPlay() {
+  sourceSwitching = false;
   mediaError.value = false;
   void playIfRequested();
+}
+
+function handleMediaError() {
+  sourceSwitching = false;
+  mediaError.value = true;
 }
 
 function handleControlsChange(event: Event) {
@@ -184,12 +242,9 @@ function deactivatePlayback() {
 
 function activatePlayback(shouldPlay = props.autoplay === true) {
   setPlaybackEnabled(true);
-  const el = player.value;
-  if (el) {
-    el.autoplay = shouldPlay;
-    el.toggleAttribute('autoplay', shouldPlay);
-  }
-  if (shouldPlay) void playIfRequested(true);
+  wantsPlayback.value = shouldPlay;
+  applyAutoplayIntent();
+  if (shouldPlay) void playIfRequested();
 }
 
 // Back to the first frame without touching the source, so a retained player keeps what it has loaded.
@@ -241,8 +296,24 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   componentDisposed = true;
+  if (loadingTimer) clearTimeout(loadingTimer);
+  stopStateSubscription?.();
+  stopStateSubscription = null;
   pausePlayer();
 });
+
+watch(loading, (value) => {
+  if (loadingTimer) clearTimeout(loadingTimer);
+  loadingTimer = null;
+  if (!value) {
+    loadingShown.value = false;
+    return;
+  }
+  loadingTimer = setTimeout(() => {
+    loadingTimer = null;
+    loadingShown.value = true;
+  }, 400);
+}, { immediate: true });
 
 // A remounted element (retry) needs its source again.
 watch(player, (el) => {
@@ -260,18 +331,15 @@ watch(
   { flush: 'post' }
 );
 
+// The parent (de)activating this player, or changing autoplay, sets a new intent.
 watch(
   () => [props.autoplay, props.playbackEnabled] as const,
   ([autoplay, enabled]) => {
     playbackEnabledOverride = null;
-    const shouldPlay = autoplay === true && enabled !== false;
-    const el = player.value;
-    if (el) {
-      el.autoplay = shouldPlay;
-      el.toggleAttribute('autoplay', shouldPlay);
-    }
+    wantsPlayback.value = autoplay === true && enabled !== false;
+    applyAutoplayIntent();
     setPlaybackEnabled(enabled !== false);
-    if (shouldPlay) void playIfRequested(true);
+    if (wantsPlayback.value) void playIfRequested();
   },
   { immediate: true, flush: 'sync' }
 );
@@ -285,7 +353,6 @@ watch(
       class="app-video-player"
       :class="{ 'app-video-player--mobile': mobile }"
       :title="title || 'Video'"
-      :autoplay="autoplay || undefined"
       playsinline
       fullscreen-orientation="none"
       :preload="preloadMode"
@@ -295,7 +362,7 @@ watch(
       @pause="handlePause"
       @seeked="markFrameShown"
       @ended="emit('ended')"
-      @error="mediaError = true"
+      @error="handleMediaError"
       @controls-change="handleControlsChange"
     >
       <media-provider />
@@ -303,10 +370,6 @@ watch(
         <img v-if="poster && !frameShown" :src="poster" alt="" aria-hidden="true" decoding="async" class="app-video-poster">
         <media-gesture class="app-video-gesture" event="pointerup" action="toggle:controls" />
         <media-controls class="app-video-controls">
-          <media-play-button class="app-video-center-button" aria-label="Play or pause">
-            <UIcon name="i-lucide-play" class="app-video-center-icon app-video-icon-play" />
-            <UIcon name="i-lucide-pause" class="app-video-center-icon app-video-icon-pause" />
-          </media-play-button>
           <div class="app-video-bar">
             <media-controls-group class="app-video-controls-scrub">
               <media-time-slider class="app-video-slider" no-swipe-gesture>
@@ -334,15 +397,21 @@ watch(
       </template>
       <media-plyr-layout v-else click-to-play />
 
-      <div v-if="!runtimeError && !mediaError" class="app-video-buffering">
-        <template v-if="mobile">
-          <span class="app-video-buffering-ring" aria-hidden="true" />
-          <media-play-button class="app-video-center-disc app-video-buffering-button" aria-label="Play or pause">
-            <UIcon name="i-lucide-play" class="app-video-center-icon app-video-icon-play" />
-            <UIcon name="i-lucide-pause" class="app-video-center-icon app-video-icon-pause" />
-          </media-play-button>
-        </template>
-        <span v-else class="app-video-center-disc" aria-hidden="true">
+      <button
+        v-if="mobile && !runtimeError && !mediaError"
+        type="button"
+        class="app-video-center-disc app-video-center-button"
+        :class="{ 'is-visible': centerVisible }"
+        :tabindex="centerVisible ? undefined : -1"
+        :aria-hidden="centerVisible ? undefined : 'true'"
+        :aria-label="wantsPlayback ? 'Pause' : 'Play'"
+        @click="togglePlayback"
+      >
+        <span v-if="loadingShown" class="app-video-buffering-ring" aria-hidden="true" />
+        <UIcon :name="wantsPlayback ? 'i-lucide-pause' : 'i-lucide-play'" class="app-video-center-icon" />
+      </button>
+      <div v-if="!mobile && !runtimeError && !mediaError" class="app-video-buffering" aria-hidden="true">
+        <span class="app-video-center-disc">
           <UIcon name="i-lucide-loader-circle" class="app-video-center-icon animate-spin" />
         </span>
       </div>
@@ -393,8 +462,8 @@ watch(
   object-fit: contain;
 }
 
-/* Shown only while not yet playable, waiting while meant to play, or before a requested autoplay starts; the delay
-   keeps short waits silent. */
+/* Desktop: shown only while not yet playable, waiting while meant to play, or before a requested autoplay starts;
+   the delay keeps short waits silent. (Mobile uses the centre button's ring instead.) */
 .app-video-buffering {
   position: absolute;
   inset: 0;
@@ -412,19 +481,6 @@ watch(
 .app-video-player[data-autoplay]:not([data-started], [data-autoplay-error]) .app-video-buffering {
   opacity: 1;
   transition-delay: 400ms;
-}
-
-/* The loading disc is the play/pause button itself (mobile), tappable only while it shows. */
-.app-video-buffering-button {
-  position: relative;
-  pointer-events: none;
-  -webkit-tap-highlight-color: transparent;
-}
-
-.app-video-player[data-buffering]:not([data-can-play]) .app-video-buffering-button,
-.app-video-player[data-buffering]:not([data-paused]) .app-video-buffering-button,
-.app-video-player[data-autoplay]:not([data-started], [data-autoplay-error]) .app-video-buffering-button {
-  pointer-events: auto;
 }
 
 .app-video-buffering-ring {
@@ -481,7 +537,7 @@ watch(
   opacity: 0;
 }
 
-.app-video-controls[data-visible] :is(.app-video-bar, .app-video-center-button) {
+.app-video-controls[data-visible] .app-video-bar {
   pointer-events: auto;
 }
 
@@ -492,9 +548,9 @@ watch(
   background: linear-gradient(to top, rgb(0 0 0 / 0.72), rgb(0 0 0 / 0));
 }
 
-/* Play/pause and the loading disc share one centred position; the controls' button gives way to the loading disc
-   (itself a play/pause button with a spinning ring) while loading. */
-.app-video-center-button,
+/* One centred play/pause disc (mobile): shown with the controls, or alone while loading with a spinning ring around
+   it; hidden (and out of the tab order) otherwise. Its icon follows the viewer's intent, so Pause can cancel a start
+   that is still loading and a pending autoplay never flashes Play. */
 .app-video-center-disc {
   display: inline-flex;
   width: 56px;
@@ -510,27 +566,21 @@ watch(
   position: absolute;
   top: 50%;
   left: 50%;
+  z-index: 15;
   translate: -50% -50%;
+  opacity: 0;
+  pointer-events: none;
   transition: opacity 150ms ease;
   -webkit-tap-highlight-color: transparent;
 }
 
+.app-video-center-button.is-visible {
+  opacity: 1;
+  pointer-events: auto;
+}
+
 .app-video-center-button:active {
   background: rgb(0 0 0 / 0.6);
-}
-
-.app-video-player[data-buffering]:not([data-can-play]) .app-video-center-button,
-.app-video-player[data-buffering]:not([data-paused]) .app-video-center-button {
-  opacity: 0;
-  pointer-events: none;
-  transition-delay: 400ms;
-}
-
-/* A requested autoplay shows no play button before it starts (the loading disc takes over if it is slow). */
-.app-video-player[data-autoplay]:not([data-started], [data-autoplay-error]) .app-video-center-button {
-  opacity: 0;
-  pointer-events: none;
-  transition-delay: 0ms;
 }
 
 .app-video-center-icon {
@@ -565,8 +615,6 @@ watch(
   height: 24px;
 }
 
-media-play-button[data-paused] .app-video-icon-pause,
-media-play-button:not([data-paused]) .app-video-icon-play,
 media-mute-button[data-muted] .app-video-icon-sound,
 media-mute-button:not([data-muted]) .app-video-icon-muted,
 media-fullscreen-button[data-active] .app-video-icon-enter,
