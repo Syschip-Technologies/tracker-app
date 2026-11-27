@@ -99,22 +99,10 @@ const USED = new Set(['authenticated', 'active', 'pending', 'halted', 'paused'])
 type Attempt = Awaited<ReturnType<typeof razorpay.listPlansSubscriptions>>[number];
 const used = (attempt: Attempt) => attempt.paidCount > 0 || USED.has(attempt.status);
 
-/** A Razorpay read, repeated after a rate limit (429), a 5xx or a network error: reads are safe to
- * repeat, and a tester should not see "could not start" for a moment's throttling. */
-async function retryRead<T>(read: () => Promise<T>): Promise<T> {
-  for (let attempt = 1; ; attempt += 1) {
-    try {
-      return await read();
-    } catch (error) {
-      if (!(error instanceof razorpay.RazorpayError) || !error.retryable || attempt >= 3) throw error;
-      await new Promise(resolve => setTimeout(resolve, 500 * 3 ** (attempt - 1)));
-    }
-  }
-}
-
-/** Every gateway-test subscription across the gateway-test plans, oldest first. */
+/** Every gateway-test subscription across the gateway-test plans, oldest first (each page retried
+ * when Razorpay throttles it, so a moment's 429 doesn't become "could not start"). */
 async function gatewayAttempts(config: GatewayTestConfig): Promise<Attempt[]> {
-  const attempts = await retryRead(() => razorpay.listPlansSubscriptions(config.razorpay, gatewayPlanIds(config)));
+  const attempts = await razorpay.listPlansSubscriptions(config.razorpay, gatewayPlanIds(config));
   return attempts.filter(attempt => attempt.notes.purpose === 'gateway-test')
     .sort((a, b) => a.createdAt - b.createdAt || a.id.localeCompare(b.id));
 }
@@ -168,7 +156,7 @@ export async function startGatewayTest(event: H3Event, config: GatewayTestConfig
   };
   const started = (subscriptionId: string): GatewayTestStarted => ({ keyId: config.razorpay.keyId, subscriptionId, prefill: { email: input.email, contact } });
   try {
-    const plan = await retryRead(() => razorpay.fetchPlan(config.razorpay, planId));
+    const plan = await razorpay.retryRead(() => razorpay.fetchPlan(config.razorpay, planId));
     if (!gatewayPlanMatches(plan, input.currency, input.renewal)) {
       console.error('[gateway-test] plan_mismatch', { currency: input.currency });
       throw createError({ statusCode: 503, statusMessage: 'This test is not available right now.' });

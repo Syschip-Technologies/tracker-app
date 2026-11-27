@@ -1419,11 +1419,19 @@ test('the gateway test ledger lists every subscription on a plan across pages, a
   const { listPlanSubscriptions, listSubscriptionPayments } = await import('../server/utils/billing/providers/razorpay');
   const config = { keyId: 'rzp_test_gw', keySecret: 's', webhookSecret: '', mode: 'test', plans: {} } as any;
   const skips: number[] = [];
+  let troubled = 0;
   setRazorpayFetchForTesting(async (url) => {
     const parsed = new URL(String(url));
     if (parsed.pathname.endsWith('/subscriptions')) {
       const skip = Number(parsed.searchParams.get('skip'));
       skips.push(skip);
+      // The second page is throttled once, then its body drops mid-read once.
+      if (skip === 100 && troubled < 2) {
+        troubled += 1;
+        return troubled === 1
+          ? new Response(JSON.stringify({ error: { description: 'Too many requests' } }), { status: 429 })
+          : new Response(new ReadableStream({ start: controller => controller.error(new Error('connection reset')) }));
+      }
       const size = skip === 0 ? 100 : 1;
       return new Response(JSON.stringify({ items: Array.from({ length: size }, (_, i) => ({ id: `sub_${skip + i}x`, plan_id: i === 0 && skip === 100 ? 'plan_other' : 'plan_gw', status: 'active', notes: { purpose: 'gateway-test' } })) }));
     }
@@ -1432,7 +1440,7 @@ test('the gateway test ledger lists every subscription on a plan across pages, a
   });
   try {
     const subscriptions = await listPlanSubscriptions(config, 'plan_gw');
-    assert.deepEqual(skips, [0, 100], 'pages until a short page');
+    assert.deepEqual(skips, [0, 100, 100, 100], 'pages until a short page; a throttled or cut-off page is retried where it failed');
     assert.equal(subscriptions.length, 100, 'another plan\'s subscription is dropped');
     assert.deepEqual(await listSubscriptionPayments(config, 'sub_1x'), [{ id: 'pay_a', status: 'captured', amountMinor: 100, refundedMinor: 40, currency: 'USD', method: 'card', email: 'a@example.com' }]);
   } finally {
