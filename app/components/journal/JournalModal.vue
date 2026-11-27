@@ -12,7 +12,7 @@ import type { EditorToolbarItem } from '@nuxt/ui';
 import { useToast } from '@nuxt/ui/composables/useToast';
 import type { DayEntry } from '../../../lib/domain/appData';
 import type { ExampleMedia } from '~~/lib/domain/firstLoadExamples';
-import { MAX_DAY_MEDIA_ITEMS, formatMediaDuration, type MediaKind, type MediaOriginalNormalization } from '~~/lib/domain/media';
+import { MAX_DAY_MEDIA_ITEMS, dayCoverMedia, formatMediaDuration, type MediaKind, type MediaOriginalNormalization } from '~~/lib/domain/media';
 import { mediaItemLimitMessage, mediaSelectionLimitMessage } from '~/utils/mediaItemLimit';
 import { createJournalSaveTracker } from '~/utils/journalSaveTracker';
 import type { JournalFont, JournalFontSize } from '~~/lib/domain/userPreferences';
@@ -257,12 +257,17 @@ const initialPanelSelectionDateKey = ref<string | null>(null);
 const initialPanelUserInteracted = ref(false);
 
 const expectedMediaCount = computed(() => Math.max(mediaItems.value.length, props.entry?.mediaCount ?? 0));
-const currentMediaSummary = () => ({
-  count: mediaItems.value.length,
-  firstThumbUrl: mediaItems.value[0]?.thumbUrl ?? null,
-  firstThumbKind: mediaItems.value[0]?.mediaKind ?? null,
-  firstThumbDurationMs: mediaItems.value[0]?.durationMs ?? null
-});
+const currentMediaSummary = () => mediaSummaryFor(mediaItems.value);
+// The day's cover (first photo, else first item) as the list summary shows it.
+function mediaSummaryFor(items: DayMediaItem[]) {
+  const cover = dayCoverMedia(items);
+  return {
+    count: items.length,
+    firstThumbUrl: cover?.thumbUrl ?? null,
+    firstThumbKind: cover?.mediaKind ?? null,
+    firstThumbDurationMs: cover?.durationMs ?? null
+  };
+}
 const hasJournalContent = computed(() => journalEntry.value.trim().length > 0);
 const enabledStatusSeries = computed(() => getEnabledJournalStatusSeries(journalStatusSeries.value));
 const resolvedTagLibrary = computed<JournalTag[]>(() => resolveJournalTags(journalTags.value, tagIds.value));
@@ -1257,7 +1262,7 @@ function mediaCacheMatchesEntry(entry: CachedDayMedia | null, summary = expected
   if (cachedCount !== summary.count) return false;
   if (summary.count === 0) return true;
 
-  const cachedThumbUrl = entry?.items[0]?.thumbUrl ?? null;
+  const cachedThumbUrl = entry ? dayCoverMedia(entry.items)?.thumbUrl ?? null : null;
   return Boolean(summary.firstThumbUrl) && cachedThumbUrl === summary.firstThumbUrl;
 }
 
@@ -1275,12 +1280,7 @@ function applyMediaItemsForDate(date: string, items: DayMediaItem[]) {
   mediaItems.value = items;
   primeMemoryOriginalPreload(items);
   upsertMediaCache(date, items);
-  emit('media-count-change', {
-    count: items.length,
-    firstThumbUrl: items[0]?.thumbUrl ?? null,
-    firstThumbKind: items[0]?.mediaKind ?? null,
-    firstThumbDurationMs: items[0]?.durationMs ?? null
-  });
+  emit('media-count-change', mediaSummaryFor(items));
 }
 
 function scheduleUploadItemClear(localId: string, delayMs = UPLOAD_DONE_AUTO_CLEAR_DELAY_MS) {

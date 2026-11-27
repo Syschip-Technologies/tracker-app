@@ -12,7 +12,7 @@ import type { EditorToolbarItem } from '@nuxt/ui'
 import type { DayEntry } from '~~/lib/domain/appData'
 import type { ExampleMedia } from '~~/lib/domain/firstLoadExamples'
 import type { MediaKind, MediaOriginalNormalization } from '~~/lib/domain/media'
-import { MAX_DAY_MEDIA_ITEMS, MediaSizeLimitError, formatMediaDuration } from '~~/lib/domain/media'
+import { MAX_DAY_MEDIA_ITEMS, MediaSizeLimitError, dayCoverMedia, formatMediaDuration } from '~~/lib/domain/media'
 import type { JournalDayFieldPatch, JournalDayFields, JournalStatusSelections, JournalTag } from '~~/lib/domain/journal'
 import {
   findJournalStatusOption, getEnabledJournalStatusSeries, journalDayFields, resolveJournalTags,
@@ -26,7 +26,6 @@ import {
 import { useToast } from '@nuxt/ui/composables/useToast'
 import type { JournalFont, JournalFontSize } from '~~/lib/domain/userPreferences'
 import { extForType, MEDIA_UPLOAD_ACCEPT, normalizeMediaFile } from '~/utils/mediaClient'
-import { chooseAndroidMediaFiles, usesAndroidNativeMediaPicker } from '~/utils/nativeMediaPicker'
 import { formatCalendarDateLabel } from '~/utils/dates'
 import { JOURNAL_EDITOR_STARTER_KIT } from '~/utils/journalEditor'
 import { journalFontFamily } from '~/utils/journalTypography'
@@ -215,7 +214,6 @@ const exampleMediaItems = computed<DayMediaItem[]>(() => (props.exampleMedia ?? 
 const mediaLoading = ref(false)
 const mediaError = ref('')
 const uploading = ref(false)
-const selectingMedia = ref(false)
 const uploadProgress = ref({ current: 0, total: 0, completed: 0, failed: 0 })
 // Fraction (0–1) of each in-flight file, by its index: preparing → 15%, blob upload (byte-weighted across the
 // original, display and preview copies) → 90%, attach → done. Without it a single file sits at 0% until it finishes.
@@ -624,7 +622,10 @@ const navigate = async (direction: -1 | 1) => {
   emit('navigate', direction)
 }
 
-const emitMediaSummary = () => emit('media-change', { count: mediaItems.value.length, firstThumbUrl: mediaItems.value[0]?.thumbUrl ?? null, firstThumbKind: mediaItems.value[0]?.mediaKind ?? null, firstThumbDurationMs: mediaItems.value[0]?.durationMs ?? null })
+const emitMediaSummary = () => {
+  const cover = dayCoverMedia(mediaItems.value)
+  emit('media-change', { count: mediaItems.value.length, firstThumbUrl: cover?.thumbUrl ?? null, firstThumbKind: cover?.mediaKind ?? null, firstThumbDurationMs: cover?.durationMs ?? null })
+}
 const cleanupBlob = async (pathname: string | null | undefined) => { if (!pathname) return; const encoded = pathname.split('/').filter(Boolean).map(encodeURIComponent).join('/'); await appApi.fetchApi(`/api/media/blob/remove/${encoded}`, { method: 'DELETE' }).catch(() => undefined) }
 const friendlyUploadFailure = (stage: UploadFailureStage) => {
   if (stage === 'preparation') return 'This file could not be prepared. Try a different photo or video.'
@@ -847,8 +848,10 @@ const handleFiles = async (event: Event) => {
   await runUploads(files)
 }
 
-const openMediaPicker = async () => {
-  if (readOnly.value || uploading.value || selectingMedia.value) return
+// Every platform uses the file input; on Android the WebView's chooser hands the app content URIs directly (T0061),
+// with no native copy step or loading overlay.
+const openMediaPicker = () => {
+  if (readOnly.value || uploading.value) return
   if (billingStatus.value?.quotaEnforcementEnabled
     && billingStatus.value.usage.storageBytes.totalChargedBytes >= billingStatus.value.usage.storageBytes.limitBytes) {
     void billingPaywall.admit({ resource: 'storage_bytes', action: 'media' })
@@ -856,21 +859,7 @@ const openMediaPicker = async () => {
   }
   const remaining = Math.max(0, MAX_DAY_MEDIA_ITEMS - mediaItems.value.length)
   if (remaining <= 0) return
-  if (!usesAndroidNativeMediaPicker()) {
-    fileInput.value?.click()
-    return
-  }
-
-  selectingMedia.value = true
-  mediaError.value = ''
-  try {
-    const files = await chooseAndroidMediaFiles(remaining)
-    if (files.length) await runUploads(files)
-  } catch {
-    mediaError.value = 'Media could not be opened. Please try again.'
-  } finally {
-    selectingMedia.value = false
-  }
+  fileInput.value?.click()
 }
 
 const retryFailedUploads = async () => {
@@ -1696,8 +1685,8 @@ watch(exampleGuide, (element) => {
           class="sticky top-0 z-20 mb-3 bg-[color:var(--mobile-ledger-card)] pt-0.5"
           :count="mediaItems.length"
           :limit="MAX_DAY_MEDIA_ITEMS"
-          :disabled="uploading || selectingMedia"
-          :loading="uploading || selectingMedia"
+          :disabled="uploading"
+          :loading="uploading"
           @add="openMediaPicker"
         />
         <h3 v-else class="mb-3 text-sm font-semibold text-[color:var(--mobile-ledger-heading)]">Photos and videos · {{ mediaItems.length }}</h3>

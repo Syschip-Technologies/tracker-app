@@ -221,8 +221,9 @@ html.is-capacitor-ios :is(input, textarea, select, [role="spinbutton"], [content
   --app-soft-primary-hover-bg: var(--app-primary-surface-hover);
   --app-soft-primary-border: var(--app-primary-surface-border);
   --app-soft-primary-text: var(--app-primary-surface-text);
-  /* Auth is dark (owner, 2026-11-02), on the public site's palette (.marketing --lp-*) and matching the launch
-     splash, so sign-in reads as part of the site; primary actions use the brand blue. */
+  /* Auth is dark (owner, 2026-11-02) with a brand-blue canvas (owner, 2026-11-27: not black on black): a deep-blue
+     gradient between the blue launch splash and the app, behind darker slate cards. Primary actions use the brand
+     blue; links (--auth-primary) keep 4.5:1 on both the canvas and the cards. */
   --auth-primary: var(--color-blue-500);
   --auth-primary-hover: color-mix(in srgb, var(--auth-primary) 86%, white 14%);
   --auth-primary-text: var(--color-white);
@@ -231,13 +232,15 @@ html.is-capacitor-ios :is(input, textarea, select, [role="spinbutton"], [content
   --auth-action: var(--color-blue-600);
   --auth-action-hover: var(--color-blue-700);
   --auth-primary-soft: color-mix(in srgb, var(--auth-primary) 16%, var(--auth-surface));
-  --auth-canvas: #0a0a0c;
-  --auth-surface: #131317;
-  --auth-surface-muted: #1c1c21;
+  --auth-canvas: #0e1a3d;
+  --auth-canvas-top: #16295a;
+  --auth-canvas-bottom: #0a1330;
+  --auth-surface: #111827;
+  --auth-surface-muted: #1a2333;
   --auth-border: rgb(255 255 255 / 0.12);
   --auth-text: #f2f0eb;
-  --auth-text-muted: #a3a097;
-  --auth-text-faint: #85827b;
+  --auth-text-muted: #a8b0bd;
+  --auth-text-faint: #8a93a3;
   --auth-placeholder: color-mix(in srgb, var(--auth-text-faint) 80%, var(--auth-surface));
   --auth-error: var(--color-red-400);
   --auth-error-soft: color-mix(in srgb, var(--color-red-500) 14%, var(--auth-surface));

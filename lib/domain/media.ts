@@ -5,6 +5,13 @@ export type MediaKind = typeof MEDIA_KIND_VALUES[number];
 
 export const MAX_DAY_MEDIA_ITEMS = 50;
 
+/** A day's cover in lists: its first photo in gallery order, else its first item. A video's poster can be dark or
+ * missing, so it stands for the day only when the day has no photo (T0061). Server summaries and the editors' live
+ * summaries use this one rule, so they agree. */
+export function dayCoverMedia<T extends { mediaKind: MediaKind | string | null }>(items: readonly T[]): T | null {
+  return items.find(item => item.mediaKind === 'image') ?? items[0] ?? null;
+}
+
 export const IMAGE_MEDIA_CONTENT_TYPES = [
   'image/jpeg',
   'image/png',

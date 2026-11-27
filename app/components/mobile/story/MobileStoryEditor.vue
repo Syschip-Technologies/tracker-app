@@ -5,7 +5,6 @@ import { storyCategoryColorKey } from '~~/lib/domain/story'
 import { MAX_DAY_MEDIA_ITEMS } from '~~/lib/domain/media'
 import { MEDIA_UPLOAD_ACCEPT } from '~/utils/mediaClient'
 import { mediaItemLimitMessage, mediaSelectionLimitMessage } from '~/utils/mediaItemLimit'
-import { chooseAndroidMediaFiles, usesAndroidNativeMediaPicker } from '~/utils/nativeMediaPicker'
 import { appIcons } from '~/utils/appIcons'
 import { STORY_FORM_DESCRIPTION_MAX_LENGTH, STORY_FORM_TITLE_MAX_LENGTH } from '~/utils/storyFormLimits'
 import { initializeMobileStoryEditorDates, mobileStoryEditorDateValues } from '~/utils/mobileStoryEditorDates'
@@ -89,8 +88,6 @@ const mediaSection = ref<HTMLElement | null>(null)
 const initialSignature = ref('')
 const clientId = ref('')
 const fileInput = ref<HTMLInputElement | null>(null)
-const selectingMedia = ref(false)
-const mediaPickerError = ref('')
 const billingPaywall = useBillingPaywall()
 const { status: billingStatus } = useBilling()
 const toast = useToast()
@@ -167,7 +164,6 @@ function clearObjectUrls() {
 
 function resetDraft() {
   clearObjectUrls()
-  mediaPickerError.value = ''
   const item = props.item
   const draft = props.draftItem
   currentKind.value = props.draftItem?.kind ?? props.kind
@@ -253,8 +249,9 @@ function addFiles(event: Event) {
   input.value = ''
 }
 
-async function openMediaPicker() {
-  if (props.saving || selectingMedia.value) return
+// Every platform uses the file input (T0061: no native copy step or loading overlay on Android).
+function openMediaPicker() {
+  if (props.saving) return
   if (billingStatus.value?.quotaEnforcementEnabled
     && billingStatus.value.usage.storageBytes.totalChargedBytes >= billingStatus.value.usage.storageBytes.limitBytes) {
     void billingPaywall.admit({ resource: 'storage_bytes', action: 'media' })
@@ -269,20 +266,7 @@ async function openMediaPicker() {
     })
     return
   }
-  if (!usesAndroidNativeMediaPicker()) {
-    fileInput.value?.click()
-    return
-  }
-
-  selectingMedia.value = true
-  mediaPickerError.value = ''
-  try {
-    appendFiles(await chooseAndroidMediaFiles(remaining))
-  } catch {
-    mediaPickerError.value = 'Media could not be opened. Please try again.'
-  } finally {
-    selectingMedia.value = false
-  }
+  fileInput.value?.click()
 }
 
 function removeMedia(index: number) {
@@ -400,14 +384,12 @@ function save() {
           class="sticky top-0 z-20 bg-[color:var(--mobile-ledger-card)] pt-0.5"
           :count="media.length"
           :limit="MAX_DAY_MEDIA_ITEMS"
-          :disabled="props.saving || selectingMedia"
-          :loading="selectingMedia"
+          :disabled="props.saving"
           @add="openMediaPicker"
         />
         <div v-if="saving && progress" class="mx-auto w-fit min-w-[min(18rem,100%)] max-w-full rounded-card border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-field)] p-3">
           <MediaUploadProgress :progress="progress" />
         </div>
-        <MobileErrorState v-if="mediaPickerError" title="Could not open media" :message="mediaPickerError" />
         <div ref="mediaGrid" class="contents">
           <TransitionGroup tag="div" name="media-grid" move-class="transition-transform duration-200 ease-out motion-reduce:transition-none" class="grid min-w-0 grid-cols-2 gap-2.5">
             <article v-for="(entry, index) in media" :key="entry.key" :data-mobile-reorder-id="entry.key" class="relative aspect-square min-w-0 select-none overflow-hidden rounded-card border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-field)] transition-[transform,box-shadow]" :class="mediaReorder.activeId.value === entry.key ? 'z-10 scale-[0.96] opacity-40 ring-2 ring-primary' : ''" @pointerdown="mediaReorder.start($event, entry.key)">

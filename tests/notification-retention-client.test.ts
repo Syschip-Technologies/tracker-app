@@ -119,6 +119,18 @@ test('reminder checkbox and segmented time input round-trip their canonical draf
   assert.equal(input.value, undefined)
   time.value = 'bad'
   assert.equal(input.value, undefined)
+
+  // Mobile: the device time picker reports "HH:mm" (some add seconds); the model keeps "HH:mm" (T0061).
+  const native = control('app/components/reminders/ReminderTimeInput.vue', time, 'nativeValue')
+  native.value = '07:45'
+  assert.equal(time.value, '07:45')
+  native.value = '19:05:30'
+  assert.equal(time.value, '19:05')
+  assert.equal(native.value, '19:05')
+  native.value = ''
+  assert.equal(time.value, '')
+  native.value = '25:00'
+  assert.equal(time.value, '')
 })
 
 test('habit reminder drafts default off, validate time/days, and request permission only explicitly', async () => {
