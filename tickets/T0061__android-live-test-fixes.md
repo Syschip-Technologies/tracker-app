@@ -5,15 +5,15 @@ Created: 2026-11-27 13:10
 
 ## Status
 
-Implemented in w2, not landed; Sol reviewed the first plan (2026-11-27). Owner re-checks on the live build (HUMAN_TO_DO A6 "Fixes for your notes"); then land before Play build 3.
+Implemented in w2, not landed. Owner re-checks on the live build (HUMAN_TO_DO A6 "Fixes for your notes"); then land before Play build 3.
 - Auth: brand-blue gradient canvas behind darker slate cards; phone sizing one step tighter.
-- Time: hour and minute stay a segmented field; AM/PM is a separate tap control everywhere (Reka's day-period segment ignores Android keyboards; the device picker looked out of place).
-- Permission: turning a reminder on (habit create/edit switch, Settings switch or new reminder) asks for notifications when this device or the account can't deliver; a denial never blocks saving.
-- Picker overlay: the WebView file input replaces `Camera.chooseFromGallery`; a Photo Picker override is the fallback.
+- Time: segmented hour and minute plus a separate AM/PM tap control everywhere (Reka's day-period segment ignores Android keyboards).
+- Permission: turning a reminder on shows the system prompt when this device lacks permission; the prompt is the consent. Already granted: account delivery stays an explicit tap (Settings' device row shows while it's off). Android 12 and below also read the app's system switch. Denial never blocks saving.
+- Picker overlay: the WebView file input replaces `Camera.chooseFromGallery`; Photo Picker override is the fallback.
 - Video: tappable play/pause with a loading ring, poster until the first frame, playback follows the viewer's intent. Judge smoothness on build 3.
-- Covers: first photo, else first item, play mark on video covers. New video posters come from a quarter in, skipping near-black or flat frames; existing posters unchanged.
-- "Failed to fetch": the popup no longer sends the signup count; the opener reports once.
-- Review r20261127073008-69l: F1–F5 fixed.
+- Covers: first photo, else first item, play mark on video covers. New posters try a quarter in, the middle, ≤1 s, then the opening frame within one budget, skipping dark or flat frames.
+- "Failed to fetch": the popup no longer sends the signup count.
+- Reviews r20261127073008-69l and r20261127090927-drl: all findings fixed.
 
 ## User Summary
 
@@ -52,7 +52,7 @@ Implemented in w2, not landed; Sol reviewed the first plan (2026-11-27). Owner r
 
 - [ ] A1: Auth pages show a visible secondary (brand-blue) tone behind distinct cards on web and phone; phone sizing tightened without changing the 16px input floor.
 - [ ] A2: AM/PM can be changed by tap/click on Android, iOS and web in both reminder time fields (a separate AM/PM control).
-- [ ] A7: On native, turning a reminder on asks for notification permission when this device or the account can't deliver; a denial keeps the reminder and never blocks saving.
+- [ ] A7: On native, turning a reminder on asks for notification permission when this device lacks it; it never turns on account delivery without a prompt or tap; a denial keeps the reminder and never blocks saving.
 - [ ] A3: Picking photos/videos on Android shows no native overlay; only the app's progress card shows.
 - [ ] A4: While a video loads or rebuffers, a pause control stays available; no play-button/black flash before the first frame.
 - [ ] A5: A day with a photo and a video shows the photo as its cover; a video-only cover carries a play mark; new video posters come from a quarter in, skipping near-black or flat frames.
@@ -69,6 +69,8 @@ Implemented in w2, not landed; Sol reviewed the first plan (2026-11-27). Owner r
 | — | `scripts/test-notification-retention`; Vue SFC compile of the 10 changed components | Passed 96/96; all compile |
 | A4 (review F1, F3) | `tests/video-player-client.test.ts`: Pause during a slow first load holds through can-play and a renewed URL; a playing video survives renewal | Passed 2/2 |
 | Review F5 | `tests/security-privacy.test.ts` landing videos: inherited names 404 with no ASSETS fetch | Passed |
+| Review drl F1, F4, F5 | `tests/notification-retention-client.test.ts`: granted device + delivery off writes nothing; switched off mid-setup skips the account write. `tests/media-upload.test.ts`: stalled seeks spend one budget; dark samples fall to a usable opening frame | Passed 27/27, 14/14 |
+| Review drl F2, F3 | Inspection: a failed registration keeps the device row and retry; Android below 13 combines Firebase permission with `LocalNotifications` (areNotificationsEnabled) | Inspected; device check on API 32 pending |
 | Review F2, F4 | Inspection: cover width/height travel with the cover summary; video fallback tile only on failure or missing thumb | Inspected |
 
 ### Development plan

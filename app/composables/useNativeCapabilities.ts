@@ -311,13 +311,24 @@ export function useNativeCapabilities() {
     return await LocalNotifications.checkPermissions()
   }
 
+  // Below Android 13 the Firebase plugin reports "granted" even when the app's notifications are off in system
+  // settings; Android's own switch (areNotificationsEnabled, read by LocalNotifications there) decides.
+  const androidNotificationsBlocked = async () => {
+    if (getCapacitorNativePlatform() !== 'android') return false
+    const { LocalNotifications } = await import('@capacitor/local-notifications')
+    const permission = await LocalNotifications.checkPermissions().catch(() => null)
+    return permission?.display === 'denied'
+  }
+
   const checkPushPermissions = async () => {
     if (!isNative() || !(await isPushNotificationsConfigured())) {
       return { receive: 'denied' } as const
     }
 
     const { FirebaseMessaging } = await import('~~/app/utils/nativeFirebaseMessaging')
-    return await FirebaseMessaging.checkPermissions()
+    const permission = await FirebaseMessaging.checkPermissions()
+    if (permission.receive === 'granted' && await androidNotificationsBlocked()) return { receive: 'denied' } as const
+    return permission
   }
 
   const registerDeviceToken = async (token: string, expectedUserId: string) => {
@@ -439,12 +450,13 @@ export function useNativeCapabilities() {
     }
 
     const { FirebaseMessaging } = await import('~~/app/utils/nativeFirebaseMessaging')
-    const permission = await FirebaseMessaging.requestPermissions()
+    const requested = await FirebaseMessaging.requestPermissions()
+    const receive = requested.receive === 'granted' && await androidNotificationsBlocked() ? 'denied' : requested.receive
     useAnalytics().capture('notification_permission_result', {
       platform: getCapacitorNativePlatform(),
-      result: permission.receive === 'granted' ? 'granted' : permission.receive === 'denied' ? 'denied' : 'unknown'
+      result: receive === 'granted' ? 'granted' : receive === 'denied' ? 'denied' : 'unknown'
     })
-    if (permission.receive !== 'granted') {
+    if (receive !== 'granted') {
       return { ok: false, reason: 'permission-denied' }
     }
 

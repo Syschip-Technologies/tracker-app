@@ -3,7 +3,7 @@ import { File } from 'node:buffer';
 import test from 'node:test';
 import { normalizeMediaFile } from '../app/utils/mediaClient';
 import { planMp4Faststart } from '../lib/media/mp4Faststart';
-import { frameTone, isUsablePosterFrame, posterFrameScore, videoPosterCandidateTimes } from '../lib/media/videoPosterFrame';
+import { drawVideoPosterFrame, frameTone, isUsablePosterFrame, posterFrameScore, videoPosterCandidateTimes, type FrameTone } from '../lib/media/videoPosterFrame';
 import { useAppMultipartUpload } from '../app/composables/useAppMultipartUpload';
 import { MEDIA_IMAGE_MAX_BYTES, MEDIA_VIDEO_MAX_BYTES, MEDIA_DISPLAY_MAX_BYTES,
   MEDIA_PREVIEW_MAX_BYTES, MEDIA_UPLOAD_PART_MAX_BYTES, MediaSizeLimitError, dayCoverMedia, isValidMediaDisplayRole } from '../lib/domain/media';
@@ -275,7 +275,8 @@ test('faststart keeps files it cannot rewrite safely', async () => {
 });
 
 test('video posters look past the opening frames and skip black or flat ones', () => {
-  assert.deepEqual(videoPosterCandidateTimes(12), [3, 6, 1.2], 'a quarter in, the middle, then near the start');
+  assert.deepEqual(videoPosterCandidateTimes(12), [3, 6, 1, 0], 'a quarter in, the middle, near the start (≤ 1 s), the opening frame');
+  assert.deepEqual(videoPosterCandidateTimes(4), [1, 2, 0.4, 0]);
   assert.deepEqual(videoPosterCandidateTimes(0.04), [0], 'a tiny clip collapses to its first frame');
   assert.deepEqual(videoPosterCandidateTimes(Number.NaN), [0]);
   const pixels = (lumas: number[]) => lumas.flatMap(value => [value, value, value, 255]);
@@ -288,4 +289,50 @@ test('video posters look past the opening frames and skip black or flat ones', (
   assert.ok(posterFrameScore(flatGrey) > posterFrameScore(black), 'when nothing is usable, the brightest wins');
   assert.deepEqual(frameTone(pixels([200, 0, 200, 0]), 2), { mean: 200, spread: 0 }, 'step samples every nth pixel');
   assert.deepEqual(frameTone([]), { mean: 0, spread: 0 });
+});
+
+test('video poster candidates share one decode budget and check the opening frame before a dark fallback', async () => {
+  const usable: FrameTone = { mean: 120, spread: 40 };
+  const dark = (mean: number): FrameTone => ({ mean, spread: 2 });
+  function source(frames: Record<number, FrameTone | 'stall'>, clock = { now: 0 }) {
+    let shown = -1;
+    const seeks: number[] = [];
+    const restored: number[] = [];
+    return {
+      seeks, restored, clock,
+      seek: async (seconds: number, timeoutMs: number) => {
+        seeks.push(seconds);
+        if (frames[seconds] === 'stall') { clock.now += timeoutMs; return false; }
+        clock.now += 50;
+        shown = seconds;
+        return true;
+      },
+      draw: () => frames[shown] as FrameTone,
+      wait: async (ms: number) => { clock.now += ms; },
+      snapshot: () => shown,
+      restore: (snapshot: number) => { restored.push(snapshot); }
+    };
+  }
+
+  // F5: three dark samples, a usable opening frame.
+  const opening = source({ 5: dark(4), 10: dark(6), 1: dark(5), 0: usable });
+  assert.equal(await drawVideoPosterFrame(opening, 20, 12_000, () => opening.clock.now), 0);
+  assert.deepEqual(opening.seeks, [5, 10, 1, 0]);
+  assert.deepEqual(opening.restored, []);
+
+  // Nothing usable: the brightest rejected frame is restored.
+  const allDark = source({ 5: dark(4), 10: dark(18), 1: dark(5), 0: dark(3) });
+  assert.equal(await drawVideoPosterFrame(allDark, 20, 12_000, () => allDark.clock.now), 10);
+  assert.deepEqual(allDark.restored, [10]);
+
+  // F4: a seek that never finishes spends the shared budget once, then the caller shows the opening frame.
+  const stalled = source({ 5: 'stall', 10: 'stall', 1: 'stall', 0: 'stall' });
+  assert.equal(await drawVideoPosterFrame(stalled, 20, 12_000, () => stalled.clock.now), null);
+  assert.deepEqual(stalled.seeks, [5]);
+  assert.equal(stalled.clock.now, 12_000);
+
+  // The first usable candidate wins without further seeks.
+  const quick = source({ 5: usable });
+  assert.equal(await drawVideoPosterFrame(quick, 20, 12_000, () => quick.clock.now), 5);
+  assert.deepEqual(quick.seeks, [5]);
 });

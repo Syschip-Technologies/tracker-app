@@ -25,14 +25,15 @@ function transpile(source: string) {
   }).outputText
 }
 
-function habitReminderHarness(options: { native?: boolean; pushConfigured?: boolean } = {}) {
+function habitReminderHarness(options: { native?: boolean; pushConfigured?: boolean; permission?: string } = {}) {
   const scope = effectScope(), user = ref<any>({ id: 'a' }), open = ref(true)
   const settings = ref<any>({ deliveryOptIn: false, timezone: 'Asia/Kolkata' })
   const weekStartsOn = ref<0 | 1>(0)
   const rows = ref<any[]>([]), calls: any[] = []
   const exports: any = {}
   let failSave: any = null, failLoad = false, denied = false, commitBeforeFailure = false
-  let devicePermission = 'prompt'
+  let devicePermission = options.permission ?? 'prompt'
+  let pendingPermission: ReturnType<typeof deferred> | null = null
   let pendingLoad: ReturnType<typeof deferred> | null = null
   let cacheOwner: string | null = null
   const reminders = {
@@ -83,6 +84,7 @@ function habitReminderHarness(options: { native?: boolean; pushConfigured?: bool
       checkPushPermissions: async () => ({ receive: devicePermission }),
       requestAndRegisterPushDevice: async () => {
         calls.push(['permission'])
+        if (pendingPermission) await pendingPermission.promise
         devicePermission = denied ? 'denied' : 'granted'
         return denied ? { ok: false, reason: 'permission-denied' } : { ok: true }
       } })
@@ -91,7 +93,7 @@ function habitReminderHarness(options: { native?: boolean; pushConfigured?: bool
   const editor = scope.run(() => exports.useHabitReminderEditor(open))
   return { editor, user, open, settings, rows, calls, reminders, weekStartsOn,
     primeCache: () => { cacheOwner = user.value?.id },
-    failSave: (value: any) => { failSave = value }, commitBeforeFailure: () => { commitBeforeFailure = true }, failLoad: () => { failLoad = true }, deny: () => { denied = true },
+    failSave: (value: any) => { failSave = value }, commitBeforeFailure: () => { commitBeforeFailure = true }, failLoad: () => { failLoad = true }, deny: () => { denied = true }, deferPermission: () => { pendingPermission = deferred(); return pendingPermission },
     deferLoad: () => { pendingLoad = deferred(); return pendingLoad }, close: () => scope.stop() }
 }
 
@@ -190,6 +192,34 @@ test('turning a habit reminder on asks for notifications only when this device o
     await settle()
     assert.equal(h.calls.length, 2, 'already delivering: no second prompt')
   } finally { h.close() }
+
+  // Permission already granted, account delivery off: no prompt to stand in for consent, so nothing is written;
+  // the "Allow notifications" card stays the explicit way (review r20261127090927-drl F1).
+  const granted = habitReminderHarness({ permission: 'granted' })
+  try {
+    await granted.editor.load(null)
+    granted.editor.setEnabled(true)
+    await settle()
+    assert.deepEqual(granted.calls, [])
+    assert.equal(granted.settings.value.deliveryOptIn, false)
+    assert.equal(granted.editor.permissionPending.value, false)
+  } finally { granted.close() }
+
+  // Switched off while setup is still running: the device may register, but the account write is skipped.
+  const cancelled = habitReminderHarness()
+  try {
+    await cancelled.editor.load(null)
+    const registration = cancelled.deferPermission()
+    cancelled.editor.setEnabled(true)
+    await settle()
+    cancelled.editor.setEnabled(false)
+    registration.resolve(undefined)
+    await settle()
+    assert.deepEqual(cancelled.calls.map(call => call[0]), ['permission'])
+    assert.equal(cancelled.settings.value.deliveryOptIn, false)
+    assert.equal(cancelled.editor.permissionPending.value, false)
+    assert.equal(cancelled.editor.dirty.value, false, 'the draft ends unchanged')
+  } finally { cancelled.close() }
 
   // The account opted in on another device, but this one never allowed notifications.
   const other = habitReminderHarness()

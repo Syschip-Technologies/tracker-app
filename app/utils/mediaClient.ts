@@ -10,7 +10,7 @@ import {
   type MediaOriginalNormalization
 } from '~~/lib/domain/media';
 import { planMp4Faststart } from '~~/lib/media/mp4Faststart';
-import { frameTone, isUsablePosterFrame, posterFrameScore, videoPosterCandidateTimes } from '~~/lib/media/videoPosterFrame';
+import { drawVideoPosterFrame, frameTone } from '~~/lib/media/videoPosterFrame';
 
 const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const;
 const HEIF_FAMILY_TYPE_PATTERN = /(^|\/)(heic|heif)(-|$)/i;
@@ -244,7 +244,8 @@ function loadImageElement(objectUrl: string) {
 
 async function waitForVideoEvent(
   video: HTMLVideoElement,
-  eventName: 'loadedmetadata' | 'loadeddata' | 'seeked'
+  eventName: 'loadedmetadata' | 'loadeddata' | 'seeked',
+  timeoutMs = VIDEO_DECODE_TIMEOUT_MS
 ) {
   await withTimeout(new Promise<void>((resolve, reject) => {
     const cleanup = () => {
@@ -261,34 +262,38 @@ async function waitForVideoEvent(
     };
     video.addEventListener(eventName, onReady, { once: true });
     video.addEventListener('error', onError, { once: true });
-  }), VIDEO_DECODE_TIMEOUT_MS, `Video ${eventName}`);
+  }), timeoutMs, `Video ${eventName}`);
 }
 
-async function ensureVideoDataReady(video: HTMLVideoElement) {
+async function ensureVideoDataReady(video: HTMLVideoElement, timeoutMs = VIDEO_DECODE_TIMEOUT_MS) {
   if (video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) return;
-  await waitForVideoEvent(video, 'loadeddata');
+  await waitForVideoEvent(video, 'loadeddata', timeoutMs);
 }
 
-async function seekVideo(video: HTMLVideoElement, targetSeconds: number) {
-  if (targetSeconds <= 0) {
-    try {
-      video.currentTime = 0;
-    } catch {
-      // keep current frame at zero if assignment is blocked
-    }
-    await ensureVideoDataReady(video);
-    return true;
-  }
-
+async function seekVideo(video: HTMLVideoElement, targetSeconds: number, timeoutMs = VIDEO_DECODE_TIMEOUT_MS) {
+  const started = Date.now();
   try {
-    const seekPromise = waitForVideoEvent(video, 'seeked');
-    video.currentTime = targetSeconds;
-    await seekPromise;
-    await ensureVideoDataReady(video);
+    // A fresh element already shows the opening frame: no seek event comes, only data.
+    if (targetSeconds > 0 || video.currentTime > 0) {
+      const seekPromise = waitForVideoEvent(video, 'seeked', timeoutMs);
+      video.currentTime = targetSeconds;
+      await seekPromise;
+    }
+    await ensureVideoDataReady(video, Math.max(1, timeoutMs - (Date.now() - started)));
     return true;
   } catch {
     return false;
   }
+}
+
+// The fallback when no seek finished in time: whatever opening frame the element can show, without a seek event.
+async function showOpeningFrame(video: HTMLVideoElement) {
+  try {
+    video.currentTime = 0;
+  } catch {
+    // keep the current frame if assignment is blocked
+  }
+  await ensureVideoDataReady(video);
 }
 
 async function blobFromCanvas(canvas: HTMLCanvasElement, quality: number) {
@@ -356,32 +361,22 @@ export async function makeVideoPoster(
       }
     };
 
-    // A frame a quarter in, else the middle, else near the start; skip near-black or flat frames, else keep the best.
-    let posterTimeSeconds: number | null = null;
-    let best: { time: number; score: number; image: ImageData } | null = null;
-    for (const time of videoPosterCandidateTimes(durationSeconds)) {
-      if (!(await seekVideo(video, time))) continue;
-      let tone = drawFrame();
-      if (tone && !isUsablePosterFrame(tone)) {
-        // Some WebViews report the seek before the frame is decoded: redraw once after a moment.
-        await new Promise(resolve => setTimeout(resolve, 120));
-        tone = drawFrame();
+    // Candidates share one decode budget (a stalled seek can't triple the wait); see lib/media/videoPosterFrame.ts.
+    const chosen = await drawVideoPosterFrame({
+      seek: (seconds, timeoutMs) => seekVideo(video, seconds, timeoutMs),
+      draw: drawFrame,
+      wait: ms => new Promise<void>(resolve => setTimeout(resolve, ms)),
+      snapshot: () => ctx.getImageData(0, 0, posterWidth, posterHeight),
+      restore: image => ctx.putImageData(image, 0, 0)
+    }, durationSeconds, VIDEO_DECODE_TIMEOUT_MS);
+    const posterTimeSeconds = chosen ?? 0;
+    if (chosen === null) {
+      try {
+        await showOpeningFrame(video);
+      } catch {
+        throw new Error('Could not generate video preview');
       }
-      if (!tone || isUsablePosterFrame(tone)) {
-        posterTimeSeconds = time;
-        break;
-      }
-      const score = posterFrameScore(tone);
-      if (!best || score > best.score) best = { time, score, image: ctx.getImageData(0, 0, posterWidth, posterHeight) };
-    }
-    if (posterTimeSeconds === null && best) {
-      ctx.putImageData(best.image, 0, 0);
-      posterTimeSeconds = best.time;
-    }
-    if (posterTimeSeconds === null) {
-      if (!(await seekVideo(video, 0))) throw new Error('Could not generate video preview');
       drawFrame();
-      posterTimeSeconds = 0;
     }
 
     const posterBlob = await blobFromCanvas(canvas, quality);
