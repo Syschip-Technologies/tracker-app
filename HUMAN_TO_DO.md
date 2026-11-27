@@ -47,7 +47,7 @@ Tracks are independent unless a box says "needs". Long outside waits come first,
 - [x] A6 Sign it and publish it to Internal testing (needs A5)
 - [x] A6 App installed on a phone from Play
 - [ ] A6 Android test, part 1, on this build (12 min; where: A6 step 7)
-- [ ] A6 Re-check your six notes after the agent's fixes (5 min, live build; where: A6 step 7, "Fixes for your notes")
+- [ ] A6 Re-check the agent's fixes for your live-build notes (5 min, live build; where: A6 step 7, "Fixes for your notes")
 - [ ] A7 Add licence testers (any time)
 
 ### 6. Play billing (T0046)
@@ -279,11 +279,12 @@ Back up both files (the `.jks` and its passwords) in your password manager or an
    - If something fails, tell me what failed and where. I fix it with the fast loop below, the fix goes into build 3, and in part 2 you re-check only that item.
    - **Fixes for your notes (agent, 2026-11-27; T0061).** Say "android live on w2", then re-check only these:
      1. Auth: a deep-blue background behind darker cards, slightly tighter on the phone.
-     2. AM/PM: in Settings → Notifications and in habit edit, tapping the time opens the phone's own time picker (AM/PM follows your phone's setting).
-     3. Adding media: no full-screen spinner. Android now opens its standard file chooser, which may look different from before; if picking feels worse, tell me and I'll switch to the Photo Picker (needs a new live build).
-     4. Video: while it loads, a pause button with a spinning ring; no play-button or black flash at the start. Judge smoothness and upload speed on Play build 3, not the live build: the live build streams every video through your PC.
-     5. Journal list: a day with a photo and a video shows the photo; a video-only day shows a play mark.
-     6. "Failed to fetch": the dev-only error overlay, for a sign-up count that failed when the sign-in popup closed. The popup no longer sends it, so nothing shows; Play and web releases never showed the overlay.
+     2. Time: in Settings → Notifications and habit create/edit, hour and minute work as before, with a separate **AM | PM** switch beside them (replaces the phone's own time picker).
+     3. Reminder permission: turning a reminder on (habit create/edit, or a switch or new reminder in Settings → Notifications) asks to allow notifications if this phone hasn't yet. Deny it once: the reminder still saves. To see the prompt again, turn the app's notifications off in Android settings first.
+     4. Adding media: no full-screen spinner. Android now opens its standard file chooser, which may look different from before; if picking feels worse, tell me and I'll switch to the Photo Picker (needs a new live build).
+     5. Video: while it loads, a pause button with a spinning ring; no play-button or black flash at the start. Judge smoothness and upload speed on Play build 3, not the live build: the live build streams every video through your PC.
+     6. Journal list: a day with a photo and a video shows the photo; a video-only day shows a play mark. A newly added video takes its preview from a quarter of the way in, skipping black frames; videos already uploaded keep their old preview.
+     7. "Failed to fetch": the dev-only error overlay, for a sign-up count that failed when the sign-in popup closed. The popup no longer sends it, so nothing shows; Play and web releases never showed the overlay.
 
 **Fixing what you find (fast loop).** Don't upload a build for each fix:
 - Plug the phone into the PC with USB debugging on, and say "android live on w2". The agent runs `./agent mobile w2 android-live`: a debug copy that loads w2's dev server, so code changes show on the phone within seconds (hot reload).
