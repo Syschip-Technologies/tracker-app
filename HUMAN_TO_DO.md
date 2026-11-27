@@ -7,7 +7,7 @@
 - (2026-11-26, from chat) A4 needs a couple of days on your side.
 
 Proposed long-term changes
-- Consider making the whole app more voice-centric, with the today page being modified to just take voice input and then fill the relevant fields automatically. 
+- Consider making the whole app more voice-centric, with the today page being modified to just take voice input and then fill the relevant fields automatically. UI further optimized for easy daily logging, with visual UI updated automatically for user interaction. 
 
 ## Tracks
 
@@ -45,7 +45,7 @@ Tracks are independent unless a box says "needs". Long outside waits come first,
 - [x] ⏳ A6 Agent: bundle ready
 - [ ] A6 Sign it and publish it to Internal testing (needs A5)
 - [ ] A6 App installed on a phone from Play
-- [ ] A6 3-minute check: it opens and you can sign in. Nothing more; build 3 gets your test pass (where: A6 step 7)
+- [ ] A6 Android test, part 1, on this build (12 min; where: A6 step 7)
 - [ ] A7 Add licence testers (any time)
 
 ### 6. Play billing (T0046)
@@ -55,8 +55,8 @@ Tracks are independent unless a box says "needs". Long outside waits come first,
 - [ ] ⏳ A10 RevenueCat accepts the credentials (up to 36 h)
 - [ ] A10 Send me the `goog_` key and say "approve Play billing on preview"
 - [ ] ⏳ A11 Agent: build 3 with Play Billing ready, automated tests passed
-- [ ] A11 Your one Android test pass, together (Android-specific items only)
-- [ ] A11 Only if the pass found bugs: one fix build, re-check just those items
+- [ ] A11 Android test, part 2: update and billing (15 min; needs A7)
+- [ ] A11 Only if part 2 found bugs: one fix build, re-check just those items
 
 ### 7. Play listing and forms (T0046; all needed before the first closed-testing review, none for internal testing)
 - [x] C Agent: fill every form with a settled answer (2026-11-26; Data safety and the store listing saved as drafts)
@@ -259,7 +259,18 @@ Back up both files (the `.jks` and its passwords) in your password manager or an
    - First, **uninstall any sideloaded All My Days build** from that phone; a differently signed copy blocks the Play install.
    - The first internal release can take up to a few hours to appear.
    - Until the store listing is complete and reviewed, Play shows testers a temporary app name. That's expected.
-7. **3-minute check:** it opens and you can sign in. Stop there: this build exists so Play lets you create the subscription (A8), and build 3 gets your real test pass (A11).
+7. **Android test, part 1 (12 min).** It checks only what can break in an app installed from Play; the screens shared with iOS and the web are already tested, and billing waits for part 2 (A11). Keep this order: it fits the other checks into the wait for the reminder.
+   1. **Open and sign in (1 min).** Open the app from its icon. The icon and splash look right, the app stays portrait, and nothing sits under the status bar or notch. Sign in with Google: the browser returns you to the app. Skip the sign-in if you already did it on this build.
+   2. **Set a reminder (1 min).** Open a habit you haven't ticked today → **Reminder** → set it for **6 minutes from now** → tap **Allow notifications** when it appears → save. Leave the habit unticked. Use a habit, not the daily check-in: the check-in is skipped if you've had Today open in the last 10 minutes.
+   3. **Photo and video (2 min).** Journal → today's entry → add media → choose one photo and one short video together in the system picker. Both upload, and the video plays.
+   4. **Offline journal (2 min).** With today's entry open, turn on airplane mode → type a line you'll recognise. The keyboard doesn't cover it → turn airplane mode off with the entry still open → it saves → Android **Back** closes the entry, not the app.
+   5. **Reminder with the app closed.** Before the reminder time, swipe the app away in Recents. The notification arrives with the app's icon (not a grey square). Tapping it opens that habit, and you're still signed in.
+   6. **New-user voice (4 min).** Every new tester starts with Life Setup, and only a brand-new account sees it.
+      - Sign out → **Sign up** with email, using a new alias such as `yourname+amd1@gmail.com` → confirm from the email.
+      - Back in the app, sign in with that email. This also checks email sign-in.
+      - In Life Setup, tap the microphone → **Allow** → speak for 5 seconds → stop → play it back. You don't need to finish Life Setup.
+   - Left out on purpose: Apple sign-in (it returns to the app the same way as Google), export (it opens the website), and Play extras such as Play Protect or backup (the app doesn't depend on them).
+   - If something fails, tell me what failed and where. I fix it with the fast loop below, the fix goes into build 3, and in part 2 you re-check only that item.
 
 **Fixing what you find (fast loop).** Don't upload a build for each fix:
 - Plug the phone into the PC with USB debugging on, and say "android live on w2". The agent runs `./agent mobile w2 android-live`: a debug copy that loads w2's dev server, so code changes show on the phone within seconds (hot reload).
@@ -312,22 +323,25 @@ Play Console → app → **Monetise with Play** → **Products** → **Subscript
    - import `pro_subscription:monthly` and `pro_subscription:annual` into RevenueCat;
    - attach them to entitlement `pro` and the `default` offering's Monthly/Yearly packages;
    - put the `goog_` key in the preview mobile build inputs;
-   - set the preview Worker variable `NUXT_BILLING_GOOGLE_ENABLED=true`.
+   - set the preview Worker variables `NUXT_BILLING_GOOGLE_ENABLED=true` and `NUXT_PUBLIC_BILLING_REVENUECAT_ANDROID_KEY` (the same `goog_` key: the server offers Play checkout only when it has the key).
 
-### A11. Your one Android test pass (45 min, together)
+### A11. Android test, part 2: update and billing (15 min)
 
-**Agent** prepares build 3 with Play Billing on and runs the automated tests first. You sign it (A6 step 2), upload it to Internal testing and update the app from Play on the phone. Your own user testing has passed and the screens are shared with iOS and the web, so this pass covers only what's Android-specific:
+**Agent** first builds build 3 with Play Billing on, runs the automated tests and checks that preview offers Play checkout. You sign it (A6 step 2) and upload it (A6 step 5). Use a Gmail from the licence-tester list (A7), so purchases are free and renew every 5 minutes. Steps 5 and 6 are mostly waiting.
 
-- Install and update from Play; the app opens portrait-only, with no notch overlap.
-- Sign in with Google (returns to the app), with Apple, and with email; still signed in after closing and reopening the app.
-- **Buy Monthly** as a licence tester → Pro unlocks, and the same account shows Pro on the web.
-- Let it renew (a few minutes in test) → **Cancel** in Play's subscription manager → the app shows the end date → it expires → Free again.
-- **Restore purchases** on a second phone or after reinstalling.
-- Settings → Plan → **Manage subscription** opens Play's page.
-- Attach a photo and a video to an entry (Android 13+ uses the system picker; the app no longer asks for media permissions), reminders (allow notifications when asked; check a reminder arrives with the app closed), journal saves offline then sync.
-- Account deletion with an active Play subscription shows the "cancel in Google Play" notice.
+1. **Update (1 min).** Update the app from Play; don't uninstall it. You're still signed in.
+2. **Buy (2 min).** Settings → Plan → **Get Pro**. Monthly and Annual both show prices → **Monthly** → pay with **Test card, always approves**. Plan shows Pro, with "Subscribed via google · Renews …". Note the time.
+3. **Deletion notice (30 s).** Settings → **Delete account**: it tells you to cancel in Google Play first. Back out without deleting.
+4. **Reinstall (3 min).** Uninstall, install again from the Play link and sign in to the same account.
+   - Pro comes back on its own. If it doesn't, tap **Get Pro** → **Restore purchases**, and tell me which one worked.
+   - Part 1's offline journal line is there, which shows it reached the server.
+5. **Renewal and cancel (about 5 min after buying).**
+   - Play Store → profile picture → **Payments & subscriptions** → **Subscriptions**: it has renewed.
+   - In the app: Plan → **Manage Google Play** → **Cancel subscription**.
+   - Back in the app, Plan shows "Access until …".
+6. **Expiry (about 5 min later).** Reopen Plan. It no longer says "Subscribed via google" (it may still show a trial, if the account has one), and the journal is still readable.
 
-If something fails: fix it with the fast loop (A6), put all the fixes in one build, and re-check only the items that failed.
+If something fails: I fix it with the fast loop (A6), all the fixes go into one build, and you re-check only the items that failed.
 
 ---
 
@@ -399,7 +413,7 @@ Create `review@allmydays.co` in the **production** app or on allmydays.co with *
 
 ## Details: testing plan (Q1–Q3, agreed 2026-11-26)
 
-One test pass by you (A11), then the beta, then release. Your own user testing has passed and iOS testing is mostly done, so later builds get a 10-minute check, not another full pass. Before any build reaches you, the agent runs the automated tests, so your checks only look for problems on the phone itself.
+One Android test pass by you, split in two so nothing is tested twice: part 1 on build 2 (A6 step 7), part 2 with billing on build 3 (A11). Then the beta, then release. Your own user testing has passed and iOS testing is mostly done, so later builds get a 10-minute check, not another full pass. Before any build reaches you, the agent runs the automated tests, so your checks only look for problems on the phone itself.
 
 **Q1.** One place for beta bug reports (for example one form or one chat group) and a cut-off date after which only blockers get fixed. Without both, the beta doesn't end.
 
