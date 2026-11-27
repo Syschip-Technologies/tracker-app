@@ -31,7 +31,7 @@ Tracks are independent unless a box says "needs". Long outside waits come first,
 - [x] A2 Confirm there's no 12-testers/14-days rule
 - [x] A3 Create the app record
 - [x] A4a Set up the merchant account and public merchant profile
-- [ ] A4a Add the bank account for India payouts (any time before the first payout; where: A4a below)
+- [x] A4a Add the bank account for India payouts (any time before the first payout; where: A4a below)
 - [x] ⏳ A4a Bank account verified (Google's test deposits, a few days; this gates payouts only)
 - [x] A4c Optional: enrol for the 15% service fee (Payments profile → **Manage account group**, accept Google's terms). Subscriptions already pay 15%, so this only matters for one-time products, which we don't sell. Enrolled 2026-11-26: account group "Syschip Technologies Private Limited" holds only this account (you confirmed the company owns no other Play developer account and no other account uses the All My Days brand). If either ever changes, add that account to the group (Developer account → Associated developer accounts).
 
@@ -43,9 +43,10 @@ Tracks are independent unless a box says "needs". Long outside waits come first,
 - [x] A5 Create the upload key
 - [x] A6 Say "prepare the Play build" (fine to do alongside A5)
 - [x] ⏳ A6 Agent: bundle ready
-- [ ] A6 Sign it and publish it to Internal testing (needs A5)
-- [ ] A6 App installed on a phone from Play
+- [x] A6 Sign it and publish it to Internal testing (needs A5)
+- [x] A6 App installed on a phone from Play
 - [ ] A6 Android test, part 1, on this build (12 min; where: A6 step 7)
+- [ ] A6 Re-check your six notes after the agent's fixes (5 min, live build; where: A6 step 7, "Fixes for your notes")
 - [ ] A7 Add licence testers (any time)
 
 ### 6. Play billing (T0046)
@@ -54,7 +55,7 @@ Tracks are independent unless a box says "needs". Long outside waits come first,
 - [ ] A10 Connect Play to RevenueCat (needs A9; its last step, importing the products, needs A8)
 - [ ] ⏳ A10 RevenueCat accepts the credentials (up to 36 h)
 - [ ] A10 Send me the `goog_` key and say "approve Play billing on preview"
-- [ ] ⏳ A11 Agent: build 3 with Play Billing ready, automated tests passed
+- [ ] ⏳ A11 Agent: build 3 with Play Billing ready and the T0061 fixes landed, automated tests passed
 - [ ] A11 Android test, part 2: update and billing (15 min; needs A7)
 - [ ] A11 Only if part 2 found bugs: one fix build, re-check just those items
 
@@ -259,18 +260,32 @@ Back up both files (the `.jks` and its passwords) in your password manager or an
    - First, **uninstall any sideloaded All My Days build** from that phone; a differently signed copy blocks the Play install.
    - The first internal release can take up to a few hours to appear.
    - Until the store listing is complete and reviewed, Play shows testers a temporary app name. That's expected.
-7. **Android test, part 1 (12 min).** It checks only what can break in an app installed from Play; the screens shared with iOS and the web are already tested, and billing waits for part 2 (A11). Keep this order: it fits the other checks into the wait for the reminder.
-   1. **Open and sign in (1 min).** Open the app from its icon. The icon and splash look right, the app stays portrait, and nothing sits under the status bar or notch. Sign in with Google: the browser returns you to the app. Skip the sign-in if you already did it on this build.
-   2. **Set a reminder (1 min).** Open a habit you haven't ticked today → **Reminder** → set it for **6 minutes from now** → tap **Allow notifications** when it appears → save. Leave the habit unticked. Use a habit, not the daily check-in: the check-in is skipped if you've had Today open in the last 10 minutes.
-   3. **Photo and video (2 min).** Journal → today's entry → add media → choose one photo and one short video together in the system picker. Both upload, and the video plays.
-   4. **Offline journal (2 min).** With today's entry open, turn on airplane mode → type a line you'll recognise. The keyboard doesn't cover it → turn airplane mode off with the entry still open → it saves → Android **Back** closes the entry, not the app.
-   5. **Reminder with the app closed.** Before the reminder time, swipe the app away in Recents. The notification arrives with the app's icon (not a grey square). Tapping it opens that habit, and you're still signed in.
-   6. **New-user voice (4 min).** Every new tester starts with Life Setup, and only a brand-new account sees it.
-      - Sign out → **Sign up** with email, using a new alias such as `yourname+amd1@gmail.com` → confirm from the email.
-      - Back in the app, sign in with that email. This also checks email sign-in.
-      - In Life Setup, tap the microphone → **Allow** → speak for 5 seconds → stop → play it back. You don't need to finish Life Setup.
+   3. **Android test, part 1 (12 min).** It checks only what can break in an app installed from Play; the screens shared with iOS and the web are already tested, and billing waits for part 2 (A11). Keep this order: it fits the other checks into the wait for the reminder.
+	   1. **User notes** live build, not play build:
+		   1. The black on black for the auth screen needs some changes. Keep the same style on desktop and mobile. Maybe we can add some kind of secondary color to the background, and also on the phone we need to size and change the layout a bit (subtly, nothing major) to make sure all the elements are sized appropriately for mobile. 
+		   2. Changing the AM or PM in either the notifications or the edit habit flow is both not intuitive. Change that. Can't even change it right now on Android but I don't think I had that problem on iOS. 
+		   3. Point 4 There is this full-screen spinner that is appearing, which I don't remember coding at all. There is already a progress bar behind it, which is what I designed, so this overlay has to be removed. ![[Screenshot_20261127-103945.png]]
+		   4. Point 4: Video play black is not smooth. It's stuttering and pausing and replaying all the time. Also video upload is a bit slower than I'd like. We also need to have a pause button while it's loading. There is that small flash of the play button and a black screen that, I think, usually appears when a generic video is loading. 
+		   5. This is not a great display. It works as intended but because the video is not showing a thumbnail, it just shows as a black bar. See if we can improve that logic to reduce the instances where this kind of preview is shown. ![[Pasted image 20261127104718.png]]
+		   6. There is a momentary "fail to fetch" error when I sign in with Google OAuth but it seems to auto-clear and then pass into the app correctly. Check why that "fail to fetch" error shows up and if we can avoid that. Clearly observed on the web but likely on mobile as well. Look up slot 2 logs as needed. 
+	   2. ~~**Open and sign in (1 min).**~~ Open the app from its icon. The icon and splash look right, the app stays portrait, and nothing sits under the status bar or notch. Sign in with Google: the browser returns you to the app. Skip the sign-in if you already did it on this build.
+	   3. **Set a reminder (1 min).** Open a habit you haven't ticked today → **Reminder** → set it for **6 minutes from now** → tap **Allow notifications** when it appears → save. Leave the habit unticked. Use a habit, not the daily check-in: the check-in is skipped if you've had Today open in the last 10 minutes.
+	   4. **Photo and video (2 min).** Journal → today's entry → add media → choose one photo and one short video together in the system picker. Both upload, and the video plays.
+	   5. **~~Offline journal (2 min)~~.** With today's entry open, turn on airplane mode → type a line you'll recognise. The keyboard doesn't cover it → turn airplane mode off with the entry still open → it saves → Android **Back** closes the entry, not the app.
+	   6. **Reminder with the app closed.** Before the reminder time, swipe the app away in Recents. The notification arrives with the app's icon (not a grey square). Tapping it opens that habit, and you're still signed in.
+	   7. **New-user voice (4 min).** Every new tester starts with Life Setup, and only a brand-new account sees it.
+		  - Sign out → **Sign up** with email, using a new alias such as `yourname+amd1@gmail.com` → confirm from the email.
+		  - Back in the app, sign in with that email. This also checks email sign-in.
+		  - In Life Setup, tap the microphone → **Allow** → speak for 5 seconds → stop → play it back. You don't need to finish Life Setup.
    - Left out on purpose: Apple sign-in (it returns to the app the same way as Google), export (it opens the website), and Play extras such as Play Protect or backup (the app doesn't depend on them).
    - If something fails, tell me what failed and where. I fix it with the fast loop below, the fix goes into build 3, and in part 2 you re-check only that item.
+   - **Fixes for your notes (agent, 2026-11-27; T0061).** Say "android live on w2", then re-check only these:
+     1. Auth: a deep-blue background behind darker cards, slightly tighter on the phone.
+     2. AM/PM: in Settings → Notifications and in habit edit, tapping the time opens the phone's own time picker (AM/PM follows your phone's setting).
+     3. Adding media: no full-screen spinner. Android now opens its standard file chooser, which may look different from before; if picking feels worse, tell me and I'll switch to the Photo Picker (needs a new live build).
+     4. Video: while it loads, a pause button with a spinning ring; no play-button or black flash at the start. Judge smoothness and upload speed on Play build 3, not the live build: the live build streams every video through your PC.
+     5. Journal list: a day with a photo and a video shows the photo; a video-only day shows a play mark.
+     6. "Failed to fetch": the dev-only error overlay, for a sign-up count that failed when the sign-in popup closed. The popup no longer sends it, so nothing shows; Play and web releases never showed the overlay.
 
 **Fixing what you find (fast loop).** Don't upload a build for each fix:
 - Plug the phone into the PC with USB debugging on, and say "android live on w2". The agent runs `./agent mobile w2 android-live`: a debug copy that loads w2's dev server, so code changes show on the phone within seconds (hot reload).
