@@ -147,7 +147,8 @@ async function resolveDayMediaSummary(
       .from(dayMedia)
       .innerJoin(media, and(eq(dayMedia.userId, media.userId), eq(dayMedia.mediaId, media.id)))
       .where(and(eq(dayMedia.userId, userId), eq(dayMedia.dayDate, dayDate)))
-      .orderBy(asc(dayMedia.sortOrder), asc(dayMedia.createdAt))
+      // The day's cover: its first photo, else its first item (dayCoverMedia).
+      .orderBy(sql`CASE WHEN ${media.mediaKind} = 'image' THEN 0 ELSE 1 END`, asc(dayMedia.sortOrder), asc(dayMedia.createdAt))
       .limit(1)
       .get()
   ]);
@@ -264,8 +265,10 @@ export async function fetchAppData(
       height: number | null;
       durationMs: number | null;
     }>();
+    // Rows come in gallery order; the cover is the first photo, else the first item (dayCoverMedia).
     for (const row of dayMediaPreviewRows ?? []) {
-      if (mediaPreviewByDate.has(row.dayDate)) continue;
+      const current = mediaPreviewByDate.get(row.dayDate);
+      if (current && (current.mediaKind === 'image' || row.mediaKind !== 'image')) continue;
       const dimensions = previewDimensions(row);
       mediaPreviewByDate.set(row.dayDate, {
         thumbUrl: `/api/media/${row.mediaId}/thumb`,

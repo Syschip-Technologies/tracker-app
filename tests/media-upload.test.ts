@@ -5,13 +5,23 @@ import { normalizeMediaFile } from '../app/utils/mediaClient';
 import { planMp4Faststart } from '../lib/media/mp4Faststart';
 import { useAppMultipartUpload } from '../app/composables/useAppMultipartUpload';
 import { MEDIA_IMAGE_MAX_BYTES, MEDIA_VIDEO_MAX_BYTES, MEDIA_DISPLAY_MAX_BYTES,
-  MEDIA_PREVIEW_MAX_BYTES, MEDIA_UPLOAD_PART_MAX_BYTES, MediaSizeLimitError, isValidMediaDisplayRole } from '../lib/domain/media';
+  MEDIA_PREVIEW_MAX_BYTES, MEDIA_UPLOAD_PART_MAX_BYTES, MediaSizeLimitError, dayCoverMedia, isValidMediaDisplayRole } from '../lib/domain/media';
 
 function fileWithSize(name: string, type: string, size: number) {
   const file = new File(['original bytes'], name, { type });
   Object.defineProperty(file, 'size', { value: size });
   return file as unknown as globalThis.File;
 }
+
+test('day cover: the first photo in gallery order, else the first item (T0061)', () => {
+  const video = { id: 'v1', mediaKind: 'video' as const }
+  const photo = { id: 'p1', mediaKind: 'image' as const }
+  const photo2 = { id: 'p2', mediaKind: 'image' as const }
+  assert.equal(dayCoverMedia([video, photo, photo2])?.id, 'p1', 'a photo beats an earlier video')
+  assert.equal(dayCoverMedia([photo2, video, photo])?.id, 'p2', 'gallery order among photos')
+  assert.equal(dayCoverMedia([video, { id: 'v2', mediaKind: 'video' as const }])?.id, 'v1', 'video-only days keep the first')
+  assert.equal(dayCoverMedia([]), null)
+})
 
 test('display copies: optional JPEG for images, required for HEIC, never for video', () => {
   assert.equal(isValidMediaDisplayRole('image', 'image/jpeg', null), true)

@@ -7,8 +7,10 @@
   Fullscreen never locks orientation (WebKit rejects the lock): iOS opens its native player, which AppDelegate lets
   rotate; Capacitor's Android WebView cannot enter fullscreen, so the button is hidden there.
   Loading and rebuffering follow Vidstack's normalised state (data-buffering: not yet playable, or waiting while
-  playing): a delayed spinner in the same centred disc (play/pause gives way) that never hides the poster or frame.
-  A media error offers Retry.
+  playing): on mobile a delayed spinning ring around the centred play/pause disc, which stays tappable, so a loading
+  video can always be paused (owner, 2026-11-27); a pending autoplay start shows no play button first. The poster
+  covers the video until its first frame is drawn (no black flash). A media error offers Retry.
+  An explicit pause clears autoplay, so a later can-play or source/poster update never restarts playback.
   playback-enabled gates playback (an inactive retained player stays muted and paused); autoplay only decides whether
   enabling it starts playing.
 -->
@@ -46,6 +48,8 @@ const preloadMode = computed(() => props.preload || 'metadata');
 const runtimeError = ref(false);
 const mediaError = ref(false);
 const runtimeReady = ref(false);
+// Mobile: the poster stays over the video until a frame has been drawn (playing or seeked).
+const frameShown = ref(false);
 // Retry remounts the player element so a failed load starts from a clean provider.
 const playerKey = ref(0);
 let appliedSourceKey = '';
@@ -68,6 +72,7 @@ function syncPlayerSource() {
   if (sourceKey === appliedSourceKey) return;
   appliedSourceKey = sourceKey;
   mediaError.value = false;
+  frameShown.value = false;
   el.src = { src: props.src, type: sourceType.value };
   const shouldPlay = props.autoplay === true && playbackIsEnabled();
   el.autoplay = shouldPlay;
@@ -141,6 +146,27 @@ function handlePlay() {
 
 function handlePlaying() {
   if (!playbackIsEnabled()) setPlaybackEnabled(false);
+  markFrameShown();
+}
+
+function markFrameShown() {
+  if (frameShown.value) return;
+  const video = player.value?.querySelector<HTMLVideoElement>('video');
+  if (video && typeof video.requestVideoFrameCallback === 'function') {
+    video.requestVideoFrameCallback(() => { frameShown.value = true; });
+    return;
+  }
+  frameShown.value = true;
+}
+
+// A pause (by the viewer or at the end) clears autoplay, so can-play and source/poster updates don't restart it.
+function handlePause() {
+  const el = player.value;
+  if (el) {
+    el.autoplay = false;
+    el.toggleAttribute('autoplay', false);
+  }
+  emit('pause');
 }
 
 function handleCanPlay() {
@@ -203,6 +229,7 @@ function retry() {
     return;
   }
   mediaError.value = false;
+  frameShown.value = false;
   appliedSourceKey = '';
   playerKey.value += 1;
 }
@@ -265,14 +292,15 @@ watch(
       @can-play="handleCanPlay"
       @playing="handlePlaying"
       @play="handlePlay"
-      @pause="emit('pause')"
+      @pause="handlePause"
+      @seeked="markFrameShown"
       @ended="emit('ended')"
       @error="mediaError = true"
       @controls-change="handleControlsChange"
     >
       <media-provider />
       <template v-if="mobile">
-        <media-poster class="app-video-poster" />
+        <img v-if="poster && !frameShown" :src="poster" alt="" aria-hidden="true" decoding="async" class="app-video-poster">
         <media-gesture class="app-video-gesture" event="pointerup" action="toggle:controls" />
         <media-controls class="app-video-controls">
           <media-play-button class="app-video-center-button" aria-label="Play or pause">
@@ -306,8 +334,15 @@ watch(
       </template>
       <media-plyr-layout v-else click-to-play />
 
-      <div v-if="!runtimeError && !mediaError" class="app-video-buffering" aria-hidden="true">
-        <span class="app-video-center-disc">
+      <div v-if="!runtimeError && !mediaError" class="app-video-buffering">
+        <template v-if="mobile">
+          <span class="app-video-buffering-ring" aria-hidden="true" />
+          <media-play-button class="app-video-center-disc app-video-buffering-button" aria-label="Play or pause">
+            <UIcon name="i-lucide-play" class="app-video-center-icon app-video-icon-play" />
+            <UIcon name="i-lucide-pause" class="app-video-center-icon app-video-icon-pause" />
+          </media-play-button>
+        </template>
+        <span v-else class="app-video-center-disc" aria-hidden="true">
           <UIcon name="i-lucide-loader-circle" class="app-video-center-icon animate-spin" />
         </span>
       </div>
@@ -358,7 +393,8 @@ watch(
   object-fit: contain;
 }
 
-/* Shown only while not yet playable, or waiting while meant to play; the delay keeps short waits silent. */
+/* Shown only while not yet playable, waiting while meant to play, or before a requested autoplay starts; the delay
+   keeps short waits silent. */
 .app-video-buffering {
   position: absolute;
   inset: 0;
@@ -372,28 +408,54 @@ watch(
 }
 
 .app-video-player[data-buffering]:not([data-can-play]) .app-video-buffering,
-.app-video-player[data-buffering]:not([data-paused]) .app-video-buffering {
+.app-video-player[data-buffering]:not([data-paused]) .app-video-buffering,
+.app-video-player[data-autoplay]:not([data-started], [data-autoplay-error]) .app-video-buffering {
   opacity: 1;
   transition-delay: 400ms;
 }
 
+/* The loading disc is the play/pause button itself (mobile), tappable only while it shows. */
+.app-video-buffering-button {
+  position: relative;
+  pointer-events: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.app-video-player[data-buffering]:not([data-can-play]) .app-video-buffering-button,
+.app-video-player[data-buffering]:not([data-paused]) .app-video-buffering-button,
+.app-video-player[data-autoplay]:not([data-started], [data-autoplay-error]) .app-video-buffering-button {
+  pointer-events: auto;
+}
+
+.app-video-buffering-ring {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 66px;
+  height: 66px;
+  translate: -50% -50%;
+  border-radius: 9999px;
+  border: 3px solid rgb(255 255 255 / 0.22);
+  border-top-color: var(--viewer-chrome-fg);
+  animation: app-video-ring-spin 0.9s linear infinite;
+}
+
+@keyframes app-video-ring-spin {
+  to {
+    rotate: 360deg;
+  }
+}
+
+/* Over the video until its first frame is drawn; removed then, so a paused frame shows as is. */
 .app-video-poster {
   position: absolute;
   inset: 0;
   z-index: 1;
   display: block;
-  pointer-events: none;
-  transition: opacity 150ms ease;
-}
-
-.app-video-poster :deep(img) {
   width: 100%;
   height: 100%;
   object-fit: contain;
-}
-
-.app-video-poster:not([data-visible]) {
-  opacity: 0;
+  pointer-events: none;
 }
 
 .app-video-gesture {
@@ -430,7 +492,8 @@ watch(
   background: linear-gradient(to top, rgb(0 0 0 / 0.72), rgb(0 0 0 / 0));
 }
 
-/* Play/pause and the loading spinner share one centred disc; the button gives way while the spinner shows. */
+/* Play/pause and the loading disc share one centred position; the controls' button gives way to the loading disc
+   (itself a play/pause button with a spinning ring) while loading. */
 .app-video-center-button,
 .app-video-center-disc {
   display: inline-flex;
@@ -461,6 +524,13 @@ watch(
   opacity: 0;
   pointer-events: none;
   transition-delay: 400ms;
+}
+
+/* A requested autoplay shows no play button before it starts (the loading disc takes over if it is slow). */
+.app-video-player[data-autoplay]:not([data-started], [data-autoplay-error]) .app-video-center-button {
+  opacity: 0;
+  pointer-events: none;
+  transition-delay: 0ms;
 }
 
 .app-video-center-icon {
