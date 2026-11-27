@@ -3,6 +3,7 @@ import { File } from 'node:buffer';
 import test from 'node:test';
 import { normalizeMediaFile } from '../app/utils/mediaClient';
 import { planMp4Faststart } from '../lib/media/mp4Faststart';
+import { frameTone, isUsablePosterFrame, posterFrameScore, videoPosterCandidateTimes } from '../lib/media/videoPosterFrame';
 import { useAppMultipartUpload } from '../app/composables/useAppMultipartUpload';
 import { MEDIA_IMAGE_MAX_BYTES, MEDIA_VIDEO_MAX_BYTES, MEDIA_DISPLAY_MAX_BYTES,
   MEDIA_PREVIEW_MAX_BYTES, MEDIA_UPLOAD_PART_MAX_BYTES, MediaSizeLimitError, dayCoverMedia, isValidMediaDisplayRole } from '../lib/domain/media';
@@ -271,4 +272,20 @@ test('faststart keeps files it cannot rewrite safely', async () => {
   const zeroSized = bytes.slice(); new DataView(zeroSized.buffer).setUint32(bytes.length - moovWith(chunkOffsets([0, 0])).length, 0);
   assert.equal(await planMp4Faststart(reader(zeroSized)), null, 'size-0 moov');
   assert.equal(await planMp4Faststart(reader(concat(bytes, box('sidx', new Uint8Array(24))))), null, 'segment index');
+});
+
+test('video posters look past the opening frames and skip black or flat ones', () => {
+  assert.deepEqual(videoPosterCandidateTimes(12), [3, 6, 1.2], 'a quarter in, the middle, then near the start');
+  assert.deepEqual(videoPosterCandidateTimes(0.04), [0], 'a tiny clip collapses to its first frame');
+  assert.deepEqual(videoPosterCandidateTimes(Number.NaN), [0]);
+  const pixels = (lumas: number[]) => lumas.flatMap(value => [value, value, value, 255]);
+  const black = frameTone(pixels(Array(64).fill(6)));
+  const flatGrey = frameTone(pixels(Array(64).fill(128)));
+  const scene = frameTone(pixels(Array.from({ length: 64 }, (_, index) => 30 + index * 3)));
+  assert.equal(isUsablePosterFrame(black), false);
+  assert.equal(isUsablePosterFrame(flatGrey), false, 'one flat colour (a covered lens, a fade) is not a poster');
+  assert.equal(isUsablePosterFrame(scene), true);
+  assert.ok(posterFrameScore(flatGrey) > posterFrameScore(black), 'when nothing is usable, the brightest wins');
+  assert.deepEqual(frameTone(pixels([200, 0, 200, 0]), 2), { mean: 200, spread: 0 }, 'step samples every nth pixel');
+  assert.deepEqual(frameTone([]), { mean: 0, spread: 0 });
 });

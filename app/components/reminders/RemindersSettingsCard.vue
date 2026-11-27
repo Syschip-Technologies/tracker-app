@@ -6,6 +6,8 @@ import { detectBrowserTimeZone } from '~/utils/timeZone'
 import { orderWeekdayLabels } from '~~/lib/domain/weekStart'
 
 const props = withDefaults(defineProps<{ deviceReady?: boolean }>(), { deviceReady: true })
+// After a reminder is turned on or added, so the page can ask for notifications if this device can't deliver yet.
+const emit = defineEmits<{ 'reminder-enabled': [] }>()
 const reminders = useReminders()
 const habitsApi = useHabitsApi()
 const user = useSupabaseUser()
@@ -193,6 +195,7 @@ async function saveSchedule() {
         timezone: reminders.settings.value?.timezone || detectedTimezone.value,
         enabled: true
       })
+      emit('reminder-enabled')
     }
     editorOpen.value = false
   } catch (error: any) {
@@ -206,8 +209,10 @@ async function saveSchedule() {
 }
 
 async function toggleSchedule(schedule: ReminderSchedule) {
+  const enabling = !schedule.enabled
   try {
-    await reminders.setScheduleEnabled(schedule.id, !schedule.enabled)
+    await reminders.setScheduleEnabled(schedule.id, enabling)
+    if (enabling) emit('reminder-enabled')
   } catch (error: any) {
     toast.add({
       title: 'Could not update reminder',
