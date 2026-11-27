@@ -5,14 +5,15 @@ Created: 2026-11-27 13:10
 
 ## Status
 
-Implemented in w2, not landed; Sol reviewed the plan (2026-11-27). Owner re-checks on the live build (HUMAN_TO_DO A6 "Fixes for your notes"); then land before Play build 3.
-- Auth: brand-blue gradient canvas behind darker slate cards; phone spacing, brand and actions one step tighter.
-- AM/PM: mobile shell uses the device time picker (`<input type="time">`); Reka's day-period segment only reacts to key events, which Android keyboards don't send.
-- Picker overlay: `Camera.chooseFromGallery` (its `IONCAMRLoadingActivity` spinner covers the copy step) replaced by the WebView file input. Open: the chooser looks different; a MainActivity Photo Picker override is the fallback.
-- Video: loading disc is a tappable play/pause with a ring; poster until the first frame; an explicit pause clears autoplay (can-play restarted it). Judge smoothness on build 3, not the live build (streams through WSL).
-- Black tile: day cover = first photo, else first item (server + both editors); video covers get a play mark.
-- "Failed to fetch": dev error overlay for the popup's signup count cancelled by `window.close()`; the opener now reports once.
-- Review r20261127073008-69l: F1–F5 fixed (playback intent + one centre button; cover dimensions; failed-poster video tile; landing route own keys).
+Implemented in w2, not landed; Sol reviewed the first plan (2026-11-27). Owner re-checks on the live build (HUMAN_TO_DO A6 "Fixes for your notes"); then land before Play build 3.
+- Auth: brand-blue gradient canvas behind darker slate cards; phone sizing one step tighter.
+- Time: hour and minute stay a segmented field; AM/PM is a separate tap control everywhere (Reka's day-period segment ignores Android keyboards; the device picker looked out of place).
+- Permission: turning a reminder on (habit create/edit switch, Settings switch or new reminder) asks for notifications when this device or the account can't deliver; a denial never blocks saving.
+- Picker overlay: the WebView file input replaces `Camera.chooseFromGallery`; a Photo Picker override is the fallback.
+- Video: tappable play/pause with a loading ring, poster until the first frame, playback follows the viewer's intent. Judge smoothness on build 3.
+- Covers: first photo, else first item, play mark on video covers. New video posters come from a quarter in, skipping near-black or flat frames; existing posters unchanged.
+- "Failed to fetch": the popup no longer sends the signup count; the opener reports once.
+- Review r20261127073008-69l: F1–F5 fixed.
 
 ## User Summary
 
@@ -22,6 +23,7 @@ Implemented in w2, not landed; Sol reviewed the plan (2026-11-27). Owner re-chec
 - Video playback stutters and restarts, there is no pause while loading, and a play-button/black flash appears at start; upload feels slow.
 - A video with a dark or missing poster shows as a black tile in the Journal list.
 - A "Failed to fetch" error flashes during Google sign-in on the web.
+- Re-check notes (2026-11-27): the device time picker looks out of place; turning a reminder on should ask for notification permission; video posters should come from deeper in the video.
 
 ## Worker Instructions
 
@@ -42,16 +44,18 @@ Implemented in w2, not landed; Sol reviewed the plan (2026-11-27). Owner re-chec
 - `app/components/reminders/ReminderTimeInput.vue` — reminder time control for settings and habit edit (DESIGN.md Notifications).
 - `app/utils/nativeMediaPicker.ts`, `android/app/src/main/java/.../MainActivity.java`, `MobileJournalEntryModal.vue`, `MobileStoryEditor.vue` — Android media picking.
 - `app/components/ui/AppVideoPlayer.vue` — player controls and loading state (Invariants).
-- `app/utils/mediaClient.ts` `makeVideoPoster` — video poster at upload.
+- `app/utils/mediaClient.ts` `makeVideoPoster` + `lib/media/videoPosterFrame.ts` — video poster at upload.
+- `app/composables/useHabitReminderEditor.ts` `setEnabled`, `app/pages/app/settings/[section].vue` `ensurePushForReminder` — permission when a reminder is turned on.
 - `app/composables/usePublicFunnel.ts` `reportPublicSignup`, `app/pages/confirm.vue`, `app/pages/login.vue` — web OAuth completion.
 
 ### Acceptance criteria
 
 - [ ] A1: Auth pages show a visible secondary (brand-blue) tone behind distinct cards on web and phone; phone sizing tightened without changing the 16px input floor.
-- [ ] A2: AM/PM can be changed by tap/click on Android, iOS and web in both reminder time fields.
+- [ ] A2: AM/PM can be changed by tap/click on Android, iOS and web in both reminder time fields (a separate AM/PM control).
+- [ ] A7: On native, turning a reminder on asks for notification permission when this device or the account can't deliver; a denial keeps the reminder and never blocks saving.
 - [ ] A3: Picking photos/videos on Android shows no native overlay; only the app's progress card shows.
 - [ ] A4: While a video loads or rebuffers, a pause control stays available; no play-button/black flash before the first frame.
-- [ ] A5: A day with a photo and a video shows the photo as its cover; a video-only cover carries a play mark (poster generation unchanged until a saved black JPEG is inspected).
+- [ ] A5: A day with a photo and a video shows the photo as its cover; a video-only cover carries a play mark; new video posters come from a quarter in, skipping near-black or flat frames.
 - [ ] A6: Web Google sign-in shows no transient "Failed to fetch".
 
 ### Verification and evidence
@@ -59,8 +63,8 @@ Implemented in w2, not landed; Sol reviewed the plan (2026-11-27). Owner re-chec
 | Criteria | Check and expected result | Actual evidence |
 | --- | --- | --- |
 | A1–A6 | Owner on-device re-check (live build), then Play build 3 | Pending |
-| A2 | `tests/notification-retention-client.test.ts` (native value keeps `HH:mm`; seconds dropped; invalid clears) | Passed 26/26, w2 2026-11-27 |
-| A5 | `tests/media-upload.test.ts` `dayCoverMedia` (photo beats earlier video; gallery order; video-only) | Passed 12/12 |
+| A2, A7 | `tests/notification-retention-client.test.ts`: AM/PM moves the hour by 12 (12:30 AM is 00:30; no time, no change); switch-on asks only when device or account can't deliver, denial keeps saving, web and unconfigured push stay quiet | Passed 27/27, w2 2026-11-27 |
+| A5 | `tests/media-upload.test.ts`: `dayCoverMedia`; poster candidates (25%, 50%, 10%) and black/flat frame rejection | Passed 13/13 |
 | A6 | `scripts/test-public-funnel` | Passed 6/6 (no test covers the popup path; inspected) |
 | — | `scripts/test-notification-retention`; Vue SFC compile of the 10 changed components | Passed 96/96; all compile |
 | A4 (review F1, F3) | `tests/video-player-client.test.ts`: Pause during a slow first load holds through can-play and a renewed URL; a playing video survives renewal | Passed 2/2 |

@@ -319,6 +319,22 @@ const registerPush = async () => {
   }
 }
 
+// Turning a reminder on (its switch or a new one) asks for notifications when this device or the account can't
+// deliver yet (owner, 2026-11-27); a denial shows on the device row like the Enable button's.
+const ensurePushForReminder = async () => {
+  if (!isNative.value || pushEnabling.value || pushDisposed) return
+  const accountId = pushAccountId.value
+  try {
+    if (!(await nativeCapabilities.isPushNotificationsConfigured())) return
+    const permission = await push.refreshPermission()
+    if (pushDisposed || pushEnabling.value || accountId !== pushAccountId.value) return
+    if (permission?.receive === 'granted' && reminders.settings.value?.deliveryOptIn && !pushSetupFailed.value) return
+  } catch {
+    return
+  }
+  await registerPush()
+}
+
 watch(pushAccountId, () => {
   pushMessage.value = null
   pushSetupFailed.value = false
@@ -526,7 +542,7 @@ onBeforeUnmount(() => {
       </template>
 
       <template v-else-if="section === 'notifications'">
-        <RemindersSettingsCard :device-ready="pushPermissionReady">
+        <RemindersSettingsCard :device-ready="pushPermissionReady" @reminder-enabled="ensurePushForReminder">
           <template #device>
             <MobileRowGroup v-if="showPushSetup" label="This device">
               <MobileSettingsControlRow

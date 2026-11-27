@@ -10,6 +10,7 @@ import {
   type MediaOriginalNormalization
 } from '~~/lib/domain/media';
 import { planMp4Faststart } from '~~/lib/media/mp4Faststart';
+import { frameTone, isUsablePosterFrame, posterFrameScore, videoPosterCandidateTimes } from '~~/lib/media/videoPosterFrame';
 
 const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const;
 const HEIF_FAMILY_TYPE_PATTERN = /(^|\/)(heic|heif)(-|$)/i;
@@ -336,16 +337,6 @@ export async function makeVideoPoster(
       throw new Error('Invalid video duration');
     }
 
-    let posterTimeSeconds = Math.min(1, durationSeconds * 0.1);
-    const seeked = await seekVideo(video, posterTimeSeconds);
-    if (!seeked) {
-      posterTimeSeconds = 0;
-      const fallbackReady = await seekVideo(video, 0);
-      if (!fallbackReady) {
-        throw new Error('Could not generate video preview');
-      }
-    }
-
     const scale = Math.min(1, maxDim / Math.max(width, height));
     const posterWidth = Math.max(1, Math.round(width * scale));
     const posterHeight = Math.max(1, Math.round(height * scale));
@@ -353,9 +344,45 @@ export async function makeVideoPoster(
     canvas.width = posterWidth;
     canvas.height = posterHeight;
 
-    const ctx = canvas.getContext('2d');
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
     if (!ctx) throw new Error('Canvas unavailable');
-    ctx.drawImage(video, 0, 0, posterWidth, posterHeight);
+    const toneStep = Math.max(1, Math.floor((posterWidth * posterHeight) / 4096));
+    const drawFrame = () => {
+      ctx.drawImage(video, 0, 0, posterWidth, posterHeight);
+      try {
+        return frameTone(ctx.getImageData(0, 0, posterWidth, posterHeight).data, toneStep);
+      } catch {
+        return null; // unreadable pixels: keep the frame, as before
+      }
+    };
+
+    // A frame a quarter in, else the middle, else near the start; skip near-black or flat frames, else keep the best.
+    let posterTimeSeconds: number | null = null;
+    let best: { time: number; score: number; image: ImageData } | null = null;
+    for (const time of videoPosterCandidateTimes(durationSeconds)) {
+      if (!(await seekVideo(video, time))) continue;
+      let tone = drawFrame();
+      if (tone && !isUsablePosterFrame(tone)) {
+        // Some WebViews report the seek before the frame is decoded: redraw once after a moment.
+        await new Promise(resolve => setTimeout(resolve, 120));
+        tone = drawFrame();
+      }
+      if (!tone || isUsablePosterFrame(tone)) {
+        posterTimeSeconds = time;
+        break;
+      }
+      const score = posterFrameScore(tone);
+      if (!best || score > best.score) best = { time, score, image: ctx.getImageData(0, 0, posterWidth, posterHeight) };
+    }
+    if (posterTimeSeconds === null && best) {
+      ctx.putImageData(best.image, 0, 0);
+      posterTimeSeconds = best.time;
+    }
+    if (posterTimeSeconds === null) {
+      if (!(await seekVideo(video, 0))) throw new Error('Could not generate video preview');
+      drawFrame();
+      posterTimeSeconds = 0;
+    }
 
     const posterBlob = await blobFromCanvas(canvas, quality);
     const posterFile = new File([posterBlob], 'thumb.jpg', {

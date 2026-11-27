@@ -124,13 +124,26 @@ export function useHabitReminderEditor(open: Ref<boolean>) {
     }
   }
 
-  async function allowNotifications() {
+  // Turning the reminder on asks for notifications when this device or the account can't deliver yet (owner,
+  // 2026-11-27). Same path as "Allow notifications": saving waits for it, and a denial never blocks the habit.
+  function setEnabled(value: boolean) {
+    enabled.value = value
+    if (value) void allowNotifications({ onlyIfNeeded: true })
+  }
+
+  async function allowNotifications(options: { onlyIfNeeded?: boolean } = {}) {
     if (!native.isNative() || permissionPending.value || !ready.value) return
     draftOperation += 1
     const request = generation
     permissionPending.value = true
     permissionMessage.value = null
     try {
+      if (options.onlyIfNeeded) {
+        const configured = await native.isPushNotificationsConfigured()
+        const permission = configured ? await native.checkPushPermissions() : null
+        if (request !== generation || !open.value) return
+        if (!configured || (deliveryOptIn.value && permission?.receive === 'granted')) return
+      }
       const wasAllowed = deliveryOptIn.value
       const result = await native.requestAndRegisterPushDevice()
       if (request !== generation || !open.value) return
@@ -254,5 +267,5 @@ export function useHabitReminderEditor(open: Ref<boolean>) {
 
   return { enabled, time, daysOfWeek, habitReminderMode, loading, ready, error, conflict, dirty, summary, summarySegments, timezone,
     deliveryOptIn, permissionPending, permissionMessage, savedHabit, validationError, timeError, daysError,
-    reset, load, reload: () => load(habitId, true), allowNotifications, refreshAfterAccountChange, save }
+    reset, load, reload: () => load(habitId, true), setEnabled, allowNotifications, refreshAfterAccountChange, save }
 }
