@@ -1,6 +1,10 @@
 <script setup lang="ts">
 definePageMeta({ layout: 'landing', ssr: true, colorMode: 'dark' })
-useSeoMeta({ title: 'Privacy Policy · All My Days' })
+usePublicPageSeo({
+  path: '/privacy',
+  title: 'Privacy Policy · All My Days',
+  description: 'What All My Days collects, why, who processes it, how long it is kept, and how to export or delete your data.'
+})
 
 // Sections in reading order; ids are published anchors (the app and the stores link to them; /delete-account
 // redirects to #delete-account).

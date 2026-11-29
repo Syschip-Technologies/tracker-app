@@ -1,6 +1,10 @@
 <script setup lang="ts">
 definePageMeta({ layout: 'landing', ssr: true, colorMode: 'dark' })
-useSeoMeta({ title: 'Terms of Service · All My Days' })
+usePublicPageSeo({
+  path: '/terms',
+  title: 'Terms of Service · All My Days',
+  description: 'The terms for using All My Days: your content, the free trial and Pro, refunds and acceptable use.'
+})
 
 // Sections in reading order; ids are published anchors (the app links to #refunds, for example).
 const s = {

@@ -1,0 +1,121 @@
+// Guides, in the owner's voice (docs/voice.md). They teach a method that works with paper or any app, and place
+// the All My Days panel where the method meets the product.
+import { CHECKED, OURS } from '../apps'
+import type { ContentPage } from '../types'
+
+export const lifeTimeline: ContentPage = {
+  id: 'guide-life-timeline',
+  path: '/guides/life-timeline',
+  kind: 'guide',
+  label: 'How to make a timeline of your life',
+  summary: 'Seven steps and twelve prompts, with paper, a spreadsheet or an app.',
+  seoTitle: 'How to Make a Timeline of Your Life: 7 Steps and 12 Prompts',
+  description: 'A simple way to make a timeline of your life: chapters first, then turning points, then memories and photos. Seven steps, twelve prompts and what to use.',
+  kicker: 'Guide',
+  title: 'How to make a timeline of your life',
+  accent: 'Chapters first, then memories.',
+  answer: [
+    'To make a timeline of your life, start with the big chapters (where you lived, school, work, relationships), put them in order with rough years, then add the turning points between them and the memories inside each one. Don\'t start at birth and go forwards year by year; most people stall somewhere around primary school. Work from the outline down, and an afternoon is enough for a first draft.',
+    'Paper works for a first go, a spreadsheet is easier to edit, and an app built for it lets you add photos and keep going for years.'
+  ],
+  table: {
+    after: 'paper-spreadsheet-or-app',
+    caption: 'Paper, a spreadsheet or an app',
+    columns: ['Paper', 'A spreadsheet', 'An app'],
+    rows: [
+      { label: 'Good for', cells: ['A first draft in one sitting', 'Sorting by date and editing as you go', 'Photos, detail, and keeping it going'] },
+      { label: 'Photos', cells: ['Stick on prints, if you have them', 'Links, at best', 'Attached to each memory'] },
+      { label: 'Changing it later', cells: ['Hard: things never fit where you left room', 'Easy', 'Easy'] },
+      { label: 'How long it lasts', cells: ['As long as the paper', 'As long as the file', 'As long as the app, so choose one that exports everything'] }
+    ]
+  },
+  figure: { after: 'all-my-days', caption: 'My Story on the web: memories and their photos along the timeline, with the chapter you\'re in now beside them.' },
+  sections: [
+    {
+      id: 'steps',
+      title: 'Seven steps to a timeline of your life',
+      blocks: [
+        { p: 'Think of it as writing a book backwards: the table of contents first, then the chapters, then the pages. An average life is about 4,000 weeks. You don\'t need all of them, just the ones that held it together.' },
+        {
+          steps: [
+            { title: 'List your chapters', text: 'Write down the big blocks of your life: each home, each school, each job, each long relationship. A chapter is anything with a beginning and an end. Most people find between eight and fifteen.' },
+            { title: 'Put rough dates on them', text: 'Years are enough. If you can\'t place one, anchor it to something you can: a school year, a house move, a World Cup.' },
+            { title: 'Mark the turning points', text: 'The moments where one chapter became the next: the offer letter, the phone call, the day the van came. These are the dates that hold the whole timeline together.' },
+            { title: 'Fill each chapter with memories', text: 'Now go inside each chapter and add three to five memories. Small ones count, often most: the smell of the first flat, the drive home after the interview.' },
+            { title: 'Add photos', text: 'Your phone\'s photo library is already a timeline, just one with no captions. Search it by year and place, and attach the best photo or two to each memory.' },
+            { title: 'Ask someone who was there', text: 'Parents, brothers and sisters, and old friends remember different things, and often the dates you\'ve lost. One phone call can fill a whole chapter.' },
+            { title: 'Keep it going', text: 'A timeline isn\'t finished when it reaches today. Add a line when something changes, and look back now and then. You\'ll be surprised what you had already forgotten.' }
+          ]
+        }
+      ]
+    },
+    {
+      id: 'prompts',
+      title: 'Twelve prompts for when you\'re stuck',
+      blocks: [
+        {
+          list: [
+            'Where did you live at 5, 10, 15, 20 and 30?',
+            'What was your first job, and how did you get it?',
+            'Who was your closest friend at each school?',
+            'What\'s the first holiday you remember?',
+            'When did you first live away from home?',
+            'Which year changed the most for you, and why?',
+            'What did you spend your first real pay cheque on?',
+            'Which song takes you straight back to one particular year?',
+            'Where were you when you heard news you\'ll never forget?',
+            'What\'s a decision that changed everything after it?',
+            'What did an ordinary Saturday look like ten years ago?',
+            'Who has been there in every chapter so far?'
+          ]
+        }
+      ]
+    },
+    {
+      id: 'paper-spreadsheet-or-app',
+      title: 'Paper, a spreadsheet or an app?',
+      blocks: [
+        { p: 'Start on paper if a blank screen puts you off; a long strip and a pencil are hard to get wrong. Move to a spreadsheet when the dates start to multiply: one row per chapter or memory, with columns for the start year, the end year and a line of description, then sort by date. Choose an app once you want photos on each memory and a timeline you\'ll keep adding to for years. Whichever you choose, keep a copy somewhere else.' }
+      ]
+    },
+    {
+      id: 'all-my-days',
+      title: 'Doing it in All My Days',
+      blocks: [
+        { p: 'This is the job All My Days is built for, so here\'s how the method maps onto it.' },
+        {
+          list: [
+            '**My Story is the timeline:** your chapters in order, with the memories inside them and their photos.',
+            '**Life Setup gives you a head start on the first steps.** Speak or type a few memories, and it drafts chapters and memories, with dates where you gave them. You review every item before anything is added.',
+            '**Keeping it going is built in.** A daily journal holds today, one page per day, and on the anniversary of a memory it comes back to you.',
+            '**You can always take it with you:** one ZIP with your data, your journal as Markdown, and your original photos and videos.'
+          ]
+        },
+        { p: `It's private to your account, though not end-to-end encrypted, and it costs ${OURS.annual} a year or ${OURS.monthly} a month after a ${OURS.trialDays}-day free trial with no card.` }
+      ]
+    },
+    {
+      id: 'school-project',
+      title: 'Making a life timeline for school',
+      blocks: [
+        { p: 'For a school project, use the same method at a smaller size: eight to twelve events, each with a year, one sentence and a picture. Ask a parent about the early years (nobody remembers being two). Draw the line first and space the years evenly, so that busy years and quiet ones show up as they really were. A long strip of paper or one slide per event both work well.' }
+      ]
+    }
+  ],
+  panel: {
+    after: 'all-my-days',
+    title: 'Start from what you remember',
+    text: `Try All My Days free for ${OURS.trialDays} days, no card needed. Tell Life Setup a few memories, and see a first draft of your timeline before you add a thing. If you don't buy, nothing is charged or deleted.`
+  },
+  faqs: [
+    { q: 'What should I include in a timeline of my life?', a: 'Your chapters (homes, schools, jobs, relationships), the turning points between them, and a few memories inside each, with photos where you have them.' },
+    { q: 'How far back should a life timeline go?', a: 'To your earliest memory, and a little further with help from family. For the years before you remember, a few facts are enough: where you were born and where you lived.' },
+    { q: 'How long does it take to make a life timeline?', a: 'An afternoon for a first draft of chapters and turning points. The memories arrive over the following weeks, usually when something reminds you.' },
+    { q: 'What is the best way to make a timeline of my life?', a: 'Start with chapters rather than dates, use something you can edit easily, attach photos, and keep adding to it.' },
+    { q: 'Why make a timeline of your life?', a: 'It shows the shape of your life at a glance, which a diary never quite does. People make them for memoirs, family history and milestone birthdays, or simply to remember. Seeing the years laid out tends to bring back memories you didn\'t know you\'d kept.' }
+  ],
+  sources: [],
+  reviewed: CHECKED,
+  related: ['compare-apple-journal', 'compare-day-one', 'compare-day-one-alternatives'],
+  closing: { title: 'Start with', accent: 'a few memories.' }
+}

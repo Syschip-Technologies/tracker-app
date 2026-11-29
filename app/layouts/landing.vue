@@ -59,6 +59,7 @@ onBeforeUnmount(() => window.removeEventListener('scroll', handleScroll))
         </NuxtLink>
         <nav class="footer-nav" aria-label="Footer">
           <NuxtLink to="/pricing">Pricing</NuxtLink>
+          <NuxtLink to="/compare">Compare</NuxtLink>
           <NuxtLink v-for="doc in LEGAL_DOCUMENTS" :key="doc.id" :to="doc.to">{{ doc.label }}</NuxtLink>
           <a :href="`mailto:${LEGAL_COMPANY.email}`">Contact</a>
         </nav>
