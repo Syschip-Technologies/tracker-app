@@ -1,7 +1,7 @@
 import type { PublicPage } from '../domain/publicFunnel'
 import type { Source } from './apps'
 
-/** Text with optional inline links written as [label](href): internal paths or https sources. */
+/** Text with optional inline links written as [label](href): internal paths or https sources, and **bold**. */
 export type Rich = string
 
 export type ContentBlock =
@@ -12,21 +12,32 @@ export type ContentBlock =
 export type ContentSection = { id: string, title: string, blocks: ContentBlock[] }
 
 /**
- * One comparison table. The first column is the row label; a dash means the app's own pages don't list it.
- * It follows the verdict unless `after` names a section.
+ * One comparison table. Rows are the reader's questions; each cell opens with its answer in **bold**, so the table
+ * reads at a glance, then qualifies it. A dash means the app's own pages don't list it. On our own comparisons All
+ * My Days is the first column, marked as ours. It follows the opening unless `after` names a section.
  */
 export type ContentTable = {
   after?: string
   caption: string
   columns: string[]
+  /** The column that is All My Days (our own comparisons). */
+  ours?: number
   rows: { label: string, cells: Rich[] }[]
   note?: Rich
 }
 
 /**
- * A comparison or guide page. `ours` pages compare All My Days with one app and carry a trial CTA after the
- * verdict; `others` pages compare other apps and offer All My Days only in a separate panel; `guide` pages
- * teach a method and place the panel where the method meets the product.
+ * A worked example in steps: what someone does and what they get (a first chapter, a filled-in timeline). It sits
+ * at the top of the page body ('opening'), after the table ('table') or after the named section.
+ */
+export type ContentExample = { after: 'opening' | 'table' | string, title: string, intro?: Rich, steps: { kicker: string, title: string, text: Rich }[] }
+
+/**
+ * A comparison or guide page.
+ * - `ours` compares All My Days with one app: the opening answers with what All My Days does, beside the trial and
+ *   the product, then the table puts All My Days first. Each material trade-off sits where it affects the choice.
+ * - `others` compares other apps: the answer and verdict first; All My Days appears only in the labelled panel.
+ * - `guide` teaches a method and places the panel where the reader would otherwise start by hand.
  */
 export type ContentPage = {
   id: PublicPage
@@ -43,11 +54,18 @@ export type ContentPage = {
   accent: string
   /** The opening answer, written to stand alone when quoted. */
   answer: Rich[]
+  /** On `ours` pages, the caption of the product capture beside the opening. */
+  heroCaption?: string
+  /** On `others` pages, the quick verdict that follows the opening. */
   verdict?: { title: string, picks: { name: string, points: Rich[] }[] }
   table?: ContentTable
+  example?: ContentExample
   sections: ContentSection[]
-  /** The All My Days panel ('others' and 'guide' pages), shown after the verdict or after the named section. */
-  panel?: { after: 'verdict' | string, title: string, text: Rich, links?: { label: string, to: string }[] }
+  /**
+   * The All My Days panel ('others' and 'guide' pages), after the table or the named section. On pages about other
+   * apps it is the page's one product pitch; they have no closing call to action.
+   */
+  panel?: { after: 'table' | string, title: string, text: Rich, links?: { label: string, to: string }[] }
   /** The product, shown with the landing's My Story capture (STORY_SCREENSHOT) after the named section. */
   figure?: { after: string, caption: string }
   /** A secondary, clearly labelled invitation by email to support (for example interest in a Day One import). */
@@ -56,5 +74,6 @@ export type ContentPage = {
   sources: Source[]
   reviewed: string
   related: PublicPage[]
-  closing: { title: string, accent: string }
+  /** The closing call to action ('ours' and 'guide' pages). */
+  closing?: { title: string, accent: string }
 }

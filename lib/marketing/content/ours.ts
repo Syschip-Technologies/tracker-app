@@ -1,123 +1,85 @@
-// All My Days compared with one other app, in the owner's voice (docs/voice.md). Facts about the other app come
-// from SOURCES (lib/marketing/apps.ts); ours come from OURS, which reads the code that enforces them.
+// All My Days compared with one other app (owner, 2026-11-29: marketing pages, truthful, written to convert;
+// structure with Astra). The opening says what All My Days does and offers the trial; the table puts All My Days
+// first and keeps each material trade-off in its row (no end-to-end encryption, apps coming soon, no import yet).
+// Facts about the other app come from SOURCES (lib/marketing/apps.ts); ours come from OURS, which reads the code.
 import { CHECKED, OURS, SOURCES } from '../apps'
-import type { ContentPage } from '../types'
+import { APPS_LIVE } from '../site'
+import type { ContentExample, ContentPage } from '../types'
 
-const OUR_ENCRYPTION = 'Private to your account and encrypted in transit; not end-to-end encrypted'
-const OUR_EXPORT = 'Everything in one ZIP: your data as JSON, your journal as Markdown, and original photos and videos'
-const OUR_TIMELINE = 'Yes: your chapters and the memories inside them, on one timeline'
-const OUR_RESURFACING = 'Memories and journal days come back on their anniversaries'
-const OUR_PRIVACY_PROMISES = 'never sold, never used for ads and never used to train AI models; photos and videos open through temporary links, never public ones'
-const AFTER_TRIAL = 'If you don\'t buy, nothing is charged or deleted: your archive stays yours to view, search and export.'
+const OUR_ORGANISED = '**Life chapters**, with the memories inside them and their photos, on one timeline'
+const OUR_START = '**From what you remember:** speak or type a few memories, and Life Setup drafts your first chapters and memories for you to review'
+const OUR_LOOKING_BACK = '**Memories and journal days come back** on their anniversaries'
+const OUR_DAILY = '**One page per day**, with photos, mood and energy, and **habit tracking** with streaks and reminders beside it'
+const OUR_PRICE = `**${OURS.annual} a year or ${OURS.monthly} a month**, after a ${OURS.trialDays}-day free trial of everything; no card needed`
+const OUR_E2EE = '**No.** Private to your account and encrypted in transit; never sold, used for ads or used to train AI models'
+const OUR_EXPORT = '**Everything in one ZIP:** your data as JSON, your journal as Markdown, and original photos and videos'
+const OUR_STORAGE = `**${OURS.media} on Pro** for photos and video; memories, entries and habits are unlimited (the trial has ${OURS.trialMedia})`
+const ourImport = (app: string) => `**Not yet.** Start from what you remember; your ${app} journal can stay where it is`
 
-const OUR_PICKS = {
-  bigPicture: 'You want the big picture: the move, the job, the relationship, as chapters, with the moments that happened inside them.',
-  fromMemory: 'Most of your life isn\'t written down anywhere. Life Setup starts you from a few memories, spoken or typed, and you review every item before it\'s added.',
-  oneArchive: 'You\'d rather keep your journal, habits and memories in one archive than in three apps.',
-  resurfacing: 'You like the idea of an old memory finding you again, on the day it happened.'
+const PRIVACY_ANSWER = 'No. Your archive is private to your account and encrypted in transit, photos and videos open only through temporary links, and your data is never sold, used for ads or used to train AI models. It isn\'t end-to-end encrypted, so it is protected by our security rather than by a key only you hold.'
+const AFTER_TRIAL_ANSWER = `Nothing is charged automatically. Choose Pro (${OURS.annual} a year or ${OURS.monthly} a month) to keep adding; if you don't, nothing is deleted, and everything stays yours to view, search and export.`
+const APPS_ANSWER = APPS_LIVE
+  ? 'Yes. All My Days runs on iPhone, Android and in any modern browser, with one account and one Pro subscription across them.'
+  : 'They\'re coming soon. Today All My Days runs in any modern browser, on Windows, Mac, Linux or a Chromebook, and one Pro subscription will cover the apps too.'
+
+/** One example of the first minutes, the same on every page (Life Setup drafts chapters and memories, with dates where given). */
+const FIRST_CHAPTER: ContentExample = {
+  after: 'table',
+  title: 'How your story starts',
+  intro: 'One example, from a sentence to a first chapter.',
+  steps: [
+    { kicker: 'You say', title: '"We moved to the coast in August 2020. Pepper came home that October."', text: 'Speak or type, as much or as little as you like. A few memories are enough to begin.' },
+    { kicker: 'Life Setup drafts', title: 'A chapter, and a memory inside it', text: '**Moving to the coast**, from August 2020, with **Pepper comes home**, October 2020, inside it.' },
+    { kicker: 'You decide', title: 'Nothing is added until you say so', text: 'Fix a date, rename a chapter, drop what\'s wrong. Then add photos, and your story has begun.' }
+  ]
 }
-
-const LIFE_SETUP = '[Life Setup](/guides/life-timeline) gets you there quickly: speak or type a few memories, and it drafts a starting timeline you review before anything is added. Then a daily journal keeps today, one page per day, habits sit quietly beside it, and on the anniversary of a memory or a journal day it comes back to you.'
 
 export const dayOne: ContentPage = {
   id: 'compare-day-one',
   path: '/compare/day-one',
   kind: 'ours',
   label: 'All My Days vs Day One',
-  summary: 'Day One is the deeper writing journal; All My Days keeps your life as a story.',
-  seoTitle: 'All My Days vs Day One: Which Journal App Fits You?',
-  description: 'Day One is the deeper writing journal; All My Days keeps your whole life as a story. An honest comparison of price, privacy, apps and export.',
+  summary: 'Your whole life as a story, or a journal for writing entries.',
+  seoTitle: 'All My Days vs Day One: Life Story or Writing Journal?',
+  description: 'Day One is built for writing entries; All My Days turns the memories you have into a timeline of your life. Features, prices, privacy and export, side by side.',
   kicker: 'Compare',
-  title: 'All My Days or Day One?',
-  accent: 'An honest answer.',
+  title: 'All My Days vs Day One.',
+  accent: 'Start with the years you never wrote down.',
   answer: [
-    'Day One is the most complete journaling app you can buy: end-to-end encryption by default, apps for nearly every device you own, and writing tools for every kind of entry. All My Days does a different job. It puts the chapters and memories of your whole life on one timeline, keeps a light daily journal and your habits beside it, and brings old moments back on their anniversaries.',
-    'So the answer depends on what you\'re keeping. If you write most days and privacy is your first question, choose Day One. If you want to see your life as a story, including the years you never wrote down, try All My Days.'
+    'All My Days turns the memories you already have into a timeline of your life: speak or type a few, review the chapters it drafts, then keep a daily journal and habits beside them. Day One is a journal for writing individual entries, with prompts, templates and as many journals as you like.'
   ],
-  verdict: {
-    title: 'Who should choose which',
-    picks: [
-      {
-        name: 'Choose Day One if',
-        points: [
-          'You write most days, sometimes several entries a day, and want prompts, templates, tags, audio and integrations such as Strava or Zapier.',
-          'End-to-end encryption is non-negotiable. Day One turns it on by default for new journals; we don\'t offer it.',
-          'You want a free plan you can keep using: Basic allows one photo per entry and one Day One app at a time, plus the web app.',
-          'You need an Apple Watch or Windows app.'
-        ]
-      },
-      { name: 'Choose All My Days if', points: [OUR_PICKS.bigPicture, OUR_PICKS.fromMemory, OUR_PICKS.oneArchive, OUR_PICKS.resurfacing] }
-    ]
-  },
   table: {
-    caption: 'All My Days and Day One at a glance',
+    caption: 'All My Days and Day One, side by side',
     columns: ['All My Days', 'Day One'],
+    ours: 0,
     rows: [
-      { label: 'Built for', cells: ['Seeing your life as a story: chapters, memories, a light daily journal and habits', 'Writing: a deep, flexible journal for daily entries'] },
-      { label: 'Price (US)', cells: [OURS.price, 'Basic is free. Silver is $49.99 a year; Gold, with AI features, is $74.99 a year. No monthly plan.'] },
-      { label: 'Free option', cells: [`${OURS.trial}. ${AFTER_TRIAL}`, 'Basic, free indefinitely: unlimited journals, one photo per entry, one active Day One app plus the web app'] },
-      { label: 'Apps', cells: [OURS.platforms, 'iPhone, iPad, Mac, Apple Watch, Android, Windows and the web'] },
-      { label: 'Encryption', cells: [OUR_ENCRYPTION, 'End-to-end encrypted by default for new journals; only you hold the key'] },
-      { label: 'Life timeline', cells: [OUR_TIMELINE, 'No: entries by date, with calendar, map and media views'] },
-      { label: 'Old memories', cells: [OUR_RESURFACING, 'On This Day'] },
-      { label: 'Daily journal', cells: ['One page per day: a few lines or a longer entry, photos, mood and energy', 'As many entries a day as you like, across unlimited journals, with prompts and templates'] },
-      { label: 'Habits', cells: ['Habit tracking with streaks, history and phone reminders', 'Journaling streaks and reminders, for the writing habit'] },
-      { label: 'Photos and video', cells: [`Pro: ${OURS.media} for photos and video; memories, entries and habits are unlimited (the trial has ${OURS.trialMedia})`, 'Basic: one photo per entry. Silver and Gold: unlimited photos and videos, up to 30 per entry'] },
+      { label: 'How memories are organised', cells: [OUR_ORGANISED, '**Journals of dated entries**, which you can group into collections, with calendar, map and media views'] },
+      { label: 'Getting started', cells: [OUR_START, '**From today:** a blank entry, with daily prompts and templates; older entries can be backdated'] },
+      { label: 'Looking back', cells: [OUR_LOOKING_BACK, '**On This Day** shows entries from the same date in past years'] },
+      { label: 'Daily journal and habits', cells: [OUR_DAILY, '**As many entries a day as you like**, with streaks for the writing habit; audio, drawings and integrations on Silver'] },
+      { label: 'Devices', cells: [OURS.devices, '**iPhone, iPad, Mac, Apple Watch, Android, Windows and the web**'] },
+      { label: 'Price (US)', cells: [OUR_PRICE, '**Basic is free**, with one photo per entry and one Day One app plus the web app. Silver is $49.99 a year; Gold, with AI features, $74.99. No monthly plan.'] },
+      { label: 'End-to-end encryption', cells: [OUR_E2EE, '**Yes**, on by default for new journals'] },
+      { label: 'Bringing a journal across', cells: [ourImport('Day One'), 'Imports Day One JSON, plain text and CSV, Journey exports on Android, and Apple Journal on iPhone and Mac'] },
       { label: 'Export', cells: [OUR_EXPORT, 'PDF, JSON with media, plain text or Markdown, and CSV on iPhone and Android'] }
     ]
   },
-  figure: { after: 'where-all-my-days-is-different', caption: 'My Story on the web: memories and their photos along the timeline, with the chapter you\'re in now beside them.' },
+  example: FIRST_CHAPTER,
   sections: [
     {
-      id: 'where-day-one-is-better',
-      title: 'Where Day One is better',
+      id: 'keep-your-day-one-journal',
+      title: 'Can I keep my Day One journal?',
       blocks: [
-        { p: 'Better you hear this from us than find it out in month three.' },
-        {
-          list: [
-            '**End-to-end encryption.** New Day One journals are encrypted on your device before they reach Day One\'s servers, with a key only you hold. Day One says it can\'t read them, and neither could anyone who broke in.',
-            '**Every device.** iPhone, iPad, Mac, Apple Watch, Android, Windows and a web app.',
-            '**Writing tools.** Daily prompts, templates, tags, location, audio with transcription, drawings, PDF scans, and integrations with Strava, Zapier, IFTTT, email and SMS.',
-            '**Room for a lot of writing.** Unlimited journals, and as many entries a day as you like.',
-            '**A real free plan.** Basic never expires; you give up photos and sync for it, not time.',
-            '**Printed books.** Silver and Gold come with a discount on printed journals.'
-          ]
-        }
+        { p: 'Yes, and you don\'t have to move it. All My Days can\'t import Day One journals yet, so start with a few memories and see whether the story suits you; your Day One entries stay exactly where they are. Day One exports everything as JSON or PDF whenever you like.' },
+        { p: 'Plenty of people will use both: Day One for long entries, All My Days for the shape around them. The chapters, the people and the turning points, and the years before you started writing.' }
       ]
     },
     {
-      id: 'where-all-my-days-is-different',
-      title: 'Where All My Days is different',
+      id: 'a-story-not-a-feed',
+      title: 'Why a story, not a feed of entries?',
       blocks: [
-        { p: 'A journal fills up from the day you start it. You can backdate an entry, but a list of entries is an awkward place to keep the thirty years before that. A Day One library is wonderful once you have ten years of it; the trouble is everything earlier.' },
-        { p: 'All My Days starts with the shape of your life instead. My Story is a timeline of chapters (the move to the coast, the years with Sam) with the memories that happened inside them, each with its photos.' },
-        { p: LIFE_SETUP },
-        { p: 'Think of it as the difference between a diary and a photo album with captions. Both are worth keeping; they answer different questions.' }
-      ]
-    },
-    {
-      id: 'privacy',
-      title: 'Privacy, plainly',
-      blocks: [
-        { p: 'This is the biggest real difference between the two, so here it is without the marketing.' },
-        { p: 'Day One\'s new journals are end-to-end encrypted by default. Entries are encrypted on your device and the key stays with you (backed up to iCloud or Google Drive if you choose). Someone who broke into Day One\'s servers would find nothing readable.' },
-        { p: `All My Days is private, but not in that way. Your archive is private to your account, encrypted in transit, ${OUR_PRIVACY_PROMISES}. But it isn't end-to-end encrypted, so it is protected by our security rather than by a key only you hold. If that's a dealbreaker, choose Day One. We'd rather lose you than pretend otherwise.` }
-      ]
-    },
-    {
-      id: 'price',
-      title: 'What each costs',
-      blocks: [
-        { p: `Day One Silver and All My Days cost the same: ${OURS.annual} a year. Day One adds a free Basic plan and a $74.99 Gold plan with AI features, and doesn't sell monthly plans. All My Days has one plan, Pro, at ${OURS.annual} a year or ${OURS.monthly} a month, after a ${OURS.trialDays}-day free trial with no card. ${AFTER_TRIAL} Prices in your currency are on the [pricing page](/pricing).` },
-        { p: 'More on Day One\'s plans in [Is Day One free?](/compare/day-one-pricing)' }
-      ]
-    },
-    {
-      id: 'using-both-or-switching',
-      title: 'Using both, or switching',
-      blocks: [
-        { p: 'You don\'t have to choose. Day One is a fine home for daily writing, and All My Days can hold the story above it: the chapters, the people, the turning points. Nothing syncs between them, so you\'d keep each one yourself.' },
-        { p: 'Can you bring a Day One journal into All My Days? Not yet. Day One lets you export everything as JSON or PDF whenever you like, so your entries are never stuck. If an importer would make the difference for you, tell us below; we\'re deciding whether to build one.' }
+        { p: 'A journal fills up from the day you start it. A Day One library is wonderful once you have ten years of it; the trouble is everything earlier, and a list of dated entries is an awkward place to keep the thirty years before that.' },
+        { p: 'All My Days starts with the shape of your life instead: the move to the coast, the years at university, the job that changed everything, each with the memories that happened inside it. Think of it as the difference between a diary and a photo album with captions. And on the anniversary of a memory, it comes back to you.' }
       ]
     }
   ],
@@ -128,16 +90,15 @@ export const dayOne: ContentPage = {
     label: 'Email us'
   },
   faqs: [
-    { q: 'Is All My Days end-to-end encrypted like Day One?', a: 'No. Your archive is private to your account, encrypted in transit, and never sold or used for ads or AI training, but it isn\'t end-to-end encrypted. Day One encrypts new journals end to end by default.' },
-    { q: 'Is Day One free?', a: 'Day One has a free Basic plan with one photo per entry and one active Day One app plus the web app. Silver ($49.99 a year) adds unlimited photos and sync across all your Day One apps; Gold ($74.99) adds AI features. Details in [Is Day One free?](/compare/day-one-pricing)' },
-    { q: 'Can I import my Day One entries into All My Days?', a: 'Not yet. Day One exports JSON and PDF at any time, so you can always keep a full copy. If you would use an importer, email us from this page.' },
-    { q: 'Which is better for remembering my life, not just my days?', a: 'All My Days. It\'s built around a timeline of your life\'s chapters and memories, starting from what you remember today. Day One is better for writing about your days as they happen.' },
-    { q: 'Does All My Days work on Windows?', a: 'Yes, in any modern browser on Windows, Mac, Linux or a Chromebook. There\'s no separate desktop app.' }
+    { q: 'Is All My Days end-to-end encrypted like Day One?', a: `${PRIVACY_ANSWER} Day One encrypts new journals end to end by default.` },
+    { q: 'Is there an All My Days app for iPhone or Android?', a: APPS_ANSWER },
+    { q: 'What happens after the free trial?', a: AFTER_TRIAL_ANSWER },
+    { q: 'Is Day One free?', a: 'Day One has a free Basic plan with one photo per entry and one active Day One app plus the web app. Silver ($49.99 a year) adds unlimited photos and sync across all your Day One apps; Gold ($74.99) adds AI features. Details in [Is Day One free?](/compare/day-one-pricing)' }
   ],
-  sources: [SOURCES.dayOnePlans, SOURCES.dayOnePricingGuide, SOURCES.dayOneWeb, SOURCES.dayOneE2ee, SOURCES.dayOneExport, SOURCES.dayOneOnThisDay, SOURCES.dayOneHome, SOURCES.ourPricing, SOURCES.ourPrivacy],
+  sources: [SOURCES.dayOnePlans, SOURCES.dayOnePricingGuide, SOURCES.dayOneWeb, SOURCES.dayOneCollections, SOURCES.dayOneE2ee, SOURCES.dayOneImport, SOURCES.dayOneImportJourney, SOURCES.dayOneImportAppleJournal, SOURCES.dayOneExport, SOURCES.dayOneOnThisDay, SOURCES.dayOneHome, SOURCES.ourPricing, SOURCES.ourPrivacy],
   reviewed: CHECKED,
-  related: ['compare-day-one-pricing', 'compare-day-one-alternatives', 'compare-day-one-vs-apple-journal', 'compare-journey'],
-  closing: { title: 'Your life,', accent: 'as a story.' }
+  related: ['compare-day-one-pricing', 'compare-day-one-alternatives', 'compare-day-one-vs-apple-journal', 'guide-life-timeline'],
+  closing: { title: 'Start with', accent: 'the years you remember.' }
 }
 
 export const appleJournal: ContentPage = {
@@ -145,86 +106,53 @@ export const appleJournal: ContentPage = {
   path: '/compare/apple-journal',
   kind: 'ours',
   label: 'All My Days vs Apple Journal',
-  summary: 'Apple Journal is free on Apple devices; All My Days keeps the story above your days, anywhere.',
-  seoTitle: 'All My Days vs Apple Journal: Which Should You Use?',
-  description: 'Apple Journal is free and private on iPhone, iPad and Mac. All My Days keeps your whole life story, on the web and your phone. An honest comparison.',
+  summary: 'Keep Apple Journal for today; keep your life story here, in any browser.',
+  seoTitle: 'All My Days vs Apple Journal: Use Both, or Go Beyond Apple',
+  description: 'Apple Journal is free for quick entries on iPhone, iPad and Mac. All My Days keeps the story of your whole life, in any browser. Side by side, and how to use both.',
   kicker: 'Compare',
-  title: 'All My Days or Apple Journal?',
-  accent: 'Maybe both.',
+  title: 'All My Days vs Apple Journal.',
+  accent: 'Your day there. Your life story here.',
   answer: [
-    'Apple Journal is free, already on your iPhone, and end-to-end encrypted, so for a quick entry about your day it\'s hard to beat. It also runs only on Apple\'s devices: iPhone, iPad and Mac.',
-    'All My Days does a different job. It keeps the chapters and memories of your whole life on one timeline, with a light journal and habits beside them, on the web and your phone. Plenty of people will be happiest with both: Apple Journal for today, All My Days for the story.'
+    'Apple Journal is free and built in, for quick, private entries about your day on iPhone, iPad and Mac. All My Days keeps the story around those days: speak or type a few memories, review the chapters it drafts, and see your life on one timeline, with a daily journal and habits beside it, in any browser. Many people will keep both.'
   ],
-  verdict: {
-    title: 'Who should choose which',
-    picks: [
-      {
-        name: 'Choose Apple Journal if',
-        points: [
-          'You only use Apple devices and don\'t plan to change.',
-          'You want something free, private and already installed.',
-          'You like Apple\'s journaling suggestions, prompted by what you\'ve been doing.',
-          'You write by hand or sketch with Apple Pencil on iPad.'
-        ]
-      },
-      {
-        name: 'Choose All My Days if',
-        points: [
-          'You want to see your life as chapters and memories, not a feed of entries.',
-          'You use Android, Windows or a browser, or might switch phones one day.',
-          OUR_PICKS.oneArchive,
-          OUR_PICKS.resurfacing
-        ]
-      }
-    ]
-  },
   table: {
-    caption: 'All My Days and Apple Journal at a glance',
+    caption: 'All My Days and Apple Journal, side by side',
     columns: ['All My Days', 'Apple Journal'],
+    ours: 0,
     rows: [
-      { label: 'Built for', cells: ['Remembering a life: chapters, memories, a light daily journal and habits', 'Quick, private entries about your day'] },
-      { label: 'Price (US)', cells: [OURS.price, 'Free'] },
-      { label: 'Apps', cells: [OURS.platforms, 'iPhone, iPad and Mac only'] },
-      { label: 'Encryption', cells: [OUR_ENCRYPTION, 'End-to-end encrypted in iCloud'] },
-      { label: 'Life timeline', cells: [OUR_TIMELINE, 'No: entries in one or more journals, browsed by date'] },
-      { label: 'Daily writing', cells: ['One page per day with photos, mood and energy', 'Entries with photos, handwriting and sketches, journaling suggestions, multiple journals'] },
-      { label: 'Habits', cells: ['Habit tracking with streaks, history and reminders', 'Journaling streaks and insights'] },
-      { label: 'Export', cells: [OUR_EXPORT, 'All entries as one ZIP with their photos, locations and media; print or save PDFs'] },
-      { label: 'Backups', cells: ['Kept on our servers, with encrypted backups', 'Synced to iCloud, but not included in iCloud backups; only in encrypted backups made on a computer'] }
+      { label: 'How memories are organised', cells: [OUR_ORGANISED, '**Entries** in one or more journals, browsed by date'] },
+      { label: 'Getting started', cells: [OUR_START, '**From today:** suggestions based on your photos, places and activity'] },
+      { label: 'Looking back', cells: [OUR_LOOKING_BACK, '**Insights and streaks**'] },
+      { label: 'Daily journal and habits', cells: [OUR_DAILY, '**Entries with photos**, handwriting and sketches, and journaling streaks'] },
+      { label: 'Devices', cells: [OURS.devices, '**iPhone, iPad and Mac only**'] },
+      { label: 'Price (US)', cells: [OUR_PRICE, '**Free**'] },
+      { label: 'End-to-end encryption', cells: [OUR_E2EE, '**Yes**, in iCloud, even with standard settings'] },
+      { label: 'Backups', cells: ['**Kept for you** on our servers, with encrypted backups', '**Synced to iCloud, but not in iCloud backups**; only in encrypted backups made on a computer'] },
+      { label: 'Export', cells: [OUR_EXPORT, '**One ZIP** of all entries with their photos, locations and media; print or save PDFs'] }
     ]
   },
-  figure: { after: 'what-all-my-days-adds', caption: 'My Story on the web: memories and their photos along the timeline, with the chapter you\'re in now beside them.' },
+  example: FIRST_CHAPTER,
   sections: [
     {
-      id: 'why-apple-journal-is-a-great-default',
-      title: 'Why Apple Journal is a great default',
-      blocks: [
-        { p: 'It\'s free, it\'s already there, and it\'s private: Apple lists Journal among the iCloud data that is end-to-end encrypted, even with standard settings. You can lock it with Face ID, keep several journals, write by hand on iPad, and let suggestions nudge you after you\'ve been somewhere or done something. For a two-minute entry before bed, nothing is quicker.' }
-      ]
-    },
-    {
-      id: 'where-it-stops',
-      title: 'Where it stops',
-      blocks: [
-        { p: 'Apple Journal lives where Apple lives. There\'s no Android app, no Windows app and no web version, so a journal you keep for twenty years is tied to the phones you buy for twenty years. You can export everything as a ZIP, but nothing outside Apple\'s devices opens Apple Journal itself.' },
-        { p: 'It\'s also a journal in the classic sense: entries, in order. That\'s the right shape for today. It\'s an awkward shape for all the years before you started writing.' }
-      ]
-    },
-    {
-      id: 'what-all-my-days-adds',
-      title: 'What All My Days adds',
-      blocks: [
-        { p: 'A timeline of your life, rather than a list of entries. My Story holds your chapters (a home, a job, a relationship) and the memories inside them, with their photos.' },
-        { p: LIFE_SETUP },
-        { p: 'And it works in any browser, so your archive isn\'t tied to one kind of phone. Export takes everything with you in one ZIP whenever you like.' }
-      ]
-    },
-    {
       id: 'using-both',
-      title: 'Using both',
+      title: 'How to use both',
       blocks: [
-        { p: 'If you love Apple Journal for quick entries, keep it. Use All My Days for the layer above: the moves, the jobs, the people, the turning points, with photos. The two don\'t sync, so think of them as a diary and an album on the same shelf.' },
-        { p: 'Can you move Apple Journal entries into All My Days? Not yet. Apple Journal can export all your entries as a ZIP file, so you can always keep a copy.' }
+        { p: 'Keep Apple Journal for the two-minute entry before bed. Use All My Days for the layer above it.' },
+        {
+          list: [
+            '**In Apple Journal:** today\'s thoughts, handwriting on iPad, and suggestions drawn from your day.',
+            '**In All My Days:** the moves, the jobs, the people and the turning points, as chapters with the memories inside them, plus a page per day and your habits if you want them.',
+            '**Looking back:** your memories come back on their anniversaries, so the old chapters don\'t stay buried.'
+          ]
+        },
+        { p: 'The two don\'t sync, and All My Days can\'t import Apple Journal entries yet. Journal exports all your entries as a ZIP whenever you like, so you always have a copy.' }
+      ]
+    },
+    {
+      id: 'beyond-apple',
+      title: 'If you might leave Apple one day',
+      blocks: [
+        { p: 'Apple Journal runs only on iPhone, iPad and Mac, so a journal you keep for twenty years is tied to the phones you buy for twenty years. All My Days runs in any modern browser, on Windows, Linux and Chromebooks too, and exports everything in one ZIP. More options in [journal apps for Android, Windows and the web](/compare/apple-journal-alternatives).' }
       ]
     },
     {
@@ -236,10 +164,10 @@ export const appleJournal: ContentPage = {
     }
   ],
   faqs: [
-    { q: 'Is Apple Journal private?', a: 'Yes. Apple lists Journal data as end-to-end encrypted in iCloud with standard settings, and you can lock the app with Face ID, Touch ID or your passcode.' },
-    { q: 'Is Apple Journal available on Android or Windows?', a: 'No. Apple offers Journal on iPhone, iPad and Mac only. See [journal apps for Android, Windows and the web](/compare/apple-journal-alternatives).' },
-    { q: 'Can I move my Apple Journal entries to All My Days?', a: 'Not yet. Apple Journal can export all your entries as a ZIP file, so you can keep a copy anywhere.' },
-    { q: 'Is All My Days free like Apple Journal?', a: `No. There's a ${OURS.trialDays}-day free trial with no card, then one plan, Pro, at ${OURS.annual} a year or ${OURS.monthly} a month. ${AFTER_TRIAL}` }
+    { q: 'Is All My Days free like Apple Journal?', a: `No. After a ${OURS.trialDays}-day free trial with no card, Pro is ${OURS.annual} a year or ${OURS.monthly} a month. If you don't buy, nothing is charged or deleted.` },
+    { q: 'Is there an All My Days app for iPhone?', a: APPS_ANSWER },
+    { q: 'Is All My Days end-to-end encrypted like Apple Journal?', a: `${PRIVACY_ANSWER} Apple lists Journal among the iCloud data that is end-to-end encrypted.` },
+    { q: 'Is Apple Journal available on Android or Windows?', a: 'No. Apple offers Journal on iPhone, iPad and Mac only. See [journal apps for Android, Windows and the web](/compare/apple-journal-alternatives).' }
   ],
   sources: [SOURCES.appleJournalStore, SOURCES.appleJournalProtect, SOURCES.appleJournalExport, SOURCES.appleICloudSecurity, SOURCES.ourPricing, SOURCES.ourPrivacy],
   reviewed: CHECKED,
@@ -252,106 +180,58 @@ export const journey: ContentPage = {
   path: '/compare/journey',
   kind: 'ours',
   label: 'All My Days vs Journey',
-  summary: 'Journey is the journal for every device; All My Days keeps your life as a story.',
-  seoTitle: 'All My Days vs Journey: Which Journal App Fits You?',
-  description: 'Journey runs on almost every device, with optional end-to-end encryption; All My Days keeps your life as a story on one timeline. An honest comparison.',
+  summary: 'Your whole life as a story, or a journal on every device.',
+  seoTitle: 'All My Days vs Journey: Life Story or Everyday Journal?',
+  description: 'Journey is a journal for writing on every device. All My Days turns the memories you have into a timeline of your life, with a journal and habits. Side by side.',
   kicker: 'Compare',
-  title: 'All My Days or Journey?',
-  accent: 'Two different jobs.',
+  title: 'All My Days vs Journey.',
+  accent: 'The whole story, not just today\'s entry.',
   answer: [
-    'Journey is the journal that runs on almost anything: Android, iPhone, iPad, Mac, Windows, Linux, the web and even smartwatches, with end-to-end encryption you can turn on with any plan, and importers for Day One, Apple Journal and Daylio. Its Membership costs about $50 a year.',
-    'All My Days is narrower and more opinionated: a timeline of your life\'s chapters and memories, a light daily journal and habits, on the web and your phone. Choose Journey to write everywhere; choose All My Days to see your life as a story.'
+    'All My Days is for the story of your whole life: speak or type a few memories, review the chapters it drafts, then keep a daily journal and habits beside them, in any browser. Journey is a journal for writing entries on almost any device, Linux and watches included.'
   ],
-  verdict: {
-    title: 'Who should choose which',
-    picks: [
-      {
-        name: 'Choose Journey if',
-        points: [
-          'You want one journal on every device you own, Linux and smartwatches included.',
-          'End-to-end encryption matters to you; Journey offers it on every plan once you turn it on.',
-          'You\'re leaving Day One, Apple Journal or Daylio and want your old entries brought across.',
-          'You\'d like to pay once: Journey sells lifetime options as well as subscriptions.'
-        ]
-      },
-      { name: 'Choose All My Days if', points: [OUR_PICKS.bigPicture, OUR_PICKS.fromMemory, OUR_PICKS.oneArchive, OUR_PICKS.resurfacing] }
-    ]
-  },
   table: {
-    caption: 'All My Days and Journey at a glance',
+    caption: 'All My Days and Journey, side by side',
     columns: ['All My Days', 'Journey'],
+    ours: 0,
     rows: [
-      { label: 'Built for', cells: ['Remembering a life: chapters, memories, a light daily journal and habits', 'Writing everywhere: a journal for every device'] },
-      { label: 'Price (US)', cells: [OURS.price, 'A free version; Membership is $4.17 a month billed annually (about $50 a year), with monthly and lifetime options'] },
-      { label: 'Apps', cells: [OURS.platforms, 'Android, iPhone, iPad, Mac, Windows, Linux, web, Wear OS and Apple Watch'] },
-      { label: 'Encryption', cells: [OUR_ENCRYPTION, 'Optional end-to-end encryption in Journey Cloud Sync, on every plan; media is processed on its servers before it\'s encrypted'] },
-      { label: 'Life timeline', cells: [OUR_TIMELINE, '—'] },
-      { label: 'Old memories', cells: [OUR_RESURFACING, 'Throwback, on Membership'] },
-      { label: 'Import from other apps', cells: ['Not yet', 'Day One and Daylio; Apple Journal on its Mac, Windows and Linux apps'] },
-      { label: 'Export', cells: [OUR_EXPORT, 'ZIP and PDF; Word and ePub on Membership (up to 1,000 entries a month)'] },
-      { label: 'Storage', cells: [`Pro: ${OURS.media} for photos and video; memories, entries and habits are unlimited (the trial has ${OURS.trialMedia})`, 'Membership: 10 GB and 5,000 entries on Journey Cloud Sync, up to 20 files per entry'] },
-      { label: 'AI', cells: ['Optional: Life Setup drafts memories from what you say or type, and you review each one', 'An AI chat companion, with more chat on Membership'] }
+      { label: 'How memories are organised', cells: [OUR_ORGANISED, '**Dated entries**, in timeline, calendar, map and photo views'] },
+      { label: 'Devices', cells: [OURS.devices, '**Android, iPhone, iPad, Mac, Windows, Linux, web, Wear OS and Apple Watch**'] },
+      { label: 'Bringing a journal across', cells: [ourImport('Journey'), 'Imports Day One and Daylio; Apple Journal on its Mac, Windows and Linux apps'] },
+      { label: 'Getting started', cells: [OUR_START, '**From today:** a new entry, with an AI chat companion built in'] },
+      { label: 'Looking back', cells: [OUR_LOOKING_BACK, '**Throwback** to past entries, on Membership'] },
+      { label: 'Daily journal and habits', cells: [OUR_DAILY, '**Entries** with photos, video, audio and a mood tag'] },
+      { label: 'Price (US)', cells: [OUR_PRICE, '**A free version**; Membership is about $50 a year, with monthly and lifetime options'] },
+      { label: 'Storage', cells: [OUR_STORAGE, '**Membership: 10 GB** and 5,000 entries on Journey Cloud Sync'] },
+      { label: 'End-to-end encryption', cells: [OUR_E2EE, '**Optional**, on every plan, once you turn it on in Journey Cloud Sync; media is processed on its servers first and entry dates stay unencrypted'] },
+      { label: 'Export', cells: [OUR_EXPORT, '**ZIP and PDF**; Word and ePub on Membership'] }
     ]
   },
-  figure: { after: 'where-all-my-days-is-different', caption: 'My Story on the web: memories and their photos along the timeline, with the chapter you\'re in now beside them.' },
+  example: FIRST_CHAPTER,
   sections: [
     {
-      id: 'where-journey-is-better',
-      title: 'Where Journey is better',
+      id: 'keep-your-journey-journal',
+      title: 'Can I keep my Journey journal?',
       blocks: [
-        {
-          list: [
-            '**Platforms.** If it has a screen, Journey probably runs on it: Android, iPhone, iPad, Mac, Windows, Linux, the web, Wear OS and Apple Watch.',
-            '**End-to-end encryption on every plan,** including the free one, once you turn it on in Journey Cloud Sync.',
-            '**Getting your past in.** Journey has import guides for Day One, Apple Journal and Daylio.',
-            '**Ways out, too.** Export to ZIP and PDF, and on Membership to Word and ePub.',
-            '**Sharing.** Shared journals and web links, plus Zapier and journaling by email.',
-            '**Paying once.** Lifetime Membership and per-platform licences, if you dislike subscriptions.'
-          ]
-        }
+        { p: 'Yes. All My Days can\'t import Journey entries yet, so keep writing there if you like and start your story here with a few memories. Journey exports to ZIP and PDF at any time, so you always have a full copy.' }
       ]
     },
     {
-      id: 'where-all-my-days-is-different',
-      title: 'Where All My Days is different',
+      id: 'a-story-not-a-feed',
+      title: 'Why a story, not more entries?',
       blocks: [
-        { p: 'A journal on every device is like having a notebook in every room. Lovely, but it\'s still a notebook. What most of us are missing isn\'t another page; it\'s the table of contents.' },
-        { p: 'All My Days is that table of contents. My Story puts the chapters of your life (a home, a job, a relationship) on one timeline, with the memories that happened inside them.' },
-        { p: LIFE_SETUP }
-      ]
-    },
-    {
-      id: 'privacy',
-      title: 'Privacy, plainly',
-      blocks: [
-        { p: 'Journey offers end-to-end encryption on every plan, once you turn it on in Journey Cloud Sync with a passphrase. Two limits, in Journey\'s own words: photos, audio and video go to its servers to be processed before they\'re encrypted (the originals are then deleted), and some metadata, such as the date and time of each entry, stays unencrypted.' },
-        { p: `All My Days is private to your account, encrypted in transit, ${OUR_PRIVACY_PROMISES}. It isn't end-to-end encrypted. If that matters more to you than the timeline, Journey is the better choice.` }
-      ]
-    },
-    {
-      id: 'price',
-      title: 'What each costs',
-      blocks: [
-        { p: `Close to the same for a year. Journey's Membership is $4.17 a month billed annually, about $50, and it also sells monthly and lifetime options and keeps a free version. All My Days is ${OURS.annual} a year or ${OURS.monthly} a month, after a ${OURS.trialDays}-day free trial with no card. ${AFTER_TRIAL} Prices in your currency are on the [pricing page](/pricing).` }
-      ]
-    },
-    {
-      id: 'using-both-or-switching',
-      title: 'Using both, or switching',
-      blocks: [
-        { p: 'Journey for writing everywhere, All My Days for the story: the two can sit side by side. Nothing syncs between them.' },
-        { p: 'All My Days can\'t import a Journey journal yet. Journey exports to ZIP and PDF, so you can always keep a full copy.' }
+        { p: 'A journal on every device is like a notebook in every room. Lovely, but it\'s still a notebook. What most of us are missing isn\'t another page; it\'s the table of contents.' },
+        { p: 'All My Days is that table of contents. My Story puts the chapters of your life (a home, a job, a relationship) on one timeline, with the memories that happened inside them, and brings them back on their anniversaries.' }
       ]
     }
   ],
   faqs: [
-    { q: 'Is Journey end-to-end encrypted?', a: 'It can be. Journey offers end-to-end encryption on every plan, including the free one, but you turn it on yourself in Journey Cloud Sync. Photos and other media are processed on its servers before they\'re encrypted, and entry dates stay unencrypted.' },
-    { q: 'Is Journey free?', a: 'There\'s a free version with limited access. Membership, about $50 a year, unlocks Journey on every platform, including the web.' },
-    { q: 'Can I import my Journey entries into All My Days?', a: 'Not yet. Journey exports to ZIP and PDF at any time, so you can keep a full copy.' },
+    { q: 'Is All My Days end-to-end encrypted?', a: `${PRIVACY_ANSWER} Journey offers end-to-end encryption on every plan once you turn it on in Journey Cloud Sync.` },
+    { q: 'Is there an All My Days app for iPhone or Android?', a: APPS_ANSWER },
+    { q: 'What happens after the free trial?', a: AFTER_TRIAL_ANSWER },
     { q: 'Does All My Days work on Linux?', a: 'Yes, in any modern browser. There\'s no separate desktop app.' }
   ],
-  sources: [SOURCES.journeyHome, SOURCES.journeyMembership, SOURCES.journeyPlans, SOURCES.journeyEncryption, SOURCES.journeyImportExport, SOURCES.journeyImportAppleJournal, SOURCES.ourPricing, SOURCES.ourPrivacy],
+  sources: [SOURCES.journeyHome, SOURCES.journeyBasics, SOURCES.journeyMembership, SOURCES.journeyPlans, SOURCES.journeyEncryption, SOURCES.journeyImportExport, SOURCES.journeyImportAppleJournal, SOURCES.ourPricing, SOURCES.ourPrivacy],
   reviewed: CHECKED,
   related: ['compare-day-one-vs-journey', 'compare-day-one', 'compare-day-one-alternatives', 'guide-life-timeline'],
-  closing: { title: 'Your life,', accent: 'as a story.' }
+  closing: { title: 'Start with', accent: 'the years you remember.' }
 }

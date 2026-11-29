@@ -1,64 +1,37 @@
-// Alternatives and pricing pages, in the plainer editorial register (docs/voice.md). They compare other apps only:
-// All My Days appears in the one labelled panel, with its gaps stated as plainly as everyone else's (owner,
-// 2026-11-29). Facts come from SOURCES (lib/marketing/apps.ts) as read on CHECKED.
+// Alternatives and pricing pages, in the plainer editorial register (docs/voice.md). They compare other apps only
+// and answer the reader's own question first (why they're leaving, where Apple Journal runs, what Day One costs);
+// All My Days appears in the one labelled panel after the table, which says where it starts fresh (owner,
+// 2026-11-29; structure with Astra). Facts come from SOURCES (lib/marketing/apps.ts) as read on CHECKED.
 import { CHECKED, OURS, SOURCES } from '../apps'
-import { PLATFORMS_PHRASE } from '../site'
 import type { ContentPage } from '../types'
-
-const OUR_GAPS = 'It isn\'t end-to-end encrypted, and it can\'t import from other apps yet.'
-const OUR_TRIAL = `${OURS.price}, after a ${OURS.trialDays}-day free trial with no card; if you don't buy, nothing is charged or deleted.`
 
 export const dayOneAlternatives: ContentPage = {
   id: 'compare-day-one-alternatives',
   path: '/compare/day-one-alternatives',
   kind: 'others',
   label: 'Day One alternatives',
-  summary: 'Leaving Day One? The options, and when to stay.',
-  seoTitle: 'Day One Alternatives: Journal Apps Compared Honestly',
+  summary: 'Leaving Day One? The right app for your reason.',
+  seoTitle: 'Day One Alternatives: The Right Journal for Why You\'re Leaving',
   description: 'The best Day One alternatives for price, privacy and platforms: Apple Journal, Journey and Diarium, and how to take your journal with you.',
   kicker: 'Alternatives',
-  title: 'Day One alternatives',
-  accent: 'And when to stay put.',
+  title: 'Day One alternatives,',
+  accent: 'matched to why you\'re leaving.',
   answer: [
-    'The best Day One alternative depends on why you\'re leaving. For a free journal on Apple devices, Apple Journal. For a cross-platform journal with optional end-to-end encryption, monthly or lifetime payment and a Day One importer, Journey. To pay once and skip accounts, Diarium, which also imports Day One journals.',
-    'Leaving over price alone? Check Day One\'s free Basic plan first: it keeps unlimited journals and end-to-end encryption, with one photo per entry and one active Day One app plus the web app.'
+    'The best Day One alternative depends on why you\'re leaving. For a free journal on Apple devices, Apple Journal. For Linux, a watch, or monthly and lifetime payment, Journey. To pay once and skip accounts, Diarium. Journey and Diarium both import Day One journals.',
+    'Leaving over price alone? Day One\'s free Basic plan keeps unlimited journals and end-to-end encryption, with one photo per entry and one active Day One app plus the web app.'
   ],
-  verdict: {
-    title: 'The short version',
-    picks: [
-      { name: 'Apple Journal', points: ['Free, end-to-end encrypted and already on your iPhone.', 'iPhone, iPad and Mac only, and its pages list no way to import a Day One journal.'] },
-      { name: 'Journey', points: ['Runs on nearly everything, Linux included, with optional end-to-end encryption on every plan.', 'Imports Day One journals. Membership is about $50 a year, with monthly and lifetime options.'] },
-      { name: 'Diarium', points: ['A one-time purchase per platform, with no account and sync through your own cloud storage.', 'Imports Day One journals. No web app; end-to-end encryption is an opt-in beta.'] }
-    ]
-  },
   table: {
-    caption: 'Day One alternatives at a glance',
-    columns: ['Apple Journal', 'Journey', 'Diarium'],
+    caption: 'Find your reason, then the app',
+    columns: ['Consider', 'The trade-off', 'Imports Day One?'],
     rows: [
-      { label: 'Best for', cells: ['Quick, private entries on Apple devices', 'Writing on every device', 'Paying once, with no account'] },
-      { label: 'Price (US)', cells: ['Free', 'Free version; Membership about $50 a year, or monthly, or lifetime', 'Free on most platforms; Pro is a one-time purchase per platform'] },
-      { label: 'Apps', cells: ['iPhone, iPad and Mac', 'Android, iPhone, iPad, Mac, Windows, Linux, web and watches', 'Windows, Android, iPhone, iPad and Mac'] },
-      { label: 'End-to-end encryption', cells: ['Yes, by default, in iCloud', 'Optional on every plan; you turn it on in Journey Cloud Sync', 'Optional beta for cloud sync, per its developer'] },
-      { label: 'Imports Day One', cells: ['—', 'Yes', 'Yes'] }
+      { label: 'You want it free', cells: ['**Apple Journal**', 'iPhone, iPad and Mac only. Or stay on Day One\'s free Basic plan, with one photo per entry', '—'] },
+      { label: 'You\'re done with subscriptions', cells: ['**Diarium**', 'No web app, and you look after the cloud storage it syncs to', '**Yes**'] },
+      { label: 'You need Linux, a watch or a monthly plan', cells: ['**Journey**', 'End-to-end encryption is optional, and you turn it on yourself', '**Yes**'] },
+      { label: 'You don\'t want the AI features', cells: ['**Day One Silver**', 'The AI features are on Gold; Silver ($49.99 a year) has none of them', 'It\'s Day One'] }
     ],
     note: 'A dash means the app\'s own pages don\'t list it.'
   },
   sections: [
-    {
-      id: 'why-are-you-leaving',
-      title: 'Why are you leaving Day One?',
-      blocks: [
-        { p: 'Day One is a very good journal, so the right replacement depends on the reason. Match yours:' },
-        {
-          list: [
-            '**The price.** Day One\'s Basic plan is free for good; Apple Journal is free on Apple devices; Diarium is a one-time purchase. See [Is Day One free?](/compare/day-one-pricing)',
-            '**Subscriptions in general.** Diarium sells a one-time Pro licence per platform; Journey sells lifetime Membership.',
-            '**Your devices.** Journey runs on Linux and Wear OS as well as everything Day One covers.',
-            '**The AI features.** You don\'t have to have them: they\'re on Gold, and Silver ($49.99 a year) has none of them.'
-          ]
-        }
-      ]
-    },
     {
       id: 'apple-journal',
       title: 'Apple Journal: free, if you\'re all Apple',
@@ -96,10 +69,10 @@ export const dayOneAlternatives: ContentPage = {
     }
   ],
   panel: {
-    after: 'verdict',
-    title: 'Want the story, not another journal?',
-    text: `All My Days, which publishes this page, isn't a Day One replacement. It keeps a timeline of your life's chapters and memories, with a light daily journal and habits beside it, on ${PLATFORMS_PHRASE}. ${OUR_GAPS} ${OUR_TRIAL}`,
-    links: [{ label: 'All My Days vs Day One, in full', to: '/compare/day-one' }]
+    after: 'table',
+    title: 'Leaving for the bigger picture?',
+    text: 'If what\'s missing is the shape of your life rather than another notebook, start a timeline from the memories you have. Speak or type a few, and All My Days drafts your first chapters for you to review, with a daily journal and habits beside them. It can\'t import Day One yet, so keep your Day One archive and start your story fresh.',
+    links: [{ label: 'All My Days vs Day One', to: '/compare/day-one' }]
   },
   faqs: [
     { q: 'What is the best free alternative to Day One?', a: 'On Apple devices, Apple Journal: free and end-to-end encrypted. Elsewhere, Journey has a free version and Diarium is free on most platforms. Day One\'s own Basic plan is free too.' },
@@ -110,8 +83,7 @@ export const dayOneAlternatives: ContentPage = {
   ],
   sources: [SOURCES.dayOnePlans, SOURCES.dayOneWeb, SOURCES.dayOneExport, SOURCES.dayOneImport, SOURCES.appleJournalStore, SOURCES.appleICloudSecurity, SOURCES.journeyHome, SOURCES.journeyMembership, SOURCES.journeyPlans, SOURCES.journeyEncryption, SOURCES.journeyImportExport, SOURCES.diariumHome, SOURCES.diariumEncryption, SOURCES.ourPricing, SOURCES.ourPrivacy],
   reviewed: CHECKED,
-  related: ['compare-day-one', 'compare-day-one-vs-journey', 'compare-day-one-vs-diarium', 'compare-day-one-pricing'],
-  closing: { title: 'Your life,', accent: 'as a story.' }
+  related: ['compare-day-one', 'compare-day-one-vs-journey', 'compare-day-one-vs-diarium', 'compare-day-one-pricing']
 }
 
 export const appleJournalAlternatives: ContentPage = {
@@ -141,13 +113,13 @@ export const appleJournalAlternatives: ContentPage = {
     caption: 'Journal apps that run beyond Apple devices',
     columns: ['Day One', 'Journey', 'Diarium'],
     rows: [
-      { label: 'Android', cells: ['Yes', 'Yes', 'Yes, including Chromebooks'] },
-      { label: 'Windows', cells: ['Yes', 'Yes', 'Yes'] },
-      { label: 'Web', cells: ['Yes', 'Yes', '—'] },
-      { label: 'iPhone', cells: ['Yes', 'Yes', 'Yes'] },
-      { label: 'Price (US)', cells: ['Basic free; Silver $49.99 a year', 'Free version; Membership about $50 a year', 'Free on most platforms; Pro is a one-time purchase per platform'] },
-      { label: 'End-to-end encryption', cells: ['Yes, by default', 'Optional on every plan; you turn it on in Journey Cloud Sync', 'Optional beta for cloud sync, per its developer'] },
-      { label: 'Imports Apple Journal', cells: ['On iPhone and Mac', 'On its Mac, Windows and Linux apps', 'On its Apple apps, per its developer (November 2025)'] }
+      { label: 'Android', cells: ['**Yes**', '**Yes**', '**Yes**, including Chromebooks'] },
+      { label: 'Windows', cells: ['**Yes**', '**Yes**', '**Yes**'] },
+      { label: 'Web', cells: ['**Yes**', '**Yes**', '—'] },
+      { label: 'iPhone', cells: ['**Yes**', '**Yes**', '**Yes**'] },
+      { label: 'Imports Apple Journal', cells: ['**On iPhone and Mac**', '**On its Mac, Windows and Linux apps**', '**On its Apple apps**, per its developer (November 2025)'] },
+      { label: 'Price (US)', cells: ['**Basic free**; Silver $49.99 a year', '**Free version**; Membership about $50 a year', '**Free on most platforms**; Pro is a one-time purchase per platform'] },
+      { label: 'End-to-end encryption', cells: ['**Yes, by default**', '**Optional** on every plan; you turn it on in Journey Cloud Sync', '**Optional beta** for cloud sync, per its developer'] }
     ],
     note: 'A dash means the app\'s own pages don\'t list it.'
   },
@@ -191,9 +163,9 @@ export const appleJournalAlternatives: ContentPage = {
     }
   ],
   panel: {
-    after: 'verdict',
-    title: 'Want your life story in any browser?',
-    text: `All My Days, which publishes this page, works in any browser, on Windows and Android included. It isn't a like-for-like replacement for Apple Journal: it keeps a timeline of your life's chapters and memories, with a light daily journal and habits beside it, and plenty of iPhone users keep both. ${OUR_GAPS} ${OUR_TRIAL}`,
+    after: 'table',
+    title: 'Starting fresh on Windows or the web?',
+    text: 'All My Days runs in any modern browser, on Windows, Linux and Chromebooks too. Speak or type a few memories, and it drafts a timeline of your life for you to review, with a daily journal and habits beside it. It doesn\'t import Apple Journal entries yet, so keep your export safe.',
     links: [{ label: 'All My Days vs Apple Journal', to: '/compare/apple-journal' }]
   },
   faqs: [
@@ -205,8 +177,7 @@ export const appleJournalAlternatives: ContentPage = {
   ],
   sources: [SOURCES.appleJournalStore, SOURCES.appleJournalExport, SOURCES.appleICloudSecurity, SOURCES.dayOneHome, SOURCES.dayOnePlans, SOURCES.dayOneE2ee, SOURCES.dayOneImportAppleJournal, SOURCES.journeyHome, SOURCES.journeyPlans, SOURCES.journeyEncryption, SOURCES.journeyImportAppleJournal, SOURCES.diariumHome, SOURCES.diariumEncryption, SOURCES.diariumAppleJournal, SOURCES.ourPricing, SOURCES.ourPrivacy],
   reviewed: CHECKED,
-  related: ['compare-apple-journal', 'compare-day-one-vs-apple-journal', 'compare-day-one-alternatives', 'guide-life-timeline'],
-  closing: { title: 'Keep the story', accent: 'anywhere.' }
+  related: ['compare-apple-journal', 'compare-day-one-vs-apple-journal', 'compare-day-one-alternatives', 'guide-life-timeline']
 }
 
 export const dayOnePricing: ContentPage = {
@@ -236,10 +207,10 @@ export const dayOnePricing: ContentPage = {
     caption: 'Day One plans compared (US prices)',
     columns: ['Basic', 'Silver', 'Gold'],
     rows: [
-      { label: 'Price', cells: ['Free', '$49.99 a year', '$74.99 a year'] },
+      { label: 'Price', cells: ['**Free**', '**$49.99 a year**', '**$74.99 a year**'] },
+      { label: 'Photos and video', cells: ['**One photo per entry**', '**Unlimited**, up to 30 per entry', '**Unlimited**, up to 30 per entry'] },
+      { label: 'Devices', cells: ['**One active Day One app**, plus the web app', '**All your Day One apps**, in sync', '**All your Day One apps**, in sync'] },
       { label: 'Journals', cells: ['Unlimited', 'Unlimited', 'Unlimited'] },
-      { label: 'Photos and video', cells: ['One photo per entry', 'Unlimited, up to 30 per entry', 'Unlimited, up to 30 per entry'] },
-      { label: 'Devices', cells: ['One active Day One app, plus the web app', 'All your Day One apps, in sync', 'All your Day One apps, in sync'] },
       { label: 'End-to-end encryption', cells: ['Yes, with Day One Sync', 'Yes', 'Yes'] },
       { label: 'Prompts, templates, On This Day, reminders, streaks', cells: ['Yes', 'Yes', 'Yes'] },
       { label: 'Audio and transcription', cells: ['—', 'Yes', 'Yes'] },
@@ -289,9 +260,9 @@ export const dayOnePricing: ContentPage = {
     }
   ],
   panel: {
-    after: 'cheaper-options',
-    title: 'Not after another journal?',
-    text: `All My Days, which publishes this page, costs the same as Silver, ${OURS.annual} a year, or ${OURS.monthly} a month, after a ${OURS.trialDays}-day free trial with no card. It does a different job: a timeline of your life's chapters and memories, with a light daily journal and habits beside it. ${OUR_GAPS}`,
+    after: 'table',
+    title: 'Paying for a journal? Make it your life story.',
+    text: `All My Days costs the same as Silver, ${OURS.annual} a year, or ${OURS.monthly} a month, and does a different job: speak or type a few memories, and it drafts a timeline of your life for you to review, with a daily journal and habits beside it.`,
     links: [{ label: 'All My Days vs Day One', to: '/compare/day-one' }]
   },
   faqs: [
@@ -302,6 +273,5 @@ export const dayOnePricing: ContentPage = {
   ],
   sources: [SOURCES.dayOnePlans, SOURCES.dayOnePricingGuide, SOURCES.dayOneSubscribe, SOURCES.dayOneWeb, SOURCES.dayOneWindows, SOURCES.dayOneE2ee, SOURCES.appleJournalStore, SOURCES.journeyMembership, SOURCES.journeyPlans, SOURCES.diariumHome, SOURCES.ourPricing],
   reviewed: CHECKED,
-  related: ['compare-day-one-alternatives', 'compare-day-one', 'compare-day-one-vs-journey', 'compare-day-one-vs-apple-journal'],
-  closing: { title: 'Your life,', accent: 'as a story.' }
+  related: ['compare-day-one-alternatives', 'compare-day-one', 'compare-day-one-vs-journey', 'compare-day-one-vs-apple-journal']
 }
