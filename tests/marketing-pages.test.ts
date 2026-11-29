@@ -45,8 +45,11 @@ test('pages are dated, sourced where they make claims, and place the All My Days
       assert.equal(page.table?.ours, undefined, `${page.id}: no column is ours`);
     }
     if (page.kind === 'others') {
-      // Pages about other apps name All My Days only in the labelled panel, their one pitch (owner, 2026-11-29).
+      // Pages about other apps name All My Days only in the labelled panel, their one pitch (owner, 2026-11-29),
+      // and the panel states the trade-offs those pages weigh beside its trial.
       assert.equal(page.closing, undefined, `${page.id}: no closing call to action`);
+      assert.match(page.panel?.caveat ?? '', /end-to-end encrypted/, `${page.id}: panel states no end-to-end encryption`);
+      assert.match(page.panel?.caveat ?? '', /import/, `${page.id}: panel states no import`);
       const body = JSON.stringify([page.description, page.answer, page.verdict, page.table, page.example, page.sections, page.faqs]);
       assert.doesNotMatch(body, /All My Days/, `${page.id}: All My Days appears only in the panel`);
     } else {

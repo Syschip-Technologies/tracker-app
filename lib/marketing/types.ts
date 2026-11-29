@@ -65,7 +65,14 @@ export type ContentPage = {
    * The All My Days panel ('others' and 'guide' pages), after the table or the named section. On pages about other
    * apps it is the page's one product pitch; they have no closing call to action.
    */
-  panel?: { after: 'table' | string, title: string, text: Rich, links?: { label: string, to: string }[] }
+  panel?: {
+    after: 'table' | string
+    title: string
+    text: Rich
+    /** The trade-offs a reader of this page would weigh, shown beside the trial (no end-to-end encryption, no import). */
+    caveat?: string
+    links?: { label: string, to: string }[]
+  }
   /** The product, shown with the landing's My Story capture (STORY_SCREENSHOT) after the named section. */
   figure?: { after: string, caption: string }
   /** A secondary, clearly labelled invitation by email to support (for example interest in a Day One import). */
