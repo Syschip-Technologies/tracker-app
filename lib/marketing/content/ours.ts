@@ -53,7 +53,7 @@ export const dayOne: ContentPage = {
     columns: ['All My Days', 'Day One'],
     ours: 0,
     rows: [
-      { label: 'How memories are organised', cells: [OUR_ORGANISED, '**Journals of dated entries**, which you can group into collections, with calendar, map and media views'] },
+      { label: 'How memories are organised', cells: [OUR_ORGANISED, '**Journals of dated entries**, with calendar, map and media views; grouping journals into collections takes Silver or Gold'] },
       { label: 'Getting started', cells: [OUR_START, '**From today:** a blank entry, with daily prompts and templates; older entries can be backdated'] },
       { label: 'Looking back', cells: [OUR_LOOKING_BACK, '**On This Day** shows entries from the same date in past years'] },
       { label: 'Daily journal and habits', cells: [OUR_DAILY, '**As many entries a day as you like**, with streaks for the writing habit; audio, drawings and integrations on Silver'] },

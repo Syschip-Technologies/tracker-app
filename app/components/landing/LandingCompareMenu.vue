@@ -35,6 +35,13 @@ function onClick() {
   show()
 }
 
+// Choosing a link closes the menu, including the page already open (the router doesn't navigate then, so the route
+// watcher never fires); focus goes back to Compare in that case.
+function onItemClick(to: string) {
+  hide()
+  if (route.path === to) button.value?.focus()
+}
+
 function onPointerEnter(event: PointerEvent) {
   if (event.pointerType === 'mouse') show()
 }
@@ -103,7 +110,7 @@ onBeforeUnmount(() => {
           <p class="compare-group-title">{{ group.title }}</p>
           <ul>
             <li v-for="item in group.items" :key="item.to">
-              <NuxtLink :to="item.to" class="compare-item">
+              <NuxtLink :to="item.to" class="compare-item" @click="onItemClick(item.to)">
                 <span class="compare-item-label">{{ item.label }}</span>
                 <span v-if="item.note" class="compare-item-note">{{ item.note }}</span>
               </NuxtLink>
@@ -122,6 +129,7 @@ onBeforeUnmount(() => {
 }
 
 .compare-trigger {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -139,6 +147,17 @@ onBeforeUnmount(() => {
   color: var(--lp-t1);
 }
 
+/* While open, a hover bridge from the trigger down into the panel, only as wide as the trigger, so it never covers
+   the other header controls. */
+.compare-trigger[aria-expanded='true']::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  height: 28px;
+}
+
 .compare-caret {
   width: 12px;
   height: 12px;
@@ -149,7 +168,6 @@ onBeforeUnmount(() => {
   transform: rotate(180deg);
 }
 
-/* A hover bridge covers the gap between the trigger and the panel. */
 .compare-panel {
   position: absolute;
   top: calc(100% - 6px);
@@ -161,13 +179,6 @@ onBeforeUnmount(() => {
   background: var(--lp-surface);
   box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
   transform: translateX(-50%);
-}
-
-.compare-panel::before {
-  content: '';
-  position: absolute;
-  inset: -28px 0 auto;
-  height: 28px;
 }
 
 .compare-groups {

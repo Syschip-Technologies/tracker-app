@@ -15,7 +15,8 @@ const DAY_ONE_EXPORT = '**PDF, JSON with media, plain text or Markdown**, and CS
 const PANEL = {
   after: 'table',
   title: 'Have memories from before you kept a journal?',
-  text: 'Start a timeline of your life from the ones you remember. Speak or type a few, and All My Days drafts your first chapters and memories for you to review, with a daily journal and habits beside them. It starts fresh rather than importing another journal.'
+  text: 'Start a timeline of your life from the ones you remember. Speak or type a few, and All My Days drafts your first chapters and memories for you to review, with a daily journal and habits beside them.',
+  caveat: 'It isn\'t end-to-end encrypted, and it doesn\'t import other journals yet.'
 }
 
 export const dayOneVsAppleJournal: ContentPage = {

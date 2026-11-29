@@ -5,7 +5,7 @@ import type { ContentPage } from '~~/lib/marketing/types'
 
 // Invariants: the one place All My Days speaks on a page about other apps (owner, 2026-11-29): labelled as ours,
 // visually apart from the comparison, with the product beside the invitation, and its trial link counted as the
-// 'panel' placement. On guides it is the offer at the point where the reader would otherwise start by hand.
+// 'panel' placement. The trade-offs that page weighs (`caveat`) sit beside the trial, at the point of decision. On guides it is the offer at the point where the reader would otherwise start by hand.
 defineProps<{ page: ContentPage }>()
 const { signupLink } = usePublicFunnel()
 </script>
@@ -21,7 +21,7 @@ const { signupLink } = usePublicFunnel()
           <NuxtLink :to="signupLink(page.id, 'panel')" class="btn-solid btn-small">Start my story</NuxtLink>
           <NuxtLink v-for="link in page.panel.links ?? []" :key="link.to" :to="link.to" class="btn-quiet btn-small">{{ link.label }}</NuxtLink>
         </div>
-        <p class="fine panel-fine">{{ TRIAL_DURATION_DAYS }}-day free trial on the web. No card needed.</p>
+        <p class="fine panel-fine">{{ TRIAL_DURATION_DAYS }}-day free trial on the web. No card needed.<template v-if="page.panel.caveat"> {{ page.panel.caveat }}</template></p>
       </div>
       <img
         class="panel-shot"

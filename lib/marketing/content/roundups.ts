@@ -71,7 +71,8 @@ export const dayOneAlternatives: ContentPage = {
   panel: {
     after: 'table',
     title: 'Leaving for the bigger picture?',
-    text: 'If what\'s missing is the shape of your life rather than another notebook, start a timeline from the memories you have. Speak or type a few, and All My Days drafts your first chapters for you to review, with a daily journal and habits beside them. It can\'t import Day One yet, so keep your Day One archive and start your story fresh.',
+    text: 'If what\'s missing is the shape of your life rather than another notebook, start a timeline from the memories you have. Speak or type a few, and All My Days drafts your first chapters for you to review, with a daily journal and habits beside them. Keep your Day One archive, and start your story fresh.',
+    caveat: 'It isn\'t end-to-end encrypted, and it doesn\'t import Day One journals yet.',
     links: [{ label: 'All My Days vs Day One', to: '/compare/day-one' }]
   },
   faqs: [
@@ -165,7 +166,8 @@ export const appleJournalAlternatives: ContentPage = {
   panel: {
     after: 'table',
     title: 'Starting fresh on Windows or the web?',
-    text: 'All My Days runs in any modern browser, on Windows, Linux and Chromebooks too. Speak or type a few memories, and it drafts a timeline of your life for you to review, with a daily journal and habits beside it. It doesn\'t import Apple Journal entries yet, so keep your export safe.',
+    text: 'All My Days runs in any modern browser, on Windows, Linux and Chromebooks too. Speak or type a few memories, and it drafts a timeline of your life for you to review, with a daily journal and habits beside it. Keep your Apple Journal export safe.',
+    caveat: 'It isn\'t end-to-end encrypted, and it doesn\'t import Apple Journal entries yet.',
     links: [{ label: 'All My Days vs Apple Journal', to: '/compare/apple-journal' }]
   },
   faqs: [
@@ -263,6 +265,7 @@ export const dayOnePricing: ContentPage = {
     after: 'table',
     title: 'Paying for a journal? Make it your life story.',
     text: `All My Days costs the same as Silver, ${OURS.annual} a year, or ${OURS.monthly} a month, and does a different job: speak or type a few memories, and it drafts a timeline of your life for you to review, with a daily journal and habits beside it.`,
+    caveat: 'It isn\'t end-to-end encrypted, and it doesn\'t import Day One journals yet.',
     links: [{ label: 'All My Days vs Day One', to: '/compare/day-one' }]
   },
   faqs: [
