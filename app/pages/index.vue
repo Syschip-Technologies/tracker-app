@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { TRIAL_DURATION_DAYS } from '~~/lib/domain/billing'
+import { APPS_LIVE, SITE_NAME, SITE_ORIGIN, SITE_SUMMARY, STORE_LINKS, STORY_SCREENSHOT, siteUrl } from '~~/lib/marketing/site'
 
 // Dark only (owner, 2026-10-29): forcing the mode keeps html class, scrollbars and Nuxt UI parts dark too.
 // Its last section is tone-b, so the footer takes tone-a (layouts/landing.vue).
@@ -19,10 +20,9 @@ const routeNativeLaunch = () => {
 
 watch([nativeAuthReady, nativeUser, nativeSession], routeNativeLaunch, { immediate: true })
 
-// Store listings (T0046, T0044). The page launches with the apps (owner, 2026-11-09): set both links when the
-// listings are public, and the hero and FAQ switch from "coming soon" to links together.
-const STORE_LINKS: { ios: string | null, android: string | null } = { ios: null, android: null }
-const appsLive = Boolean(STORE_LINKS.ios && STORE_LINKS.android)
+// Store listings (T0046, T0044) live in lib/marketing/site.ts. The page launches with the apps (owner, 2026-11-09):
+// set both links when the listings are public, and the hero, FAQ and comparison pages switch together.
+const appsLive = APPS_LIVE
 
 const TRIAL_DAYS = TRIAL_DURATION_DAYS
 const trialNote = `${TRIAL_DAYS} days of Pro free. No card needed.`
@@ -35,13 +35,15 @@ const siteDescription = heroDescription.join(' ')
 // Trial buttons carry the visit's entry and their own placement into signup (consent-free totals).
 const { signupLink } = usePublicFunnel()
 
-useHead({
+// The site's entity for search and AI answers: who publishes it and what the product is.
+usePublicPageSeo({
+  path: '/',
   title: 'All My Days — Your private life archive',
-  meta: [
-    { name: 'description', content: siteDescription },
-    { property: 'og:title', content: 'All My Days — 4,000 weeks in a life. Keep your best moments.' },
-    { property: 'og:description', content: siteDescription },
-    { property: 'og:type', content: 'website' }
+  ogTitle: 'All My Days — 4,000 weeks in a life. Keep your best moments.',
+  description: siteDescription,
+  jsonLd: [
+    { '@context': 'https://schema.org', '@type': 'Organization', name: SITE_NAME, url: siteUrl('/'), logo: `${SITE_ORIGIN}/icon-512.png` },
+    { '@context': 'https://schema.org', '@type': 'WebSite', name: SITE_NAME, url: siteUrl('/'), description: SITE_SUMMARY }
   ]
 })
 
@@ -55,12 +57,7 @@ let revealObserver: IntersectionObserver | null = null
 // (web and phones at a glance; design/video/capture/landing-media.sh). At phone widths the phone stands alone,
 // rising from the hero's lower edge (owner, 2026-11-11).
 const heroPhone = { src: '/landing/hero-phone.webp', alt: 'My Story in the All My Days iPhone app', width: 780, height: 1688 } as const
-const heroPreview = {
-  src: '/landing/hero-story.webp',
-  alt: 'My Story in All My Days on the web: Clara\'s memories with their photos along a timeline, beside her current chapter, Joseph and Clara',
-  width: 2080,
-  height: 1170
-} as const
+const heroPreview = STORY_SCREENSHOT
 
 // Hero backdrop: a life in weeks, as a faint dot grid (one dot per 20px cell, centred on the page). Lit days are
 // placed pseudo-randomly from a fixed seed, so SSR and hydration match: horizontal runs, vertical runs and single

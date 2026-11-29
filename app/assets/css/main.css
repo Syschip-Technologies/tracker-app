@@ -2409,6 +2409,12 @@ html:has(.marketing) {
   padding-bottom: 22px;
   color: var(--lp-t2);
 }
+.marketing .faq-list p a {
+  color: var(--lp-accent-text);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--lp-accent-text) 40%, transparent);
+  text-underline-offset: 3px;
+}
 
 /* Closing */
 .marketing .closing {
