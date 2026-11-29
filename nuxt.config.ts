@@ -601,8 +601,10 @@ export default defineNuxtConfig({
   site: { url: SITE_ORIGIN, name: SITE_NAME },
   // Production: every crawler, search and AI alike, may read the public site; only the public pages are indexable
   // (routeRules below). AI crawlers are allowed on purpose so AI answers can cite the comparison pages (owner,
-  // 2026-11-29): the public site holds only marketing and legal text. Private surfaces are disallowed for everyone:
-  // the app, the API (the landing videos excepted) and /u/ capability links. Previews block all crawling.
+  // 2026-11-29): the public site holds only marketing and legal text. Google and Bing may also fetch the app and
+  // /u/ capability links, because they keep those out of search only by reading their noindex; every other crawler
+  // (many ignore noindex) stays out of them. The API is closed to all, the landing videos excepted. Previews block
+  // all crawling.
   robots: {
     credits: false,
     botDetection: false,
@@ -611,6 +613,11 @@ export default defineNuxtConfig({
     sitemap: isProductionApp ? ['/sitemap.xml'] : [],
     groups: isProductionApp
       ? [
+          {
+            userAgent: ['Googlebot', 'Bingbot'],
+            allow: ['/', '/api/landing/'],
+            disallow: ['/api/']
+          },
           {
             userAgent: ['*'],
             allow: ['/', '/api/landing/'],

@@ -5,18 +5,18 @@ Created: 2026-11-13 14:18
 
 ## Status
 
-_As of 2026-11-29._ **Built and runtime-checked; the owner's claim check and Search Console remain.** The owner moved everything before launch on 2026-11-29 (no staging).
+_As of 2026-11-29._ **Built and runtime-checked; the owner's claim check and Search Console remain.** The owner moved everything before launch (2026-11-29).
 
-- **Pages (11):** the `/compare` hub; All My Days vs Day One, Apple Journal and Journey; Day One vs Apple Journal, Journey and Diarium; Day One alternatives; Apple Journal on Android or Windows; Is Day One free?; a life-timeline guide. Registry: `lib/marketing/`.
-- **Search and AI basics:** sitemap, canonical URLs, an index allowlist (sign-in, the app and capability links are now noindex in production), per-page meta, Article and breadcrumb data, `/llms.txt`.
-- **AI crawlers, training ones included, may read the public site.** This reverses the earlier advice to block training crawlers, so the owner should confirm it.
-- **Checked locally:** server render at 1440 and 390 px, no console errors, CTAs carry page and placement, tests pass. Gemini cold read done; 4 fixes applied.
+- **Pages (11):** the `/compare` hub; All My Days vs Day One, Apple Journal and Journey; Day One vs Apple Journal, Journey and Diarium; Day One and Apple Journal alternatives; Is Day One free?; a life-timeline guide. Registry: `lib/marketing/`.
+- **Search and AI:** sitemap, canonicals, an index allowlist (sign-in, app and capability links now noindex), per-page meta, structured data, `/llms.txt`.
+- **AI crawlers, training ones included, may read the public site:** a reversal of earlier advice, for the owner to confirm.
+- **Checked:** render at 1440 and 390 px with no console errors; tracked CTAs; tests pass. Gemini cold read and the completion review (7 findings) are fixed.
 
-**Owner (HUMAN_TO_DO S1–S4):** check every claim (A3), verify Search Console and Bing, and check that Cloudflare isn't blocking AI crawlers.
+**Owner (HUMAN_TO_DO S1–S4):** claim check (A3), Search Console and Bing, the Cloudflare crawler setting.
 
-**Gap:** the beta's objections (T0045) weren't available. Pages answer the known ones (encryption, price, platforms, import); revisit after the beta.
+**Gap:** the beta's objections (T0045) weren't available; revisit the pages after the beta.
 
-Phase 3 (paid search test) is unchanged and still gated.
+Phase 3 (paid search test) is unchanged and gated.
 
 ## User Summary
 
@@ -77,7 +77,7 @@ Phase 3 (paid search test) is unchanged and still gated.
 
 | Criteria | Check and expected result | Actual evidence |
 | --- | --- | --- |
-| A1 | Fetch `/sitemap.xml`, robots and each listed URL on the preview build and on production after release; inspect canonical and robots headers | Local (2026-11-29): all 13 sitemap URLs return 200 with a production canonical; unknown slugs 404; previews send `noindex` and robots `Disallow: /`. Nitro's matcher run on the production rules: only the public pages are indexable (login, app, `/u/`, confirm are not). Production fetch pending release. |
+| A1 | Fetch `/sitemap.xml`, robots and each listed URL on the preview build and on production after release; inspect canonical and robots headers | Local (2026-11-29): all 15 sitemap URLs return 200 with a production canonical; unknown slugs 404; previews send `noindex` and robots `Disallow: /`. Nitro's matcher run on the production rules: only the public pages are indexable (login, app, `/u/`, confirm are not). Production robots let Googlebot and Bingbot fetch `/app` and `/u/` to read their `noindex`; other crawlers are disallowed there. Production fetch pending release. |
 | A2, A4 | Runtime browser check at 1440 and 390 px: rendered HTML contains content and links, CTAs go to signup with placement, no console errors | Pass (2026-11-29, slot w1): every page renders with no horizontal overflow and no console errors or warnings; CTAs carry the entry and `verdict`/`panel`/`closing`; client navigation keeps the entry and updates title, canonical and JSON-LD. `pnpm test:public-funnel` (with `tests/marketing-pages.test.ts`) passes. |
 | A3 | Owner sign-off with dated sources in the page data | Pending (sources and the checked date are in `lib/marketing/apps.ts`) |
 
@@ -87,3 +87,5 @@ Phase 3 (paid search test) is unchanged and still gated.
 2. Owner: claim check (A3), Search Console and Bing, Cloudflare crawler setting; production fetch after release (A1).
 3. After the beta (T0045): compare its objections with the pages and adjust.
 4. Phase 2 review at K29 on Search Console and funnel evidence; Phase 3 only after its gates pass.
+
+**Deferred (latent risk):** previews rely on robots `Disallow: /`, so a preview URL linked somewhere public could still be listed without content. Real exclusion needs access control on previews (a Cloudflare setting; owner decision). Pre-existing, not changed here.

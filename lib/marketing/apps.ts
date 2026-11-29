@@ -8,6 +8,13 @@ import { APPS_LIVE, siteUrl } from './site'
 /** The day the competitor sources were last read. Shown on every page as its reviewed date. */
 export const CHECKED = '2026-11-29'
 
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+/** A checked date as people read it ('29 November 2026'), the same on server and client. */
+export function formatCheckedDate(iso: string) {
+  const [year, month, day] = iso.split('-').map(Number)
+  return `${day} ${MONTHS[month! - 1]} ${year}`
+}
+
 export type Source = { label: string, url: string }
 
 export const SOURCES = {
@@ -19,6 +26,10 @@ export const SOURCES = {
   dayOneExport: { label: 'Day One: Exporting entries', url: 'https://dayoneapp.com/guides/tips-and-tutorials/exporting-entries/' },
   dayOneOnThisDay: { label: 'Day One: On This Day view', url: 'https://dayoneapp.com/guides/tips-and-tutorials/on-this-day-view/' },
   dayOneHome: { label: 'Day One: home page (apps and platforms)', url: 'https://dayoneapp.com/' },
+  dayOneWeb: { label: 'Day One: Getting started on the web (Basic and the web app)', url: 'https://dayoneapp.com/guides/day-one-on-the-web/getting-started-on-the-web/' },
+  dayOneWindows: { label: 'Day One: Day One for Windows, getting started', url: 'https://dayoneapp.com/guides/day-one-windows/day-one-for-windows-getting-started/' },
+  dayOneImportAppleJournal: { label: 'Day One: Importing from Apple Journal', url: 'https://dayoneapp.com/guides/tips-and-tutorials/importing-from-apple-journal/' },
+  dayOneImportJourney: { label: 'Day One: Importing data from Journey', url: 'https://dayoneapp.com/guides/day-one-for-android/importing-data-from-journey/' },
   appleJournalStore: { label: 'Apple: Journal on the App Store', url: 'https://apps.apple.com/us/app/journal/id6447391597' },
   appleJournalProtect: { label: 'Apple: Protect your journal entries on iPhone', url: 'https://support.apple.com/guide/iphone/protect-your-journal-entries-iph9c59b1557/ios' },
   appleJournalExport: { label: 'Apple: Back up, export, and print Journal entries on iPhone', url: 'https://support.apple.com/en-us/121822' },
@@ -27,8 +38,12 @@ export const SOURCES = {
   journeyMembership: { label: 'Journey: Membership', url: 'https://journey.cloud/membership' },
   journeyPlans: { label: 'Journey: Comparison of Free and Paid Plans', url: 'https://support.journey.cloud/en/categories/purchase-payment/articles/journey-license-comparison' },
   journeyImportExport: { label: 'Journey: Import, Export & Publish guides', url: 'https://support.journey.cloud/categories/import-export-publish' },
+  journeyEncryption: { label: 'Journey: How does encryption work in Journey', url: 'https://support.journey.cloud/en/categories/synchronization-cloud/articles/how-does-encryption-work-in-journey' },
+  journeyImportAppleJournal: { label: 'Journey: Import Apple Journal', url: 'https://support.journey.cloud/en/categories/import-export-publish/articles/import-apple-journal' },
   diariumHome: { label: 'Diarium: home page, features and FAQ', url: 'https://diariumapp.com/en' },
   diariumWindows: { label: 'Diarium on the Microsoft Store', url: 'https://apps.microsoft.com/detail/9nblggh4vzz1' },
+  diariumEncryption: { label: 'Diarium forum: Set password for cloud sync encryption (the developer)', url: 'https://forum.diariumapp.com/d/22' },
+  diariumAppleJournal: { label: 'Diarium forum: Apple Journal import (the developer, November 2025)', url: 'https://forum.diariumapp.com/d/5304' },
   ourPricing: { label: 'All My Days: Pricing', url: siteUrl('/pricing') },
   ourPrivacy: { label: 'All My Days: Privacy Policy', url: siteUrl('/privacy') }
 } satisfies Record<string, Source>
@@ -39,8 +54,10 @@ export const OURS = {
   annual: formatWebMoney(usd.annual, 'USD'),
   monthly: formatWebMoney(usd.monthly, 'USD'),
   trialDays: TRIAL_DURATION_DAYS,
+  /** Pro's storage for photos and video; the trial has every Pro feature with trialMedia instead. */
   media: `${Math.round(PLAN_LIMITS.pro.maxStorageBytes / 1e9)} GB`,
+  trialMedia: `${Math.round(PLAN_LIMITS.trial.maxStorageBytes / 1e9)} GB`,
   platforms: APPS_LIVE ? 'Web, iPhone and Android' : 'Web now; iPhone and Android apps coming soon',
   price: `${formatWebMoney(usd.annual, 'USD')} a year or ${formatWebMoney(usd.monthly, 'USD')} a month (launch prices, US)`,
-  trial: `${TRIAL_DURATION_DAYS}-day free trial of everything, no card needed`
+  trial: `${TRIAL_DURATION_DAYS}-day free trial of every Pro feature (with ${Math.round(PLAN_LIMITS.trial.maxStorageBytes / 1e9)} GB for photos and video), no card needed`
 }

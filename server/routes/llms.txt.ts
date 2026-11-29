@@ -17,7 +17,7 @@ export default defineEventHandler((event) => {
     '',
     `- Price: one plan, Pro, ${OURS.price}, after a ${OURS.trial}. If you don't buy, nothing is charged or deleted; the archive stays viewable and exportable.`,
     `- Platforms: ${OURS.platforms}.`,
-    `- Storage: memories, journal entries and habits are unlimited; photos and video share ${OURS.media}.`,
+    `- Storage on Pro: memories, journal entries and habits are unlimited; photos and video share ${OURS.media}. The trial has every Pro feature with ${OURS.trialMedia} for photos and video.`,
     '- Privacy: private to your account and encrypted in transit, but not end-to-end encrypted. Data is never sold, never used for ads and never used to train AI models.',
     '- Export: everything in one ZIP (data as JSON, the journal as Markdown, original photos and videos). There is no import from other journal apps yet.',
     '',
