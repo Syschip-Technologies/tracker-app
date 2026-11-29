@@ -42,7 +42,7 @@ export const dayOne: ContentPage = {
         points: [
           'You write most days, sometimes several entries a day, and want prompts, templates, tags, audio and integrations such as Strava or Zapier.',
           'End-to-end encryption is non-negotiable. Day One turns it on by default for new journals; we don\'t offer it.',
-          'You want a free plan you can keep using: Basic allows one photo per entry and backs up from one device.',
+          'You want a free plan you can keep using: Basic allows one photo per entry and one Day One app at a time, plus the web app.',
           'You need an Apple Watch or Windows app.'
         ]
       },
@@ -55,14 +55,14 @@ export const dayOne: ContentPage = {
     rows: [
       { label: 'Built for', cells: ['Seeing your life as a story: chapters, memories, a light daily journal and habits', 'Writing: a deep, flexible journal for daily entries'] },
       { label: 'Price (US)', cells: [OURS.price, 'Basic is free. Silver is $49.99 a year; Gold, with AI features, is $74.99 a year. No monthly plan.'] },
-      { label: 'Free option', cells: [`${OURS.trial}. ${AFTER_TRIAL}`, 'Basic, free indefinitely: unlimited journals, one photo per entry, backup from one active device'] },
+      { label: 'Free option', cells: [`${OURS.trial}. ${AFTER_TRIAL}`, 'Basic, free indefinitely: unlimited journals, one photo per entry, one active Day One app plus the web app'] },
       { label: 'Apps', cells: [OURS.platforms, 'iPhone, iPad, Mac, Apple Watch, Android, Windows and the web'] },
       { label: 'Encryption', cells: [OUR_ENCRYPTION, 'End-to-end encrypted by default for new journals; only you hold the key'] },
       { label: 'Life timeline', cells: [OUR_TIMELINE, 'No: entries by date, with calendar, map and media views'] },
       { label: 'Old memories', cells: [OUR_RESURFACING, 'On This Day'] },
       { label: 'Daily journal', cells: ['One page per day: a few lines or a longer entry, photos, mood and energy', 'As many entries a day as you like, across unlimited journals, with prompts and templates'] },
       { label: 'Habits', cells: ['Habit tracking with streaks, history and phone reminders', 'Journaling streaks and reminders, for the writing habit'] },
-      { label: 'Photos and video', cells: [`${OURS.media} for photos and video; memories, entries and habits are unlimited`, 'Basic: one photo per entry. Silver and Gold: unlimited photos and videos, up to 30 per entry'] },
+      { label: 'Photos and video', cells: [`Pro: ${OURS.media} for photos and video; memories, entries and habits are unlimited (the trial has ${OURS.trialMedia})`, 'Basic: one photo per entry. Silver and Gold: unlimited photos and videos, up to 30 per entry'] },
       { label: 'Export', cells: [OUR_EXPORT, 'PDF, JSON with media, plain text or Markdown, and CSV on iPhone and Android'] }
     ]
   },
@@ -129,12 +129,12 @@ export const dayOne: ContentPage = {
   },
   faqs: [
     { q: 'Is All My Days end-to-end encrypted like Day One?', a: 'No. Your archive is private to your account, encrypted in transit, and never sold or used for ads or AI training, but it isn\'t end-to-end encrypted. Day One encrypts new journals end to end by default.' },
-    { q: 'Is Day One free?', a: 'Day One has a free Basic plan with one photo per entry and backup from one device. Silver ($49.99 a year) adds unlimited photos and sync across your devices; Gold ($74.99) adds AI features. Details in [Is Day One free?](/compare/day-one-pricing)' },
+    { q: 'Is Day One free?', a: 'Day One has a free Basic plan with one photo per entry and one active Day One app plus the web app. Silver ($49.99 a year) adds unlimited photos and sync across all your Day One apps; Gold ($74.99) adds AI features. Details in [Is Day One free?](/compare/day-one-pricing)' },
     { q: 'Can I import my Day One entries into All My Days?', a: 'Not yet. Day One exports JSON and PDF at any time, so you can always keep a full copy. If you would use an importer, email us from this page.' },
     { q: 'Which is better for remembering my life, not just my days?', a: 'All My Days. It\'s built around a timeline of your life\'s chapters and memories, starting from what you remember today. Day One is better for writing about your days as they happen.' },
     { q: 'Does All My Days work on Windows?', a: 'Yes, in any modern browser on Windows, Mac, Linux or a Chromebook. There\'s no separate desktop app.' }
   ],
-  sources: [SOURCES.dayOnePlans, SOURCES.dayOnePricingGuide, SOURCES.dayOneE2ee, SOURCES.dayOneExport, SOURCES.dayOneOnThisDay, SOURCES.dayOneHome, SOURCES.ourPricing, SOURCES.ourPrivacy],
+  sources: [SOURCES.dayOnePlans, SOURCES.dayOnePricingGuide, SOURCES.dayOneWeb, SOURCES.dayOneE2ee, SOURCES.dayOneExport, SOURCES.dayOneOnThisDay, SOURCES.dayOneHome, SOURCES.ourPricing, SOURCES.ourPrivacy],
   reviewed: CHECKED,
   related: ['compare-day-one-pricing', 'compare-day-one-alternatives', 'compare-day-one-vs-apple-journal', 'compare-journey'],
   closing: { title: 'Your life,', accent: 'as a story.' }
@@ -254,12 +254,12 @@ export const journey: ContentPage = {
   label: 'All My Days vs Journey',
   summary: 'Journey is the journal for every device; All My Days keeps your life as a story.',
   seoTitle: 'All My Days vs Journey: Which Journal App Fits You?',
-  description: 'Journey runs on almost every device with end-to-end encryption; All My Days keeps your life as a story on one timeline. An honest comparison.',
+  description: 'Journey runs on almost every device, with optional end-to-end encryption; All My Days keeps your life as a story on one timeline. An honest comparison.',
   kicker: 'Compare',
   title: 'All My Days or Journey?',
   accent: 'Two different jobs.',
   answer: [
-    'Journey is the journal that runs on almost anything: Android, iPhone, iPad, Mac, Windows, Linux, the web and even smartwatches, with end-to-end encryption on every plan and importers for Day One, Apple Journal and Daylio. Its Membership costs about $50 a year.',
+    'Journey is the journal that runs on almost anything: Android, iPhone, iPad, Mac, Windows, Linux, the web and even smartwatches, with end-to-end encryption you can turn on with any plan, and importers for Day One, Apple Journal and Daylio. Its Membership costs about $50 a year.',
     'All My Days is narrower and more opinionated: a timeline of your life\'s chapters and memories, a light daily journal and habits, on the web and your phone. Choose Journey to write everywhere; choose All My Days to see your life as a story.'
   ],
   verdict: {
@@ -269,7 +269,7 @@ export const journey: ContentPage = {
         name: 'Choose Journey if',
         points: [
           'You want one journal on every device you own, Linux and smartwatches included.',
-          'End-to-end encryption matters to you; Journey includes it on every plan.',
+          'End-to-end encryption matters to you; Journey offers it on every plan once you turn it on.',
           'You\'re leaving Day One, Apple Journal or Daylio and want your old entries brought across.',
           'You\'d like to pay once: Journey sells lifetime options as well as subscriptions.'
         ]
@@ -284,12 +284,12 @@ export const journey: ContentPage = {
       { label: 'Built for', cells: ['Remembering a life: chapters, memories, a light daily journal and habits', 'Writing everywhere: a journal for every device'] },
       { label: 'Price (US)', cells: [OURS.price, 'A free version; Membership is $4.17 a month billed annually (about $50 a year), with monthly and lifetime options'] },
       { label: 'Apps', cells: [OURS.platforms, 'Android, iPhone, iPad, Mac, Windows, Linux, web, Wear OS and Apple Watch'] },
-      { label: 'Encryption', cells: [OUR_ENCRYPTION, 'End-to-end encryption on every plan'] },
+      { label: 'Encryption', cells: [OUR_ENCRYPTION, 'Optional end-to-end encryption in Journey Cloud Sync, on every plan; media is processed on its servers before it\'s encrypted'] },
       { label: 'Life timeline', cells: [OUR_TIMELINE, '—'] },
       { label: 'Old memories', cells: [OUR_RESURFACING, 'Throwback, on Membership'] },
-      { label: 'Import from other apps', cells: ['Not yet', 'Day One, Apple Journal and Daylio'] },
+      { label: 'Import from other apps', cells: ['Not yet', 'Day One and Daylio; Apple Journal on its Mac, Windows and Linux apps'] },
       { label: 'Export', cells: [OUR_EXPORT, 'ZIP and PDF; Word and ePub on Membership (up to 1,000 entries a month)'] },
-      { label: 'Storage', cells: [`${OURS.media} for photos and video; memories, entries and habits are unlimited`, 'Membership: 10 GB and 5,000 entries on Journey Cloud Sync, up to 20 files per entry'] },
+      { label: 'Storage', cells: [`Pro: ${OURS.media} for photos and video; memories, entries and habits are unlimited (the trial has ${OURS.trialMedia})`, 'Membership: 10 GB and 5,000 entries on Journey Cloud Sync, up to 20 files per entry'] },
       { label: 'AI', cells: ['Optional: Life Setup drafts memories from what you say or type, and you review each one', 'An AI chat companion, with more chat on Membership'] }
     ]
   },
@@ -302,7 +302,7 @@ export const journey: ContentPage = {
         {
           list: [
             '**Platforms.** If it has a screen, Journey probably runs on it: Android, iPhone, iPad, Mac, Windows, Linux, the web, Wear OS and Apple Watch.',
-            '**End-to-end encryption on every plan,** including the free one.',
+            '**End-to-end encryption on every plan,** including the free one, once you turn it on in Journey Cloud Sync.',
             '**Getting your past in.** Journey has import guides for Day One, Apple Journal and Daylio.',
             '**Ways out, too.** Export to ZIP and PDF, and on Membership to Word and ePub.',
             '**Sharing.** Shared journals and web links, plus Zapier and journaling by email.',
@@ -324,7 +324,7 @@ export const journey: ContentPage = {
       id: 'privacy',
       title: 'Privacy, plainly',
       blocks: [
-        { p: 'Journey offers end-to-end encryption on every plan, so your entries can be encrypted before they leave your device.' },
+        { p: 'Journey offers end-to-end encryption on every plan, once you turn it on in Journey Cloud Sync with a passphrase. Two limits, in Journey\'s own words: photos, audio and video go to its servers to be processed before they\'re encrypted (the originals are then deleted), and some metadata, such as the date and time of each entry, stays unencrypted.' },
         { p: `All My Days is private to your account, encrypted in transit, ${OUR_PRIVACY_PROMISES}. It isn't end-to-end encrypted. If that matters more to you than the timeline, Journey is the better choice.` }
       ]
     },
@@ -345,12 +345,12 @@ export const journey: ContentPage = {
     }
   ],
   faqs: [
-    { q: 'Is Journey end-to-end encrypted?', a: 'Yes. Journey\'s own plan comparison lists end-to-end encryption on the free version, the one-time licences and Membership.' },
+    { q: 'Is Journey end-to-end encrypted?', a: 'It can be. Journey offers end-to-end encryption on every plan, including the free one, but you turn it on yourself in Journey Cloud Sync. Photos and other media are processed on its servers before they\'re encrypted, and entry dates stay unencrypted.' },
     { q: 'Is Journey free?', a: 'There\'s a free version with limited access. Membership, about $50 a year, unlocks Journey on every platform, including the web.' },
     { q: 'Can I import my Journey entries into All My Days?', a: 'Not yet. Journey exports to ZIP and PDF at any time, so you can keep a full copy.' },
     { q: 'Does All My Days work on Linux?', a: 'Yes, in any modern browser. There\'s no separate desktop app.' }
   ],
-  sources: [SOURCES.journeyHome, SOURCES.journeyMembership, SOURCES.journeyPlans, SOURCES.journeyImportExport, SOURCES.ourPricing, SOURCES.ourPrivacy],
+  sources: [SOURCES.journeyHome, SOURCES.journeyMembership, SOURCES.journeyPlans, SOURCES.journeyEncryption, SOURCES.journeyImportExport, SOURCES.journeyImportAppleJournal, SOURCES.ourPricing, SOURCES.ourPrivacy],
   reviewed: CHECKED,
   related: ['compare-day-one-vs-journey', 'compare-day-one', 'compare-day-one-alternatives', 'guide-life-timeline'],
   closing: { title: 'Your life,', accent: 'as a story.' }

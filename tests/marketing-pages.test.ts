@@ -31,11 +31,17 @@ test('the sitemap set is the public pages, each once', () => {
 });
 
 test('pages are dated, sourced where they make claims, and place the All My Days panel by kind', () => {
+  assert.match(HUB.reviewed, ISO_DAY);
   for (const page of CONTENT_PAGES) {
     assert.match(page.reviewed, ISO_DAY, page.id);
     if (page.kind !== 'guide') assert.ok(page.sources.length > 0, `${page.id} has sources`);
     if (page.kind === 'ours') assert.equal(page.panel, undefined, `${page.id}: the trial follows the verdict instead`);
     else assert.ok(page.panel, `${page.id} has a separate All My Days panel`);
+    if (page.kind === 'others') {
+      // Pages about other apps name All My Days only in the labelled panel (owner, 2026-11-29).
+      const body = JSON.stringify([page.description, page.answer, page.verdict, page.table, page.sections, page.faqs]);
+      assert.doesNotMatch(body, /All My Days/, `${page.id}: All My Days appears only in the panel`);
+    }
     for (const source of page.sources) assert.match(source.url, /^https:\/\//, page.id);
     const sections = new Set(page.sections.map(section => section.id));
     assert.equal(sections.size, page.sections.length, `${page.id}: section ids are unique`);

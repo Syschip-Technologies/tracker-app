@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { TRIAL_DURATION_DAYS } from '~~/lib/domain/billing'
+import { formatCheckedDate } from '~~/lib/marketing/apps'
 import { contentPageById, HUB } from '~~/lib/marketing/pages'
 import { SITE_NAME, SITE_ORIGIN, siteUrl } from '~~/lib/marketing/site'
 
@@ -49,6 +50,10 @@ usePublicPageSeo({
         <p class="chapter hub-chapter"><span>{{ HUB.kicker }}</span>Journal apps</p>
         <h1 class="title title-xl title-left">{{ HUB.title }}. <span class="accent">{{ HUB.accent }}</span></h1>
         <p v-for="text in HUB.answer" :key="text" class="lede lede-left hub-lede">{{ text }}</p>
+        <p class="hub-meta">
+          Facts checked <time :datetime="HUB.reviewed">{{ formatCheckedDate(HUB.reviewed) }}</time>. The short answers
+          summarise the comparisons below; each one lists its sources. Written by All My Days.
+        </p>
       </div>
     </header>
 
@@ -102,6 +107,14 @@ usePublicPageSeo({
 
 .hub-lede {
   max-width: 62ch;
+}
+
+.hub-meta {
+  max-width: 72ch;
+  margin-top: 28px;
+  color: var(--lp-t3);
+  font-size: 14px;
+  line-height: 1.5;
 }
 
 .hub-main {

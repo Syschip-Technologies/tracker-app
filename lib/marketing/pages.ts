@@ -41,7 +41,8 @@ export const HUB = {
   ] as Rich[],
   quickAnswers: [
     { q: 'Free, private and only on Apple devices?', a: 'Apple Journal.', to: '/compare/day-one-vs-apple-journal' },
-    { q: 'End-to-end encrypted on every device?', a: 'Day One or Journey.', to: '/compare/day-one-vs-journey' },
+    { q: 'End-to-end encryption on by default, on every device?', a: 'Day One.', to: '/compare/day-one-vs-journey' },
+    { q: 'Every device, Linux included, with encryption you switch on?', a: 'Journey.', to: '/compare/day-one-vs-journey' },
     { q: 'Pay once, with no account?', a: 'Diarium.', to: '/compare/day-one-vs-diarium' },
     { q: 'Need a journal on Android or Windows instead of Apple Journal?', a: 'Day One, Journey or Diarium.', to: '/compare/apple-journal-alternatives' },
     { q: 'Want to see your life as a story, not a feed of entries?', a: 'All My Days.', to: '/compare/day-one' },
@@ -49,7 +50,7 @@ export const HUB = {
       q: APPS_LIVE
         ? 'Need end-to-end encryption, or to bring an old journal with you?'
         : 'Need end-to-end encryption, a phone app today, or to bring an old journal with you?',
-      a: 'Not All My Days: choose Day One or Journey.',
+      a: 'Not All My Days: choose Day One (encryption on by default) or Journey (you turn it on).',
       to: '/compare/day-one-vs-journey'
     }
   ],

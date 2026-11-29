@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { TRIAL_DURATION_DAYS } from '~~/lib/domain/billing'
+import { formatCheckedDate } from '~~/lib/marketing/apps'
 import { contentPageById } from '~~/lib/marketing/pages'
 import { SITE_NAME, SITE_ORIGIN, STORY_SCREENSHOT, siteUrl } from '~~/lib/marketing/site'
 import type { ContentPage } from '~~/lib/marketing/types'
@@ -15,11 +16,7 @@ const page = props.page
 const { signupLink } = usePublicFunnel()
 const trialNote = `${TRIAL_DURATION_DAYS} days of Pro free. No card needed.`
 
-const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
-const reviewedLabel = (() => {
-  const [year, month, day] = page.reviewed.split('-').map(Number)
-  return `${day} ${MONTHS[month! - 1]} ${year}`
-})()
+const reviewedLabel = formatCheckedDate(page.reviewed)
 
 const DISCLOSURE: Record<ContentPage['kind'], string> = {
   ours: 'Written by All My Days. We\'re not affiliated with the other apps named here and earn nothing from them; facts about them come from their own pages, listed under Sources.',
