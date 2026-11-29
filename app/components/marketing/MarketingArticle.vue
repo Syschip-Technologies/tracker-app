@@ -1,25 +1,33 @@
 <script setup lang="ts">
 import { TRIAL_DURATION_DAYS } from '~~/lib/domain/billing'
-import { formatCheckedDate } from '~~/lib/marketing/apps'
+import { formatCheckedDate, OURS } from '~~/lib/marketing/apps'
 import { contentPageById } from '~~/lib/marketing/pages'
 import { SITE_NAME, SITE_ORIGIN, STORY_SCREENSHOT, siteUrl } from '~~/lib/marketing/site'
 import type { ContentPage } from '~~/lib/marketing/types'
 import { LEGAL_COMPANY } from '~/utils/legal'
 
-// Invariants: one layout for every comparison and guide page (lib/marketing/pages.ts). The answer comes first and
-// stands alone; every page states who publishes it and the day its facts were checked. On pages about other apps,
-// All My Days appears only in the separate, labelled panel; on our own comparisons the trial follows the verdict.
-// Each signup link names this page and its placement (lib/domain/publicFunnel.ts).
+// Invariants: one layout for every comparison and guide page (lib/marketing/pages.ts), built for a reader deciding
+// (owner, 2026-11-29; structure with Astra). The answer comes first and stands alone when quoted.
+// - Our own comparisons open with what All My Days does, the trial ("Start my story", the web and no card beside
+//   it) and the product, then the table with All My Days first, the trial again, a worked example and the questions
+//   that decide a switch. Each material trade-off sits in the row or section where it affects the choice.
+// - Pages about other apps answer their own question: verdict, table, then the one labelled All My Days panel; they
+//   have no closing call to action, so the panel is the page's only pitch.
+// Every page says who publishes it and the day its facts were checked. Each signup link names this page and its
+// placement (lib/domain/publicFunnel.ts).
 const props = defineProps<{ page: ContentPage }>()
 const page = props.page
+const ours = page.kind === 'ours'
 
 const { signupLink } = usePublicFunnel()
-const trialNote = `${TRIAL_DURATION_DAYS} days of Pro free. No card needed.`
+const trialNote = `${TRIAL_DURATION_DAYS}-day free trial on the web. No card needed.`
+const afterTrial = `${TRIAL_DURATION_DAYS} days free on the web, no card needed. Then Pro is ${OURS.annual} a year or ${OURS.monthly} a month; if you don't buy, everything stays yours to view, search and export.`
+const STORY_CAPTION = 'Clara\'s example timeline on the web: memories along the years, beside the chapter she\'s in now.'
 
 const reviewedLabel = formatCheckedDate(page.reviewed)
 
 const DISCLOSURE: Record<ContentPage['kind'], string> = {
-  ours: 'Written by All My Days. We\'re not affiliated with the other apps named here and earn nothing from them; facts about them come from their own pages, listed under Sources.',
+  ours: 'Written by All My Days. We\'re not affiliated with the other apps named here; facts about them come from their own pages, listed under Sources.',
   others: 'Written by All My Days, which makes a different kind of journal app. We\'re not affiliated with the apps compared here and earn nothing from them.',
   guide: 'Written by All My Days.'
 }
@@ -27,6 +35,7 @@ const DISCLOSURE: Record<ContentPage['kind'], string> = {
 const related = page.related.flatMap(id => contentPageById(id) ?? [])
 const correctionHref = `mailto:${LEGAL_COMPANY.email}?subject=${encodeURIComponent(`Correction: ${page.label}`)}`
 const inviteHref = page.invite ? `mailto:${LEGAL_COMPANY.email}?subject=${encodeURIComponent(page.invite.subject)}` : ''
+const tableId = 'at-a-glance'
 
 // Structured data names what the page is (an article by All My Days, dated) and where it sits.
 const url = siteUrl(page.path)
@@ -65,25 +74,41 @@ usePublicPageSeo({
 </script>
 
 <template>
-  <main class="article">
+  <main class="article" :class="`article-${page.kind}`">
     <header class="article-head tone-a">
-      <div class="wrap">
-        <p class="chapter article-chapter">
-          <span>{{ page.kicker }}</span>
-          <NuxtLink :to="page.kind === 'guide' ? '/compare#guides' : '/compare'">{{ page.kind === 'guide' ? 'All guides' : 'All comparisons' }}</NuxtLink>
-        </p>
-        <h1 class="title title-left">{{ page.title }} <span class="accent">{{ page.accent }}</span></h1>
-        <div class="article-answer">
-          <p v-for="text in page.answer" :key="text"><MarketingRich :text="text" /></p>
+      <div class="wrap" :class="{ 'head-split': ours }">
+        <div class="head-text">
+          <p class="chapter article-chapter">
+            <span>{{ page.kicker }}</span>
+            <NuxtLink :to="page.kind === 'guide' ? '/compare#guides' : '/compare'">{{ page.kind === 'guide' ? 'All guides' : 'All comparisons' }}</NuxtLink>
+          </p>
+          <h1 class="title title-left article-title">{{ page.title }} <span class="accent">{{ page.accent }}</span></h1>
+          <div class="article-answer">
+            <p v-for="text in page.answer" :key="text"><MarketingRich :text="text" /></p>
+          </div>
+          <div v-if="ours" class="head-cta">
+            <div class="cta-actions">
+              <NuxtLink :to="signupLink(page.id, 'hero')" class="btn-solid">Start my story</NuxtLink>
+              <a v-if="page.table" :href="`#${tableId}`" class="btn-quiet">Compare features and prices</a>
+            </div>
+            <p class="fine">{{ trialNote }}</p>
+          </div>
+          <p class="article-meta">
+            Facts checked <time :datetime="page.reviewed">{{ reviewedLabel }}</time>. {{ DISCLOSURE[page.kind] }}
+          </p>
         </div>
-        <p class="article-meta">
-          Facts checked <time :datetime="page.reviewed">{{ reviewedLabel }}</time>. {{ DISCLOSURE[page.kind] }}
-        </p>
+        <figure v-if="ours" class="head-figure">
+          <LandingLaptop>
+            <img :src="STORY_SCREENSHOT.src" :alt="STORY_SCREENSHOT.alt" :width="STORY_SCREENSHOT.width" :height="STORY_SCREENSHOT.height" fetchpriority="high" decoding="async">
+          </LandingLaptop>
+          <figcaption class="fine">{{ page.heroCaption ?? STORY_CAPTION }}</figcaption>
+        </figure>
       </div>
     </header>
 
     <div class="article-main tone-b">
       <div class="wrap">
+        <MarketingExample v-if="page.example?.after === 'opening'" id="example" class="example-opening" :example="page.example" />
         <section v-if="page.verdict" class="article-verdict" aria-labelledby="verdict">
           <h2 id="verdict" class="article-h2">{{ page.verdict.title }}</h2>
           <div class="verdict-grid">
@@ -96,16 +121,18 @@ usePublicPageSeo({
           </div>
         </section>
 
-        <div v-if="page.kind === 'ours'" class="article-cta">
-          <div class="article-cta-actions">
-            <NuxtLink :to="signupLink(page.id, 'verdict')" class="btn-solid">Start your free trial</NuxtLink>
-            <NuxtLink to="/pricing" class="btn-quiet">See pricing</NuxtLink>
+        <template v-if="page.table && !page.table.after">
+          <MarketingTable :id="tableId" :table="page.table" />
+          <div v-if="ours" class="article-cta">
+            <div class="cta-actions">
+              <NuxtLink :to="signupLink(page.id, 'table')" class="btn-solid">Start my story</NuxtLink>
+              <NuxtLink to="/pricing" class="btn-quiet">See pricing</NuxtLink>
+            </div>
+            <p class="fine">{{ trialNote }}</p>
           </div>
-          <p class="fine">{{ trialNote }}</p>
-        </div>
-        <MarketingPanel v-if="page.panel?.after === 'verdict'" :page="page" />
-
-        <MarketingTable v-if="page.table && !page.table.after" :table="page.table" />
+        </template>
+        <MarketingExample v-if="page.example?.after === 'table'" id="example" :example="page.example" />
+        <MarketingPanel v-if="page.panel?.after === 'table'" :page="page" />
 
         <template v-for="section in page.sections" :key="section.id">
           <section :id="section.id" class="article-section">
@@ -123,7 +150,8 @@ usePublicPageSeo({
               </ol>
             </template>
           </section>
-          <MarketingTable v-if="page.table?.after === section.id" :table="page.table" />
+          <MarketingTable v-if="page.table?.after === section.id" :id="tableId" :table="page.table" />
+          <MarketingExample v-if="page.example?.after === section.id" id="example" :example="page.example" />
           <figure v-if="page.figure?.after === section.id" class="article-figure">
             <LandingLaptop>
               <img :src="STORY_SCREENSHOT.src" :alt="STORY_SCREENSHOT.alt" :width="STORY_SCREENSHOT.width" :height="STORY_SCREENSHOT.height" loading="lazy" decoding="async">
@@ -182,11 +210,11 @@ usePublicPageSeo({
       </div>
     </section>
 
-    <section class="closing tone-a">
+    <section v-if="page.closing" class="closing tone-a">
       <h2 class="closing-title">{{ page.closing.title }} <span class="accent">{{ page.closing.accent }}</span></h2>
-      <p class="fine">{{ trialNote }}</p>
+      <p class="fine closing-fine">{{ afterTrial }}</p>
       <div class="closing-actions">
-        <NuxtLink :to="signupLink(page.id, 'closing')" class="btn-solid">Start your free trial</NuxtLink>
+        <NuxtLink :to="signupLink(page.id, 'closing')" class="btn-solid">Start my story</NuxtLink>
         <NuxtLink to="/" class="btn-quiet">See how it works</NuxtLink>
       </div>
     </section>
@@ -198,6 +226,52 @@ usePublicPageSeo({
    figure use the full width. Links inside text are underlined in the accent tone. */
 .article-head {
   padding: clamp(132px, 16vw, 176px) var(--lp-gutter) clamp(48px, 6vw, 72px);
+}
+
+/* Our own comparisons: the answer and the trial beside the product on wide screens; on narrow ones the action comes
+   before the capture. */
+.head-split {
+  display: grid;
+  gap: clamp(40px, 5vw, 64px);
+}
+
+@media (min-width: 1024px) {
+  .head-split {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+    align-items: center;
+  }
+
+  .head-split .article-title {
+    font-size: clamp(36px, 3.8vw, 52px);
+  }
+}
+
+.head-figure {
+  min-width: 0;
+}
+
+.head-figure img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.head-figure figcaption {
+  margin-top: 16px;
+  text-align: center;
+}
+
+.head-cta {
+  display: grid;
+  gap: 10px;
+  margin-top: 32px;
+}
+
+.cta-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
 }
 
 .article-chapter {
@@ -285,13 +359,7 @@ usePublicPageSeo({
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 20px;
-  margin-top: 32px;
-}
-
-.article-cta-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
+  margin-top: 28px;
 }
 
 .article-section {
@@ -472,5 +540,12 @@ usePublicPageSeo({
 .refs-block > .fine {
   margin-top: 18px;
   line-height: 1.5;
+}
+.closing-fine {
+  max-width: 52ch;
+  text-wrap: pretty;
+}
+.example-opening {
+  margin-top: 0;
 }
 </style>

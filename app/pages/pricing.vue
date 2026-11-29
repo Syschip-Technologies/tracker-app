@@ -105,7 +105,7 @@ const faqs = [
   { q: 'Which payment methods are supported?', a: 'On the web: cards, and UPI in India. Prices are shown in your local currency where we offer one (euros, pounds, Canadian and Australian dollars, rupees), otherwise in US dollars; prices in euros and pounds include VAT, and prices in rupees include GST. In the iOS and Android apps, subscriptions go through the App Store or Google Play.' },
   { q: 'Is Pro shared across devices?', a: 'Yes. One Pro subscription unlocks your account on the web, iPhone and Android, and your archive stays in sync across them.' },
   { q: 'Are there any limits?', a: `Memories, journal entries and habits are unlimited. Photos and video share ${proMedia} of storage.` },
-  { q: 'How is All My Days different from Day One or Apple Journal?', a: 'They\'re journals for writing about your days. All My Days keeps the story around them: the chapters of your life and the memories inside them on one timeline, with a light daily journal and habits beside it. Our [honest comparisons](/compare) say who should choose which.' }
+  { q: 'How is All My Days different from Day One or Apple Journal?', a: 'They\'re journals for writing about your days. All My Days keeps the story around them: the chapters of your life and the memories inside them on one timeline, with a light daily journal and habits beside it. [Side-by-side comparisons](/compare) cover what each is for, price, devices, privacy and export.' }
 ]
 </script>
 

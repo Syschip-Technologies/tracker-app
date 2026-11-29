@@ -4,7 +4,6 @@
 // add it here and to PUBLIC_ENTRY_PAGES / PUBLIC_PAGE_VERSIONS in lib/domain/publicFunnel.ts.
 import type { PublicPage } from '../domain/publicFunnel'
 import { CHECKED } from './apps'
-import { APPS_LIVE } from './site'
 import { lifeTimeline } from './content/guides'
 import { dayOneVsAppleJournal, dayOneVsDiarium, dayOneVsJourney } from './content/others'
 import { appleJournal, dayOne, journey } from './content/ours'
@@ -27,41 +26,38 @@ export const contentPageById = (id: PublicPage) => BY_ID.get(id)
 export const contentPageAt = (section: 'compare' | 'guides', slug: unknown) =>
   typeof slug === 'string' ? BY_PATH.get(`/${section}/${slug}`) : undefined
 
-/** The /compare hub. Its quick answers send each reader to the right app, ours or not (owner, 2026-11-29). */
+/**
+ * The /compare hub (owner, 2026-11-29; structure with Astra): our three comparisons first, then the questions
+ * readers arrive with, each one link to the page that answers it, then every other page by group.
+ */
 export const HUB = {
   id: 'compare' as const satisfies PublicPage,
   path: '/compare',
   seoTitle: 'Compare Journal Apps: Day One, Apple Journal, Journey and More',
-  description: 'Honest comparisons of journal apps: All My Days, Day One, Apple Journal, Journey and Diarium. Price, privacy, platforms and export, with sources.',
+  description: 'All My Days, Day One, Apple Journal, Journey and Diarium side by side: what each is for, price, devices, privacy and export, with sources.',
   kicker: 'Compare',
-  title: 'Compare journal apps',
-  accent: 'Honestly.',
+  title: 'Compare journal apps.',
+  accent: 'Find the one that fits.',
   answer: [
-    'Every page here says who should choose the other app, and why. All My Days makes a different kind of journal app, so the facts about the others come from their own pages, with the date they were checked, and our gaps are stated as plainly as theirs.'
+    'Most journal apps are built for writing about today. All My Days is built for the story of your whole life: speak or type a few memories, and it drafts the chapters for you to review, with a daily journal and habits beside them. See how it compares, or start from the question you came with.'
   ] as Rich[],
-  quickAnswers: [
-    { q: 'Free, private and only on Apple devices?', a: 'Apple Journal.', to: '/compare/day-one-vs-apple-journal' },
-    { q: 'End-to-end encryption on by default, on every device?', a: 'Day One.', to: '/compare/day-one-vs-journey' },
-    { q: 'Every device, Linux included, with encryption you switch on?', a: 'Journey.', to: '/compare/day-one-vs-journey' },
-    { q: 'Pay once, with no account?', a: 'Diarium.', to: '/compare/day-one-vs-diarium' },
-    { q: 'Need a journal on Android or Windows instead of Apple Journal?', a: 'Day One, Journey or Diarium.', to: '/compare/apple-journal-alternatives' },
-    { q: 'Want to see your life as a story, not a feed of entries?', a: 'All My Days.', to: '/compare/day-one' },
-    {
-      q: APPS_LIVE
-        ? 'Need end-to-end encryption, or to bring an old journal with you?'
-        : 'Need end-to-end encryption, a phone app today, or to bring an old journal with you?',
-      a: 'Not All My Days: choose Day One (encryption on by default) or Journey (you turn it on).',
-      to: '/compare/day-one-vs-journey'
-    }
+  featured: ['compare-day-one', 'compare-apple-journal', 'compare-journey'] satisfies PublicPage[],
+  questions: [
+    { q: 'Looking for a Day One alternative?', to: '/compare/day-one-alternatives' },
+    { q: 'Moving off Apple devices?', to: '/compare/apple-journal-alternatives' },
+    { q: 'What does Day One cost?', to: '/compare/day-one-pricing' },
+    { q: 'Day One or Apple Journal?', to: '/compare/day-one-vs-apple-journal' },
+    { q: 'Day One or Journey?', to: '/compare/day-one-vs-journey' },
+    { q: 'Day One or Diarium?', to: '/compare/day-one-vs-diarium' },
+    { q: 'How do I make a timeline of my life?', to: '/guides/life-timeline' }
   ],
   groups: [
-    { title: 'All My Days compared', pages: ['compare-day-one', 'compare-apple-journal', 'compare-journey'] },
     { title: 'Choosing between other apps', pages: ['compare-day-one-vs-apple-journal', 'compare-day-one-vs-journey', 'compare-day-one-vs-diarium'] },
     { title: 'Alternatives and prices', pages: ['compare-day-one-alternatives', 'compare-apple-journal-alternatives', 'compare-day-one-pricing'] },
     { title: 'Guides', pages: ['guide-life-timeline'] }
   ] satisfies { title: string, pages: PublicPage[] }[],
   reviewed: CHECKED,
-  closing: { title: 'Your life,', accent: 'as a story.' }
+  closing: { title: 'Start with', accent: 'the years you remember.' }
 }
 
 /** Every indexable public URL, for the sitemap and llms.txt. `lastmod` is set where the page carries a date. */

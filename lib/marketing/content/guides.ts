@@ -1,5 +1,5 @@
-// Guides, in the owner's voice (docs/voice.md). They teach a method that works with paper or any app, and place
-// the All My Days panel where the method meets the product.
+// Guides, in the owner's voice (docs/voice.md). They open with a filled-in example, teach a method that works with
+// paper or any app, and offer Life Setup where the reader would otherwise start by hand (owner, 2026-11-29).
 import { CHECKED, OURS } from '../apps'
 import type { ContentPage } from '../types'
 
@@ -12,7 +12,7 @@ export const lifeTimeline: ContentPage = {
   seoTitle: 'How to Make a Timeline of Your Life: 7 Steps and 12 Prompts',
   description: 'A simple way to make a timeline of your life: chapters first, then turning points, then memories and photos. Seven steps, twelve prompts and what to use.',
   kicker: 'Guide',
-  title: 'How to make a timeline of your life',
+  title: 'How to make a timeline of your life.',
   accent: 'Chapters first, then memories.',
   answer: [
     'To make a timeline of your life, start with the big chapters (where you lived, school, work, relationships), put them in order with rough years, then add the turning points between them and the memories inside each one. Don\'t start at birth and go forwards year by year; most people stall somewhere around primary school. Work from the outline down, and an afternoon is enough for a first draft.',
@@ -29,6 +29,17 @@ export const lifeTimeline: ContentPage = {
       { label: 'How long it lasts', cells: ['As long as the paper', 'As long as the file', 'As long as the app, so choose one that exports everything'] }
     ]
   },
+  example: {
+    after: 'opening',
+    title: 'A timeline of your life, filled in',
+    intro: 'One example, chapters first. Each has rough years, a turning point or a memory or two, and a photo where there is one.',
+    steps: [
+      { kicker: '1998 – 2016', title: 'Growing up in Leeds', text: 'Turning point: **the offer from Bristol**, opened on the kitchen floor.' },
+      { kicker: '2016 – 2019', title: 'University in Bristol', text: 'Memories: **the first flat**, and the night the results came out.' },
+      { kicker: '2019 – 2020', title: 'First job, in London', text: 'Turning point: **the drive down to the coast** to see a house.' },
+      { kicker: '2020 – now', title: 'Moving to the coast', text: 'Memories: **Pepper comes home**, October 2020, and her first beach.' }
+    ]
+  },
   figure: { after: 'all-my-days', caption: 'My Story on the web: memories and their photos along the timeline, with the chapter you\'re in now beside them.' },
   sections: [
     {
@@ -36,6 +47,7 @@ export const lifeTimeline: ContentPage = {
       title: 'Seven steps to a timeline of your life',
       blocks: [
         { p: 'Think of it as writing a book backwards: the table of contents first, then the chapters, then the pages. An average life is about 4,000 weeks. You don\'t need all of them, just the ones that held it together.' },
+        { p: 'If you only do one thing today, answer this for every place you\'ve lived: **Where was it? Roughly when? What do you remember?**' },
         {
           steps: [
             { title: 'List your chapters', text: 'Write down the big blocks of your life: each home, each school, each job, each long relationship. A chapter is anything with a beginning and an end. Most people find between eight and fifteen.' },
@@ -91,7 +103,7 @@ export const lifeTimeline: ContentPage = {
             '**You can always take it with you:** one ZIP with your data, your journal as Markdown, and your original photos and videos.'
           ]
         },
-        { p: `It's private to your account, though not end-to-end encrypted, and it costs ${OURS.annual} a year or ${OURS.monthly} a month after a ${OURS.trialDays}-day free trial with no card.` }
+        { p: `Try it free for ${OURS.trialDays} days on the web, no card needed; then it's ${OURS.annual} a year or ${OURS.monthly} a month. If you don't buy, everything stays yours to view, search and export.` }
       ]
     },
     {
@@ -103,9 +115,9 @@ export const lifeTimeline: ContentPage = {
     }
   ],
   panel: {
-    after: 'all-my-days',
-    title: 'Start from what you remember',
-    text: `Try All My Days free for ${OURS.trialDays} days, no card needed. Tell Life Setup a few memories, and see a first draft of your timeline before you add a thing. If you don't buy, nothing is charged or deleted.`
+    after: 'steps',
+    title: 'Skip the blank page',
+    text: 'Tell Life Setup a few memories, spoken or typed, and All My Days drafts your first chapters and memories, with dates where you gave them. You review every item before anything is added, then add photos and keep going.'
   },
   faqs: [
     { q: 'What should I include in a timeline of my life?', a: 'Your chapters (homes, schools, jobs, relationships), the turning points between them, and a few memories inside each, with photos where you have them.' },

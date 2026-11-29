@@ -55,10 +55,10 @@ export const PUBLIC_PAGE_VERSIONS: Record<PublicPage, readonly string[]> = {
 
 /**
  * Where a signup button sits. `nav` is the shared site header, so the page it was clicked on is kept separately.
- * On comparison and guide pages, `verdict` follows the opening verdict and `panel` is the separate All My Days
- * panel on pages that compare other apps.
+ * On comparison and guide pages, `hero` is the opening's action, `table` follows the comparison table on our own
+ * comparisons, and `panel` is the separate All My Days panel on pages about other apps and guides.
  */
-export const PUBLIC_CTA_PLACEMENTS = ['nav', 'hero', 'closing', 'plan', 'verdict', 'panel'] as const
+export const PUBLIC_CTA_PLACEMENTS = ['nav', 'hero', 'closing', 'plan', 'table', 'panel'] as const
 export type PublicCtaPlacement = typeof PUBLIC_CTA_PLACEMENTS[number]
 
 export const UNKNOWN = 'unknown'

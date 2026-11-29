@@ -1,35 +1,66 @@
 <script setup lang="ts">
 import { TRIAL_DURATION_DAYS } from '~~/lib/domain/billing'
+import { STORY_SCREENSHOT } from '~~/lib/marketing/site'
 import type { ContentPage } from '~~/lib/marketing/types'
 
 // Invariants: the one place All My Days speaks on a page about other apps (owner, 2026-11-29): labelled as ours,
-// visually apart from the comparison, and its trial link counted as the 'panel' placement.
+// visually apart from the comparison, with the product beside the invitation, and its trial link counted as the
+// 'panel' placement. On guides it is the offer at the point where the reader would otherwise start by hand.
 defineProps<{ page: ContentPage }>()
 const { signupLink } = usePublicFunnel()
 </script>
 
 <template>
   <aside v-if="page.panel" class="panel" :aria-labelledby="`${page.id}-panel`">
-    <p class="panel-label">From All My Days</p>
-    <h2 :id="`${page.id}-panel`" class="panel-title">{{ page.panel.title }}</h2>
-    <p class="panel-text"><MarketingRich :text="page.panel.text" /></p>
-    <div class="panel-actions">
-      <NuxtLink :to="signupLink(page.id, 'panel')" class="btn-solid btn-small">Try it free for {{ TRIAL_DURATION_DAYS }} days</NuxtLink>
-      <NuxtLink v-for="link in page.panel.links ?? []" :key="link.to" :to="link.to" class="btn-quiet btn-small">{{ link.label }}</NuxtLink>
+    <div class="panel-inner">
+      <div class="panel-body">
+        <p class="panel-label">From All My Days</p>
+        <h2 :id="`${page.id}-panel`" class="panel-title">{{ page.panel.title }}</h2>
+        <p class="panel-text"><MarketingRich :text="page.panel.text" /></p>
+        <div class="panel-actions">
+          <NuxtLink :to="signupLink(page.id, 'panel')" class="btn-solid btn-small">Start my story</NuxtLink>
+          <NuxtLink v-for="link in page.panel.links ?? []" :key="link.to" :to="link.to" class="btn-quiet btn-small">{{ link.label }}</NuxtLink>
+        </div>
+        <p class="fine panel-fine">{{ TRIAL_DURATION_DAYS }}-day free trial on the web. No card needed.</p>
+      </div>
+      <img
+        class="panel-shot"
+        :src="STORY_SCREENSHOT.src"
+        :alt="STORY_SCREENSHOT.alt"
+        :width="STORY_SCREENSHOT.width"
+        :height="STORY_SCREENSHOT.height"
+        loading="lazy"
+        decoding="async"
+      >
     </div>
   </aside>
 </template>
 
 <style scoped>
+/* Text and product side by side when the panel has room (a container query: the panel sits in article columns of
+   different widths); the capture drops below the text when narrow. */
 .panel {
-  max-width: 760px;
+  container-type: inline-size;
+  max-width: 920px;
   margin-top: clamp(48px, 6vw, 72px);
   padding: clamp(24px, 4vw, 36px);
   border: 1px solid var(--lp-line-2);
   border-radius: 28px;
   background:
-    radial-gradient(100% 60% at 0% 0%, rgba(59, 130, 246, 0.1), transparent 65%),
+    radial-gradient(100% 60% at 0% 0%, rgba(59, 130, 246, 0.12), transparent 65%),
     var(--lp-surface);
+}
+
+.panel-inner {
+  display: grid;
+  gap: 24px;
+}
+
+@container (min-width: 680px) {
+  .panel-inner {
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+    align-items: center;
+  }
 }
 
 .panel-label {
@@ -52,7 +83,7 @@ const { signupLink } = usePublicFunnel()
 }
 
 .panel-text {
-  max-width: 64ch;
+  max-width: 60ch;
   margin-top: 12px;
   color: var(--lp-t2);
   font-size: 16px;
@@ -65,5 +96,20 @@ const { signupLink } = usePublicFunnel()
   align-items: center;
   gap: 8px;
   margin-top: 22px;
+}
+
+.panel-fine {
+  margin-top: 10px;
+}
+
+.panel-shot {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 3;
+  border: 1px solid var(--lp-line-2);
+  border-radius: 16px;
+  object-fit: cover;
+  object-position: 40% 60%;
 }
 </style>

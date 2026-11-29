@@ -26,6 +26,7 @@ export const SOURCES = {
   dayOneExport: { label: 'Day One: Exporting entries', url: 'https://dayoneapp.com/guides/tips-and-tutorials/exporting-entries/' },
   dayOneOnThisDay: { label: 'Day One: On This Day view', url: 'https://dayoneapp.com/guides/tips-and-tutorials/on-this-day-view/' },
   dayOneHome: { label: 'Day One: home page (apps and platforms)', url: 'https://dayoneapp.com/' },
+  dayOneCollections: { label: 'Day One: Journal Collections', url: 'https://dayoneapp.com/guides/tips-and-tutorials/journal-collections/' },
   dayOneWeb: { label: 'Day One: Getting started on the web (Basic and the web app)', url: 'https://dayoneapp.com/guides/day-one-on-the-web/getting-started-on-the-web/' },
   dayOneWindows: { label: 'Day One: Day One for Windows, getting started', url: 'https://dayoneapp.com/guides/day-one-windows/day-one-for-windows-getting-started/' },
   dayOneImportAppleJournal: { label: 'Day One: Importing from Apple Journal', url: 'https://dayoneapp.com/guides/tips-and-tutorials/importing-from-apple-journal/' },
@@ -35,6 +36,7 @@ export const SOURCES = {
   appleJournalExport: { label: 'Apple: Back up, export, and print Journal entries on iPhone', url: 'https://support.apple.com/en-us/121822' },
   appleICloudSecurity: { label: 'Apple: iCloud data security overview', url: 'https://support.apple.com/en-us/102651' },
   journeyHome: { label: 'Journey: home page (apps and platforms)', url: 'https://journey.cloud/' },
+  journeyBasics: { label: 'Journey: What is Journey? (views, throwback, mood, attachments)', url: 'https://support.journey.cloud/en/categories/journey-basics/articles/what-is-journey' },
   journeyMembership: { label: 'Journey: Membership', url: 'https://journey.cloud/membership' },
   journeyPlans: { label: 'Journey: Comparison of Free and Paid Plans', url: 'https://support.journey.cloud/en/categories/purchase-payment/articles/journey-license-comparison' },
   journeyImportExport: { label: 'Journey: Import, Export & Publish guides', url: 'https://support.journey.cloud/categories/import-export-publish' },
@@ -58,6 +60,10 @@ export const OURS = {
   media: `${Math.round(PLAN_LIMITS.pro.maxStorageBytes / 1e9)} GB`,
   trialMedia: `${Math.round(PLAN_LIMITS.trial.maxStorageBytes / 1e9)} GB`,
   platforms: APPS_LIVE ? 'Web, iPhone and Android' : 'Web now; iPhone and Android apps coming soon',
+  /** Where it runs, for a comparison table's devices row. */
+  devices: APPS_LIVE
+    ? '**iPhone, Android and any modern browser**, on Windows, Mac, Linux or a Chromebook'
+    : '**Any modern browser today**, on Windows, Mac, Linux or a Chromebook; iPhone and Android apps coming soon',
   price: `${formatWebMoney(usd.annual, 'USD')} a year or ${formatWebMoney(usd.monthly, 'USD')} a month (launch prices, US)`,
   trial: `${TRIAL_DURATION_DAYS}-day free trial of every Pro feature (with ${Math.round(PLAN_LIMITS.trial.maxStorageBytes / 1e9)} GB for photos and video), no card needed`
 }
