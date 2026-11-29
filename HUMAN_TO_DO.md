@@ -454,7 +454,7 @@ One Android test pass by you, split in two so nothing is tested twice: part 1 on
 
 **S3.** Once this work is on production: Search Console → Sitemaps → submit `https://allmydays.co/sitemap.xml`. Bing → Sitemaps → the same URL. The ⏳ box is Google reading it.
 
-**S4.** The pages let AI crawlers read the public site (so ChatGPT, Perplexity, Claude and Google's AI answers can cite them); the app, API and private links stay closed to every crawler. Cloudflare can override this at the edge. In Cloudflare → allmydays.co → **AI Crawl Control** (or Security → Bots), check whether "Block AI bots" is on, and whether Cloudflare manages robots.txt for the domain. Don't change anything: tell me what you see. If you'd rather keep AI *training* crawlers out (search and answer crawlers still allowed), say so and I'll change robots.txt.
+**S4.** The pages let AI crawlers read the public site (so ChatGPT, Perplexity, Claude and Google's AI answers can cite them); the API stays closed to every crawler, and the app and private links are closed to all but Google and Bing, which only read them to see they must stay out of search. Cloudflare can override this at the edge. In Cloudflare → allmydays.co → **AI Crawl Control** (or Security → Bots), check whether "Block AI bots" is on, and whether Cloudflare manages robots.txt for the domain. Don't change anything: tell me what you see. If you'd rather keep AI *training* crawlers out (search and answer crawlers still allowed), say so and I'll change robots.txt.
 
 ## Not covered here (still needed before the real beta)
 
