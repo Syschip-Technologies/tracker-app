@@ -6,8 +6,9 @@ import type { ContentPage } from '~~/lib/marketing/types'
 // Invariants: the one place All My Days speaks on a page about other apps (owner, 2026-11-29): labelled as ours,
 // visually apart from the comparison, with the product beside the invitation, and its trial link counted as the
 // 'panel' placement. The trade-offs that page weighs (`caveat`) sit beside the trial, at the point of decision. On guides it is the offer at the point where the reader would otherwise start by hand.
-defineProps<{ page: ContentPage }>()
+const props = defineProps<{ page: ContentPage }>()
 const { signupLink } = usePublicFunnel()
+const fine = [`${TRIAL_DURATION_DAYS}-day free trial on the web. No card needed.`, props.page.panel?.caveat].filter(Boolean).join(' ')
 </script>
 
 <template>
@@ -19,9 +20,11 @@ const { signupLink } = usePublicFunnel()
         <p class="panel-text"><MarketingRich :text="page.panel.text" /></p>
         <div class="panel-actions">
           <NuxtLink :to="signupLink(page.id, 'panel')" class="btn-solid btn-small">Start my story</NuxtLink>
-          <NuxtLink v-for="link in page.panel.links ?? []" :key="link.to" :to="link.to" class="btn-quiet btn-small">{{ link.label }}</NuxtLink>
         </div>
-        <p class="fine panel-fine">{{ TRIAL_DURATION_DAYS }}-day free trial on the web. No card needed.<template v-if="page.panel.caveat"> {{ page.panel.caveat }}</template></p>
+        <p class="fine panel-fine">{{ fine }}</p>
+        <p v-if="page.panel.links?.length" class="panel-links">
+          <NuxtLink v-for="link in page.panel.links" :key="link.to" :to="link.to">{{ link.label }}</NuxtLink>
+        </p>
       </div>
       <img
         class="panel-shot"
@@ -100,6 +103,21 @@ const { signupLink } = usePublicFunnel()
 
 .panel-fine {
   margin-top: 10px;
+}
+
+.panel-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  margin-top: 14px;
+  font-size: 15px;
+}
+
+.panel-links a {
+  color: var(--lp-accent-text);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--lp-accent-text) 40%, transparent);
+  text-underline-offset: 3px;
 }
 
 .panel-shot {

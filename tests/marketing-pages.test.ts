@@ -59,6 +59,7 @@ test('pages are dated, sourced where they make claims, and place the All My Days
     const sections = new Set(page.sections.map(section => section.id));
     assert.equal(sections.size, page.sections.length, `${page.id}: section ids are unique`);
     const anchors = new Set([...sections, 'opening', ...(page.table && !page.table.after ? ['table'] : [])]);
+    if (page.invite) assert.ok(sections.has(page.invite.after), `${page.id}: invite follows a section`);
     for (const after of [page.panel?.after, page.table?.after, page.figure?.after, page.example?.after]) {
       if (after === undefined) continue;
       assert.ok(anchors.has(after) && (after !== 'opening' || page.example?.after === after), `${page.id}: "${after}" exists`);
@@ -72,8 +73,22 @@ test('our own comparisons keep each material trade-off in the table', () => {
   // reader compares, not only in an FAQ.
   for (const page of CONTENT_PAGES.filter(item => item.kind === 'ours')) {
     const cell = (label: string) => page.table?.rows.find(row => row.label === label)?.cells[0];
-    assert.match(cell('End-to-end encryption') ?? '', /^\*\*No\.\*\*/, `${page.id}: encryption row`);
+    assert.equal(cell('End-to-end encryption'), 'No', `${page.id}: encryption row`);
     assert.equal(cell('Devices'), OURS.devices, `${page.id}: devices row`);
+    assert.match(JSON.stringify([page.table, page.sections]), /Not yet|isn't available yet|can't import/, `${page.id}: no import`);
+  }
+});
+
+test('tables are read at a glance: short answers, one per column', () => {
+  // Owner, 2026-11-30: every cell a short answer; detail belongs in the sections and sources.
+  for (const page of CONTENT_PAGES) {
+    for (const row of page.table?.rows ?? []) {
+      assert.equal(row.cells.length, page.table!.columns.length, `${page.id}: ${row.label}`);
+      for (const cell of row.cells) {
+        const text = cell.replace(/\*\*/g, '').replace(/\[([^\]]+)\]\([^)]+\)/g, '$1');
+        assert.ok(text.length <= 44, `${page.id}: "${row.label}" cell is ${text.length} characters: ${text}`);
+      }
+    }
   }
 });
 

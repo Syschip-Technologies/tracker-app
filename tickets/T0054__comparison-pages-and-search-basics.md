@@ -5,14 +5,14 @@ Created: 2026-11-13 14:18
 
 ## Status
 
-_As of 2026-11-29._ **Redesigned for conversion and runtime-checked; the owner's claim check and Search Console remain.**
+_As of 2026-11-30._ **Redesigned again for scanning and brevity (owner's choice of options, with Sol); the owner's claim check and Search Console remain.**
 
-- **Pages (11)**, registry `lib/marketing/`. The owner asked for marketing pages, truthful but written to convert (2026-11-29).
-- **Our comparisons** open with what All My Days does, "Start my story" and the product; then a table with All My Days first, a worked first chapter and the switching questions. Trade-offs stay in their rows.
-- **Pages about other apps:** verdict, table, then one labelled panel; no closing pitch.
-- **Hub:** our comparisons first, then questions routed to pages. **Header:** a Compare menu beside Pricing (desktop and tablet).
-- **Search and AI:** sitemap, canonicals, index allowlist, structured data, `/llms.txt`. AI crawlers may read the public site: for the owner to confirm.
-- **Checked:** 12 tests; render and menu at 1440–390 px, no console errors.
+- **Pages (11)**, registry `lib/marketing/`: marketing pages, truthful but written to convert (owner, 2026-11-29).
+- **Layout:** a centred opening, then one centred column. Tables hold short answers (tests cap a cell at 44 characters), with Yes/No marks and column names pinned while scrolling; on phones the answers sit side by side.
+- **Our comparisons:** answer, "Start my story" and the product, the table (trade-offs in their rows), one short switching section, FAQ, closing.
+- **Pages about other apps:** answer, quick pick, table, one labelled panel, at most two short sections; no closing pitch.
+- **Hub and header Compare menu** unchanged. **Search and AI:** sitemap, canonicals, index allowlist, structured data, `/llms.txt`.
+- **Checked:** 8 tests; render at 1440 and 390 px.
 
 **Owner (HUMAN_TO_DO S1–S4):** claim check (A3), Search Console and Bing, the Cloudflare crawler setting.
 
@@ -42,7 +42,7 @@ _As of 2026-11-29._ **Redesigned for conversion and runtime-checked; the owner's
 
 - **Settled (owner, 2026-11-29):** all pages before launch, replacing the 2026-11-13 staging. URLs are `/compare/<slug>` with a `/compare` hub and `/guides/<slug>`, not under a blog. The header gains a Compare menu; on phones the header keeps its one action (owner, 2026-11-11) and Compare stays in the footer and on every comparison page. The owner's voice is in `docs/voice.md`, without a "why I built this" section.
 - **Settled — page content (owner, 2026-11-29: marketing pages, truthful, written to convert; structure with Astra):**
-  - Our comparisons open with what All My Days does, "Start my story" (7-day trial on the web, no card) and the product. Then a table whose rows are the reader's questions, All My Days first, the trial again, a worked first chapter and the switching questions; the closing repeats the trial with what happens after it. An import-pilot invite on the Day One page is secondary (T0052).
+  - Our comparisons open with what All My Days does, "Start my story" (7-day trial on the web, no card) and the product. Then a table of short answers whose rows are the reader's questions, All My Days first, the trial again and one short switching section (owner, 2026-11-30: brief and scannable, centred column); the closing repeats the trial with what happens after it. An import-pilot invite on the Day One page is secondary (T0052).
   - Pages about other apps answer their own question (verdict or reason table first), then one labelled All My Days panel after the table, their only pitch.
   - Differences are backed by dated sources: price, privacy, platforms, export and migration.
 - **Settled — truthful:** `docs/launch-marketing.md` Step 3. No essays on rivals' strengths, but no end-to-end encryption, apps coming soon and no import stay in the table rows or beside switching (test-guarded). No "only we", no implied affiliation, no import claim. Show a visible "reviewed" date.

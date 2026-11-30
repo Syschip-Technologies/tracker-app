@@ -60,10 +60,8 @@ export const OURS = {
   media: `${Math.round(PLAN_LIMITS.pro.maxStorageBytes / 1e9)} GB`,
   trialMedia: `${Math.round(PLAN_LIMITS.trial.maxStorageBytes / 1e9)} GB`,
   platforms: APPS_LIVE ? 'Web, iPhone and Android' : 'Web now; iPhone and Android apps coming soon',
-  /** Where it runs, for a comparison table's devices row. */
-  devices: APPS_LIVE
-    ? '**iPhone, Android and any modern browser**, on Windows, Mac, Linux or a Chromebook'
-    : '**Any modern browser today**, on Windows, Mac, Linux or a Chromebook; iPhone and Android apps coming soon',
+  /** Where it runs, as a comparison table's short devices answer. */
+  devices: APPS_LIVE ? 'iPhone, Android and the web' : 'Any browser today; apps coming soon',
   price: `${formatWebMoney(usd.annual, 'USD')} a year or ${formatWebMoney(usd.monthly, 'USD')} a month (launch prices, US)`,
   trial: `${TRIAL_DURATION_DAYS}-day free trial of every Pro feature (with ${Math.round(PLAN_LIMITS.trial.maxStorageBytes / 1e9)} GB for photos and video), no card needed`
 }
