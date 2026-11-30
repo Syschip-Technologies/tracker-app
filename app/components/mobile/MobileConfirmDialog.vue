@@ -11,11 +11,13 @@ withDefaults(defineProps<{
   confirmLabel?: string
   confirmIcon?: string
   confirmColor?: 'primary' | 'error'
+  cancelLabel?: string
   loading?: boolean
 }>(), {
   confirmLabel: 'Delete',
   confirmIcon: 'i-lucide-trash-2',
   confirmColor: 'error',
+  cancelLabel: 'Cancel',
   loading: false
 })
 
@@ -39,7 +41,7 @@ const emit = defineEmits<{ confirm: [] }>()
     <template #footer>
       <div class="grid w-full grid-cols-2 gap-2">
         <UButton color="neutral" variant="outline" size="md" block class="min-h-11 justify-center rounded-full" :disabled="loading" @click="open = false">
-          Cancel
+          {{ cancelLabel }}
         </UButton>
         <UButton :color="confirmColor" variant="solid" size="md" block class="min-h-11 justify-center rounded-full" :icon="confirmIcon || undefined" :loading="loading" :disabled="loading" @click="emit('confirm')">
           {{ confirmLabel }}

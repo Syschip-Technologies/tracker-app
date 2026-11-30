@@ -2,7 +2,7 @@
   Invariants:
   T0051 archive (trial ended, no purchase): readOnly covers examples and the archive; editing, uploads and reordering stop, a one-line notice opens the Pro offer, and removing media stays available.
   Owns the header-only drawer/page gesture (journal content never expands or collapses the drawer).
-  Autosave is revisioned: one save in flight, a follow-up save if edits arrived meanwhile; syncDraft from the stored entry never triggers a save, except for text handed over unsaved from Today (baseEntry). Saves carry only the fields changed since the confirmed baseline, which moves only by what a successful save sent (T0056). prepareForDateChange refuses while an upload runs, flushes the draft first and blocks if that save failed.
+  Autosave is revisioned: one save in flight, a follow-up save if edits arrived meanwhile; syncDraft from the stored entry never triggers a save, except for text handed over unsaved from Today (baseEntry). Saves carry only the fields changed since the confirmed baseline, which moves only by what a successful save sent (T0056). prepareForDateChange asks to stop a running upload (stopping cancels it), flushes the draft first and blocks if that save failed. During an upload the drawer stays usable (swipes, tabs, writing); only Add and reordering wait.
   Writing font/size apply to the whole entry: 10-24px, default 16px, mobile line height 1.5; padding after the document (incl. safe area) and the editor scroll inset keep the active line above the lower edge. Font menu is the fixed JOURNAL_FONT_OPTIONS list; triggers size from their longest label.
   The formatting bar (incl. font and size) is one horizontally touch-scrollable row with a transient scrollbar; never split it vertically. Portaled controls layer above the journal surface.
 -->
@@ -11,8 +11,8 @@ import { appIcons } from '~/utils/appIcons'
 import type { EditorToolbarItem } from '@nuxt/ui'
 import type { DayEntry } from '~~/lib/domain/appData'
 import type { ExampleMedia } from '~~/lib/domain/firstLoadExamples'
-import type { MediaKind, MediaOriginalNormalization } from '~~/lib/domain/media'
-import { MAX_DAY_MEDIA_ITEMS, MediaSizeLimitError, dayCoverMedia, formatMediaDuration } from '~~/lib/domain/media'
+import type { MediaKind } from '~~/lib/domain/media'
+import { MAX_DAY_MEDIA_ITEMS, dayCoverMedia, formatMediaDuration } from '~~/lib/domain/media'
 import type { JournalDayFieldPatch, JournalDayFields, JournalStatusSelections, JournalTag } from '~~/lib/domain/journal'
 import {
   findJournalStatusOption, getEnabledJournalStatusSeries, journalDayFields, resolveJournalTags,
@@ -25,12 +25,11 @@ import {
 } from '~/utils/journalDraftStore'
 import { useToast } from '@nuxt/ui/composables/useToast'
 import type { JournalFont, JournalFontSize } from '~~/lib/domain/userPreferences'
-import { extForType, MEDIA_UPLOAD_ACCEPT, normalizeMediaFile } from '~/utils/mediaClient'
+import { MEDIA_UPLOAD_ACCEPT } from '~/utils/mediaClient'
 import { formatCalendarDateLabel } from '~/utils/dates'
 import { JOURNAL_EDITOR_STARTER_KIT } from '~/utils/journalEditor'
 import { journalFontFamily } from '~/utils/journalTypography'
 import type { MobileJournalEntryPresentation, MobileJournalEntryTab } from '~/types/mobileJournal'
-import type { MediaUploadProgress as MediaUploadProgressState } from '~/types/mediaUpload'
 
 const mediaUrl = useMediaUrl()
 
@@ -49,43 +48,6 @@ type DayMediaItem = {
   durationMs: number | null
   posterTimeMs: number | null
 }
-type UploadFailureStage = 'preparation' | 'upload' | 'attach'
-
-type UploadFailure = {
-  file: File
-  stage: UploadFailureStage
-  reason: string
-}
-
-type PreparedMediaUpload = {
-  index: number
-  file: File
-  mediaId: string
-  mediaKind: MediaKind
-  original: File
-  display: File | null
-  preview: File
-  originalWidth: number | null
-  originalHeight: number | null
-  displayWidth: number | null
-  displayHeight: number | null
-  previewWidth: number | null
-  previewHeight: number | null
-  durationMs: number | null
-  posterTimeMs: number | null
-  originalNormalization: MediaOriginalNormalization | null
-  prefix: string
-}
-
-type UploadedMediaBlobs = PreparedMediaUpload & {
-  originalPathname: string
-  displayPathname: string | null
-  thumbPathname: string
-}
-type BlobUploadResult =
-  | { status: 'success', uploaded: UploadedMediaBlobs }
-  | { status: 'failure', failure: PreparedMediaUpload, error: unknown }
-
 type MediaDragPoint = {
   x: number
   y: number
@@ -213,28 +175,25 @@ const exampleMediaItems = computed<DayMediaItem[]>(() => (props.exampleMedia ?? 
 })))
 const mediaLoading = ref(false)
 const mediaError = ref('')
-const uploading = ref(false)
-const uploadProgress = ref({ current: 0, total: 0, completed: 0, failed: 0 })
-// Fraction (0–1) of each in-flight file, by its index: preparing → 15%, blob upload (byte-weighted across the
-// original, display and preview copies) → 90%, attach → done. Without it a single file sits at 0% until it finishes.
-const inFlightProgress = ref<Record<number, number>>({})
-const setFileProgress = (index: number, fraction: number | null) => {
-  const others = Object.entries(inFlightProgress.value).filter(([key]) => Number(key) !== index)
-  inFlightProgress.value = Object.fromEntries(fraction === null
-    ? others
-    : [...others, [index, Math.max(inFlightProgress.value[index] ?? 0, fraction)]])
-}
-const mediaUploadProgress = computed<MediaUploadProgressState>(() => ({
-  completed: uploadProgress.value.completed,
-  total: uploadProgress.value.total,
-  percent: uploadProgress.value.total
-    ? Math.min(100, Math.round(((uploadProgress.value.completed
-      + Object.values(inFlightProgress.value).reduce((sum, fraction) => sum + fraction, 0)) / uploadProgress.value.total) * 100))
-    : 0,
-  stage: uploadProgress.value.total > 0 && uploadProgress.value.completed === uploadProgress.value.total
-    ? 'complete' : 'uploading'
-}))
-const failedUploadFiles = ref<UploadFailure[]>([])
+// Uploads for the shown day (app/composables/useDayMediaUploads.ts): one batch at a time, cancellable, and retried
+// by itself when the connection comes back.
+const isOffline = () => !networkConnected.value || (import.meta.client && navigator.onLine === false)
+const mediaUploads = useDayMediaUploads<DayMediaItem>({
+  fetchApi: <T,>(path: string, options?: { method?: string; body?: unknown; timeout?: number }) => appApi.fetchApi<T>(path, options as Parameters<typeof appApi.fetchApi>[1]),
+  createMultipartUploader,
+  userId: () => authUserId.value,
+  dateKey: () => props.dateKey,
+  isOffline,
+  remainingSlots: () => MAX_DAY_MEDIA_ITEMS - mediaItems.value.length,
+  admitBytes: bytes => billingPaywall.admit({ resource: 'storage_bytes', action: 'media', requestedDelta: bytes, onUnlocked: () => mediaUploads.retry() }),
+  handleUploadError: (error) => { billingPaywall.handleMutationError(error, { action: 'media', onUnlocked: () => mediaUploads.retry() }) },
+  applyItems: (items) => {
+    mediaItems.value = items
+    emitMediaSummary()
+  },
+  refreshFailed: (message) => { mediaError.value = message }
+})
+const { uploading, canceling: uploadCanceling, failures: failedUploadFiles, progress: mediaUploadProgress } = mediaUploads
 const fileInput = ref<HTMLInputElement | null>(null)
 const summaryInput = ref<HTMLTextAreaElement | null>(null)
 const SUMMARY_BASE_HEIGHT_PX = 36
@@ -327,8 +286,10 @@ const mediaLauncherDescription = computed(() => {
   ].filter(Boolean)
   return labels.join(' · ')
 })
+const uploadsWaitingForConnection = computed(() => failedUploadFiles.value.length > 0 && failedUploadFiles.value.every(failure => failure.offline))
 const uploadFailureSummary = computed(() => {
   const count = failedUploadFiles.value.length
+  if (uploadsWaitingForConnection.value) return count === 1 ? 'One upload will continue when you are back online.' : `${count} uploads will continue when you are back online.`
   return count === 1 ? 'One upload could not be added.' : `${count} uploads could not be added.`
 })
 const tagControlLabel = computed(() => {
@@ -457,7 +418,7 @@ const syncFromEntry = async () => {
   picker.value = null
   if (props.example) mediaItems.value = exampleMediaItems.value
   mediaError.value = ''
-  failedUploadFiles.value = []
+  mediaUploads.clearFailures()
   saveState.value = null
   saveError.value = ''
   draftRevision = 0
@@ -552,10 +513,13 @@ function notifyDroppedDraft(dropped: JournalDayFieldPatch) {
 
 // T0058: a failed save is retried when the connection returns while the entry is open.
 const retryAfterReconnect = () => {
-  if (!props.open || readOnly.value || saveState.value !== 'failed' || saveTooLarge.value) return
+  if (!props.open || readOnly.value) return
+  // Uploads held while offline continue (one batch at a time, so a native and a browser signal together start one).
+  void mediaUploads.retry({ offlineOnly: true })
+  if (saveState.value !== 'failed' || saveTooLarge.value) return
   void persistDraft().catch(() => undefined)
 }
-const { reconnectTick } = useNativeNetworkState()
+const { reconnectTick, connected: networkConnected } = useNativeNetworkState()
 watch(reconnectTick, retryAfterReconnect)
 onMounted(() => window.addEventListener('online', retryAfterReconnect))
 onBeforeUnmount(() => window.removeEventListener('online', retryAfterReconnect))
@@ -585,7 +549,7 @@ watch(
     if (!current.open) {
       mediaLoadRevision += 1
       mediaLoading.value = false
-      failedUploadFiles.value = []
+      mediaUploads.clearFailures()
       return
     }
     if (current.loading) {
@@ -599,8 +563,40 @@ watch(
   { immediate: true }
 )
 
+// Leaving the day while uploading (close, another day, Back, another tab) asks first; stopping cancels the batch and
+// waits for it to settle (owner, 2026-11-30). Everything else in the drawer stays usable during an upload.
+const stopUploadsOpen = ref(false)
+let stopUploadsDecision: ((stop: boolean) => void) | null = null
+const settleStopUploads = (stop: boolean) => {
+  const decide = stopUploadsDecision
+  stopUploadsDecision = null
+  stopUploadsOpen.value = false
+  decide?.(stop)
+}
+watch(stopUploadsOpen, (open) => { if (!open) settleStopUploads(false) })
+// Finished while the question was open: nothing is left to stop, so the leave goes ahead.
+watch(uploading, (value) => { if (!value && stopUploadsDecision) settleStopUploads(true) })
+const stopUploadsDescription = computed(() => {
+  const left = Math.max(1, mediaUploadProgress.value.total - mediaUploadProgress.value.completed)
+  return `${left === 1 ? "One item hasn't" : `${left} items haven't`} finished uploading. Anything already added stays.`
+})
+/** True when nothing is uploading, or the person chose to stop it (the upload has then settled). */
+const confirmLeaveWhileUploading = async () => {
+  if (!uploading.value) return true
+  const stop = await new Promise<boolean>((resolve) => {
+    stopUploadsDecision?.(false)
+    stopUploadsDecision = resolve
+    stopUploadsOpen.value = true
+  })
+  if (!stop) return false
+  await mediaUploads.cancel()
+  return true
+}
+const cancelUploads = () => { void mediaUploads.cancel() }
+onBeforeUnmount(() => { void mediaUploads.cancel() })
+
 const prepareForDateChange = async () => {
-  if (uploading.value) return false
+  if (!await confirmLeaveWhileUploading()) return false
   if (autosaveTimer) clearTimeout(autosaveTimer)
   // Drain until the latest draft revision is acknowledged: a running save can be followed by another one.
   while (!readOnly.value && saveState.value !== 'failed' && (savePromise || savedRevision < draftRevision)) {
@@ -609,7 +605,7 @@ const prepareForDateChange = async () => {
   // T0058: a failed save may be left once its text is kept on this device; it saves when the day is opened again.
   return saveState.value !== 'failed' || draftStorage.value === 'stored'
 }
-defineExpose({ prepareForDateChange })
+defineExpose({ prepareForDateChange, confirmLeaveWhileUploading })
 
 const close = async () => {
   if (!await prepareForDateChange()) return
@@ -627,226 +623,13 @@ const emitMediaSummary = () => {
   // The cover's dimensions travel with it: they decide the list row's wide or side-tile layout.
   emit('media-change', { count: mediaItems.value.length, firstThumbUrl: cover?.thumbUrl ?? null, firstThumbKind: cover?.mediaKind ?? null, firstThumbDurationMs: cover?.durationMs ?? null, firstThumbWidth: cover?.width ?? null, firstThumbHeight: cover?.height ?? null })
 }
-const cleanupBlob = async (pathname: string | null | undefined) => { if (!pathname) return; const encoded = pathname.split('/').filter(Boolean).map(encodeURIComponent).join('/'); await appApi.fetchApi(`/api/media/blob/remove/${encoded}`, { method: 'DELETE' }).catch(() => undefined) }
-const friendlyUploadFailure = (stage: UploadFailureStage) => {
-  if (stage === 'preparation') return 'This file could not be prepared. Try a different photo or video.'
-  if (stage === 'upload') return 'This media could not be uploaded. Check your connection and try again.'
-  return 'This uploaded media could not be added to this day. Please try again.'
-}
-
-const prepareMediaUpload = async (file: File, index: number): Promise<PreparedMediaUpload> => {
-  if (!authUserId.value) throw new Error('Uploads are unavailable.')
-  const normalized = await normalizeMediaFile(file)
-  const mediaId = crypto.randomUUID()
-  const originalType = normalized.originalFile.type || 'image/jpeg'
-  return {
-    index,
-    file,
-    mediaId,
-    mediaKind: normalized.mediaKind,
-    original: new File([normalized.originalFile], `original.${extForType(originalType)}`, { type: originalType }),
-    display: normalized.displayFile
-      ? new File([normalized.displayFile], 'display.jpg', { type: 'image/jpeg' })
-      : null,
-    preview: new File([normalized.previewFile], 'thumb.jpg', { type: 'image/jpeg' }),
-    originalWidth: normalized.originalWidth,
-    originalHeight: normalized.originalHeight,
-    displayWidth: normalized.displayWidth,
-    displayHeight: normalized.displayHeight,
-    previewWidth: normalized.previewWidth,
-    previewHeight: normalized.previewHeight,
-    durationMs: normalized.durationMs,
-    posterTimeMs: normalized.posterTimeMs,
-    originalNormalization: normalized.originalNormalization,
-    prefix: `users/${authUserId.value}/media/${mediaId}`
-  }
-}
-
-const uploadMediaBlobs = async (prepared: PreparedMediaUpload): Promise<UploadedMediaBlobs> => {
-  const uploader = createMultipartUploader('/api/media/blob', { concurrent: prepared.mediaKind === 'video' ? 1 : 2, maxRetry: 3, prefix: prepared.prefix })
-  const originalUpload = uploader(prepared.original)
-  const displayUpload = prepared.display ? uploader(prepared.display) : null
-  const previewUpload = uploader(prepared.preview)
-  const operations = [originalUpload, ...(displayUpload ? [displayUpload] : []), previewUpload]
-  const weighted = [[originalUpload, prepared.original.size], ...(displayUpload && prepared.display ? [[displayUpload, prepared.display.size] as const] : []), [previewUpload, prepared.preview.size]] as const
-  const totalBytes = weighted.reduce((sum, [, bytes]) => sum + bytes, 0) || 1
-  const stopProgress = watchEffect(() => {
-    const uploaded = weighted.reduce((sum, [operation, bytes]) => sum + bytes * operation.progress.value / 100, 0)
-    setFileProgress(prepared.index, 0.15 + 0.75 * (uploaded / totalBytes))
-  })
-  const [originalResult, displayResult, thumbResult] = await Promise.allSettled([
-    originalUpload.completed, displayUpload?.completed ?? Promise.resolve(null), previewUpload.completed
-  ].map(completed => completed.catch(error => {
-    for (const operation of operations) void operation.abort().catch(() => undefined)
-    throw error
-  })))
-  stopProgress()
-  const originalPathname = originalResult.status === 'fulfilled' ? originalResult.value?.pathname ?? null : null
-  const displayPathname = displayResult.status === 'fulfilled' ? displayResult.value?.pathname ?? null : null
-  const thumbPathname = thumbResult.status === 'fulfilled' ? thumbResult.value?.pathname ?? null : null
-  if (!originalPathname || (prepared.display && !displayPathname) || !thumbPathname) {
-    await Promise.all([cleanupBlob(originalPathname), cleanupBlob(displayPathname), cleanupBlob(thumbPathname)])
-    if (originalResult.status === 'rejected') throw originalResult.reason
-    if (displayResult.status === 'rejected') throw displayResult.reason
-    if (thumbResult.status === 'rejected') throw thumbResult.reason
-    throw new Error('Media upload did not complete.')
-  }
-  return { ...prepared, originalPathname, displayPathname, thumbPathname }
-}
-
-const mapWithConcurrency = async <Input, Output>(items: Input[], concurrency: number, operation: (item: Input) => Promise<Output>) => {
-  const results = new Array<Output>(items.length)
-  let nextIndex = 0
-  const worker = async () => {
-    while (nextIndex < items.length) {
-      const index = nextIndex++
-      results[index] = await operation(items[index]!)
-    }
-  }
-  await Promise.all(Array.from({ length: Math.min(concurrency, items.length) }, worker))
-  return results
-}
-
-const refreshCanonicalMedia = async () => {
-  const response = await appApi.fetchApi<{ items: DayMediaItem[] }>(`/api/day/${props.dateKey}/media`)
-  mediaItems.value = response.items ?? []
-  emitMediaSummary()
-}
-
-const uploadFiles = async (files: File[]) => {
-  const failures: UploadFailure[] = []
-  const prepared: PreparedMediaUpload[] = []
-  const recordFailure = (file: File, stage: UploadFailureStage, error?: unknown) => {
-    const failedIndex = files.indexOf(file)
-    if (failedIndex >= 0) setFileProgress(failedIndex, null)
-    failures.push({ file, stage, reason: error instanceof MediaSizeLimitError ? error.message : friendlyUploadFailure(stage) })
-    uploadProgress.value.failed += 1
-    uploadProgress.value.current = uploadProgress.value.completed + uploadProgress.value.failed
-  }
-
-  for (const [index, file] of files.entries()) {
-    try {
-      prepared.push(await prepareMediaUpload(file, index))
-      setFileProgress(index, 0.15)
-    } catch (error) {
-      recordFailure(file, 'preparation', error)
-    }
-  }
-
-  const requiredBytes = prepared.reduce((sum, item) => sum
-    + item.original.size + (item.display?.size ?? 0) + item.preview.size, 0)
-  if (requiredBytes && !await billingPaywall.admit({
-    resource: 'storage_bytes', action: 'media', requestedDelta: requiredBytes,
-    onUnlocked: retryFailedUploads
-  })) {
-    for (const item of prepared) recordFailure(item.file, 'upload')
-    return failures
-  }
-
-  const blobConcurrency = prepared.every(item => item.mediaKind === 'image') ? 2 : 1
-  const blobResults = await mapWithConcurrency<PreparedMediaUpload, BlobUploadResult>(prepared, blobConcurrency, async (item): Promise<BlobUploadResult> => {
-    try {
-      return { status: 'success', uploaded: await uploadMediaBlobs(item) }
-    } catch (error) {
-      return { status: 'failure', failure: item, error }
-    }
-  })
-  const uploaded: UploadedMediaBlobs[] = []
-  for (const result of blobResults) {
-    if (result.status === 'success') uploaded.push(result.uploaded)
-    else {
-      billingPaywall.handleMutationError(result.error, { action: 'media', onUnlocked: retryFailedUploads })
-      recordFailure(result.failure.file, 'upload')
-    }
-  }
-
-  // Each attach answers with the day's whole list, so the latest answer is the canonical list unless an attach
-  // ended in an unknown state; only then is it fetched again.
-  let canonicalItems: DayMediaItem[] | null = null
-  let canonicalUncertain = false
-  for (const item of uploaded.sort((left, right) => left.index - right.index)) {
-    try {
-      const attached = await appApi.fetchApi<{ items: DayMediaItem[] }>(`/api/day/${props.dateKey}/media`, {
-        method: 'POST',
-        body: {
-          mediaId: item.mediaId,
-          mediaKind: item.mediaKind,
-          originalFilename: item.file.name || null,
-          originalPathname: item.originalPathname,
-          displayPathname: item.displayPathname,
-          thumbPathname: item.thumbPathname,
-          originalWidth: item.originalWidth,
-          originalHeight: item.originalHeight,
-          displayWidth: item.displayWidth,
-          displayHeight: item.displayHeight,
-          thumbWidth: item.previewWidth,
-          thumbHeight: item.previewHeight,
-          durationMs: item.durationMs,
-          posterTimeMs: item.posterTimeMs,
-          originalNormalization: item.originalNormalization
-        }
-      })
-      canonicalItems = attached.items ?? null
-      setFileProgress(item.index, null)
-      uploadProgress.value.completed += 1
-      uploadProgress.value.current = uploadProgress.value.completed + uploadProgress.value.failed
-    } catch {
-      try {
-        const response = await appApi.fetchApi<{ items: DayMediaItem[] }>(`/api/day/${props.dateKey}/media`)
-        canonicalItems = response.items ?? null
-        if ((response.items ?? []).some(candidate => candidate.id === item.mediaId)) {
-          setFileProgress(item.index, null)
-          uploadProgress.value.completed += 1
-          uploadProgress.value.current = uploadProgress.value.completed + uploadProgress.value.failed
-          continue
-        }
-      } catch {
-        // Unknown whether it attached: keep the blobs (they may be in use) but tell the user it may need retrying.
-        canonicalUncertain = true
-        recordFailure(item.file, 'attach')
-        continue
-      }
-      await Promise.all([cleanupBlob(item.originalPathname), cleanupBlob(item.displayPathname), cleanupBlob(item.thumbPathname)])
-      recordFailure(item.file, 'attach')
-    }
-  }
-
-  if (canonicalItems && !canonicalUncertain) {
-    mediaItems.value = canonicalItems
-    emitMediaSummary()
-    return failures
-  }
-  try {
-    await refreshCanonicalMedia()
-  } catch {
-    mediaError.value = 'Media was uploaded, but the updated media list could not be refreshed.'
-  }
-  return failures
-}
-
-const runUploads = async (files: File[], retainedFailures: UploadFailure[] = []) => {
-  if (readOnly.value || !files.length || uploading.value) return
-  uploading.value = true
-  mediaError.value = ''
-  failedUploadFiles.value = retainedFailures
-  uploadProgress.value = { current: 0, total: files.length, completed: 0, failed: 0 }
-  inFlightProgress.value = {}
-  try {
-    failedUploadFiles.value = [...retainedFailures, ...await uploadFiles(files)]
-  } finally {
-    uploading.value = false
-    uploadProgress.value.current = 0
-    inFlightProgress.value = {}
-  }
-}
-
 const handleFiles = async (event: Event) => {
   const input = event.target as HTMLInputElement
-  const remaining = Math.max(0, MAX_DAY_MEDIA_ITEMS - mediaItems.value.length)
-  const files = Array.from(input.files ?? []).slice(0, remaining)
+  const files = Array.from(input.files ?? [])
   input.value = ''
-  if (!files.length) return
-  await runUploads(files)
+  if (!files.length || readOnly.value) return
+  mediaError.value = ''
+  await mediaUploads.upload(files)
 }
 
 // Every platform uses the file input; on Android the WebView's chooser hands the app content URIs directly (T0061),
@@ -863,17 +646,12 @@ const openMediaPicker = () => {
   fileInput.value?.click()
 }
 
-const retryFailedUploads = async () => {
-  if (!failedUploadFiles.value.length || uploading.value) return
-  const remaining = Math.max(0, MAX_DAY_MEDIA_ITEMS - mediaItems.value.length)
-  const retryFailures = failedUploadFiles.value.slice(0, remaining)
-  if (!retryFailures.length) return
-  await runUploads(retryFailures.map(failure => failure.file), failedUploadFiles.value.slice(retryFailures.length))
+const retryFailedUploads = () => {
+  if (readOnly.value) return
+  mediaError.value = ''
+  void mediaUploads.retry()
 }
-
-const clearUploadFailures = () => {
-  failedUploadFiles.value = []
-}
+const clearUploadFailures = () => mediaUploads.clearFailures()
 const removeMedia = async (item: DayMediaItem) => {
   if (props.example) return
   const previous = mediaItems.value
@@ -1135,7 +913,7 @@ const returnToOverview = async () => {
   overviewPanel.value?.focus()
 }
 
-const canSwipeEntryHeader = () => !keyboardVisible.value && !uploading.value && !picker.value && !slideshowOpen.value
+const canSwipeEntryHeader = () => !keyboardVisible.value && !picker.value && !slideshowOpen.value
 const gestureControlSelector = 'input, textarea, select, video, [role="slider"], [data-media-id], [data-journal-toolbar]'
 const stationaryGestureSelector = '[data-drawer-gesture-stationary]'
 const findGestureScrollContainer = (target: EventTarget | null) => {
@@ -1401,7 +1179,6 @@ watch(exampleGuide, (element) => {
             color="neutral"
             variant="ghost"
             class="mobile-icon-button mobile-icon-button--header directional-chevron-button mobile-date-chevron-button mobile-period-chevron-button shrink-0"
-            :disabled="uploading"
             aria-label="Previous day"
             @click="navigate(-1)"
           />
@@ -1422,7 +1199,7 @@ watch(exampleGuide, (element) => {
             color="neutral"
             variant="ghost"
             class="mobile-icon-button mobile-icon-button--header directional-chevron-button mobile-date-chevron-button mobile-period-chevron-button shrink-0"
-            :disabled="uploading || !canMoveNext"
+            :disabled="!canMoveNext"
             aria-label="Next day"
             @click="navigate(1)"
           />
@@ -1433,7 +1210,6 @@ watch(exampleGuide, (element) => {
           variant="soft"
           square
           class="mobile-icon-button mobile-icon-button--header mobile-icon-button--close justify-self-end"
-          :loading="uploading"
           aria-label="Close journal entry"
           @click="close"
         />
@@ -1687,14 +1463,20 @@ watch(exampleGuide, (element) => {
           :count="mediaItems.length"
           :limit="MAX_DAY_MEDIA_ITEMS"
           :disabled="uploading"
-          :loading="uploading"
           @add="openMediaPicker"
         />
         <h3 v-else class="mb-3 text-sm font-semibold text-[color:var(--mobile-ledger-heading)]">Photos and videos · {{ mediaItems.length }}</h3>
         <div v-if="uploading" class="mb-3 rounded-card border border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-field)] p-3">
-          <MediaUploadProgress :progress="mediaUploadProgress" />
+          <MediaUploadProgress
+            :progress="mediaUploadProgress"
+            :label="uploadCanceling ? 'Stopping upload' : !networkConnected ? 'Waiting for connection' : undefined"
+          >
+            <template #actions>
+              <UButton :label="uploadCanceling ? 'Stopping…' : 'Cancel'" size="xs" color="neutral" variant="ghost" class="min-h-11 font-bold" :disabled="uploadCanceling" aria-label="Cancel upload" @click="cancelUploads" />
+            </template>
+          </MediaUploadProgress>
         </div>
-        <MobileErrorState v-if="failedUploadFiles.length" class="mb-3" title="Some uploads failed" :message="uploadFailureSummary" role="status" aria-live="polite">
+        <MobileErrorState v-if="failedUploadFiles.length" class="mb-3" :title="uploadsWaitingForConnection ? 'Waiting for connection' : 'Some uploads failed'" :message="uploadFailureSummary" :offline="uploadsWaitingForConnection" role="status" aria-live="polite">
           <div class="col-start-2 min-w-0 text-xs text-error">
             <ul class="space-y-0.5 font-medium">
               <li v-for="(failure, index) in failedUploadFiles" :key="`${failure.file.name}-${failure.stage}-${index}`" class="break-words">
@@ -1702,8 +1484,8 @@ watch(exampleGuide, (element) => {
               </li>
             </ul>
             <div class="mt-1 flex items-center gap-1">
-              <UButton label="Retry" size="xs" color="error" variant="ghost" class="min-h-11 font-bold" @click="retryFailedUploads" />
-              <UButton label="Clear" size="xs" color="error" variant="ghost" class="min-h-11 font-bold" aria-label="Clear failed uploads" @click="clearUploadFailures" />
+              <UButton label="Retry" size="xs" color="error" variant="ghost" class="min-h-11 font-bold" :disabled="uploading" @click="retryFailedUploads" />
+              <UButton label="Clear" size="xs" color="error" variant="ghost" class="min-h-11 font-bold" aria-label="Clear failed uploads" :disabled="uploading" @click="clearUploadFailures" />
             </div>
           </div>
         </MobileErrorState>
@@ -1762,6 +1544,15 @@ watch(exampleGuide, (element) => {
     </div>
   </MobileAdaptiveModal>
   <MobileJournalPickerSheets v-if="!readOnly" :picker="picker" :status-selections="statusSelections" :tag-ids="tagIds" @close="picker = null" @update:status-selections="statusSelections = $event" @update:tag-ids="tagIds = $event" />
+  <MobileConfirmDialog
+    v-model:open="stopUploadsOpen"
+    title="Stop uploading?"
+    :description="stopUploadsDescription"
+    confirm-label="Stop and leave"
+    confirm-icon="i-lucide-x"
+    cancel-label="Keep uploading"
+    @confirm="settleStopUploads(true)"
+  />
   <AppPhotoSlideshowModal v-model:open="slideshowOpen" v-model:index="slideshowIndex" :items="slideshowItems" mobile title="Media viewer" description="Review media for this day." />
 </template>
 

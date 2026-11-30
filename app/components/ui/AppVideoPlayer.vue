@@ -13,10 +13,18 @@
   playable, waiting, or a requested start not yet begun) with a spinning ring around it; hidden and unfocusable
   otherwise. Desktop shows a delayed spinner. The poster covers the video until its first frame is drawn (no black
   flash). A media error offers Retry.
+  Slow connections (lib/media/videoBufferHold.ts; owner, 2026-11-30): a stall while playing holds playback, paused
+  with the intent kept, until enough is buffered to reach the end without stalling again (estimated from how fast the
+  buffer fills), instead of stopping and starting every few seconds. The mobile ring then fills toward that target;
+  Pause cancels the hold, and Play on desktop overrides it.
   playback-enabled gates playback (an inactive retained player stays muted and paused); autoplay only decides whether
   enabling it starts playing.
 -->
 <script setup lang="ts">
+import {
+  bufferTargetSeconds, bufferedAhead, createFillRateMeter, shouldReleaseBufferHold
+} from '~~/lib/media/videoBufferHold';
+
 const props = defineProps<{
   src: string;
   poster?: string | null;
@@ -74,6 +82,13 @@ let sourceSwitching = false;
 let stopStateSubscription: (() => void) | null = null;
 let subscribedPlayer: unknown = null;
 let loadingTimer: ReturnType<typeof setTimeout> | null = null;
+// Holding after a stall until enough is buffered; progress (0-1) toward the target fills the mobile ring.
+const bufferHolding = ref(false);
+const bufferHoldProgress = ref(0);
+const fillRate = createFillRateMeter();
+let bufferHoldTimer: ReturnType<typeof setInterval> | null = null;
+let bufferHoldAhead = 0;
+let bufferHoldGrewAt = 0;
 
 const playbackIsEnabled = () => playbackEnabledOverride ?? props.playbackEnabled !== false;
 // Capacitor's Android WebView ends every fullscreen request as it starts (BridgeWebChromeClient.onShowCustomView), so
@@ -82,7 +97,7 @@ const fullscreenAvailable = getCapacitorNativePlatform() !== 'android';
 
 // Not yet playable, waiting while meant to play, or a requested start that hasn't begun.
 const loading = computed(() => !runtimeError.value && !mediaError.value
-  && (!canPlay.value || (wantsPlayback.value && (waiting.value || !started.value))));
+  && (!canPlay.value || bufferHolding.value || (wantsPlayback.value && (waiting.value || !started.value))));
 // Shown after a short delay, so quick waits stay silent.
 const loadingShown = ref(false);
 // One centre button (mobile): with the controls, or alone while loading; never focusable while hidden.
@@ -122,13 +137,15 @@ function syncPlayerSource() {
   mediaError.value = false;
   frameShown.value = false;
   sourceSwitching = true;
+  endBufferHold(false);
+  fillRate.reset();
   el.src = { src: props.src, type: sourceType.value };
   applyAutoplayIntent();
 }
 
 async function playIfRequested() {
   const el = player.value;
-  if (!wantsPlayback.value || !playbackIsEnabled() || !el?.play) return;
+  if (!wantsPlayback.value || !playbackIsEnabled() || bufferHolding.value || !el?.play) return;
   try {
     await el.play();
   } catch {
@@ -155,7 +172,10 @@ function pausePlayer() {
 function setPlaybackEnabled(enabled: boolean) {
   playbackEnabledOverride = enabled;
   const el = player.value;
-  if (!enabled) wantsPlayback.value = false;
+  if (!enabled) {
+    wantsPlayback.value = false;
+    endBufferHold(false);
+  }
   if (!el) return;
   el.dataset.playbackEnabled = enabled ? 'true' : 'false';
   const video = el.querySelector<HTMLVideoElement>('video');
@@ -179,6 +199,7 @@ function setPlaybackEnabled(enabled: boolean) {
 function togglePlayback() {
   if (wantsPlayback.value) {
     wantsPlayback.value = false;
+    endBufferHold(false);
     pausePlayer();
     return;
   }
@@ -193,6 +214,8 @@ function handlePlay() {
     setPlaybackEnabled(false);
     return;
   }
+  // A play while holding is the viewer's own (the hold resumes only after ending): it overrides the hold.
+  endBufferHold(false);
   wantsPlayback.value = true;
   emit('play');
 }
@@ -214,7 +237,7 @@ function markFrameShown() {
 
 // A pause by the viewer (or at the end) ends the intent, so can-play and source/poster updates don't restart it.
 function handlePause() {
-  if (!sourceSwitching) {
+  if (!sourceSwitching && !bufferHolding.value) {
     wantsPlayback.value = false;
     applyAutoplayIntent();
   }
@@ -225,6 +248,61 @@ function handleCanPlay() {
   sourceSwitching = false;
   mediaError.value = false;
   void playIfRequested();
+}
+
+const nativeVideo = () => player.value?.querySelector<HTMLVideoElement>('video') ?? null;
+
+// Records how far ahead is buffered, feeding the fill-rate estimate.
+function sampleBuffer(video: HTMLVideoElement) {
+  const ahead = bufferedAhead(video.buffered, video.currentTime);
+  fillRate.sample(performance.now(), video.currentTime + ahead);
+  return ahead;
+}
+
+function handleProgress() {
+  const video = nativeVideo();
+  if (video) sampleBuffer(video);
+}
+
+// A stall while meant to play: pause (keeping the intent) and wait for enough buffer, rather than resuming on the
+// first few frames that arrive.
+function handleWaiting() {
+  const video = nativeVideo();
+  if (!video || bufferHolding.value || sourceSwitching || !started.value || !wantsPlayback.value || !playbackIsEnabled()) return;
+  bufferHolding.value = true;
+  bufferHoldAhead = sampleBuffer(video);
+  bufferHoldGrewAt = performance.now();
+  video.pause();
+  bufferHoldTimer = setInterval(updateBufferHold, 250);
+  updateBufferHold();
+}
+
+function updateBufferHold() {
+  if (!bufferHolding.value) return;
+  const video = nativeVideo();
+  if (!video || !wantsPlayback.value || !playbackIsEnabled()) {
+    endBufferHold(false);
+    return;
+  }
+  const now = performance.now();
+  const ahead = sampleBuffer(video);
+  if (ahead > bufferHoldAhead + 0.05) {
+    bufferHoldAhead = ahead;
+    bufferHoldGrewAt = now;
+  }
+  const remaining = Number.isFinite(video.duration) ? Math.max(0, video.duration - video.currentTime) : Infinity;
+  const target = bufferTargetSeconds(remaining, fillRate.rate());
+  bufferHoldProgress.value = target > 0 ? Math.min(1, ahead / target) : 1;
+  if (shouldReleaseBufferHold({ ahead, remaining, target, idleMs: now - bufferHoldGrewAt })) endBufferHold(true);
+}
+
+function endBufferHold(resume: boolean) {
+  if (bufferHoldTimer) clearInterval(bufferHoldTimer);
+  bufferHoldTimer = null;
+  if (!bufferHolding.value) return;
+  bufferHolding.value = false;
+  bufferHoldProgress.value = 0;
+  if (resume) void playIfRequested();
 }
 
 function handleMediaError() {
@@ -286,6 +364,7 @@ function retry() {
   mediaError.value = false;
   frameShown.value = false;
   appliedSourceKey = '';
+  endBufferHold(false);
   playerKey.value += 1;
 }
 
@@ -297,6 +376,7 @@ onMounted(() => {
 onBeforeUnmount(() => {
   componentDisposed = true;
   if (loadingTimer) clearTimeout(loadingTimer);
+  endBufferHold(false);
   stopStateSubscription?.();
   stopStateSubscription = null;
   pausePlayer();
@@ -351,7 +431,7 @@ watch(
       :key="playerKey"
       ref="player"
       class="app-video-player"
-      :class="{ 'app-video-player--mobile': mobile }"
+      :class="{ 'app-video-player--mobile': mobile, 'is-buffer-holding': bufferHolding }"
       :title="title || 'Video'"
       playsinline
       fullscreen-orientation="none"
@@ -361,6 +441,9 @@ watch(
       @play="handlePlay"
       @pause="handlePause"
       @seeked="markFrameShown"
+      @seeking="fillRate.reset()"
+      @waiting="handleWaiting"
+      @progress="handleProgress"
       @ended="emit('ended')"
       @error="handleMediaError"
       @controls-change="handleControlsChange"
@@ -407,7 +490,13 @@ watch(
         :aria-label="wantsPlayback ? 'Pause' : 'Play'"
         @click="togglePlayback"
       >
-        <span v-if="loadingShown" class="app-video-buffering-ring" aria-hidden="true" />
+        <span
+          v-if="loadingShown"
+          class="app-video-buffering-ring"
+          :class="{ 'is-determinate': bufferHolding }"
+          :style="bufferHolding ? { '--buffer-hold-progress': `${Math.round(bufferHoldProgress * 100)}%` } : undefined"
+          aria-hidden="true"
+        />
         <UIcon :name="wantsPlayback ? 'i-lucide-pause' : 'i-lucide-play'" class="app-video-center-icon" />
       </button>
       <div v-if="!mobile && !runtimeError && !mediaError" class="app-video-buffering" aria-hidden="true">
@@ -445,7 +534,8 @@ watch(
   color: white;
 }
 
-.app-video-player[data-buffering] :deep(.plyr__control--overlaid) {
+.app-video-player[data-buffering] :deep(.plyr__control--overlaid),
+.app-video-player.is-buffer-holding :deep(.plyr__control--overlaid) {
   opacity: 0;
   pointer-events: none;
 }
@@ -478,7 +568,8 @@ watch(
 
 .app-video-player[data-buffering]:not([data-can-play]) .app-video-buffering,
 .app-video-player[data-buffering]:not([data-paused]) .app-video-buffering,
-.app-video-player[data-autoplay]:not([data-started], [data-autoplay-error]) .app-video-buffering {
+.app-video-player[data-autoplay]:not([data-started], [data-autoplay-error]) .app-video-buffering,
+.app-video-player.is-buffer-holding .app-video-buffering {
   opacity: 1;
   transition-delay: 400ms;
 }
@@ -494,6 +585,15 @@ watch(
   border: 3px solid rgb(255 255 255 / 0.22);
   border-top-color: var(--viewer-chrome-fg);
   animation: app-video-ring-spin 0.9s linear infinite;
+}
+
+/* Holding after a stall: the ring fills toward the buffer the rest of the video needs. */
+.app-video-buffering-ring.is-determinate {
+  border: 0;
+  animation: none;
+  background: conic-gradient(var(--viewer-chrome-fg) var(--buffer-hold-progress, 0%), rgb(255 255 255 / 0.22) 0);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 3px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 3px));
 }
 
 @keyframes app-video-ring-spin {

@@ -5,6 +5,8 @@ import test from 'node:test'
 import ts from 'typescript'
 import { computed, effectScope, nextTick, reactive, ref, watch } from 'vue'
 import { parse as parseSfc } from 'vue/compiler-sfc'
+import * as bufferHold from '../lib/media/videoBufferHold'
+import { BUFFER_HOLD, bufferTargetSeconds, bufferedAhead, createFillRateMeter, shouldReleaseBufferHold } from '../lib/media/videoBufferHold'
 
 // AppVideoPlayer's script, run against a fake Vidstack element (T0061 review F1): the viewer's intent, not the
 // provider's readiness, decides playback.
@@ -18,7 +20,7 @@ function playerHarness(initial: { src: string; autoplay: boolean }) {
   const scope = effectScope()
   const globals = {
     exports: {},
-    require: () => ({ loadVideoPlayerRuntime: async () => undefined }),
+    require: (path: string) => (path.includes('videoBufferHold') ? bufferHold : { loadVideoPlayerRuntime: async () => undefined }),
     ref, computed, watch, nextTick,
     defineProps: () => props,
     defineEmits: () => (name: string) => { emitted.push(name) },
@@ -28,7 +30,7 @@ function playerHarness(initial: { src: string; autoplay: boolean }) {
     getCapacitorNativePlatform: () => 'android'
   }
   const api = scope.run(() => new Function(...Object.keys(globals), `${code}
-return { player, wantsPlayback, togglePlayback, handleCanPlay, handlePause, handlePlay, loading, centerVisible };`)(...Object.values(globals)))
+return { player, wantsPlayback, togglePlayback, handleCanPlay, handlePause, handlePlay, loading, centerVisible, started, handleWaiting, updateBufferHold, bufferHolding, bufferHoldProgress };`)(...Object.values(globals)))
 
   let resolvePlay: (() => void) | null = null
   const el = {
@@ -43,7 +45,8 @@ return { player, wantsPlayback, togglePlayback, handleCanPlay, handlePause, hand
     pause() { this.pauseCalls += 1 },
     toggleAttribute(name: string, on: boolean) { if (on) this.attributes.add(name); else this.attributes.delete(name) },
     hasAttribute(name: string) { return this.attributes.has(name) },
-    querySelector: () => null,
+    video: null as null | Record<string, unknown>,
+    querySelector(this: { video: unknown }) { return this.video },
     subscribe: () => () => undefined
   }
   return {
@@ -115,6 +118,117 @@ test('a renewed URL keeps a playing video playing, and a viewer pause after load
     h.api.handlePause() // the viewer (native controls)
     assert.equal(h.api.wantsPlayback.value, false)
     assert.equal(h.el.autoplay, false)
+  } finally {
+    h.stop()
+  }
+})
+
+// --- Slow connections: hold after a stall until the rest can play through (lib/media/videoBufferHold.ts) ---
+const ranges = (...pairs: Array<[number, number]>) => ({
+  length: pairs.length,
+  start: (index: number) => pairs[index]![0],
+  end: (index: number) => pairs[index]![1]
+})
+
+test('measures the buffer ahead within the range holding the playhead', () => {
+  assert.equal(bufferedAhead(ranges([0, 4], [10, 20]), 2), 2)
+  assert.equal(bufferedAhead(ranges([0, 4], [10, 20]), 12), 8)
+  assert.equal(bufferedAhead(ranges([0, 4], [10, 20]), 6), 0)
+  assert.equal(bufferedAhead(ranges(), 0), 0)
+})
+
+test('asks for enough buffer to reach the end without another stall', () => {
+  // Half speed, planned at 0.425: 60 s left needs 60 * 0.575 + 1.5 = 36 s.
+  assert.ok(Math.abs(bufferTargetSeconds(60, 0.5) - (36)) < 1e-6)
+  // Fast enough to keep up: only the minimum.
+  assert.equal(bufferTargetSeconds(60, 2), BUFFER_HOLD.minSeconds)
+  // Never more than what is left, and a fixed amount when the duration is unknown.
+  assert.equal(bufferTargetSeconds(2, 0.1), 2)
+  assert.equal(bufferTargetSeconds(Infinity, 0.1), BUFFER_HOLD.unknownDurationSeconds)
+  // An unmeasured rate plans with the cautious default.
+  assert.ok(Math.abs(bufferTargetSeconds(60, null) - (60 * (1 - BUFFER_HOLD.unknownRate * BUFFER_HOLD.rateSafety) + 1.5)) < 1e-6)
+})
+
+test('estimates the fill rate over the recent window and restarts after a seek', () => {
+  const meter = createFillRateMeter(5000)
+  meter.sample(0, 10)
+  meter.sample(500, 10.5)
+  assert.equal(meter.rate(), null)
+  meter.sample(2000, 12)
+  assert.ok(Math.abs(meter.rate() - (1)) < 1e-6)
+  meter.sample(6000, 14)
+  // Samples older than the window drop out: (14 - 12) / 4 s.
+  assert.ok(Math.abs(meter.rate() - (0.5)) < 1e-6)
+  meter.sample(6100, 3)
+  assert.equal(meter.rate(), null)
+})
+
+test('resumes at the target, when the rest is buffered, or when the buffer stops growing', () => {
+  assert.equal(shouldReleaseBufferHold({ ahead: 36, remaining: 60, target: 36, idleMs: 0 }), true)
+  assert.equal(shouldReleaseBufferHold({ ahead: 9.8, remaining: 10, target: 30, idleMs: 0 }), true)
+  assert.equal(shouldReleaseBufferHold({ ahead: 10, remaining: 60, target: 36, idleMs: 0 }), false)
+  assert.equal(shouldReleaseBufferHold({ ahead: 10, remaining: 60, target: 36, idleMs: BUFFER_HOLD.idleReleaseMs }), true)
+  assert.equal(shouldReleaseBufferHold({ ahead: 1, remaining: 60, target: 36, idleMs: BUFFER_HOLD.idleReleaseMs }), false)
+  assert.equal(shouldReleaseBufferHold({ ahead: 1, remaining: 60, target: 36, idleMs: BUFFER_HOLD.stuckReleaseMs }), true)
+})
+
+test('a stall while playing holds, paused with the intent kept, until the buffer target, then resumes once', async () => {
+  const h = playerHarness({ src: '/api/media/m3/display?access=t1', autoplay: true })
+  try {
+    await h.mount()
+    await h.finishPlay()
+    h.api.handleCanPlay()
+    h.api.handlePlay()
+    h.api.started.value = true
+    let end = 11
+    const video = {
+      currentTime: 10, duration: 70, pauseCalls: 0,
+      buffered: { length: 1, start: () => 0, end: () => end },
+      pause() { this.pauseCalls += 1; h.api.handlePause() }
+    }
+    h.el.video = video
+    const playsBefore = h.el.playCalls
+    h.api.handleWaiting()
+    assert.equal(h.api.bufferHolding.value, true)
+    assert.equal(video.pauseCalls, 1)
+    assert.equal(h.api.wantsPlayback.value, true, 'the hold keeps the intent')
+    assert.equal(h.api.loading.value, true)
+    h.api.handleCanPlay()
+    assert.equal(h.el.playCalls, playsBefore, 'can-play does not end the hold')
+    // 60 s left at the unmeasured rate: far from the target, so it keeps holding.
+    end = 20
+    h.api.updateBufferHold()
+    assert.equal(h.api.bufferHolding.value, true)
+    assert.ok(h.api.bufferHoldProgress.value > 0 && h.api.bufferHoldProgress.value < 1)
+    // Everything to the end buffered: resume.
+    end = 70
+    h.api.updateBufferHold()
+    assert.equal(h.api.bufferHolding.value, false)
+    assert.equal(h.el.playCalls, playsBefore + 1)
+  } finally {
+    h.stop()
+  }
+})
+
+test('Pause during a hold ends it without resuming', async () => {
+  const h = playerHarness({ src: '/api/media/m4/display?access=t1', autoplay: true })
+  try {
+    await h.mount()
+    await h.finishPlay()
+    h.api.handlePlay()
+    h.api.started.value = true
+    const video = {
+      currentTime: 5, duration: 60, buffered: { length: 1, start: () => 0, end: () => 6 },
+      pause() { h.api.handlePause() }
+    }
+    h.el.video = video
+    h.api.handleWaiting()
+    const playsBefore = h.el.playCalls
+    h.api.togglePlayback()
+    assert.equal(h.api.bufferHolding.value, false)
+    assert.equal(h.api.wantsPlayback.value, false)
+    h.api.updateBufferHold()
+    assert.equal(h.el.playCalls, playsBefore)
   } finally {
     h.stop()
   }

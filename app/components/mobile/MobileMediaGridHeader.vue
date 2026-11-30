@@ -1,6 +1,7 @@
 <!--
   Invariants:
   Section header for editable media grids: title plus Add. Add stays enabled at the limit (only its aria-label announces the limit); callers explain via a "Media limit reached" toast, so never disable it on atLimit.
+  Add never spins: during an upload callers disable it, and their progress card holds the only spinner (owner, 2026-11-30).
   Callers make it sticky (top-0) so Add stays available while a long gallery scrolls beneath, own the two-column grid inside the page/sheet scroll (no nested gallery scroller, no final Add tile), the quiet empty state, and two-axis reordering via useMobileListReorder.
 -->
 <script setup lang="ts">
@@ -9,11 +10,9 @@ const props = withDefaults(defineProps<{
   count: number
   limit: number
   disabled?: boolean
-  loading?: boolean
 }>(), {
   title: 'Photos and videos',
-  disabled: false,
-  loading: false
+  disabled: false
 })
 
 const emit = defineEmits<{ add: [] }>()
@@ -35,7 +34,6 @@ const atLimit = computed(() => props.count >= props.limit)
       variant="soft"
       size="sm"
       class="min-h-10 shrink-0 justify-center rounded-full px-3.5 font-bold"
-      :loading="props.loading"
       :disabled="props.disabled"
       :aria-label="atLimit ? `Media limit reached (${props.limit})` : 'Add media'"
       @click="emit('add')"
