@@ -42,16 +42,68 @@ type MultipartUploader = (file: File) => {
 }
 type MultipartRequest = <T = unknown>(path: string, options?: FetchOptions<'json'>) => Promise<T>
 
+type MultipartNetwork = {
+  online: () => boolean;
+  /** Resolves true once the connection is back, false on abort or after `timeoutMs`. */
+  waitForOnline: (signal: AbortSignal, timeoutMs: number) => Promise<boolean>;
+}
+
 type MultipartUploadDependencies = {
   blobProvider?: string;
   billingPaywall?: { handleMutationError: (error: unknown) => unknown };
   requestFactory?: (baseURL: string | undefined, options: MultipartUploadOptions['fetchOptions']) => MultipartRequest;
+  network?: MultipartNetwork;
+}
+
+// A part that stops moving fails after this long (the shared signal makes ofetch ignore its own `timeout`).
+const PART_TIMEOUT_MS = 5 * 60_000
+// A known disconnect pauses a part instead of spending its retries, up to this long each time, a few times over.
+const OFFLINE_WAIT_MS = 2 * 60_000
+const MAX_OFFLINE_WAITS = 5
+const MAX_RETRY_AFTER_MS = 30_000
+
+const browserNetwork: MultipartNetwork = {
+  online: () => typeof navigator === 'undefined' || navigator.onLine !== false,
+  waitForOnline: (signal, timeoutMs) => new Promise<boolean>((resolve) => {
+    if (typeof window === 'undefined' || navigator.onLine !== false) return resolve(true)
+    if (signal.aborted) return resolve(false)
+    const finish = (value: boolean) => {
+      clearTimeout(timer)
+      window.removeEventListener('online', onOnline)
+      signal.removeEventListener('abort', onAbort)
+      resolve(value)
+    }
+    const onOnline = () => finish(true)
+    const onAbort = () => finish(false)
+    const timer = setTimeout(() => finish(navigator.onLine !== false), timeoutMs)
+    window.addEventListener('online', onOnline)
+    signal.addEventListener('abort', onAbort, { once: true })
+  })
+}
+
+const sleep = (ms: number, signal: AbortSignal) => new Promise<void>((resolve) => {
+  if (signal.aborted) return resolve()
+  const timer = setTimeout(done, ms)
+  function done() {
+    clearTimeout(timer)
+    signal.removeEventListener('abort', done)
+    resolve()
+  }
+  signal.addEventListener('abort', done, { once: true })
+})
+
+/** Seconds from a 429/503 Retry-After header, as milliseconds, when it is short enough to wait for. */
+const retryAfterMs = (error: unknown) => {
+  const headers = (error as { response?: { headers?: { get?: (name: string) => string | null } } })?.response?.headers
+  const seconds = Number(headers?.get?.('retry-after'))
+  return Number.isFinite(seconds) && seconds >= 0 && seconds * 1000 <= MAX_RETRY_AFTER_MS ? seconds * 1000 : null
 }
 
 /** Builds Nuxthub-compatible uploaders using setup-time runtime configuration. */
 export function useAppMultipartUpload(dependencies: MultipartUploadDependencies = {}) {
   const blobProvider = dependencies.blobProvider ?? useRuntimeConfig().public.hub?.blobProvider
   const billingPaywall = dependencies.billingPaywall ?? useBillingPaywall()
+  const network = dependencies.network ?? browserNetwork
   const api = dependencies.requestFactory ? undefined : useAppApi()
   const requestFactory = dependencies.requestFactory
     ?? ((baseURL: string | undefined, defaults: MultipartUploadOptions['fetchOptions']): MultipartRequest => (
@@ -101,6 +153,7 @@ export function useAppMultipartUpload(dependencies: MultipartUploadDependencies 
       if (!mediaId) throw new Error('A media allocation ID is required')
       const reservation = await apiRequest<ReservationResult>(reservationEndpoint, {
         method: 'POST',
+        timeout: 60_000,
         body: { mediaId, expectedBytes: file.size, contentType: file.type, allowedPathnames: [pathname], ...(options.batchId ? { batchId: options.batchId } : {}) }
       })
       return { reservation, pathname }
@@ -113,6 +166,7 @@ export function useAppMultipartUpload(dependencies: MultipartUploadDependencies 
           joinPath('/create', prefix, file.name),
           {
             method: 'POST',
+            timeout: 60_000,
             query: { ...queryOptions, reservationId: reservation.id },
             headers: { 'x-nuxthub-file-content-type': file.type }
           }
@@ -121,20 +175,34 @@ export function useAppMultipartUpload(dependencies: MultipartUploadDependencies 
         if (state.pathname !== pathname) throw new Error('Storage returned an unexpected pathname')
         return { ...state, reservationId: reservation.id }
       } catch (error) {
-        await apiRequest(`${reservationEndpoint}/${encodeURIComponent(reservation.id)}`, { method: 'DELETE' }).catch(() => undefined)
+        await apiRequest(`${reservationEndpoint}/${encodeURIComponent(reservation.id)}`, { method: 'DELETE', timeout: 30_000 }).catch(() => undefined)
         throw error
       }
     }
-    const upload = (part: { partNumber: number, chunkBody: Blob }, state: MultipartState, signal: AbortSignal) => request<unknown>(
-      `/upload/${state.pathname}`,
-      { method: 'PUT', query: { ...queryOptions, uploadId: state.uploadId, partNumber: part.partNumber, reservationId: state.reservationId }, body: part.chunkBody, signal, timeout: 5 * 60_000 }
-    ).then(unwrap)
+    const upload = async (part: { partNumber: number, chunkBody: Blob }, state: MultipartState, signal: AbortSignal) => {
+      // The part's own deadline, alongside the upload's cancel signal.
+      const partController = new AbortController()
+      const forward = () => partController.abort(signal.reason)
+      if (signal.aborted) forward()
+      else signal.addEventListener('abort', forward, { once: true })
+      const timer = setTimeout(() => partController.abort(new Error('Part upload timed out')), PART_TIMEOUT_MS)
+      try {
+        return unwrap(await request<unknown>(
+          `/upload/${state.pathname}`,
+          { method: 'PUT', query: { ...queryOptions, uploadId: state.uploadId, partNumber: part.partNumber, reservationId: state.reservationId }, body: part.chunkBody, signal: partController.signal }
+        ))
+      } finally {
+        clearTimeout(timer)
+        signal.removeEventListener('abort', forward)
+      }
+    }
     const complete = (parts: unknown[], state: MultipartState) => request<MultipartResult | { data: MultipartResult }>(
       `/complete/${state.pathname}`,
-      { method: 'POST', query: { ...queryOptions, uploadId: state.uploadId, reservationId: state.reservationId }, body: { parts } }
+      { method: 'POST', timeout: 120_000, query: { ...queryOptions, uploadId: state.uploadId, reservationId: state.reservationId }, body: { parts } }
     ).then(unwrap)
     const abort = (state: MultipartState) => request<unknown>(`/abort/${state.pathname}`, {
       method: 'DELETE',
+      timeout: 30_000,
       query: { ...queryOptions, uploadId: state.uploadId, reservationId: state.reservationId }
     })
     const isRetryable = (error: unknown) => {
@@ -153,9 +221,15 @@ export function useAppMultipartUpload(dependencies: MultipartUploadDependencies 
       const progress = ref(0)
       let canceled = false
       let abortPromise: Promise<void> | null = null
+      // Once complete is sent it may commit, so cancel lets it settle (the caller removes an object it won't use).
+      let completing: Promise<MultipartResult> | null = null
 
       const cancel = async () => {
         canceled = true
+        if (completing) {
+          await completing.catch(() => undefined)
+          return
+        }
         controller.abort()
         queue.splice(0, queue.length)
         if (data) abortPromise ??= data.then(async (state) => { await abort(state) })
@@ -169,7 +243,9 @@ export function useAppMultipartUpload(dependencies: MultipartUploadDependencies 
         while (!canceled) {
           const partNumber = queue.shift()
           if (!partNumber) return
-          for (let attempt = 0; ; attempt += 1) {
+          let attempt = 0
+          let offlineWaits = 0
+          while (true) {
             if (canceled) return
             try {
               const part = await upload(prepare(partNumber), state, controller.signal)
@@ -179,12 +255,19 @@ export function useAppMultipartUpload(dependencies: MultipartUploadDependencies 
               break
             } catch (error) {
               if (canceled) return
+              // A known disconnect waits for the connection rather than spending this part's retries.
+              if (isRetryable(error) && !network.online() && offlineWaits < MAX_OFFLINE_WAITS) {
+                offlineWaits += 1
+                if (await network.waitForOnline(controller.signal, OFFLINE_WAIT_MS)) continue
+                if (canceled) return
+              }
               if (!isRetryable(error) || attempt >= maxRetry) {
                 // Stop sibling requests immediately, then let start() await their settlement.
                 void cancel().catch(() => undefined)
                 throw error
               }
-              await new Promise(resolve => setTimeout(resolve, Math.min(8000, 500 * 2 ** attempt)))
+              await sleep(retryAfterMs(error) ?? Math.min(8000, 500 * 2 ** attempt), controller.signal)
+              attempt += 1
             }
           }
         }
@@ -207,8 +290,12 @@ export function useAppMultipartUpload(dependencies: MultipartUploadDependencies 
         }
         if (canceled || parts.length < chunks) return undefined
         try {
-          return await complete(parts.sort((a, b) => a.partNumber - b.partNumber).map(part => part.value), await data!)
+          const state = await data!
+          if (canceled) return undefined
+          completing = complete(parts.sort((a, b) => a.partNumber - b.partNumber).map(part => part.value), state)
+          return await completing
         } catch (error) {
+          completing = null
           await cancel().catch(() => undefined)
           billingPaywall.handleMutationError(error)
           throw error
