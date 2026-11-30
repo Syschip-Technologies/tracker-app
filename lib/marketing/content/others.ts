@@ -33,7 +33,7 @@ export const dayOneVsAppleJournal: ContentPage = {
   title: 'Day One or Apple Journal?',
   accent: 'It depends on your devices.',
   answer: [
-    'All Apple, and want it free? Apple Journal. Use Android, Windows or the web, or want more writing tools? Day One. Both are end-to-end encrypted.'
+    'All Apple, and want it free? Apple Journal. Use Android, Windows or the web, or want more writing tools? Day One. Both are end-to-end encrypted; Day One by default for new journals.'
   ],
   verdict: {
     title: 'Quick pick',
@@ -50,7 +50,7 @@ export const dayOneVsAppleJournal: ContentPage = {
       { label: 'Price (US)', cells: [DAY_ONE_PRICE, 'Free'] },
       { label: 'Free-plan limits', cells: ['One photo per entry; one app', 'None'] },
       { label: 'Writing help', cells: ['Prompts and templates; audio on Silver', 'Suggestions from your day'] },
-      { label: 'End-to-end encryption', cells: ['Yes, by default', 'Yes'] },
+      { label: 'End-to-end encryption', cells: ['Yes, by default for new journals', 'Yes'] },
       { label: 'Integrations', cells: ['Strava, Zapier, IFTTT on Silver', '—'] },
       { label: 'Backups', cells: ['Day One Sync', 'Synced, but not in iCloud backups'] },
       { label: 'Export', cells: [DAY_ONE_EXPORT, 'All entries as a ZIP'] }
@@ -62,7 +62,7 @@ export const dayOneVsAppleJournal: ContentPage = {
       id: 'switching-phones',
       title: 'Switching to Android?',
       blocks: [
-        { p: 'Apple Journal stays behind: there\'s no app for Android or Windows. Export your entries as a ZIP first; Day One can import them on iPhone or Mac and then sync them to Android. [More options](/compare/apple-journal-alternatives)' }
+        { p: 'Apple Journal stays behind: there\'s no app for Android or Windows. Export your entries as a ZIP first; Day One can import them on iPhone or Mac and then sync them to Android (on its free plan, switch your one active app to the phone). [More options](/compare/apple-journal-alternatives)' }
       ]
     }
   ],
@@ -79,7 +79,7 @@ export const dayOneVsAppleJournal: ContentPage = {
     { q: 'Are Apple Journal entries in my iCloud backup?', a: 'No. Apple says Journal entries sync to iCloud but aren\'t included in iCloud backups; they\'re only in encrypted backups made on a computer.' },
     { q: 'Is Day One free?', a: 'Its Basic plan is, with one photo per entry and one Day One app plus the web app. Silver is $49.99 a year. Details in [Is Day One free?](/compare/day-one-pricing)' }
   ],
-  sources: [SOURCES.dayOnePlans, SOURCES.dayOnePricingGuide, SOURCES.dayOneWeb, SOURCES.dayOneE2ee, SOURCES.dayOneExport, SOURCES.dayOneImportAppleJournal, SOURCES.dayOneHome, SOURCES.appleJournalStore, SOURCES.appleJournalProtect, SOURCES.appleJournalExport, SOURCES.appleICloudSecurity],
+  sources: [SOURCES.dayOnePlans, SOURCES.dayOnePricingGuide, SOURCES.dayOneWeb, SOURCES.dayOneBasicDevice, SOURCES.dayOneE2ee, SOURCES.dayOneExport, SOURCES.dayOneImportAppleJournal, SOURCES.dayOneHome, SOURCES.appleJournalStore, SOURCES.appleJournalProtect, SOURCES.appleJournalExport, SOURCES.appleICloudSecurity],
   reviewed: CHECKED,
   related: ['compare-apple-journal-alternatives', 'compare-day-one-pricing', 'compare-day-one', 'compare-apple-journal']
 }
@@ -96,7 +96,7 @@ export const dayOneVsJourney: ContentPage = {
   title: 'Day One or Journey?',
   accent: 'Closer than you\'d think.',
   answer: [
-    'Day One for the deeper writing app, with encryption on by default. Journey for Linux and Wear OS, monthly or lifetime payment, and imports from other apps. Both cost about $50 a year.'
+    'Day One for the deeper writing app, with encryption on by default for new journals. Journey for Linux and Wear OS, monthly or lifetime payment, and imports from other apps. Both cost about $50 a year.'
   ],
   verdict: {
     title: 'Quick pick',
@@ -109,7 +109,7 @@ export const dayOneVsJourney: ContentPage = {
     caption: 'At a glance',
     columns: ['Day One', 'Journey'],
     rows: [
-      { label: 'End-to-end encryption', cells: ['Yes, by default', 'Optional; you turn it on'] },
+      { label: 'End-to-end encryption', cells: ['Yes, by default for new journals', 'Optional; you turn it on'] },
       { label: 'Devices', cells: [DAY_ONE_DEVICES, 'Those, plus Linux and Wear OS'] },
       { label: 'Price (US)', cells: [DAY_ONE_PRICE, 'Free version; about $50 a year'] },
       { label: 'Ways to pay', cells: ['Yearly', 'Monthly, yearly or lifetime'] },
@@ -180,13 +180,13 @@ export const dayOneVsDiarium: ContentPage = {
       { label: 'How you pay', cells: [DAY_ONE_PRICE, 'Free; Pro once per platform'] },
       { label: 'Account', cells: ['Day One account', 'None needed'] },
       { label: 'Where entries sync', cells: ['Day One Sync', 'Your own cloud storage, on Pro'] },
-      { label: 'End-to-end encryption', cells: ['Yes, by default', 'Optional beta, off by default'] },
+      { label: 'End-to-end encryption', cells: ['Yes, by default for new journals', 'Optional beta, off by default'] },
       { label: 'Devices', cells: [DAY_ONE_DEVICES, 'Apple, Android, Windows; no web'] },
       { label: 'Integrations', cells: ['Strava, Zapier, IFTTT on Silver', 'On Pro: calendar, weather, Strava'] },
       { label: 'Imports', cells: [DAY_ONE_IMPORTS, 'Day One, Journey, Apple Journal'] },
       { label: 'Export', cells: [DAY_ONE_EXPORT, 'Text, HTML, JSON; PDF on Pro'] }
     ],
-    note: 'On Windows, Diarium is a paid app that includes Pro.'
+    note: 'On Windows, Diarium is a paid app that includes Pro. Its Apple Journal import runs on its iPhone and Mac apps, per its developer.'
   },
   sections: [
     {

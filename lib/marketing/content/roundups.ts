@@ -80,7 +80,7 @@ export const appleJournalAlternatives: ContentPage = {
   verdict: {
     title: 'Quick pick',
     picks: [
-      { name: 'Day One', points: ['Encryption on by default', 'Imports Apple Journal on iPhone or Mac', 'Free plan; Silver $49.99 a year'] },
+      { name: 'Day One', points: ['Encryption on by default for new journals', 'Imports Apple Journal on iPhone or Mac', 'Free plan; Silver $49.99 a year'] },
       { name: 'Journey', points: ['Runs on nearly everything', 'Imports Apple Journal on its desktop apps', 'Free version; about $50 a year'] },
       { name: 'Diarium', points: ['No account; Pro is paid once', 'Imports Apple Journal on its Apple apps', 'No web app'] }
     ]
@@ -93,10 +93,10 @@ export const appleJournalAlternatives: ContentPage = {
       { label: 'Windows', cells: ['Yes', 'Yes', 'Yes'] },
       { label: 'Web', cells: ['Yes', 'Yes', 'No'] },
       { label: 'Imports Apple Journal', cells: ['On iPhone or Mac', 'On its desktop apps', 'On its Apple apps'] },
-      { label: 'Price (US)', cells: ['Free; $49.99 a year', 'Free; about $50 a year', 'Free; Pro paid once'] },
-      { label: 'End-to-end encryption', cells: ['Yes, by default', 'Optional', 'Optional beta'] }
+      { label: 'Price (US)', cells: ['Free plan; $49.99 a year', 'Free; about $50 a year', 'Pro paid once; paid on Windows'] },
+      { label: 'End-to-end encryption', cells: ['Yes, by default for new journals', 'Optional', 'Optional beta'] }
     ],
-    note: 'Diarium\'s Apple Journal import, per its developer (November 2025).'
+    note: 'Day One\'s free plan keeps one Day One app active, plus the web app; its Windows app doesn\'t count, for a limited time. Diarium\'s Apple Journal import, per its developer (November 2025).'
   },
   sections: [
     {
@@ -107,7 +107,7 @@ export const appleJournalAlternatives: ContentPage = {
           steps: [
             { title: 'Export from Journal on your iPhone', text: 'All your entries, as one ZIP with their photos ([Apple\'s guide](https://support.apple.com/en-us/121822)).' },
             { title: 'Import where your new app allows', text: 'Day One on iPhone or Mac; Journey on its Mac, Windows or Linux app.' },
-            { title: 'Sync to Android or Windows', text: 'Install the same app there and sign in. Keep the ZIP as your copy.' }
+            { title: 'Sync to Android or Windows', text: 'Install the same app there and sign in. On Day One\'s free plan, make the new device your one active Day One app (you can switch once every 30 days). Keep the ZIP as your copy.' }
           ]
         }
       ]
@@ -123,9 +123,9 @@ export const appleJournalAlternatives: ContentPage = {
   faqs: [
     { q: 'Is Apple Journal available on Android or Windows?', a: 'No. Apple makes Journal for iPhone, iPad and Mac only, with no web version.' },
     { q: 'Is the Apple Journal APK safe?', a: 'Apple doesn\'t publish Journal for Android, so any Apple Journal APK comes from someone else. Don\'t install it: a journal app can read everything you write in it.' },
-    { q: 'Can I move my Apple Journal entries to Android?', a: 'Yes. Export them from Journal on your iPhone, import the ZIP with Day One on iPhone or Mac (or Journey on a computer), then install that app on Android and sync.' }
+    { q: 'Can I move my Apple Journal entries to Android?', a: 'Yes. Export them from Journal on your iPhone, import the ZIP with Day One on iPhone or Mac (or Journey on a computer), then install that app on Android and sync. On Day One\'s free plan, switch your active device to the Android phone.' }
   ],
-  sources: [SOURCES.appleJournalStore, SOURCES.appleJournalExport, SOURCES.appleICloudSecurity, SOURCES.dayOneHome, SOURCES.dayOnePlans, SOURCES.dayOneE2ee, SOURCES.dayOneImportAppleJournal, SOURCES.journeyHome, SOURCES.journeyPlans, SOURCES.journeyEncryption, SOURCES.journeyImportAppleJournal, SOURCES.diariumHome, SOURCES.diariumEncryption, SOURCES.diariumAppleJournal, SOURCES.ourPricing, SOURCES.ourPrivacy],
+  sources: [SOURCES.appleJournalStore, SOURCES.appleJournalExport, SOURCES.appleICloudSecurity, SOURCES.dayOneHome, SOURCES.dayOnePlans, SOURCES.dayOneBasicDevice, SOURCES.dayOneWindows, SOURCES.dayOneE2ee, SOURCES.dayOneImportAppleJournal, SOURCES.journeyHome, SOURCES.journeyPlans, SOURCES.journeyEncryption, SOURCES.journeyImportAppleJournal, SOURCES.diariumHome, SOURCES.diariumEncryption, SOURCES.diariumAppleJournal, SOURCES.ourPricing, SOURCES.ourPrivacy],
   reviewed: CHECKED,
   related: ['compare-apple-journal', 'compare-day-one-vs-apple-journal', 'compare-day-one-alternatives', 'guide-life-timeline']
 }
@@ -157,7 +157,7 @@ export const dayOnePricing: ContentPage = {
       { label: 'AI features', cells: ['—', '—', 'Yes'] },
       { label: 'Printed books', cells: ['—', '25% off', '35% off'] }
     ],
-    note: 'A dash means the plan doesn\'t include it. Silver is the plan Day One used to call Premium.'
+    note: 'A dash means the plan doesn\'t include it. On Basic, the Windows app doesn\'t count as your one app for a limited time, and you can switch the active app once every 30 days. Silver is the plan Day One used to call Premium.'
   },
   sections: [
     {
@@ -166,7 +166,7 @@ export const dayOnePricing: ContentPage = {
       blocks: [
         {
           list: [
-            '**Basic** if you write on one phone, perhaps with the web app on a computer, and rarely add more than one photo.',
+            '**Basic** if you write on one phone, perhaps with the web or Windows app on a computer, and rarely add more than one photo.',
             '**Silver** if you use two Day One apps, such as an iPhone and a Mac, or add photos freely.',
             '**Gold** only for Day One\'s AI features.'
           ]
@@ -199,7 +199,7 @@ export const dayOnePricing: ContentPage = {
     { q: 'What happened to Day One Premium?', a: 'It\'s now called Silver, at $49.99 a year in the US. Gold, above it, adds the AI features.' },
     { q: 'Is Day One encrypted on the free plan?', a: 'Yes. Basic includes end-to-end encryption with Day One Sync.' }
   ],
-  sources: [SOURCES.dayOnePlans, SOURCES.dayOnePricingGuide, SOURCES.dayOneSubscribe, SOURCES.dayOneWeb, SOURCES.dayOneWindows, SOURCES.dayOneE2ee, SOURCES.appleJournalStore, SOURCES.journeyMembership, SOURCES.journeyPlans, SOURCES.diariumHome, SOURCES.ourPricing],
+  sources: [SOURCES.dayOnePlans, SOURCES.dayOnePricingGuide, SOURCES.dayOneSubscribe, SOURCES.dayOneWeb, SOURCES.dayOneBasicDevice, SOURCES.dayOneWindows, SOURCES.dayOneE2ee, SOURCES.appleJournalStore, SOURCES.journeyMembership, SOURCES.journeyPlans, SOURCES.diariumHome, SOURCES.ourPricing],
   reviewed: CHECKED,
   related: ['compare-day-one-alternatives', 'compare-day-one', 'compare-day-one-vs-journey', 'compare-day-one-vs-apple-journal']
 }

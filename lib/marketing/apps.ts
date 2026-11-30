@@ -28,6 +28,7 @@ export const SOURCES = {
   dayOneHome: { label: 'Day One: home page (apps and platforms)', url: 'https://dayoneapp.com/' },
   dayOneCollections: { label: 'Day One: Journal Collections', url: 'https://dayoneapp.com/guides/tips-and-tutorials/journal-collections/' },
   dayOneWeb: { label: 'Day One: Getting started on the web (Basic and the web app)', url: 'https://dayoneapp.com/guides/day-one-on-the-web/getting-started-on-the-web/' },
+  dayOneBasicDevice: { label: 'Day One: Using Day One Sync on a single device (Basic plan)', url: 'https://dayoneapp.com/guides/day-one-sync/secure-cloud-backup/' },
   dayOneWindows: { label: 'Day One: Day One for Windows, getting started', url: 'https://dayoneapp.com/guides/day-one-windows/day-one-for-windows-getting-started/' },
   dayOneImportAppleJournal: { label: 'Day One: Importing from Apple Journal', url: 'https://dayoneapp.com/guides/tips-and-tutorials/importing-from-apple-journal/' },
   dayOneImportJourney: { label: 'Day One: Importing data from Journey', url: 'https://dayoneapp.com/guides/day-one-for-android/importing-data-from-journey/' },
