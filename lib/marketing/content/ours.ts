@@ -43,10 +43,11 @@ export const dayOne: ContentPage = {
       { label: 'Every day', cells: [OUR_DAILY, 'Entries, prompts and streaks'] },
       { label: 'Price (US)', cells: [OUR_PRICE, 'Free plan; Silver $49.99 a year'] },
       { label: 'Devices', cells: [OURS.devices, 'Apple, Android, Windows, web'] },
-      { label: 'End-to-end encryption', cells: ['No', 'Yes, by default'] },
+      { label: 'End-to-end encryption', cells: ['No', 'Yes, by default for new journals'] },
       { label: 'Imports other journals', cells: ['Not yet', 'Yes: Apple Journal, text, CSV'] },
       { label: 'Export', cells: [OUR_EXPORT, 'PDF, JSON, Markdown'] }
-    ]
+    ],
+    note: 'Day One imports Apple Journal on iPhone and Mac.'
   },
   sections: [
     {
@@ -159,7 +160,8 @@ export const journey: ContentPage = {
       { label: 'End-to-end encryption', cells: ['No', 'Optional; you turn it on'] },
       { label: 'Imports other journals', cells: ['Not yet', 'Yes: Day One, Daylio, Apple Journal'] },
       { label: 'Export', cells: [OUR_EXPORT, 'ZIP and PDF; Word on Membership'] }
-    ]
+    ],
+    note: 'Journey imports Apple Journal on its Mac, Windows and Linux apps. With its encryption on, photos and videos are still processed on its servers first, and entry dates stay unencrypted.'
   },
   sections: [
     {
