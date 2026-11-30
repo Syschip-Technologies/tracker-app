@@ -17,6 +17,8 @@ Also fixed: web purchases could not be saved (the deployed `billing_entitlements
 
 **2026-11-27:** Razorpay says international recurring is on but works only with foreign cards (an Indian card on USD still gets `recurring_payment_not_enabled`). The first foreign tester (Singapore, USD) could not start: Razorpay rate-limited (429) the start's 12 parallel plan listings. Fixed (PR #111: one account-wide listing, reads retried on 429/5xx). **Then the foreign card paid:** Singapore Visa debit, $1 USD subscription, 3DS2, captured, card token saved (`pay_U59Pbt7mPbcBvv`, base ₹91.10, fee ₹4.48, no GST); renewal due 2026-12-03 18:30 UTC. An Indian card can't pay non-INR, so visitors in India are now offered INR only. Open: what currency Razorpay's window showed her (DCC), and the off-session renewal on a foreign card.
 
+**2026-11-30:** A second foreign card paid (US Visa credit, `pay_U5dILmoyNM7uB0`, fee again 4.92%). Settlement runs T+2 working days for domestic payments (₹24.99 from the 25 Nov payments settled 27 Nov) and T+7 for international ones. Refunds draw on the unsettled balance, and fees are not returned. So the 5 owed refunds (₹30 + $2) exceed what is left (≈₹173 from the two USD payments, if Razorpay holds none in reserve). Before `finish --apply`, the owner adds about ₹500 of Reserve Balance (Dashboard → Balances), or refunds wait for more payments.
+
 - **Phase 2:** group A on preview (live token plans).
 - **Phase 3:** production release, then group B with granted Pro, after group A passes. The test-mode currency-conversion offer (BRL on a USD subscription) is checked in live mode by group A across every card/currency combination testers can reach; Razorpay is asked about the rest before release.
 
