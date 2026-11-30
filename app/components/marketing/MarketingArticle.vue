@@ -7,10 +7,12 @@ import type { ContentPage } from '~~/lib/marketing/types'
 import { LEGAL_COMPANY } from '~/utils/legal'
 
 // Invariants: one layout for every comparison and guide page (lib/marketing/pages.ts), built for a reader deciding
-// (owner, 2026-11-29; structure with Astra). The answer comes first and stands alone when quoted.
-// - Our own comparisons open with what All My Days does, the trial ("Start my story", the web and no card beside
-//   it) and the product, then the table with All My Days first, the trial again, a worked example and the questions
-//   that decide a switch. Each material trade-off sits in the row or section where it affects the choice.
+// (owner, 2026-11-30): a centred opening that answers the question in a sentence or two, then everything else in
+// one centred column, so the answer, the table, the questions and the sources share one edge. Brevity is the rule:
+// short table answers (MarketingTable), short sections, short FAQ answers.
+// - Our own comparisons open with the answer, "Start my story" (the web trial, no card) and the product, then the
+//   table with All My Days first, the trial again and the switching questions. Each material trade-off sits in the
+//   row or section where it affects the choice.
 // - Pages about other apps answer their own question: verdict, table, then the one labelled All My Days panel; they
 //   have no closing call to action, so the panel is the page's only pitch.
 // Every page says who publishes it and the day its facts were checked. Each signup link names this page and its
@@ -27,7 +29,7 @@ const STORY_CAPTION = 'Clara\'s example timeline on the web: memories along the 
 const reviewedLabel = formatCheckedDate(page.reviewed)
 
 const DISCLOSURE: Record<ContentPage['kind'], string> = {
-  ours: 'Written by All My Days. We\'re not affiliated with the other apps named here; facts about them come from their own pages, listed under Sources.',
+  ours: 'Written by All My Days. We\'re not affiliated with the other apps named here; facts about them come from their own pages, listed above.',
   others: 'Written by All My Days, which makes a different kind of journal app. We\'re not affiliated with the apps compared here and earn nothing from them.',
   guide: 'Written by All My Days.'
 }
@@ -76,38 +78,34 @@ usePublicPageSeo({
 <template>
   <main class="article" :class="`article-${page.kind}`">
     <header class="article-head tone-a">
-      <div class="wrap" :class="{ 'head-split': ours }">
-        <div class="head-text">
-          <p class="chapter article-chapter">
-            <span>{{ page.kicker }}</span>
-            <NuxtLink :to="page.kind === 'guide' ? '/compare#guides' : '/compare'">{{ page.kind === 'guide' ? 'All guides' : 'All comparisons' }}</NuxtLink>
-          </p>
-          <h1 class="title title-left article-title">{{ page.title }} <span class="accent">{{ page.accent }}</span></h1>
-          <div class="article-answer">
-            <p v-for="text in page.answer" :key="text"><MarketingRich :text="text" /></p>
-          </div>
-          <div v-if="ours" class="head-cta">
-            <div class="cta-actions">
-              <NuxtLink :to="signupLink(page.id, 'hero')" class="btn-solid">Start my story</NuxtLink>
-              <a v-if="page.table" :href="`#${tableId}`" class="btn-quiet">Compare features and prices</a>
-            </div>
-            <p class="fine">{{ trialNote }}</p>
-          </div>
-          <p class="article-meta">
-            Facts checked <time :datetime="page.reviewed">{{ reviewedLabel }}</time>. {{ DISCLOSURE[page.kind] }}
-          </p>
+      <div class="head-text">
+        <p class="chapter article-chapter">
+          <span>{{ page.kicker }}</span>
+          <NuxtLink :to="page.kind === 'guide' ? '/compare#guides' : '/compare'">{{ page.kind === 'guide' ? 'All guides' : 'All comparisons' }}</NuxtLink>
+        </p>
+        <h1 class="title article-title">{{ page.title }} <span class="accent">{{ page.accent }}</span></h1>
+        <div class="article-answer">
+          <p v-for="text in page.answer" :key="text"><MarketingRich :text="text" /></p>
         </div>
-        <figure v-if="ours" class="head-figure">
-          <LandingLaptop>
-            <img :src="STORY_SCREENSHOT.src" :alt="STORY_SCREENSHOT.alt" :width="STORY_SCREENSHOT.width" :height="STORY_SCREENSHOT.height" fetchpriority="high" decoding="async">
-          </LandingLaptop>
-          <figcaption class="fine">{{ page.heroCaption ?? STORY_CAPTION }}</figcaption>
-        </figure>
+        <div v-if="ours" class="head-cta">
+          <div class="cta-actions">
+            <NuxtLink :to="signupLink(page.id, 'hero')" class="btn-solid">Start my story</NuxtLink>
+            <a v-if="page.table" :href="`#${tableId}`" class="btn-quiet">Compare at a glance</a>
+          </div>
+          <p class="fine">{{ trialNote }}</p>
+        </div>
+        <p class="article-meta">By All My Days · Facts checked <time :datetime="page.reviewed">{{ reviewedLabel }}</time></p>
       </div>
+      <figure v-if="ours" class="head-figure">
+        <LandingLaptop>
+          <img :src="STORY_SCREENSHOT.src" :alt="STORY_SCREENSHOT.alt" :width="STORY_SCREENSHOT.width" :height="STORY_SCREENSHOT.height" fetchpriority="high" decoding="async">
+        </LandingLaptop>
+        <figcaption class="fine">{{ page.heroCaption ?? STORY_CAPTION }}</figcaption>
+      </figure>
     </header>
 
     <div class="article-main tone-b">
-      <div class="wrap">
+      <div class="col">
         <MarketingExample v-if="page.example?.after === 'opening'" id="example" class="example-opening" :example="page.example" />
         <section v-if="page.verdict" class="article-verdict" aria-labelledby="verdict">
           <h2 id="verdict" class="article-h2">{{ page.verdict.title }}</h2>
@@ -149,6 +147,10 @@ usePublicPageSeo({
                 </li>
               </ol>
             </template>
+            <p v-if="page.invite?.after === section.id" class="article-invite">
+              <MarketingRich :text="page.invite.text" />
+              <a :href="inviteHref" class="invite-action">{{ page.invite.label }}</a>
+            </p>
           </section>
           <MarketingTable v-if="page.table?.after === section.id" :id="tableId" :table="page.table" />
           <MarketingExample v-if="page.example?.after === section.id" id="example" :example="page.example" />
@@ -160,18 +162,12 @@ usePublicPageSeo({
           </figure>
           <MarketingPanel v-if="page.panel?.after === section.id" :page="page" />
         </template>
-
-        <aside v-if="page.invite" class="article-invite" aria-labelledby="invite-title">
-          <p id="invite-title" class="invite-title">{{ page.invite.title }}</p>
-          <p><MarketingRich :text="page.invite.text" /></p>
-          <a :href="inviteHref" class="btn-quiet invite-action">{{ page.invite.label }}</a>
-        </aside>
       </div>
     </div>
 
-    <section class="chapter-section article-faq tone-a" aria-labelledby="faq">
-      <div class="wrap faq">
-        <h2 id="faq" class="title title-left">Questions, <span class="accent">answered.</span></h2>
+    <section class="article-faq tone-a" aria-labelledby="faq">
+      <div class="col">
+        <h2 id="faq" class="article-h2 faq-title">Questions, <span class="accent">answered.</span></h2>
         <div class="faq-list">
           <details v-for="item in page.faqs" :key="item.q">
             <summary>{{ item.q }}</summary>
@@ -182,7 +178,7 @@ usePublicPageSeo({
     </section>
 
     <section class="article-refs tone-b">
-      <div class="wrap refs-grid">
+      <div class="col refs-grid">
         <div v-if="page.sources.length" class="refs-block">
           <h2 class="refs-title">Sources</h2>
           <ol class="refs-list">
@@ -191,8 +187,8 @@ usePublicPageSeo({
             </li>
           </ol>
           <p class="fine">
-            Checked <time :datetime="page.reviewed">{{ reviewedLabel }}</time>. Apps change; if something here is out of
-            date, <a :href="correctionHref" class="refs-inline">tell us</a> and we'll fix it.
+            Checked <time :datetime="page.reviewed">{{ reviewedLabel }}</time>. {{ DISCLOSURE[page.kind] }} Apps change; if
+            something here is out of date, <a :href="correctionHref" class="refs-inline">tell us</a> and we'll fix it.
           </p>
         </div>
         <nav class="refs-block" aria-labelledby="related">
@@ -222,61 +218,30 @@ usePublicPageSeo({
 </template>
 
 <style scoped>
-/* Long-form type follows LegalDocument (a ~68-character measure, 17px/1.7 body); verdicts, tables and the product
-   figure use the full width. Links inside text are underlined in the accent tone. */
-.article-head {
-  padding: clamp(132px, 16vw, 176px) var(--lp-gutter) clamp(48px, 6vw, 72px);
+/* One centred column (--col) carries everything below the opening; the opening is centred over it, and on our own
+   comparisons the product capture sits under the opening, a little wider than the column. */
+.article {
+  --col: 760px;
 }
 
-/* Our own comparisons: the answer and the trial beside the product on wide screens; on narrow ones the action comes
-   before the capture. */
-.head-split {
-  display: grid;
-  gap: clamp(40px, 5vw, 64px);
-}
-
-@media (min-width: 1024px) {
-  .head-split {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
-    align-items: center;
-  }
-
-  .head-split .article-title {
-    font-size: clamp(36px, 3.8vw, 52px);
-  }
-}
-
-.head-figure {
-  min-width: 0;
-}
-
-.head-figure img {
-  display: block;
+.col {
   width: 100%;
-  height: auto;
+  max-width: var(--col);
+  margin-inline: auto;
 }
 
-.head-figure figcaption {
-  margin-top: 16px;
+.article-head {
+  padding: clamp(116px, 14vw, 152px) var(--lp-gutter) clamp(48px, 6vw, 72px);
   text-align: center;
 }
 
-.head-cta {
-  display: grid;
-  gap: 10px;
-  margin-top: 32px;
-}
-
-.cta-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
+.head-text {
+  max-width: 880px;
+  margin-inline: auto;
 }
 
 .article-chapter {
   flex-wrap: wrap;
-  justify-content: flex-start;
 }
 
 .article-chapter a {
@@ -288,9 +253,19 @@ usePublicPageSeo({
   color: var(--lp-t1);
 }
 
+.article-title {
+  font-size: clamp(34px, 4.6vw, 56px);
+  text-wrap: balance;
+}
+
+/* The matchup on one line, the promise under it. */
+.article-title .accent {
+  display: block;
+}
+
 .article-answer {
-  max-width: 64ch;
-  margin-top: 28px;
+  max-width: 60ch;
+  margin: 24px auto 0;
   color: var(--lp-t1);
   font-size: clamp(18px, 1.5vw, 20px);
   line-height: 1.6;
@@ -298,23 +273,55 @@ usePublicPageSeo({
 }
 
 .article-answer p + p {
-  margin-top: 14px;
+  margin-top: 12px;
   color: var(--lp-t2);
+}
+
+.head-cta {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  margin-top: 32px;
+}
+
+.cta-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
 }
 
 .article-meta {
-  max-width: 72ch;
-  margin-top: 28px;
+  margin-top: 24px;
   color: var(--lp-t3);
   font-size: 14px;
-  line-height: 1.5;
+}
+
+.head-figure {
+  max-width: 920px;
+  margin: clamp(48px, 6vw, 72px) auto 0;
+}
+
+.head-figure img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.head-figure figcaption {
+  margin-top: 16px;
 }
 
 .article-main {
-  padding: clamp(56px, 7vw, 96px) var(--lp-gutter) clamp(96px, 12vw, 140px);
+  padding: clamp(56px, 7vw, 96px) var(--lp-gutter) clamp(80px, 10vw, 120px);
   color: var(--lp-t2);
   font-size: 17px;
   line-height: 1.7;
+}
+
+.article-main .col > :first-child {
+  margin-top: 0;
 }
 
 .article-h2 {
@@ -329,13 +336,13 @@ usePublicPageSeo({
 
 .verdict-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
   gap: 16px;
-  margin-top: 24px;
+  margin-top: 20px;
 }
 
 .verdict-card {
-  padding: clamp(22px, 3vw, 28px);
+  padding: clamp(20px, 3vw, 26px);
   border: 1px solid var(--lp-line-2);
   border-radius: 20px;
   background: var(--lp-surface);
@@ -350,8 +357,9 @@ usePublicPageSeo({
 
 .verdict-card .article-list {
   margin-top: 12px;
+  color: var(--lp-t1);
   font-size: 16px;
-  line-height: 1.6;
+  line-height: 1.5;
 }
 
 .article-cta {
@@ -363,8 +371,7 @@ usePublicPageSeo({
 }
 
 .article-section {
-  max-width: 68ch;
-  margin-top: clamp(56px, 7vw, 80px);
+  margin-top: clamp(48px, 6vw, 72px);
   scroll-margin-top: 104px;
 }
 
@@ -391,7 +398,7 @@ usePublicPageSeo({
 .article-list li::before {
   content: '';
   position: absolute;
-  top: 0.72em;
+  top: 0.68em;
   left: 2px;
   width: 5px;
   height: 5px;
@@ -446,15 +453,19 @@ usePublicPageSeo({
 .article-main :deep(p a),
 .article-main :deep(li a),
 .article-answer :deep(a),
-.refs-inline {
+.refs-inline,
+.invite-action {
   color: var(--lp-accent-text);
   text-decoration: underline;
   text-decoration-color: color-mix(in srgb, var(--lp-accent-text) 40%, transparent);
   text-underline-offset: 3px;
 }
 
+.invite-action {
+  margin-left: 6px;
+}
+
 .article-figure {
-  max-width: 860px;
   margin-top: clamp(48px, 6vw, 72px);
 }
 
@@ -469,37 +480,26 @@ usePublicPageSeo({
   height: auto;
 }
 
-.article-invite {
-  max-width: 68ch;
-  margin-top: clamp(56px, 7vw, 80px);
-  padding: 24px 28px;
-  border: 1px solid var(--lp-line-2);
-  border-radius: 20px;
+.article-faq {
+  padding: clamp(72px, 9vw, 112px) var(--lp-gutter);
 }
 
-.invite-title {
-  color: var(--lp-t1);
-  font-family: var(--lp-display);
-  font-size: 18px;
-  font-weight: 500;
+.faq-title {
+  font-size: clamp(26px, 3vw, 34px);
 }
 
-.article-invite p + p {
-  margin-top: 8px;
-}
-
-.invite-action {
-  margin: 8px 0 0 -18px;
+.article-faq .faq-list {
+  margin-top: 24px;
 }
 
 .article-refs {
-  padding: clamp(64px, 8vw, 104px) var(--lp-gutter);
+  padding: clamp(56px, 7vw, 88px) var(--lp-gutter);
 }
 
 .refs-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
-  gap: clamp(40px, 6vw, 80px);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: clamp(40px, 6vw, 64px);
 }
 
 .refs-title {
@@ -541,10 +541,12 @@ usePublicPageSeo({
   margin-top: 18px;
   line-height: 1.5;
 }
+
 .closing-fine {
   max-width: 52ch;
   text-wrap: pretty;
 }
+
 .example-opening {
   margin-top: 0;
 }

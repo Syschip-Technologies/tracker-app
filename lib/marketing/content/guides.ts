@@ -26,7 +26,7 @@ export const lifeTimeline: ContentPage = {
       { label: 'Good for', cells: ['A first draft in one sitting', 'Sorting by date and editing as you go', 'Photos, detail, and keeping it going'] },
       { label: 'Photos', cells: ['Stick on prints, if you have them', 'Links, at best', 'Attached to each memory'] },
       { label: 'Changing it later', cells: ['Hard: things never fit where you left room', 'Easy', 'Easy'] },
-      { label: 'How long it lasts', cells: ['As long as the paper', 'As long as the file', 'As long as the app, so choose one that exports everything'] }
+      { label: 'How long it lasts', cells: ['As long as the paper', 'As long as the file', 'As long as the app; choose one that exports'] }
     ]
   },
   example: {

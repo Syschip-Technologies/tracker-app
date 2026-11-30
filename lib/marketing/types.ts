@@ -12,9 +12,11 @@ export type ContentBlock =
 export type ContentSection = { id: string, title: string, blocks: ContentBlock[] }
 
 /**
- * One comparison table. Rows are the reader's questions; each cell opens with its answer in **bold**, so the table
- * reads at a glance, then qualifies it. A dash means the app's own pages don't list it. On our own comparisons All
- * My Days is the first column, marked as ours. It follows the opening unless `after` names a section.
+ * One comparison table, built to be scanned (owner, 2026-11-30). Rows are the reader's questions; every cell is a
+ * short answer of a few words (tests cap the length), and a cell that opens with Yes, No or Not yet gets a mark.
+ * Detail goes in the sections and sources, never in a cell. A dash means the app's own pages don't list it. On our
+ * own comparisons All My Days is the first column, marked as ours. It follows the opening unless `after` names a
+ * section.
  */
 export type ContentTable = {
   after?: string
@@ -75,8 +77,8 @@ export type ContentPage = {
   }
   /** The product, shown with the landing's My Story capture (STORY_SCREENSHOT) after the named section. */
   figure?: { after: string, caption: string }
-  /** A secondary, clearly labelled invitation by email to support (for example interest in a Day One import). */
-  invite?: { title: string, text: Rich, subject: string, label: string }
+  /** A secondary invitation by email to support (for example interest in a Day One import), one line at the end of the named section. */
+  invite?: { after: string, text: Rich, subject: string, label: string }
   faqs: { q: string, a: Rich }[]
   sources: Source[]
   reviewed: string

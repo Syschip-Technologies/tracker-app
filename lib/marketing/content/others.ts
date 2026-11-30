@@ -1,21 +1,23 @@
 // Two other journal apps compared, in the plainer editorial register (docs/voice.md): no first person, All My Days
-// only in the separate panel after the table, the page's one pitch (owner, 2026-11-29). Each table leads with the
-// question that decides that pair. Every claim comes from SOURCES (lib/marketing/apps.ts) as read on CHECKED; a
-// feature one app's pages don't list is left out of the contrast rather than claimed missing.
+// only in the separate panel after the table, the page's one pitch (owner, 2026-11-29). Brief and built for the
+// decision (owner, 2026-11-30): the answer in a sentence or two, a quick pick, a table of short answers led by the
+// question that decides that pair, then at most two short sections. Every claim comes from SOURCES
+// (lib/marketing/apps.ts) as read on CHECKED; a feature one app's pages don't list is left out of the contrast
+// rather than claimed missing.
 import { CHECKED, SOURCES } from '../apps'
 import type { ContentPage } from '../types'
 
-const DAY_ONE_PRICE = '**Basic is free.** Silver is $49.99 a year; Gold, with AI features, is $74.99 a year. No monthly plan.'
-const DAY_ONE_APPS = '**iPhone, iPad, Mac, Apple Watch, Android, Windows and the web**'
-const DAY_ONE_E2EE = '**Yes, by default** for new journals; the key stays on your devices'
-const DAY_ONE_MEDIA = '**Basic: one photo per entry.** Silver and Gold: unlimited photos and videos, up to 30 per entry'
-const DAY_ONE_EXPORT = '**PDF, JSON with media, plain text or Markdown**, and CSV on iPhone and Android'
+const DAY_ONE_PRICE = 'Free plan; Silver $49.99 a year'
+const DAY_ONE_DEVICES = 'Apple, Android, Windows, web'
+const DAY_ONE_IMPORTS = 'Apple Journal, text; Journey on Android'
+const DAY_ONE_EXPORT = 'PDF, JSON, Markdown'
+const DASH_NOTE = 'A dash means the app\'s own pages don\'t list it.'
 
 /** The All My Days panel on these pages: an invitation for readers with years they never wrote down. */
 const PANEL = {
   after: 'table',
   title: 'Have memories from before you kept a journal?',
-  text: 'Start a timeline of your life from the ones you remember. Speak or type a few, and All My Days drafts your first chapters and memories for you to review, with a daily journal and habits beside them.',
+  text: 'Start a timeline of your life from the ones you remember. Speak or type a few, and All My Days drafts your first chapters for you to review, with a daily journal and habits beside them.',
   caveat: 'It isn\'t end-to-end encrypted, and it doesn\'t import other journals yet.'
 }
 
@@ -24,95 +26,43 @@ export const dayOneVsAppleJournal: ContentPage = {
   path: '/compare/day-one-vs-apple-journal',
   kind: 'others',
   label: 'Day One vs Apple Journal',
-  summary: 'Free and Apple-only, or paid and everywhere.',
+  summary: 'Free and Apple-only, or a free plan and everywhere.',
   seoTitle: 'Day One vs Apple Journal: Price, Privacy and Features',
   description: 'Apple Journal is free and private on iPhone, iPad and Mac. Day One runs everywhere, with a free plan and Silver at $49.99 a year. Devices, price and privacy compared.',
   kicker: 'Compare',
   title: 'Day One or Apple Journal?',
   accent: 'It depends on your devices.',
   answer: [
-    'If every device you own is made by Apple and you want quick, private entries, Apple Journal does the job, free. If you use Android, Windows or a browser, or want templates, tags, integrations and fuller exports, choose Day One: it runs everywhere, has a free Basic plan, and Silver is $49.99 a year.',
-    'Both are end-to-end encrypted: Apple Journal in iCloud, Day One by default for new journals.'
+    'All Apple, and want it free? Apple Journal. Use Android, Windows or the web, or want more writing tools? Day One. Both are end-to-end encrypted.'
   ],
   verdict: {
-    title: 'Who should choose which',
+    title: 'Quick pick',
     picks: [
-      {
-        name: 'Choose Apple Journal if',
-        points: [
-          'Every device you own is an iPhone, iPad or Mac, and you expect that to stay true.',
-          'You want a journal that costs nothing and is already installed.',
-          'You like suggestions drawn from your photos, places and activity.',
-          'You write by hand or sketch with Apple Pencil.'
-        ]
-      },
-      {
-        name: 'Choose Day One if',
-        points: [
-          'You use Android, Windows or a browser, or might switch phones one day.',
-          'You want templates, tags, daily prompts, audio with transcription and integrations such as Strava, Zapier and IFTTT.',
-          'You want to export in several formats: PDF, JSON, Markdown and more.',
-          'You\'d like printed books of your journal; Silver and Gold come with a discount.'
-        ]
-      }
+      { name: 'Pick Apple Journal if', points: ['You only use iPhone, iPad and Mac', 'You want it free and already installed', 'You write by hand on an iPad'] },
+      { name: 'Pick Day One if', points: ['You use Android, Windows or the web', 'You want templates, prompts and audio', 'You want PDF or Markdown exports'] }
     ]
   },
   table: {
-    caption: 'Day One and Apple Journal at a glance',
+    caption: 'At a glance',
     columns: ['Day One', 'Apple Journal'],
     rows: [
-      { label: 'Devices', cells: [DAY_ONE_APPS, '**iPhone, iPad and Mac only**'] },
-      { label: 'Price (US)', cells: [DAY_ONE_PRICE, '**Free**'] },
-      { label: 'Free-plan limits', cells: ['**One photo per entry** and one active Day One app, plus the web app', '**None**'] },
-      { label: 'Writing help', cells: ['**Daily prompts, templates and tags**, reminders and streaks; audio with transcription on Silver', '**Suggestions from your day**, with insights and streaks'] },
-      { label: 'Photos and video', cells: [DAY_ONE_MEDIA, '**Photos and other media** in entries, with handwriting and sketches on iPad'] },
-      { label: 'End-to-end encryption', cells: [DAY_ONE_E2EE, '**Yes**, in iCloud, even with standard settings'] },
-      { label: 'Looking back', cells: ['**On This Day**, plus calendar, map and media views', '**Insights and streaks**'] },
-      { label: 'Integrations', cells: ['**Strava, Zapier and IFTTT** on Silver', '—'] },
-      { label: 'Export', cells: [DAY_ONE_EXPORT, '**One ZIP** of all entries with their photos, locations and media; print or save PDFs'] },
-      { label: 'Backups', cells: ['**Day One Sync**; on Basic, one active Day One app plus the web app', '**Synced to iCloud, but not in iCloud backups**'] }
+      { label: 'Devices', cells: [DAY_ONE_DEVICES, 'iPhone, iPad and Mac only'] },
+      { label: 'Price (US)', cells: [DAY_ONE_PRICE, 'Free'] },
+      { label: 'Free-plan limits', cells: ['One photo per entry; one app', 'None'] },
+      { label: 'Writing help', cells: ['Prompts and templates; audio on Silver', 'Suggestions from your day'] },
+      { label: 'End-to-end encryption', cells: ['Yes, by default', 'Yes'] },
+      { label: 'Integrations', cells: ['Strava, Zapier, IFTTT on Silver', '—'] },
+      { label: 'Backups', cells: ['Day One Sync', 'Synced, but not in iCloud backups'] },
+      { label: 'Export', cells: [DAY_ONE_EXPORT, 'All entries as a ZIP'] }
     ],
-    note: 'A dash means the app\'s own pages don\'t list it.'
+    note: `On Day One's free plan, the web app doesn't count as the one app. ${DASH_NOTE}`
   },
   sections: [
     {
-      id: 'is-apple-journal-enough',
-      title: 'Is Apple Journal enough?',
-      blocks: [
-        { p: 'For many people, yes. It\'s free, it\'s private, and it\'s already on the phone. It locks with Face ID, Touch ID or your passcode, keeps several journals, and suggests moments worth writing about after you\'ve been somewhere or taken photos.' },
-        { p: 'Its limit is reach. There\'s no Android app, no Windows app and no web version, so the journal goes only where Apple\'s devices go.' }
-      ]
-    },
-    {
-      id: 'what-day-one-adds',
-      title: 'What does Day One add?',
-      blocks: [
-        {
-          list: [
-            '**Every platform:** iPhone, iPad, Mac, Apple Watch, Android, Windows and the web.',
-            '**Writing tools:** daily prompts, templates, tags, location, audio with transcription and drawings.',
-            '**Integrations:** Strava, Zapier and IFTTT on Silver.',
-            '**Exports:** PDF, JSON with media, plain text or Markdown, and CSV on mobile.',
-            '**AI features** on Gold ($74.99 a year): Daily Chat, Entry Highlights, Go Deeper and title suggestions.'
-          ]
-        },
-        { p: 'Day One\'s free Basic plan includes unlimited journals, On This Day and encryption, but allows one photo per entry and one active Day One app at a time; the web app doesn\'t count toward that.' }
-      ]
-    },
-    {
-      id: 'which-is-more-private',
-      title: 'Which is more private?',
-      blocks: [
-        { p: 'Both are end-to-end encrypted, which is the strongest kind of privacy a journal can offer: entries are encrypted on your device, and the company running the servers can\'t read them.' },
-        { p: 'Apple lists Journal among the iCloud data that is end-to-end encrypted with standard settings. Day One encrypts new journals end to end by default and keeps the key on your devices, with an optional backup of the key to iCloud or Google Drive. Lose every device and that backup, and the entries can\'t be recovered, by you or anyone else.' }
-      ]
-    },
-    {
       id: 'switching-phones',
-      title: 'What happens if you switch to Android?',
+      title: 'Switching to Android?',
       blocks: [
-        { p: 'Apple Journal stays behind. You can export every entry as a ZIP file with its photos and media, but no Apple Journal app exists for Android or Windows to open it. Day One runs on both, which is the main reason people pay for it, and it can import your Apple Journal entries directly on iPhone or Mac before you switch.' },
-        { p: 'Planning a move? [Journal apps for Android, Windows and the web](/compare/apple-journal-alternatives) covers the options, including apps that import Apple Journal\'s export.' }
+        { p: 'Apple Journal stays behind: there\'s no app for Android or Windows. Export your entries as a ZIP first; Day One can import them on iPhone or Mac and then sync them to Android. [More options](/compare/apple-journal-alternatives)' }
       ]
     }
   ],
@@ -124,11 +74,10 @@ export const dayOneVsAppleJournal: ContentPage = {
     ]
   },
   faqs: [
-    { q: 'Is Day One better than Apple Journal?', a: 'For writing tools, exports and platforms, yes. For price and simplicity on Apple devices, Apple Journal wins: it\'s free and already installed. Both are end-to-end encrypted.' },
-    { q: 'Is Apple Journal end-to-end encrypted?', a: 'Yes. Apple lists Journal data as end-to-end encrypted in iCloud with standard settings.' },
-    { q: 'Is Day One free?', a: 'It has a free Basic plan with one photo per entry and one active Day One app plus the web app. Silver is $49.99 a year and Gold $74.99. Details in [Is Day One free?](/compare/day-one-pricing)' },
-    { q: 'Can I use Apple Journal on Android or Windows?', a: 'No. Apple Journal runs on iPhone, iPad and Mac only. Day One and several other journals run on Android and Windows; see [the alternatives](/compare/apple-journal-alternatives).' },
-    { q: 'Are Apple Journal entries in my iCloud backup?', a: 'Apple says Journal entries sync to iCloud but aren\'t included in iCloud backups; they\'re only in encrypted backups made on a computer.' }
+    { q: 'Is Day One better than Apple Journal?', a: 'For devices, writing tools and exports, yes. For price and simplicity on Apple devices, Apple Journal: it\'s free and already installed.' },
+    { q: 'Can I use Apple Journal on Android or Windows?', a: 'No. Apple makes Journal for iPhone, iPad and Mac only. See [the alternatives](/compare/apple-journal-alternatives).' },
+    { q: 'Are Apple Journal entries in my iCloud backup?', a: 'No. Apple says Journal entries sync to iCloud but aren\'t included in iCloud backups; they\'re only in encrypted backups made on a computer.' },
+    { q: 'Is Day One free?', a: 'Its Basic plan is, with one photo per entry and one Day One app plus the web app. Silver is $49.99 a year. Details in [Is Day One free?](/compare/day-one-pricing)' }
   ],
   sources: [SOURCES.dayOnePlans, SOURCES.dayOnePricingGuide, SOURCES.dayOneWeb, SOURCES.dayOneE2ee, SOURCES.dayOneExport, SOURCES.dayOneImportAppleJournal, SOURCES.dayOneHome, SOURCES.appleJournalStore, SOURCES.appleJournalProtect, SOURCES.appleJournalExport, SOURCES.appleICloudSecurity],
   reviewed: CHECKED,
@@ -140,90 +89,49 @@ export const dayOneVsJourney: ContentPage = {
   path: '/compare/day-one-vs-journey',
   kind: 'others',
   label: 'Day One vs Journey',
-  summary: 'Two encrypted, cross-platform journals at about $50 a year.',
+  summary: 'Two cross-platform journals at about $50 a year.',
   seoTitle: 'Day One vs Journey: Which Journal App Is Better?',
-  description: 'Day One and Journey both offer end-to-end encryption, run on every major platform and cost about $50 a year. How they differ on apps, media, payment options and import.',
+  description: 'Day One and Journey both run on every major platform and cost about $50 a year. How they differ on encryption, devices, payment options and import.',
   kicker: 'Compare',
   title: 'Day One or Journey?',
   accent: 'Closer than you\'d think.',
   answer: [
-    'Choose Day One for the deeper writing app, with end-to-end encryption on from the start, up to 30 photos or videos per entry, templates and audio transcription. Choose Journey if you need Linux or Wear OS, want to pay monthly or once, or are arriving from Day One, Apple Journal or Daylio.',
-    'Both run on iPhone, Android, Mac, Windows and the web, and both cost about $50 a year.'
+    'Day One for the deeper writing app, with encryption on by default. Journey for Linux and Wear OS, monthly or lifetime payment, and imports from other apps. Both cost about $50 a year.'
   ],
   verdict: {
-    title: 'Who should choose which',
+    title: 'Quick pick',
     picks: [
-      {
-        name: 'Choose Day One if',
-        points: [
-          'You want end-to-end encryption on from the start, with nothing to set up.',
-          'You want the most complete writing tools: templates, daily prompts, audio with transcription, drawings and PDFs.',
-          'You attach a lot of media: Silver allows up to 30 photos or videos per entry.',
-          'You\'d like a free plan with unlimited journals, and can live with one photo per entry.',
-          'You\'d like printed books of your journal, at a discount on Silver and Gold.'
-        ]
-      },
-      {
-        name: 'Choose Journey if',
-        points: [
-          'You use Linux or a Wear OS watch.',
-          'You\'d rather pay monthly, or once: Journey sells monthly, annual and lifetime options. Day One sells annual plans only.',
-          'You\'re leaving Day One, Apple Journal or Daylio and want your entries brought across.',
-          'You want shared journals or to publish entries as web links.'
-        ]
-      }
+      { name: 'Pick Day One if', points: ['You want encryption on, with nothing to set up', 'You want templates, prompts and audio transcription', 'You add lots of photos: up to 30 per entry'] },
+      { name: 'Pick Journey if', points: ['You use Linux or a Wear OS watch', 'You\'d rather pay monthly, or once', 'You\'re arriving from Day One, Apple Journal or Daylio'] }
     ]
   },
   table: {
-    caption: 'Day One and Journey at a glance',
+    caption: 'At a glance',
     columns: ['Day One', 'Journey'],
     rows: [
-      { label: 'Devices', cells: [DAY_ONE_APPS, '**Android, iPhone, iPad, Mac, Windows, Linux, web, Wear OS and Apple Watch**'] },
-      { label: 'Sync and encryption', cells: ['**Day One Sync, end-to-end encrypted by default**; the key stays on your devices', '**Journey Cloud Sync, with optional end-to-end encryption** on every plan; media is processed on its servers before it\'s encrypted, and entry dates stay unencrypted'] },
-      { label: 'Price (US)', cells: [DAY_ONE_PRICE, '**A free version**; Membership is $4.17 a month billed annually (about $50 a year), with monthly and lifetime options; one-time licences per platform'] },
-      { label: 'Media', cells: [DAY_ONE_MEDIA, '**Membership: up to 20 files per entry**, 10 GB and 5,000 entries on Journey Cloud Sync'] },
-      { label: 'Import', cells: ['**Day One JSON, plain text and CSV**; Journey exports on Android; Apple Journal on iPhone and Mac', '**Day One, Day One Classic and Daylio**; Apple Journal on its Mac, Windows and Linux apps'] },
-      { label: 'Looking back', cells: ['**On This Day**, plus calendar, map and media views', '**Throwback**, on Membership'] },
-      { label: 'AI', cells: ['**Gold:** Daily Chat, Entry Highlights, Go Deeper, title suggestions and AI images', '**An AI chat companion**, with more chat on Membership'] },
-      { label: 'Integrations', cells: ['**Strava, Zapier and IFTTT** on Silver', '**Zapier and journaling by email**, on Membership'] },
-      { label: 'Export', cells: [DAY_ONE_EXPORT, '**ZIP and PDF**; Word and ePub on Membership (up to 1,000 entries a month)'] }
+      { label: 'End-to-end encryption', cells: ['Yes, by default', 'Optional; you turn it on'] },
+      { label: 'Devices', cells: [DAY_ONE_DEVICES, 'Those, plus Linux and Wear OS'] },
+      { label: 'Price (US)', cells: [DAY_ONE_PRICE, 'Free version; about $50 a year'] },
+      { label: 'Ways to pay', cells: ['Yearly', 'Monthly, yearly or lifetime'] },
+      { label: 'Media per entry', cells: ['Up to 30 on Silver', 'Up to 20 on Membership'] },
+      { label: 'Imports', cells: [DAY_ONE_IMPORTS, 'Day One, Daylio; Apple Journal on desktop'] },
+      { label: 'Looking back', cells: ['On This Day', 'Throwback, on Membership'] },
+      { label: 'Export', cells: [DAY_ONE_EXPORT, 'ZIP, PDF; Word, ePub on Membership'] }
     ]
   },
   sections: [
     {
-      id: 'how-they-differ',
-      title: 'How are Day One and Journey different?',
-      blocks: [
-        { p: 'Think of them as two well-made notebooks from different shops. On paper they match: encrypted, cross-platform, similar prices. The differences show up in use.' },
-        {
-          list: [
-            '**Day One** leans into the writing itself: templates, prompts, audio transcription, drawings, rich media up to 30 items per entry, and a large set of views for looking back (calendar, map, media, On This Day).',
-            '**Journey** leans into reach and flexibility: more platforms, more ways to pay, shared journals and publishing, and importers that make it easy to arrive from another app.'
-          ]
-        }
-      ]
-    },
-    {
       id: 'which-is-more-private',
       title: 'Which is more private?',
       blocks: [
-        { p: 'Day One has the stronger default. It encrypts new journals end to end automatically, with the key kept on your devices and optionally backed up to iCloud or Google Drive.' },
-        { p: 'Journey offers end-to-end encryption on every plan, including the free one, but you turn it on yourself in Journey Cloud Sync with a passphrase. Journey is open about two limits: photos, audio and video go to its servers to be processed before they\'re encrypted (the originals are then deleted), and some metadata, such as the date and time of each entry, stays unencrypted. Journey also says it shows no ads and doesn\'t sell your data.' }
-      ]
-    },
-    {
-      id: 'which-costs-less',
-      title: 'Which costs less?',
-      blocks: [
-        { p: 'For a year of the full app, neither: Day One Silver is $49.99 and Journey\'s Membership is $4.17 a month billed annually, about $50. The difference is flexibility. Journey also sells monthly and lifetime Membership, and one-time licences per platform (the web isn\'t included in those). Day One has no monthly plan, but its free Basic plan is usable for years if you can live with one photo per entry and one Day One app plus the web app.' },
-        { p: 'More on Day One\'s plans in [Is Day One free?](/compare/day-one-pricing)' }
+        { p: 'Day One, by default: it encrypts new journals end to end automatically. Journey offers end-to-end encryption on every plan once you turn it on; even then, photos and videos are processed on its servers before they\'re encrypted, and entry dates stay unencrypted.' }
       ]
     },
     {
       id: 'moving-between-them',
       title: 'Can you move from Day One to Journey?',
       blocks: [
-        { p: 'Yes. Day One exports everything as a JSON archive with media, and Journey has an import guide for Day One (and for Day One Classic). Going the other way, Day One\'s Android app imports a Journey export directly; on other devices, Day One asks you to convert it to its JSON format first.' }
+        { p: 'Yes. Export a JSON archive from Day One, then use Journey\'s Day One import. Going back, Day One\'s Android app imports a Journey export directly.' }
       ]
     }
   ],
@@ -235,10 +143,9 @@ export const dayOneVsJourney: ContentPage = {
     ]
   },
   faqs: [
-    { q: 'Is Journey better than Day One?', a: 'Neither is better outright. Day One has the deeper writing tools and more media per entry; Journey runs on more platforms, offers monthly and lifetime payment and imports from other apps. Both offer end-to-end encryption, but only Day One turns it on by default.' },
-    { q: 'Can Journey import Day One entries?', a: 'Yes. Journey has import guides for Day One and Day One Classic, using the JSON archive Day One exports.' },
-    { q: 'Does Day One have a monthly plan?', a: 'No. Day One says monthly plans aren\'t offered at this time; Silver and Gold are annual.' },
-    { q: 'Which journal app works on Linux?', a: 'Of these two, Journey: it lists a Linux app. Day One works on Linux only through its web app in a browser.' }
+    { q: 'Is Journey better than Day One?', a: 'Neither outright. Day One has deeper writing tools and encryption on by default; Journey runs on more platforms, offers monthly and lifetime payment and imports from more apps.' },
+    { q: 'Does Day One have a monthly plan?', a: 'No. Day One says monthly plans aren\'t offered at this time; Silver and Gold are yearly.' },
+    { q: 'Which works on Linux?', a: 'Journey has a Linux app. Day One works on Linux only through its web app.' }
   ],
   sources: [SOURCES.dayOnePlans, SOURCES.dayOnePricingGuide, SOURCES.dayOneSubscribe, SOURCES.dayOneE2ee, SOURCES.dayOneWeb, SOURCES.dayOneImport, SOURCES.dayOneImportJourney, SOURCES.dayOneImportAppleJournal, SOURCES.dayOneExport, SOURCES.dayOneHome, SOURCES.journeyHome, SOURCES.journeyMembership, SOURCES.journeyPlans, SOURCES.journeyEncryption, SOURCES.journeyImportExport, SOURCES.journeyImportAppleJournal],
   reviewed: CHECKED,
@@ -257,79 +164,36 @@ export const dayOneVsDiarium: ContentPage = {
   title: 'Day One or Diarium?',
   accent: 'Rent the service, or own the app.',
   answer: [
-    'Diarium is the journal for people who dislike subscriptions: Pro is a one-time purchase per platform, there\'s no account, and sync runs through your own cloud storage (OneDrive, Google Drive, iCloud, Dropbox or WebDAV). Day One is a subscription, $49.99 a year for Silver, with its own end-to-end encrypted sync and a web app.',
-    'Choose Diarium to own your setup and pay once. Choose Day One for sync that is encrypted end to end without any setup, and for a journal you can open in a browser.'
+    'Diarium if you\'d rather pay once and keep your journal in your own cloud storage, with no account. Day One if you want encrypted sync with nothing to set up, and a web app.'
   ],
   verdict: {
-    title: 'Who should choose which',
+    title: 'Quick pick',
     picks: [
-      {
-        name: 'Choose Diarium if',
-        points: [
-          'You\'d rather pay once than every year.',
-          'You don\'t want another account: Diarium needs none.',
-          'You want your journal stored in your own cloud storage, or only on your device.',
-          'You\'d like your day filled in for you: Diarium Pro can pull in your calendar, weather, Strava, Apple Health, Last.fm and more.',
-          'You\'re leaving Day One and want to bring your entries: Diarium imports Day One journals.'
-        ]
-      },
-      {
-        name: 'Choose Day One if',
-        points: [
-          'You want sync that is end-to-end encrypted by default, with nothing to set up.',
-          'You need a web app, or an Apple Watch app.',
-          'You want templates, daily prompts and audio with transcription.',
-          'You\'d like printed books of your journal, at a discount on Silver and Gold.'
-        ]
-      }
+      { name: 'Pick Diarium if', points: ['You\'d rather pay once than every year', 'You don\'t want another account', 'You want your calendar, weather and Strava pulled in'] },
+      { name: 'Pick Day One if', points: ['You want encrypted sync, set up for you', 'You need a web or Apple Watch app', 'You want templates, prompts and audio'] }
     ]
   },
   table: {
-    caption: 'Day One and Diarium at a glance',
+    caption: 'At a glance',
     columns: ['Day One', 'Diarium'],
     rows: [
-      { label: 'How you pay', cells: [DAY_ONE_PRICE, '**Once per platform.** Free on most platforms; Pro is a one-time purchase. On Windows the app is paid and includes Pro. No subscription.'] },
-      { label: 'Who runs your storage', cells: ['**Day One**, with Day One Sync and a Day One account', '**You:** Pro syncs through your own OneDrive, Google Drive, iCloud, Dropbox or WebDAV. No account needed'] },
-      { label: 'End-to-end encryption', cells: [DAY_ONE_E2EE, '**Optional beta** for cloud sync, per its developer; off by default'] },
-      { label: 'Devices', cells: [DAY_ONE_APPS, '**Windows, Android (including Chromebooks), iPhone, iPad and Mac**; no web app'] },
-      { label: 'Media', cells: [DAY_ONE_MEDIA, '**Photos, videos, audio, PDFs** and other files; unlimited attachments on Pro'] },
-      { label: 'Looking back', cells: ['**On This Day**, plus calendar, map and media views', '**An On this day page** and notifications'] },
-      { label: 'Integrations', cells: ['**Strava, Zapier and IFTTT** on Silver', '**On Pro:** calendar, weather, Strava, Apple Health, Health Connect, Google Timeline, Last.fm, GitHub and more'] },
-      { label: 'Import', cells: ['**Day One JSON, plain text and CSV**; Journey exports on Android; Apple Journal on iPhone and Mac', '**Day One, Journey, Apple Journal, Daylio, Diaro, Evernote** and others (Apple Journal on its Apple apps)'] },
-      { label: 'Export', cells: [DAY_ONE_EXPORT, '**Plain text, HTML and JSON**; PDF and Word on Pro'] }
+      { label: 'How you pay', cells: [DAY_ONE_PRICE, 'Free; Pro once per platform'] },
+      { label: 'Account', cells: ['Day One account', 'None needed'] },
+      { label: 'Where entries sync', cells: ['Day One Sync', 'Your own cloud storage, on Pro'] },
+      { label: 'End-to-end encryption', cells: ['Yes, by default', 'Optional beta, off by default'] },
+      { label: 'Devices', cells: [DAY_ONE_DEVICES, 'Apple, Android, Windows; no web'] },
+      { label: 'Integrations', cells: ['Strava, Zapier, IFTTT on Silver', 'On Pro: calendar, weather, Strava'] },
+      { label: 'Imports', cells: [DAY_ONE_IMPORTS, 'Day One, Journey, Apple Journal'] },
+      { label: 'Export', cells: [DAY_ONE_EXPORT, 'Text, HTML, JSON; PDF on Pro'] }
     ],
-    note: 'A dash means the app\'s own pages don\'t list it.'
+    note: 'On Windows, Diarium is a paid app that includes Pro.'
   },
   sections: [
-    {
-      id: 'renting-or-owning',
-      title: 'Renting or owning: what\'s the real difference?',
-      blocks: [
-        { p: 'Day One is a service. You pay each year, and in return Day One runs the sync, the encryption, the backups and the web app for you.' },
-        { p: 'Diarium is an app you buy. Pay once per platform, and the journal lives on your device or in cloud storage you already have. Nobody else runs a server for it, and nobody else holds an account for you. The trade-off is that you look after that storage yourself.' }
-      ]
-    },
-    {
-      id: 'which-is-more-private',
-      title: 'Which is more private?',
-      blocks: [
-        { p: 'They take different routes. Day One encrypts new journals end to end by default, so its servers hold only data they can\'t read. Diarium keeps your journal off servers of its own: there\'s no account, and your entries stay on your device or in cloud storage you already use, behind a password, PIN or biometric lock.' },
-        { p: 'Diarium\'s developer offers end-to-end encryption for cloud sync as an opt-in beta, set up when you first connect a cloud service. It\'s off by default, so unless you\'ve set it up, your journal is as private as the cloud account it syncs to. If you want end-to-end encryption on by default, with nothing to set up, choose Day One.' }
-      ]
-    },
     {
       id: 'which-costs-less',
       title: 'Which costs less?',
       blocks: [
-        { p: 'Over a few years, almost certainly Diarium: you pay once for each platform you use. Day One Silver is $49.99 every year, though its free Basic plan (one photo per entry, one active Day One app plus the web app) costs nothing at all.' },
-        { p: 'More on Day One\'s plans in [Is Day One free?](/compare/day-one-pricing)' }
-      ]
-    },
-    {
-      id: 'windows',
-      title: 'Which is better on Windows?',
-      blocks: [
-        { p: 'Both have Windows apps. Diarium\'s is a single purchase that includes Pro. Day One says its Windows app is free for everyone for a limited time and doesn\'t count toward Basic\'s one-app limit.' }
+        { p: 'Over a few years, almost certainly Diarium: you pay once for each platform you use. Day One Silver is $49.99 every year, though its free Basic plan costs nothing. More in [Is Day One free?](/compare/day-one-pricing)' }
       ]
     }
   ],
@@ -339,10 +203,8 @@ export const dayOneVsDiarium: ContentPage = {
   },
   faqs: [
     { q: 'Is Diarium a subscription?', a: 'No. Diarium Pro is a one-time purchase per platform; on Windows the app is paid upfront and includes Pro.' },
-    { q: 'Does Diarium need an account?', a: 'No. Diarium says you can start journaling without creating an account or signing in. Sync, a Pro feature, uses your own cloud storage.' },
-    { q: 'Can Diarium import my Day One journal?', a: 'Yes. Diarium lists migration from Day One, Journey, Apple Journal, Daylio, Diaro, Evernote and other apps.' },
-    { q: 'Does Diarium have a web app?', a: 'Its pages list Windows, Android (including Chromebooks), iPhone, iPad and Mac, and no web app. Day One has one.' },
-    { q: 'Is Day One end-to-end encrypted?', a: 'Yes. Day One encrypts new journals end to end by default, and the key stays on your devices.' }
+    { q: 'Does Diarium need an account?', a: 'No. Sync, a Pro feature, uses your own OneDrive, Google Drive, iCloud, Dropbox or WebDAV.' },
+    { q: 'Can Diarium import my Day One journal?', a: 'Yes. Diarium lists migration from Day One, Journey, Apple Journal, Daylio and others.' }
   ],
   sources: [SOURCES.dayOnePlans, SOURCES.dayOnePricingGuide, SOURCES.dayOneE2ee, SOURCES.dayOneExport, SOURCES.dayOneHome, SOURCES.dayOneWeb, SOURCES.dayOneWindows, SOURCES.dayOneImportJourney, SOURCES.dayOneImportAppleJournal, SOURCES.diariumHome, SOURCES.diariumWindows, SOURCES.diariumEncryption, SOURCES.diariumAppleJournal],
   reviewed: CHECKED,
