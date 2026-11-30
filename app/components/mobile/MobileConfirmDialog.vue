@@ -3,9 +3,10 @@
   Responsive two-action dialog for persisted destructive actions and compact mobile confirmations; layered z-160/161, above every other overlay.
   Confirm only emits `confirm`; the caller closes the dialog. While `loading`, Cancel and Confirm are both disabled so it cannot be dismissed mid-operation.
   Callers name the consequence and make history-impact copy conditional on actual usage.
+  It is the top Back target while open (Android Back dismisses it, as Cancel does, unless loading).
 -->
 <script setup lang="ts">
-withDefaults(defineProps<{
+const props = withDefaults(defineProps<{
   title: string
   description: string
   confirmLabel?: string
@@ -23,6 +24,7 @@ withDefaults(defineProps<{
 
 const open = defineModel<boolean>('open', { required: true })
 const emit = defineEmits<{ confirm: [] }>()
+useMobileOverlayBack(open, () => { if (!props.loading) open.value = false })
 </script>
 
 <template>

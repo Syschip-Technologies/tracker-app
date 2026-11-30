@@ -1,9 +1,12 @@
 /**
  * Invariants: media uploads for one mobile day (MobileJournalEntryModal).
  * One batch at a time, bound to the account and day it started on: attaches go to that day, and only reach the editor
- * (applyItems, failures) while it still shows that day for that account.
- * Cancel (owner, 2026-11-30) stops scheduling at once and aborts part transfers; a completion or attach already sent
- * settles. Attached items stay; uploaded blobs that never attached are removed; cancelled files are not failures.
+ * (applyItems, failures) while it still shows that day for that account. Failures carry that owner too: Retry and
+ * reconnect only take the shown account's and day's, and an account change stops the batch and drops the rest.
+ * Cancel (owner, 2026-11-30) stops scheduling at once and aborts part transfers (and waits for those aborts); a
+ * completion or attach already sent settles. Attached items stay (an unanswered attach is checked by reading the day,
+ * never sent again); uploaded blobs that never attached are removed; a cancelled batch leaves no failures and
+ * starts nothing more.
  * A lost attach response keeps its stored blobs and payload: Retry re-sends the same media ID (a repeat attach is a
  * no-op on the server), so one file never attaches twice. A server rejection (4xx) removes the blobs instead.
  * Known-offline work fails with an offline reason before any billing check and is retried by itself once the
@@ -38,6 +41,9 @@ export type DayMediaAttachBody = {
 type PendingAttach = { userId: string; dateKey: string; body: DayMediaAttachBody }
 
 export type DayMediaUploadFailure = {
+  /** The account and day it was picked for. */
+  userId: string
+  dateKey: string
   file: File
   stage: DayMediaUploadStage
   reason: string
@@ -153,12 +159,13 @@ export function useDayMediaUploads<Item extends { id: string }>(deps: DayMediaUp
     inFlight.value = next === undefined ? others : { ...others, [index]: next }
   }
   const isCurrent = (target: { userId: string; dateKey: string }) => deps.userId() === target.userId && deps.dateKey() === target.dateKey
-  const removeBlob = async (pathname: string | null | undefined) => {
-    if (!pathname) return
+  // Another account by now: its session can't remove these (the scheduled sweep does).
+  const removeBlob = async (pathname: string | null | undefined, owner: string) => {
+    if (!pathname || deps.userId() !== owner) return
     const encoded = pathname.split('/').filter(Boolean).map(encodeURIComponent).join('/')
     await deps.fetchApi(`/api/media/blob/remove/${encoded}`, { method: 'DELETE', timeout: REQUEST_TIMEOUT_MS }).catch(() => undefined)
   }
-  const removeBlobs = (paths: Array<string | null | undefined>) => Promise.all(paths.map(removeBlob))
+  const removeBlobs = (paths: Array<string | null | undefined>, owner: string) => Promise.all(paths.map(path => removeBlob(path, owner)))
   const dayMediaPath = (dateKey: string) => `/api/day/${dateKey}/media`
 
   const prepare = async (file: File, index: number, userId: string): Promise<PreparedUpload> => {
@@ -187,11 +194,13 @@ export function useDayMediaUploads<Item extends { id: string }>(deps: DayMediaUp
   }
 
   /** Uploads the three copies; null when cancelled (anything already stored is removed). */
-  const uploadBlobs = async (prepared: PreparedUpload, signal: AbortSignal): Promise<UploadedBlobs | null> => {
+  const uploadBlobs = async (prepared: PreparedUpload, signal: AbortSignal, owner: string): Promise<UploadedBlobs | null> => {
     const uploader = deps.createMultipartUploader('/api/media/blob', { concurrent: prepared.mediaKind === 'video' ? 1 : 2, maxRetry: 3, prefix: prepared.prefix })
     const copies = [[prepared.original, uploader(prepared.original)], ...(prepared.display ? [[prepared.display, uploader(prepared.display)] as const] : []), [prepared.preview, uploader(prepared.preview)]] as const
     const operations = copies.map(([, operation]) => operation)
-    const abortAll = () => { for (const operation of operations) void operation.abort().catch(() => undefined) }
+    // Aborts are awaited, so a cancel settles only once storage has been told.
+    const aborts: Array<Promise<unknown>> = []
+    const abortAll = () => { for (const operation of operations) aborts.push(operation.abort().catch(() => undefined)) }
     signal.addEventListener('abort', abortAll, { once: true })
     const totalBytes = copies.reduce((sum, [file]) => sum + file.size, 0) || 1
     // The getter reads only the transfers' progress; the write happens in the callback, outside tracking.
@@ -206,12 +215,13 @@ export function useDayMediaUploads<Item extends { id: string }>(deps: DayMediaUp
     })))
     stopProgress()
     signal.removeEventListener('abort', abortAll)
+    await Promise.all(aborts)
     const paths = results.map(result => (result.status === 'fulfilled' ? result.value?.pathname ?? null : null))
     const originalPathname = paths[0] ?? null
     const displayPathname = prepared.display ? paths[1] ?? null : null
     const thumbPathname = paths[paths.length - 1] ?? null
     if (signal.aborted || !originalPathname || (prepared.display && !displayPathname) || !thumbPathname) {
-      await removeBlobs(paths)
+      await removeBlobs(paths, owner)
       if (signal.aborted) return null
       const failed = results.find((result): result is PromiseRejectedResult => result.status === 'rejected')
       throw failed ? failed.reason : new Error('Media upload did not complete.')
@@ -246,7 +256,7 @@ export function useDayMediaUploads<Item extends { id: string }>(deps: DayMediaUp
       return { status: 'attached', items: response.items ?? [] }
     } catch (error) {
       if (isRejection(error)) {
-        await removeBlobs([pending.body.originalPathname, pending.body.displayPathname, pending.body.thumbPathname])
+        await removeBlobs([pending.body.originalPathname, pending.body.displayPathname, pending.body.thumbPathname], pending.userId)
         return { status: 'rejected' }
       }
     }
@@ -274,11 +284,18 @@ export function useDayMediaUploads<Item extends { id: string }>(deps: DayMediaUp
 
   const processBatch = async (entries: BatchEntry[], current: Omit<Batch, 'settled'>): Promise<DayMediaUploadFailure[]> => {
     const signal = current.controller.signal
-    const out: DayMediaUploadFailure[] = []
+    // Checked before every new request: a session switched in place stops the batch (nothing more is sent for it).
+    const stopped = () => {
+      if (deps.userId() !== current.userId) current.controller.abort()
+      return signal.aborted
+    }
+    let out: DayMediaUploadFailure[] = []
+    // Removals started outside the main flow; the batch settles only after them.
+    const cleanups: Array<Promise<unknown>> = []
     const fail = (index: number, file: File, stage: DayMediaUploadStage, error?: unknown, pendingAttach?: PendingAttach) => {
       setFileProgress(index, null)
       const offline = stage !== 'preparation' && deps.isOffline()
-      out.push({ file, stage, reason: offline ? OFFLINE_REASON : failureReason(stage, error), ...(offline ? { offline } : {}), ...(pendingAttach ? { pendingAttach } : {}) })
+      out.push({ userId: current.userId, dateKey: current.dateKey, file, stage, reason: offline ? OFFLINE_REASON : failureReason(stage, error), ...(offline ? { offline } : {}), ...(pendingAttach ? { pendingAttach } : {}) })
     }
     const done = (index: number) => {
       setFileProgress(index, null)
@@ -292,6 +309,15 @@ export function useDayMediaUploads<Item extends { id: string }>(deps: DayMediaUp
         if (outcome.items.length) day.canonical = outcome.items
         done(index)
       } else if (outcome.status === 'uncertain') {
+        // Cancelled meanwhile: never re-sent. Its blobs go unless the attach committed (the deletion guard keeps
+        // referenced media, and an attach needs its blobs still stored).
+        if (signal.aborted) {
+          setFileProgress(index, null)
+          const body = outcome.pending.body
+          cleanups.push(removeBlobs([body.originalPathname, body.displayPathname, body.thumbPathname], current.userId))
+          day.uncertain = true
+          return
+        }
         day.uncertain = true
         fail(index, file, 'attach', undefined, outcome.pending)
       } else {
@@ -306,7 +332,7 @@ export function useDayMediaUploads<Item extends { id: string }>(deps: DayMediaUp
         fresh.push({ index, file: entry.file })
         continue
       }
-      if (signal.aborted || entry.pending.userId !== current.userId || entry.pending.dateKey !== current.dateKey) continue
+      if (stopped() || entry.pending.userId !== current.userId || entry.pending.dateKey !== current.dateKey) continue
       if (deps.isOffline()) {
         fail(index, entry.file, 'attach', undefined, entry.pending)
         continue
@@ -322,7 +348,7 @@ export function useDayMediaUploads<Item extends { id: string }>(deps: DayMediaUp
           fail(index, file, 'upload')
           continue
         }
-        if (signal.aborted) break
+        if (stopped()) break
         try {
           prepared.push(await prepare(file, index, current.userId))
           setFileProgress(index, 0.15)
@@ -331,7 +357,7 @@ export function useDayMediaUploads<Item extends { id: string }>(deps: DayMediaUp
         }
       }
       let admitted = false
-      if (prepared.length && !signal.aborted) {
+      if (prepared.length && !stopped()) {
         if (deps.isOffline()) {
           for (const item of prepared) fail(item.index, item.file, 'upload')
         } else {
@@ -340,12 +366,12 @@ export function useDayMediaUploads<Item extends { id: string }>(deps: DayMediaUp
           if (!admitted && !signal.aborted) for (const item of prepared) fail(item.index, item.file, 'upload')
         }
       }
-      if (admitted && !signal.aborted) {
+      if (admitted && !stopped()) {
         const blobConcurrency = prepared.every(item => item.mediaKind === 'image') ? 2 : 1
         const uploaded = await mapWithConcurrency(prepared, blobConcurrency, async (item) => {
-          if (signal.aborted) return null
+          if (stopped()) return null
           try {
-            return await uploadBlobs(item, signal)
+            return await uploadBlobs(item, signal, current.userId)
           } catch (error) {
             if (signal.aborted) return null
             deps.handleUploadError(error)
@@ -355,8 +381,8 @@ export function useDayMediaUploads<Item extends { id: string }>(deps: DayMediaUp
         })
         for (const item of uploaded.filter((value): value is UploadedBlobs => Boolean(value)).sort((left, right) => left.index - right.index)) {
           // Cancelled before its attach was sent: it never joins the day, so its blobs go.
-          if (signal.aborted) {
-            await removeBlobs([item.originalPathname, item.displayPathname, item.thumbPathname])
+          if (stopped()) {
+            await removeBlobs([item.originalPathname, item.displayPathname, item.thumbPathname], current.userId)
             continue
           }
           settleAttach(item.index, item.file, await attach({ userId: current.userId, dateKey: current.dateKey, body: attachBody(item) }))
@@ -364,13 +390,20 @@ export function useDayMediaUploads<Item extends { id: string }>(deps: DayMediaUp
       }
     }
 
+    await Promise.all(cleanups)
+    // A cancelled (or account-switched) batch leaves no failures to retry.
+    if (signal.aborted) out = []
     if (!isCurrent(current)) return out
     if (day.canonical && !day.uncertain) {
       deps.applyItems(day.canonical)
     } else if (day.anyAttached || day.uncertain) {
       try {
         const response = await deps.fetchApi<{ items?: Item[] }>(dayMediaPath(current.dateKey), { timeout: REQUEST_TIMEOUT_MS })
-        if (isCurrent(current)) deps.applyItems(response.items ?? [])
+        const items = response.items ?? []
+        if (isCurrent(current)) deps.applyItems(items)
+        // An unanswered attach that the day now lists did commit: it is no longer a failure.
+        const listed = new Set(items.map(item => item.id))
+        out = out.filter(failure => !(failure.pendingAttach && listed.has(failure.pendingAttach.body.mediaId)))
       } catch {
         if (day.anyAttached) deps.refreshFailed('Media was uploaded, but the updated media list could not be refreshed.')
       }
@@ -393,7 +426,7 @@ export function useDayMediaUploads<Item extends { id: string }>(deps: DayMediaUp
         const out = await processBatch(entries, current)
         // Another day or account by now: these failures don't belong to what the editor shows.
         failures.value = isCurrent(current) ? [...retained, ...out] : []
-        reconnected = out.some(failure => failure.offline) && !deps.isOffline()
+        reconnected = !current.controller.signal.aborted && out.some(failure => failure.offline) && !deps.isOffline()
       } finally {
         uploading.value = false
         canceling.value = false
@@ -408,19 +441,29 @@ export function useDayMediaUploads<Item extends { id: string }>(deps: DayMediaUp
     if (reconnected && followUp) await retry({ offlineOnly: true, followUp: false })
   }
 
+  // Failures for the shown account and day; any other owner's are dropped, never sent under this session.
+  const ownedFailures = () => {
+    const userId = deps.userId()
+    const dateKey = deps.dateKey()
+    const owned = failures.value.filter(failure => failure.userId === userId && failure.dateKey === dateKey)
+    if (owned.length !== failures.value.length && !uploading.value) failures.value = owned
+    return owned
+  }
+
   async function upload(files: File[]) {
     const room = Math.max(0, deps.remainingSlots())
-    await runBatch(files.slice(0, room).map(file => ({ file })), failures.value)
+    await runBatch(files.slice(0, room).map(file => ({ file })), ownedFailures())
   }
 
   async function retry(options: { offlineOnly?: boolean; followUp?: boolean } = {}) {
     if (uploading.value) return
-    const chosen = failures.value.filter(failure => !options.offlineOnly || failure.offline)
+    const owned = ownedFailures()
+    const chosen = owned.filter(failure => !options.offlineOnly || failure.offline)
     if (!chosen.length) return
     const pending = chosen.filter(failure => failure.pendingAttach)
     const reuploads = chosen.filter(failure => !failure.pendingAttach)
     const room = Math.max(0, deps.remainingSlots() - pending.length)
-    const kept = failures.value.filter(failure => !chosen.includes(failure))
+    const kept = owned.filter(failure => !chosen.includes(failure))
     await runBatch(
       [...pending.map(failure => ({ file: failure.file, pending: failure.pendingAttach })), ...reuploads.slice(0, room).map(failure => ({ file: failure.file }))],
       [...kept, ...reuploads.slice(room)],
@@ -440,6 +483,13 @@ export function useDayMediaUploads<Item extends { id: string }>(deps: DayMediaUp
   function clearFailures() {
     if (!uploading.value) failures.value = []
   }
+
+  // A session switched in place: stop the running batch and drop the other account's failures at once.
+  watch(deps.userId, (next, previous) => {
+    if (next === previous) return
+    batch?.controller.abort()
+    failures.value = []
+  }, { flush: 'sync' })
 
   return { uploading, canceling, failures, progress, upload, retry, cancel, clearFailures }
 }

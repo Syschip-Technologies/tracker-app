@@ -233,3 +233,56 @@ test('Pause during a hold ends it without resuming', async () => {
     h.stop()
   }
 })
+
+test('a stall at the very end does not hold, so playback is never left paused', async () => {
+  const h = playerHarness({ src: '/api/media/m5/display?access=t1', autoplay: true })
+  try {
+    await h.mount()
+    await h.finishPlay()
+    h.api.handleCanPlay()
+    h.api.handlePlay()
+    h.api.started.value = true
+    let pauses = 0
+    h.el.video = {
+      currentTime: 69.9, duration: 70, paused: false,
+      buffered: { length: 1, start: () => 0, end: () => 69.95 },
+      pause() { pauses += 1 }
+    }
+    h.api.handleWaiting()
+    assert.equal(h.api.bufferHolding.value, false)
+    assert.equal(pauses, 0)
+    assert.equal(h.api.wantsPlayback.value, true)
+  } finally {
+    h.stop()
+  }
+})
+
+test('a hold whose pause event arrives after release still resumes and keeps the intent', async () => {
+  const h = playerHarness({ src: '/api/media/m6/display?access=t1', autoplay: true })
+  try {
+    await h.mount()
+    await h.finishPlay()
+    h.api.handleCanPlay()
+    h.api.handlePlay()
+    h.api.started.value = true
+    let end = 11
+    const video = {
+      currentTime: 10, duration: 70, paused: false, nativePlays: 0,
+      buffered: { length: 1, start: () => 0, end: () => end },
+      // Like the real element, the pause event is delivered later, as a task.
+      pause() { this.paused = true; setTimeout(() => h.api.handlePause(), 0) },
+      play() { this.paused = false; this.nativePlays += 1; return Promise.resolve() }
+    }
+    h.el.video = video
+    h.api.handleWaiting()
+    assert.equal(h.api.bufferHolding.value, true)
+    end = 70
+    h.api.updateBufferHold() // released before the pause event arrived
+    assert.equal(h.api.bufferHolding.value, false)
+    assert.equal(video.nativePlays, 1, 'the paused element itself is resumed')
+    await new Promise(resolve => setTimeout(resolve, 5)) // the late pause event
+    assert.equal(h.api.wantsPlayback.value, true, 'the hold\'s own pause never ends the intent')
+  } finally {
+    h.stop()
+  }
+})

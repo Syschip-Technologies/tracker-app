@@ -290,9 +290,15 @@ const requestMobileEntryDrawer = async () => {
   if (await mobileEntryModal.value?.prepareForDateChange() === false) return;
   await closeMobileEntry();
 };
-// Another tab while the day's media is uploading: ask before stopping it.
+// Another tab, or a history step (browser Back) that closes the entry or changes its day, while the day's media is
+// uploading: ask before stopping it. Routes this page sets itself have already asked (nothing is uploading then).
 onBeforeRouteLeave(async () => {
   if (mobileEntryOpen.value && await mobileEntryModal.value?.confirmLeaveWhileUploading() === false) return false;
+});
+onBeforeRouteUpdate(async (to) => {
+  if (!mobileEntryOpen.value) return;
+  const staysOnDay = ['drawer', 'page'].includes(queryString(to.query.entry)) && queryString(to.query.date) === mobileEntryDate.value;
+  if (!staysOnDay && await mobileEntryModal.value?.confirmLeaveWhileUploading() === false) return false;
 });
 
 const requestMobileEntryTab = async (tab: MobileJournalEntryTab) => {
