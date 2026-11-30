@@ -89,6 +89,8 @@ const fillRate = createFillRateMeter();
 let bufferHoldTimer: ReturnType<typeof setInterval> | null = null;
 let bufferHoldAhead = 0;
 let bufferHoldGrewAt = 0;
+// When the hold paused the video: that pause event (which can arrive after the hold ended) isn't the viewer's.
+let holdPauseAt = 0;
 
 const playbackIsEnabled = () => playbackEnabledOverride ?? props.playbackEnabled !== false;
 // Capacitor's Android WebView ends every fullscreen request as it starts (BridgeWebChromeClient.onShowCustomView), so
@@ -237,6 +239,11 @@ function markFrameShown() {
 
 // A pause by the viewer (or at the end) ends the intent, so can-play and source/poster updates don't restart it.
 function handlePause() {
+  if (holdPauseAt && performance.now() - holdPauseAt < 2000) {
+    holdPauseAt = 0;
+    emit('pause');
+    return;
+  }
   if (!sourceSwitching && !bufferHolding.value) {
     wantsPlayback.value = false;
     applyAutoplayIntent();
@@ -269,10 +276,17 @@ function handleProgress() {
 function handleWaiting() {
   const video = nativeVideo();
   if (!video || bufferHolding.value || sourceSwitching || !started.value || !wantsPlayback.value || !playbackIsEnabled()) return;
+  const ahead = sampleBuffer(video);
+  const remaining = Number.isFinite(video.duration) ? Math.max(0, video.duration - video.currentTime) : Infinity;
+  // Already enough (or at the very end): no hold, since pausing would only race the browser's own resume.
+  if (shouldReleaseBufferHold({ ahead, remaining, target: bufferTargetSeconds(remaining, fillRate.rate()), idleMs: 0 })) return;
   bufferHolding.value = true;
-  bufferHoldAhead = sampleBuffer(video);
+  bufferHoldAhead = ahead;
   bufferHoldGrewAt = performance.now();
-  video.pause();
+  if (!video.paused) {
+    holdPauseAt = performance.now();
+    video.pause();
+  }
   bufferHoldTimer = setInterval(updateBufferHold, 250);
   updateBufferHold();
 }
@@ -302,7 +316,15 @@ function endBufferHold(resume: boolean) {
   if (!bufferHolding.value) return;
   bufferHolding.value = false;
   bufferHoldProgress.value = 0;
-  if (resume) void playIfRequested();
+  if (resume) resumeAfterHold();
+}
+
+// Resumes the element the hold paused. Vidstack may not have seen that pause yet, and its play() would then do nothing.
+function resumeAfterHold() {
+  if (!wantsPlayback.value || !playbackIsEnabled()) return;
+  const video = nativeVideo();
+  if (video?.paused) void video.play().catch(() => playIfRequested());
+  else void playIfRequested();
 }
 
 function handleMediaError() {

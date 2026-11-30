@@ -51,7 +51,7 @@ import { billingMutationProblem } from '../lib/domain/billingErrors';
 import { handleReservedMultipartUpload } from '../server/utils/reservedMultipartUpload';
 import { evaluateAndDispatchReminders, setReminderSenderForTesting } from '../server/utils/reminderScheduler';
 import { processRevenueCatInboxEvent, setRevenueCatCustomerFetcherForTesting } from '../server/utils/billingReconciliation';
-import { setBlobUploadPartForTesting } from './support/hub-blob';
+import { setBlobDeleteForTesting, setBlobUploadPartForTesting } from './support/hub-blob';
 import { commitStoryIngestionDraft } from '../server/db/repositories/storyIngestion';
 import { saveAppData, upsertDayEntry } from '../server/db/repositories/appData';
 import { useHabitsApi } from '../app/composables/useHabitsApi';
@@ -1870,6 +1870,26 @@ test('multipart upload path meters received bytes instead of trusting Content-Le
     setBlobUploadPartForTesting(null);
     db.close();
   }
+});
+
+test('an abort after a completed upload removes the unused object (the completion answer was lost)', async () => {
+  const db = await setup();
+  try {
+    await db.client.execute("INSERT INTO account_lifecycle VALUES ('u','active',0,NULL,NULL,'now','now')");
+    const pathname = 'users/u/media/media-lost/original.jpg';
+    const reservation = await createMediaUploadReservation({
+      userId: 'u', mediaId: 'media-lost', expectedBytes: 5, contentType: 'image/jpeg', allowedPathnames: [pathname]
+    });
+    await completeMediaUploadReservation(reservation.id, [{ pathname, mediaId: 'media-lost', role: 'original', byteSize: 5 }], 'u');
+    const deleted: string[] = [];
+    setBlobDeleteForTesting(async (path) => { deleted.push(path); });
+    const url = `/api/media/blob/abort/${pathname}?reservationId=${reservation.id}&uploadId=upload-lost`;
+    const event = createH3Event({ method: 'DELETE', headers: {}, url } as any, {} as any);
+    event.context.params = { action: 'abort', pathname };
+    assert.deepEqual(await handleReservedMultipartUpload(event, 'u', 'desktop'), { ok: true });
+    assert.deepEqual(deleted, [pathname]);
+    assert.equal(await db.count('media_storage_objects'), 0, 'no longer stored or charged');
+  } finally { setBlobDeleteForTesting(null); db.close(); }
 });
 
 test('large reservations cannot buffer oversized multipart parts even without Content-Length', async () => {

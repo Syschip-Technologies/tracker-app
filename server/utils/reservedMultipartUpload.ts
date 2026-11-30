@@ -87,6 +87,16 @@ export async function handleReservedMultipartUpload(
 
   const query = getQuery(event);
   if (action === 'abort') {
+    // An abort after completion means the client lost the completion's answer and gives the object up: it goes,
+    // unless something already uses it (the deletion guard answers "still in use", and then it stays).
+    if (reservation.status === 'completed') {
+      try {
+        await removeOwnedMediaBlob(userId, pathname);
+      } catch (error) {
+        if ((error as { statusCode?: number } | null)?.statusCode !== 409) throw error;
+      }
+      return { ok: true };
+    }
     if (reservation.status !== 'active') return { ok: true };
     const uploadId = typeof query.uploadId === 'string' ? query.uploadId : '';
     if (!uploadId) {

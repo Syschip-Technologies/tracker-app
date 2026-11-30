@@ -11,10 +11,10 @@ Implemented in w2, not landed. Owner re-checks on the live build (HUMAN_TO_DO A6
 - Permission: turning a reminder on prompts when this device lacks permission; already granted, account delivery stays an explicit tap. Denial never blocks saving.
 - Picker: the WebView file input replaces the native gallery overlay.
 - Video: one play/pause with a loading ring, poster until the first frame. On a slow connection a stall holds (the ring fills) until enough is buffered to finish without stopping again.
-- Uploads (phone journal, 2026-11-30): one spinner, in the progress card, with Cancel; Add disabled. Retry re-sends a lost attach without re-uploading; offline files wait and resume by themselves. The drawer stays usable; leaving asks to stop. Fixed a progress-watcher loop with two photos at once. Desktop cancel deferred.
+- Uploads (phone journal, 2026-11-30): one spinner, in the progress card, with Cancel; Add disabled. Retry re-sends a lost attach without re-uploading; offline files wait and resume by themselves. The drawer stays usable; leaving asks to stop. Fixed a two-photo progress-watcher loop. Desktop cancel deferred.
 - Covers and posters: first photo first; new posters from a quarter in, skipping dark frames.
 - "Failed to fetch": the popup no longer sends the signup count.
-- Reviews 69l and drl: all findings fixed.
+- Reviews 69l, drl and 4v0: all findings fixed.
 
 ## User Summary
 
@@ -78,6 +78,8 @@ Implemented in w2, not landed. Owner re-checks on the live build (HUMAN_TO_DO A6
 | Review F2, F4 | Inspection: cover width/height travel with the cover summary; video fallback tile only on failure or missing thumb | Inspected |
 | A8 | `tests/media-upload.test.ts`: lost attach re-sent with the same ID and no new upload; a refused attach removes blobs; cancel removes stored blobs, attaches nothing, starts nothing new, records no failure; offline skips billing and resumes; a batch stays bound to its start day; cancel after complete lets it settle; a disconnect doesn't spend part retries; parts carry their own deadline signal | Passed 22/22, w2 2026-11-30 |
 | A4 (hold) | `tests/video-player-client.test.ts`: buffer target and fill-rate maths; a stall holds with the intent kept and resumes once at the target; Pause ends a hold | Passed 8/8 |
+| Review 4v0 F1–F5, F7 | `tests/media-upload.test.ts`: Retry and reconnect send nothing for another account switched in place; an account switch stops a batch before attach; cancel during an unanswered attach (dropped or committed) never re-sends it, even after reconnect; cancel waits for aborts; a committed attach the final list shows is no failure; Retry-After absent means backoff, 60 s honoured. `tests/billing.test.ts`: an abort after completion removes the unused object. `tests/video-player-client.test.ts`: no hold at the very end; a late pause event keeps the intent and the element resumes | Passed 29/29, 71/71, 10/10 |
+| Review 4v0 F6 | Inspection: `onBeforeRouteUpdate` asks before a history step closes the entry or changes its day; `MobileConfirmDialog` is the top Back target while open | Inspected; browser Back and Android Back pending (owner re-check) |
 
 ### Development plan
 

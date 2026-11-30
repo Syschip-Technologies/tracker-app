@@ -28,6 +28,8 @@ export default defineEventHandler((event) => {
   setResponseHeader(event, 'Access-Control-Allow-Credentials', 'true')
   setResponseHeader(event, 'Access-Control-Allow-Headers', 'authorization, content-type, idempotency-key, x-nuxthub-file-content-type')
   setResponseHeader(event, 'Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS')
+  // Upload retries wait as long as a 429 asks (useAppMultipartUpload partRetryDelayMs).
+  setResponseHeader(event, 'Access-Control-Expose-Headers', 'retry-after')
   appendResponseHeader(event, 'Vary', 'Origin')
 
   if (event.node.req.method === 'OPTIONS') {

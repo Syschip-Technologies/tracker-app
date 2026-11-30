@@ -60,7 +60,8 @@ const PART_TIMEOUT_MS = 5 * 60_000
 // A known disconnect pauses a part instead of spending its retries, up to this long each time, a few times over.
 const OFFLINE_WAIT_MS = 2 * 60_000
 const MAX_OFFLINE_WAITS = 5
-const MAX_RETRY_AFTER_MS = 30_000
+// The app's own rate limit answers 429 with Retry-After: 60.
+const MAX_RETRY_AFTER_MS = 60_000
 
 const browserNetwork: MultipartNetwork = {
   online: () => typeof navigator === 'undefined' || navigator.onLine !== false,
@@ -92,11 +93,14 @@ const sleep = (ms: number, signal: AbortSignal) => new Promise<void>((resolve) =
   signal.addEventListener('abort', done, { once: true })
 })
 
-/** Seconds from a 429/503 Retry-After header, as milliseconds, when it is short enough to wait for. */
-const retryAfterMs = (error: unknown) => {
+/** Wait before retrying a part: a Retry-After header (seconds) when present and short enough, else backoff. */
+export function partRetryDelayMs(error: unknown, attempt: number) {
   const headers = (error as { response?: { headers?: { get?: (name: string) => string | null } } })?.response?.headers
-  const seconds = Number(headers?.get?.('retry-after'))
-  return Number.isFinite(seconds) && seconds >= 0 && seconds * 1000 <= MAX_RETRY_AFTER_MS ? seconds * 1000 : null
+  const raw = headers?.get?.('retry-after')
+  // An absent header is null, and Number(null) would read as "retry now".
+  const seconds = raw != null && raw.trim() !== '' ? Number(raw) : Number.NaN
+  if (Number.isFinite(seconds) && seconds >= 0 && seconds * 1000 <= MAX_RETRY_AFTER_MS) return seconds * 1000
+  return Math.min(8000, 500 * 2 ** attempt)
 }
 
 /** Builds Nuxthub-compatible uploaders using setup-time runtime configuration. */
@@ -266,7 +270,7 @@ export function useAppMultipartUpload(dependencies: MultipartUploadDependencies 
                 void cancel().catch(() => undefined)
                 throw error
               }
-              await sleep(retryAfterMs(error) ?? Math.min(8000, 500 * 2 ** attempt), controller.signal)
+              await sleep(partRetryDelayMs(error, attempt), controller.signal)
               attempt += 1
             }
           }
