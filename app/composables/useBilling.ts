@@ -227,6 +227,9 @@ export function useBilling() {
         if (channel === 'web') {
           webOffers.value = await api.fetchApi<WebOffersResponse>('/api/billing/web/offers');
           current();
+          if (!webOffers.value.enabled || !webOffers.value.currencies.length) {
+            throw new Error('Subscriptions are not available where you are yet. Your history remains available.');
+          }
           // Prefill the number this account used last time (never over one typed this session).
           if (!webDetails.value.phone && webOffers.value.savedPhone) webDetails.value.phone = webOffers.value.savedPhone;
           const offered = webOffers.value.currencies ?? ['USD'];

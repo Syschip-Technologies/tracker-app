@@ -1001,6 +1001,29 @@ test('a missing local plan falls back to USD and never switches off web checkout
   assert.equal(formatWebMoney(29900, 'INR'), '₹299');
 });
 
+test('without INR plans, India gets no checkout (never USD) while other visitors still buy', async () => {
+  const { webOffers } = await import('../server/utils/billing/webCheckout');
+  const { getGatewayTestConfig, gatewayTestCurrencies } = await import('../server/utils/billing/gatewayTest');
+  const scope = globalThis as { __env__?: Record<string, unknown> };
+  const previous = scope.__env__;
+  scope.__env__ = {
+    NUXT_BILLING_ENABLED: 'true', NUXT_BILLING_WEB_ENABLED: 'true', REVENUECAT_SECRET_KEY: 'rc', REVENUECAT_PROJECT_ID: 'p',
+    REVENUECAT_EXTERNAL_SECRET_API_KEY: 'ext', RAZORPAY_KEY_ID: 'rzp_test_k', RAZORPAY_KEY_SECRET: 's', RAZORPAY_WEBHOOK_SECRET: 'w',
+    RAZORPAY_PLAN_USD_MONTHLY: 'usd_m', RAZORPAY_PLAN_USD_ANNUAL: 'usd_a'
+  };
+  try {
+    const india = webOffers(gatewayEvent('IN'));
+    assert.deepEqual([india.enabled, india.currencies, india.offers.length], [false, [], 0], 'India: unavailable, not an empty form');
+    const us = webOffers(gatewayEvent('US'));
+    assert.deepEqual([us.enabled, us.currencies], [true, ['USD']]);
+  } finally {
+    scope.__env__ = previous;
+  }
+  const pilot = getGatewayTestConfig(gatewayEnv({ GATEWAY_TEST_PLAN_INR: '' }), 'staging')!;
+  assert.deepEqual(gatewayTestCurrencies(gatewayEvent('IN'), pilot), [], 'the pay test shows "not open where you are" for India');
+  assert.deepEqual(gatewayTestCurrencies(gatewayEvent('US'), pilot), ['USD']);
+});
+
 // ---------------------------------------------------------------------------------------------
 // T0053 payment gateway test: one signed shared link, one payment per email, a cap, preview-only config, bounded charges, Razorpay as ledger.
 // ---------------------------------------------------------------------------------------------
