@@ -2,7 +2,7 @@
   Invariants:
   Shown once per account after the first Life Setup save (T0049; owner, 2026-10-27): a photo tip above the timeline
   with StoryInitialSetup's card styling (centred display title, body text below) and a top-right close (the app's
-  close X: plain white directly on the card on mobile, error ghost web-close-x on web). No actions: photos are added from a moment itself
+  close X: plain (theme text colour, no fill) directly on the card on mobile, error ghost web-close-x on web). No actions: photos are added from a moment itself
   (web event/phase modal, MobileStoryDetail). The host draws the divider between it and the timeline.
   Emits shown on mount; the owner writes the once-per-account marker then. Never a modal or a multi-step sequence.
 -->
@@ -38,7 +38,7 @@ onMounted(() => emit('shown'))
       square
       icon="i-lucide-x"
       class="!absolute"
-      :class="props.mobile ? 'mobile-icon-button mobile-story-next-step-close right-2 top-2' : 'web-close-x right-2 top-2'"
+      :class="props.mobile ? 'mobile-icon-button mobile-icon-button--plain right-2 top-2' : 'web-close-x right-2 top-2'"
       aria-label="Dismiss tip"
       @click="emit('dismiss')"
     />
@@ -53,17 +53,3 @@ onMounted(() => emit('shown'))
   </UCard>
 </template>
 
-<style scoped>
-.mobile-story-next-step-close {
-  background: transparent !important;
-  color: #fff !important;
-}
-
-.mobile-story-next-step-close:hover {
-  background: color-mix(in srgb, #fff 10%, transparent) !important;
-}
-
-.mobile-story-next-step-close:active {
-  background: color-mix(in srgb, #fff 16%, transparent) !important;
-}
-</style>
