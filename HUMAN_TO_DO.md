@@ -46,8 +46,8 @@ Tracks are independent unless a box says "needs". Long outside waits come first,
 - [x] ⏳ A6 Agent: bundle ready
 - [x] A6 Sign it and publish it to Internal testing (needs A5)
 - [x] A6 App installed on a phone from Play
-- [ ] A6 Android test, part 1, on this build (12 min; where: A6 step 7)
-- [ ] A6 Re-check the agent's fixes for your live-build notes (5 min, live build; where: A6 step 7, "Fixes for your notes")
+- [x] A6 Android test, part 1, on this build (12 min; where: A6 step 7)
+- [x] A6 Re-check the agent's fixes for your live-build notes (5 min, live build; where: A6 step 7, "Fixes for your notes")
 - [ ] A7 Add licence testers (any time)
 
 ### 6. Play billing (T0046)
