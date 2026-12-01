@@ -156,10 +156,10 @@ const webSubscriptionDetail = computed(() => {
   const until = subscription.currentPeriodEndsAt ? ` until ${formatExportDate(subscription.currentPeriodEndsAt)}` : ''
   const plan = `Pro${until} (${subscription.cadence === 'annual' ? 'yearly' : 'monthly'}, website).`
   if (renewalStopped.value) return `${plan} Renewal stopped; your account and data are unchanged.`
-  if (subscription.cancelAtPeriodEnd) return `${plan} Renewal is stopped. Deleting ends Pro now, with no refund.`
+  if (subscription.cancelAtPeriodEnd) return `${plan} Renewal is stopped. Deleting ends Pro now, with no automatic refund.`
   return billing.channel === 'web'
-    ? `${plan} Deleting ends Pro now, with no refund. To stop paying but keep your data, stop renewal instead.`
-    : `${plan} Deleting ends Pro now, with no refund. To stop paying but keep your data, stop renewal in Settings → Plan on the website.`
+    ? `${plan} Deleting ends Pro now, with no automatic refund. To stop paying but keep your data, stop renewal instead.`
+    : `${plan} Deleting ends Pro now, with no automatic refund. To stop paying but keep your data, stop renewal in Settings → Plan on the website.`
 })
 
 const resetDeletionFlow = () => {
@@ -455,7 +455,7 @@ watch(
                 :title="subscription.source === 'apple' ? 'App Store subscription' : 'Google Play subscription'"
                 :detail="`Deleting won’t stop ${storeLabel(subscription.source)} charges. Cancel there first.`"
               >
-                <UButton size="sm" color="neutral" variant="outline" @click="billing.manageSubscription(subscription.source)">Manage</UButton>
+                <UButton size="sm" color="neutral" variant="outline" :aria-label="`Manage in ${storeLabel(subscription.source)}`" @click="billing.manageSubscription(subscription.source)">Manage</UButton>
               </AccountDataRow>
               <p v-if="billing.error.value" class="px-3.5 py-2 text-xs text-error sm:px-0">{{ billing.error.value }}</p>
             </template>
