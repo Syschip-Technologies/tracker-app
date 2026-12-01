@@ -195,7 +195,7 @@ const authUserId = computed<string | null>(() => {
 
 const isReadonlyExample = computed(() => props.example === true);
 // T0051: the archive (trial ended, no purchase) keeps entries viewable; editing and uploads need Pro, media deletes stay.
-const accessArchived = useAccessState().archived;
+const { archived: accessArchived, archiveTitle } = useAccessState();
 const isReadOnly = computed(() => isReadonlyExample.value || accessArchived.value);
 const canUpload = computed(() => !isReadOnly.value && !!authUserId.value && expectedMediaCount.value < MAX_DAY_MEDIA_ITEMS);
 const uploadControlsDisabled = computed(() => isReadOnly.value || !authUserId.value);
@@ -2486,7 +2486,7 @@ onBeforeUnmount(() => {
               <ExampleReadonlyNotice
                 v-else-if="accessArchived"
                 :icon="null"
-                title="Your free trial has ended"
+:title="archiveTitle"
                 message="This entry is read-only."
                 action-label="Get Pro"
                 @action="billingPaywall.showArchivedOffer()"

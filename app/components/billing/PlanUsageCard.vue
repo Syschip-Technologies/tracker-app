@@ -68,7 +68,12 @@ const planDetail = computed(() => {
     const end = new Date(access.trialEndsAt.value).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
     return `Ends ${end}. No automatic charge.`;
   }
-  if (access.archived.value) return 'View and export your data. Get Pro to add or edit.';
+  if (access.archived.value) {
+    // A purchase uses up the trial: a former subscriber's archive says when Pro ended.
+    const ended = latest((billing.subscriptions ?? []).filter(item => item.source !== 'promotional'))?.currentPeriodEndsAt;
+    return ended ? `Ended ${new Date(ended).toLocaleDateString()}. View and export your data; get Pro to add or edit.`
+      : 'View and export your data. Get Pro to add or edit.';
+  }
   if (billing.accessStatus === 'verification_unavailable') return 'Couldn’t verify purchases. Check again in a moment.';
 });
 const manageLabels = { apple: 'Manage Apple', google: 'Manage Google Play', web: 'Purchased on the website' };

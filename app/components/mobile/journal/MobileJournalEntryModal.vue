@@ -161,7 +161,7 @@ const saveState = ref<'saving' | 'failed' | null>(null)
 const saveError = ref('')
 const mediaItems = ref<DayMediaItem[]>([])
 // T0051: the archive (trial ended, no purchase) keeps entries viewable; editing needs Pro. Deleting media stays.
-const accessArchived = useAccessState().archived
+const { archived: accessArchived, archiveTitle } = useAccessState()
 const readOnly = computed(() => props.example || accessArchived.value)
 const exampleMediaItems = computed<DayMediaItem[]>(() => (props.exampleMedia ?? []).map(item => ({
   id: item.id,
@@ -1292,7 +1292,7 @@ watch(exampleGuide, (element) => {
         </div>
         <div v-else-if="accessArchived" class="shrink-0">
           <MobileExampleGuide
-            label="Your free trial has ended"
+            :label="archiveTitle"
             description="This entry is read-only."
             action-label="Get Pro"
             placement="internal-header"

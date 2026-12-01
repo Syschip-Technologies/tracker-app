@@ -110,7 +110,9 @@ const purchaseTerms = computed(() => {
   const period = offer.cadence === 'annual' ? 'year' : 'month';
   const cancel = channel === 'web' ? 'Cancel anytime; 14-day money-back on your first purchase.'
     : `Cancel anytime in ${channel === 'apple' ? 'the App Store' : 'Google Play'}.`;
-  return `${offer.trial ? `${offer.trial} free, then ` : ''}${offer.price} / ${period}, renews until cancelled. ${cancel}`;
+  // T0051: buying during the account's free trial charges today and ends that trial (owner, 2026-12-01).
+  const trialEnds = access.inTrial.value && !offer.trial ? 'Charged today; this ends your free trial. ' : '';
+  return `${trialEnds}${offer.trial ? `${offer.trial} free, then ` : ''}${offer.price} / ${period}, renews until cancelled. ${cancel}`;
 });
 function dismiss() {
   analytics.capture('paywall_dismissed', { trigger: trigger.value,
@@ -195,7 +197,7 @@ async function complete(action: () => Promise<unknown>) {
         <h2 class="font-display text-xl font-semibold text-highlighted">Keep your whole story</h2>
         <p class="max-w-sm text-sm text-muted">
           {{ access.archived.value && !isPro
-            ? 'Your free trial has ended. Everything you saved is safe; Pro lets you add to it again.'
+            ? `${access.archiveTitle.value}. Everything you saved is safe; Pro lets you add to it again.`
             : 'Your memories, days and habits, kept together in one private place.' }}
         </p>
       </div>

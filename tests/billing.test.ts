@@ -2523,6 +2523,44 @@ test('a trial starts once, lasts seven days and survives RevenueCat refreshes', 
   } finally { db.close(); }
 });
 
+test('buying Pro ends a running trial, so an ended subscription leaves the archive; grants keep the trial', async () => {
+  const db = await setup();
+  try {
+    await syncBillingRuntimeProjection();
+    const paidSubscription = (endsAt: string, active: boolean) => ({
+      source: 'google' as const, providerEnvironment: 'production' as const, productId: 'pro_subscription', cadence: 'monthly' as const,
+      state: active ? 'active' as const : 'expired' as const, currentPeriodEndsAt: endsAt, cancelAtPeriodEnd: !active, isActive: active
+    });
+    const save = async (userId: string, value: NormalizedEntitlementSnapshot) => {
+      const lease = await claimEntitlementRefresh(userId);
+      assert.ok(lease);
+      assert.equal(await saveBillingEntitlement(userId, value, lease), true);
+    };
+    assert.equal((await getAccountBillingStatus('buyer')).accessStatus, 'trial');
+    const originalEnd = (await getAccountTrial('buyer', 'test'))!.endsAt;
+
+    const until = new Date(Date.now() + 86_400_000).toISOString();
+    await save('buyer', { ...snapshot(true), source: 'google', productId: 'pro_subscription', currentPeriodEndsAt: until,
+      subscriptions: [paidSubscription(until, true)] });
+    assert.deepEqual([(await getAccountBillingStatus('buyer')).plan, (await getAccountBillingStatus('buyer')).isPro], ['pro', true]);
+    const ended = (await getAccountTrial('buyer', 'test'))!;
+    assert.ok(ended.endsAt < originalEnd && ended.endsAt <= new Date().toISOString(), 'the purchase ends the trial now');
+    assert.ok(ended.endedRecordedAt, 'a purchase is not an unpaid trial end');
+
+    const past = new Date(Date.now() - 1_000).toISOString();
+    await save('buyer', { ...snapshot(false), subscriptions: [paidSubscription(past, false)] });
+    const lapsed = await getAccountBillingStatus('buyer');
+    assert.deepEqual([lapsed.accessStatus, lapsed.plan], ['archived', 'archive'], 'a cancelled subscription never brings the trial back');
+    assert.equal((await getAccountTrial('buyer', 'test'))!.endsAt, ended.endsAt, 'later refreshes never move it again');
+
+    assert.equal((await getAccountBillingStatus('granted')).accessStatus, 'trial');
+    const grantedEnd = (await getAccountTrial('granted', 'test'))!.endsAt;
+    await save('granted', { ...snapshot(true), source: 'promotional', productId: 'rc_promo_pro_monthly', currentPeriodEndsAt: until,
+      subscriptions: [{ ...paidSubscription(until, true), source: 'promotional', productId: 'rc_promo_pro_monthly', cadence: null }] });
+    assert.equal((await getAccountTrial('granted', 'test'))!.endsAt, grantedEnd, 'granted Pro is not a purchase');
+  } finally { db.close(); }
+});
+
 test('the archive blocks every content write, keeps deletes and archiving, and never shows during an outage', async () => {
   const db = await setup();
   try {

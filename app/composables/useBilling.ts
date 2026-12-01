@@ -438,7 +438,13 @@ export function useBilling() {
     }
     try {
       if (source === 'web') return;
-      const url = source === 'apple' ? 'https://apps.apple.com/account/subscriptions' : 'https://play.google.com/store/account/subscriptions';
+      // Google's per-subscription link (product id and package) opens that subscription in the Play Store app.
+      const productId = status.value.subscriptions.find((subscription) => subscription.source === source)?.productId?.split(':')[0];
+      const packageName = source === 'google' ? (await (await import('@capacitor/app')).App.getInfo()).id : null;
+      const url = source === 'apple' ? 'https://apps.apple.com/account/subscriptions'
+        : productId && packageName
+          ? `https://play.google.com/store/account/subscriptions?sku=${encodeURIComponent(productId)}&package=${encodeURIComponent(packageName)}`
+          : 'https://play.google.com/store/account/subscriptions';
       current();
       // A cancel or plan change made in the store must show on return, not after the app's 5-minute access recheck.
       const refreshOnReturn = () => {
@@ -447,7 +453,9 @@ export function useBilling() {
         try { current(); void fetchStatus(true).catch(() => undefined); } catch { /* account changed */ }
       };
       document.addEventListener('visibilitychange', refreshOnReturn);
-      await (await import('@capacitor/browser')).Browser.open({ url });
+      // Navigate rather than use the in-app browser: Capacitor hands outside URLs to the system (an Android
+      // ACTION_VIEW intent, iOS openURL), which opens the store app; a browser tab would show the store's web page.
+      window.location.assign(url);
     } catch (cause) {
       current();
       error.value = cause instanceof Error ? cause.message : 'Open the subscription settings for the purchasing source.';
