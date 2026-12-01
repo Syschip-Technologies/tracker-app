@@ -1,10 +1,13 @@
 <script setup lang="ts">
 import { ref, onMounted, onBeforeUnmount, computed } from 'vue';
-import { PLAN_LIMITS, isUnlimitedCount } from '~~/lib/domain/billing';
+import { createReusableTemplate } from '@vueuse/core';
+import { isUnlimitedCount } from '~~/lib/domain/billing';
 import { formatWebMoney } from '~~/lib/domain/webBilling';
 import { useBilling } from '~~/app/composables/useBilling';
 
-defineProps<{ mobile?: boolean }>();
+const props = defineProps<{ mobile?: boolean }>();
+const platform = computed(() => props.mobile ? 'mobile' as const : 'web' as const);
+const [DefineGroup, Group] = createReusableTemplate<{ label: string }>();
 
 const { status, isLoading, isPro, usage, error, pendingPurchase, fetchStatus, manageSubscription, channel,
   webSubscription, webReturnPending: returningFromCheckout, webHistory, loadWebSubscription, loadWebHistory, cancelWebSubscription } = useBilling();
@@ -99,6 +102,42 @@ onMounted(() => {
 
 function openPaywall() { billingPaywall.showPlanDetails(); }
 
+// One line per web-subscription state; warnings need the subscriber to act.
+const webSubscriptionStatus = computed(() => {
+  const subscription = webSubscription.value;
+  if (returningFromCheckout.value) return { text: 'Confirming your payment… Do not pay again.', warning: false };
+  if (!subscription) return null;
+  const graceEnds = subscription.graceEndsAt ? new Date(subscription.graceEndsAt).toLocaleDateString() : '';
+  if (subscription.state === 'checkout') return { text: 'Payment is processing. This can take a few minutes; do not pay again.', warning: false };
+  if (subscription.state === 'grace' && subscription.paymentIssue === 'none') return { text: 'Your renewal is processing. Pro continues in the meantime.', warning: false };
+  if (subscription.state === 'grace' && subscription.paymentIssue === 'halted') return { text: `Renewal failed after several attempts. Use a different card to keep Pro after ${graceEnds}.`, warning: true };
+  if (subscription.state === 'grace') return { text: `Your last renewal failed. It's retried automatically, and you can update your card from the payment email; Pro continues until ${graceEnds}.`, warning: true };
+  if (subscription.state === 'on_hold') return { text: 'Renewal failed. Subscribe again with a different card to restore Pro.', warning: true };
+  if (subscription.autoRenew) return { text: `Renews ${webPaidThrough.value} (${subscription.cadence === 'annual' ? 'yearly' : 'monthly'}).`, warning: false };
+  return { text: `Renewal stopped. Pro continues until ${webPaidThrough.value}.`, warning: false };
+});
+
+// Usage, one row per quota: "used of limit" with a bar where there is a limit; unlimited counts show no bar.
+const usageRows = computed(() => {
+  const value = usage.value;
+  if (!value) return [];
+  const count = (label: string, item: { used: number; limit: number }) => isUnlimitedCount(item.limit)
+    ? { label, detail: `${item.used} · unlimited`, percent: null, full: false }
+    : { label, detail: `${item.used} of ${item.limit}`, percent: Math.min(100, Math.round(item.used / item.limit * 100)), full: item.used >= item.limit };
+  const storage = value.storageBytes;
+  return [
+    count('Active habits', value.activeHabits),
+    count('Memories and phases', value.storyItems),
+    {
+      label: 'Media storage',
+      detail: `${formatStorageGb(storage.totalChargedBytes)} of ${formatStorageGb(storage.limitBytes)} GB`,
+      percent: storage.limitBytes ? Math.min(100, Math.round(storage.totalChargedBytes / storage.limitBytes * 100)) : null,
+      full: storage.totalChargedBytes >= storage.limitBytes
+    },
+    { label: 'Journal entries', detail: 'Unlimited', percent: null, full: false }
+  ];
+});
+
 </script>
 
 <template>
@@ -188,135 +227,61 @@ function openPaywall() { billingPaywall.showPlanDetails(); }
       </div>
     </div>
 
+    <DefineGroup v-slot="{ label, $slots }">
+      <MobileRowGroup v-if="mobile" :label="label" class="mt-5"><component :is="$slots.default" /></MobileRowGroup>
+      <component :is="$slots.default" v-else />
+    </DefineGroup>
+
     <!-- Web subscription (Razorpay; Cashfree when selected) -->
-    <div
-      v-if="showWebSubscription"
-      class="grid grid-cols-1 sm:grid-cols-[145px_minmax(0,1fr)] items-start gap-2 sm:gap-4 py-4.5 border-b border-default/40">
-      <label class="text-sm font-medium text-highlighted">Subscription</label>
-      <div class="min-w-0 space-y-2">
-        <p v-if="returningFromCheckout" class="text-sm text-muted" role="status">Confirming your payment… Do not pay again.</p>
-        <template v-else-if="webSubscription">
-          <p v-if="webSubscription.state === 'checkout'" class="text-sm text-muted">Payment is processing. This can take a few minutes; do not pay again.</p>
-          <p v-else-if="webSubscription.state === 'grace' && webSubscription.paymentIssue === 'none'" class="text-sm text-muted">
-            Your renewal is processing. Pro continues in the meantime.
-          </p>
-          <p v-else-if="webSubscription.state === 'grace' && webSubscription.paymentIssue === 'halted'" class="text-sm text-warning">
-            Your renewal payment failed after several attempts. Use a different card to keep Pro after {{ new Date(webSubscription.graceEndsAt!).toLocaleDateString() }}.
-          </p>
-          <p v-else-if="webSubscription.state === 'grace'" class="text-sm text-warning">
-            Your last renewal payment failed. It's retried automatically, and you can update your card from the payment email; Pro continues until {{ new Date(webSubscription.graceEndsAt!).toLocaleDateString() }}.
-          </p>
-          <p v-else-if="webSubscription.state === 'on_hold'" class="text-sm text-warning">Renewal payment failed. Subscribe again with a different card to restore Pro.</p>
-          <p v-else-if="webSubscription.autoRenew" class="text-sm text-muted">Renews {{ webPaidThrough }} ({{ webSubscription.cadence === 'annual' ? 'yearly' : 'monthly' }}).</p>
-          <p v-else class="text-sm text-muted">Renewal stopped. Pro continues until {{ webPaidThrough }}.</p>
-          <AppButton v-if="webSubscription.canReplace" tone="secondary" size="sm" @click="openPaywall()">
-            Use a different card
-          </AppButton>
-          <div v-if="webSubscription.canCancel" class="flex flex-wrap items-center gap-2">
-            <template v-if="confirmingCancel">
-              <span class="text-xs text-muted">Stop renewal? Cancelling does not refund this period; you keep Pro until {{ webPaidThrough }} and can subscribe again after that.</span>
+    <Group v-if="showWebSubscription && webSubscriptionStatus" label="Subscription">
+      <SettingsRow
+        label="Subscription" title="Website subscription" :platform="platform" live
+        :detail="webSubscriptionStatus.text" :tone="webSubscriptionStatus.warning ? 'warning' : undefined"
+      >
+        <AppButton v-if="webSubscription?.canReplace && !returningFromCheckout" tone="secondary" size="sm" @click="openPaywall()">Use a different card</AppButton>
+        <AppButton v-if="webSubscription?.canCancel && !returningFromCheckout && !confirmingCancel" tone="secondary" size="sm" @click="confirmingCancel = true">Stop renewal</AppButton>
+        <template v-if="webSubscription?.canCancel && confirmingCancel" #body>
+          <div class="space-y-2">
+            <p class="text-xs text-muted">Stop renewal? This period isn’t refunded; you keep Pro until {{ webPaidThrough }} and can subscribe again after that.</p>
+            <div class="flex flex-wrap items-center gap-2">
               <AppButton tone="secondary" size="sm" :disabled="cancelling" @click="confirmingCancel = false">Keep subscription</AppButton>
               <AppButton tone="danger" size="sm" :loading="cancelling" @click="stopRenewal">Stop renewal</AppButton>
-            </template>
-            <AppButton v-else tone="secondary" size="sm" @click="confirmingCancel = true">Stop renewal</AppButton>
+            </div>
           </div>
-          <p v-if="error" role="status" class="text-xs text-error">{{ error }}</p>
         </template>
-      </div>
-    </div>
+      </SettingsRow>
+    </Group>
 
     <!-- Web billing history: monthly renewals are listed here instead of emailed -->
-    <div v-if="channel === 'web' && webHistory.length" class="grid grid-cols-1 sm:grid-cols-[145px_minmax(0,1fr)] items-start gap-2 sm:gap-4 py-4.5 border-b border-default/40">
-      <label class="text-sm font-medium text-highlighted">Billing history</label>
-      <ul class="min-w-0 space-y-1.5">
-        <li v-for="item in webHistory" :key="item.id" class="flex items-center justify-between gap-3 text-sm">
-          <span class="min-w-0 text-muted">{{ new Date(item.processedAt).toLocaleDateString() }} · {{ historyLabel(item) }}</span>
-          <span class="shrink-0 font-display tabular-nums" :class="item.status === 'failed' ? 'text-muted line-through' : 'text-highlighted'">
-            {{ item.kind === 'refund' || item.kind === 'chargeback' ? '−' : '' }}{{ formatAmount(item.amountMinor, item.currency) }}
-          </span>
-        </li>
-      </ul>
-    </div>
-
-    <!-- Usage Metrics Row -->
-    <div v-if="usage" class="grid grid-cols-1 sm:grid-cols-[145px_minmax(0,1fr)] items-start gap-2 sm:gap-4 py-4.5 border-b border-default/40">
-      <label class="pt-2 text-sm font-medium text-highlighted">Usage</label>
-
-      <div class="space-y-3">
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-          <!-- Active Habits -->
-          <div class="rounded-card border border-default/60 bg-default/40 p-3 space-y-1.5">
-            <div class="flex items-center justify-between text-xs">
-              <span class="font-medium text-highlighted">Active Habits</span>
-              <span v-if="isUnlimitedCount(usage.activeHabits.limit)" class="text-muted">{{ usage.activeHabits.used }} · Unlimited</span>
-              <span v-else class="text-muted">
-                <span :class="usage.activeHabits.used > usage.activeHabits.limit ? 'text-warning' : undefined">
-                  {{ usage?.activeHabits?.used ?? 0 }}
-                </span>
-                / {{ usage?.activeHabits?.limit ?? 3 }}
+    <Group v-if="channel === 'web' && webHistory.length" label="Billing history">
+      <SettingsRow label="Billing history" title="Payments" :platform="platform">
+        <template #body>
+          <ul class="min-w-0 space-y-1.5">
+            <li v-for="item in webHistory" :key="item.id" class="flex items-center justify-between gap-3 text-sm">
+              <span class="min-w-0 text-muted">{{ new Date(item.processedAt).toLocaleDateString() }} · {{ historyLabel(item) }}</span>
+              <span class="shrink-0 font-display tabular-nums" :class="item.status === 'failed' ? 'text-muted line-through' : 'text-highlighted'">
+                {{ item.kind === 'refund' || item.kind === 'chargeback' ? '−' : '' }}{{ formatAmount(item.amountMinor, item.currency) }}
               </span>
-            </div>
-            <UProgress
-              v-if="!isUnlimitedCount(usage.activeHabits.limit)"
-              :model-value="usage?.activeHabits ? Math.min(100, Math.round((usage.activeHabits.used / usage.activeHabits.limit) * 100)) : 0"
-              size="xs"
-              :color="(usage?.activeHabits?.used ?? 0) >= (usage?.activeHabits?.limit ?? 3) ? 'warning' : 'primary'"
-            />
-          </div>
+            </li>
+          </ul>
+        </template>
+      </SettingsRow>
+    </Group>
 
-          <!-- Story Items -->
-          <div class="rounded-card border border-default/60 bg-default/40 p-3 space-y-1.5">
-            <div class="flex items-center justify-between text-xs">
-              <span class="font-medium text-highlighted">Story Items</span>
-              <span v-if="isUnlimitedCount(usage.storyItems.limit)" class="text-muted">{{ usage.storyItems.used }} · Unlimited</span>
-              <span v-else class="text-muted">
-                <span :class="usage.storyItems.used > usage.storyItems.limit ? 'text-warning' : undefined">
-                  {{ usage?.storyItems?.used ?? 0 }}
-                </span>
-                / {{ usage?.storyItems?.limit ?? 8 }}
-              </span>
-            </div>
-            <UProgress
-              v-if="!isUnlimitedCount(usage.storyItems.limit)"
-              :model-value="usage?.storyItems ? Math.min(100, Math.round((usage.storyItems.used / usage.storyItems.limit) * 100)) : 0"
-              size="xs"
-              :color="(usage?.storyItems?.used ?? 0) >= (usage?.storyItems?.limit ?? 8) ? 'warning' : 'primary'"
-            />
-          </div>
-
-          <!-- Media Storage -->
-          <div class="rounded-card border border-default/60 bg-default/40 p-3 space-y-1.5">
-            <div class="flex items-center justify-between text-xs">
-              <span class="font-medium text-highlighted">Media Storage</span>
-              <span class="text-muted">
-                <span :class="usage.storageBytes.totalChargedBytes > usage.storageBytes.limitBytes ? 'text-warning' : undefined">
-                  {{ formatStorageGb(usage.storageBytes.totalChargedBytes) }}
-                </span>
-                / {{ formatStorageGb(usage.storageBytes.limitBytes) }} GB
-              </span>
-            </div>
-            <UProgress
-              :model-value="usage?.storageBytes ? Math.min(100, Math.round((usage.storageBytes.totalChargedBytes / usage.storageBytes.limitBytes) * 100)) : 0"
-              size="xs"
-              :color="(usage?.storageBytes?.totalChargedBytes ?? 0) >= (usage?.storageBytes?.limitBytes ?? PLAN_LIMITS.trial.maxStorageBytes) ? 'warning' : 'primary'"
-            />
-          </div>
-
-          <!-- Journal Entries -->
-          <div class="rounded-card border border-default/60 bg-default/40 p-3 space-y-1.5">
-            <div class="flex items-center justify-between gap-3 text-xs">
-              <span class="font-medium text-highlighted">Journal entries</span>
-              <span class="text-highlighted">Unlimited</span>
-            </div>
-            <UProgress :model-value="100" size="xs" color="success" />
-          </div>
-        </div>
-
-      </div>
-    </div>
+    <Group v-if="usageRows.length" label="Usage">
+      <SettingsRow
+        v-for="row in usageRows" :key="row.label"
+        :label="row.label" :detail="row.detail" :platform="platform"
+        :tone="row.full ? 'warning' : undefined"
+      >
+        <template v-if="row.percent !== null" #body>
+          <UProgress :model-value="row.percent" size="xs" :color="row.full ? 'warning' : 'primary'" :aria-label="`${row.label} used`" />
+        </template>
+      </SettingsRow>
+    </Group>
 
     <!-- Error state -->
-    <UAlert v-if="error" color="error" variant="soft" :title="error" />
+    <UAlert v-if="error" color="error" variant="soft" :title="error" :class="mobile ? 'mt-5' : 'mt-4'" />
 
   </div>
 </template>

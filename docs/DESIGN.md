@@ -66,7 +66,7 @@ Web (`app/components/...`):
 - Journal: `journal/JournalCard.vue`, `JournalModal.vue`, `MonthFlowRows.vue`, `WeekFlowRow.vue`, `MonthAccordionHeader.vue`
 - Habits: `habits/HabitSummaryCard.vue`, `HabitDayModal.vue`, `AddHabitModal.vue`, `HabitsManagerModal.vue`, `HabitChartModal.vue`
 - Story: `story/StoryCanvas.vue`, `StoryRightPanel.vue`, `EventModal.vue`, `PhaseModal.vue`; setup `story/setup/StoryInitialSetup.vue`, `LifeSetupFlow.vue` (first-run page `pages/app/welcome.vue`)
-- Settings/forms: `app/OptionsModal.vue` (label/control grids stack when narrow; sentence-like groups wrap)
+- Settings/forms: `app/OptionsModal.vue` (label/control grids stack when narrow; sentence-like groups wrap); sections composed once for web and mobile use `app/SettingsRow.vue` (Plan and usage, Your data and account)
 
 Mobile (`app/components/mobile/...`; preview any route with `?mobileShell=1`):
 - Frame/tabs: `MobileAppShell.vue`, `MobileBottomTabs.vue` · Root tab headers: `.mobile-root-tab-header` (60px) · Secondary headers: `MobileFullscreenHeader.vue`, `.mobile-secondary-header*`

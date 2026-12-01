@@ -1,13 +1,14 @@
 <!--
   Invariants:
-  One Settings-style row for Your data and account. Web: the OptionsModal label/control grid (145px label column,
-  stacked when narrow, border between rows). Mobile: a MobileSettingsControlRow-shaped row inside a MobileRowGroup
-  (title and muted detail, control on the right, stacked when the row is <= 17.5rem; slotted buttons keep a 44px
-  pill target). `body` holds full-width content under the row (inputs, checkboxes, progress). `live` makes the text a
-  polite status region for states that change while the modal is open.
+  The settings row for sections composed once for both platforms (Your data and account, Plan and usage). Web: the
+  OptionsModal label/control grid (145px label column, stacked when narrow, border between rows). Mobile: a
+  MobileSettingsControlRow-shaped row inside a MobileRowGroup (title and muted detail, control on the right, stacked
+  when the row is <= 17.5rem; slotted buttons keep a 44px pill target). `body` holds full-width content under the row
+  (inputs, checkboxes, progress, lists). `live` makes the text a polite status region; `tone="warning"` colours the
+  detail for states that need action. `platform` overrides the shell for callers that receive it as a prop.
 -->
 <script setup lang="ts">
-defineProps<{
+const props = defineProps<{
   /** Web label column; also the mobile title when no `title` is given. */
   label: string
   title?: string
@@ -16,8 +17,11 @@ defineProps<{
   iconClass?: string
   spin?: boolean
   live?: boolean
+  tone?: 'warning'
+  platform?: 'web' | 'mobile'
 }>()
-const { useMobileShell } = useMobileShellRuntime()
+const { useMobileShell: mobileShell } = useMobileShellRuntime()
+const useMobileShell = computed(() => props.platform ? props.platform === 'mobile' : mobileShell.value)
 </script>
 
 <template>
@@ -33,7 +37,7 @@ const { useMobileShell } = useMobileShellRuntime()
           </span>
           <span class="min-w-0 break-words">{{ title ?? label }}</span>
         </p>
-        <p v-if="detail" class="mt-1 text-xs leading-snug text-[var(--mobile-ledger-muted)]">{{ detail }}</p>
+        <p v-if="detail" class="mt-1 text-xs leading-snug" :class="tone === 'warning' ? 'text-warning' : 'text-[var(--mobile-ledger-muted)]'">{{ detail }}</p>
       </div>
       <div
         v-if="$slots.default"
@@ -56,7 +60,7 @@ const { useMobileShell } = useMobileShellRuntime()
             </span>
             <span class="min-w-0 break-words">{{ title }}</span>
           </p>
-          <p v-if="detail" class="text-sm text-muted" :class="title ? 'mt-0.5' : ''">{{ detail }}</p>
+          <p v-if="detail" class="text-sm" :class="[tone === 'warning' ? 'text-warning' : 'text-muted', title ? 'mt-0.5' : '']">{{ detail }}</p>
         </div>
         <div v-if="$slots.default" class="flex shrink-0 flex-wrap items-center gap-2"><slot /></div>
       </div>
