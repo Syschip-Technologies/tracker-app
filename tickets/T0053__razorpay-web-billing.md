@@ -106,7 +106,7 @@ Owner actions are tracked in `HUMAN_TO_DO.md` (repo root).
 - [ ] A7: An ambiguous create is recovered by `notes.amd_id`, and a repeated click resumes the same `sub_`.
 - [ ] A8: The webhook rejects bad signatures, ignores unknown subscriptions, and a lost dispute for an unknown payment returns 5xx.
 - [ ] A9: A plan whose amount, currency, period or interval disagrees with `WEB_PRICES` blocks checkout.
-- [ ] A10: The Cashfree path still works when selected (no regression in existing tests).
+- ~~A10: The Cashfree path still works when selected (no regression in existing tests).~~ Retired 2026-12-01: Cashfree deleted (code on branch `archive/cashfree-web-billing`).
 
 ### Verification and evidence
 

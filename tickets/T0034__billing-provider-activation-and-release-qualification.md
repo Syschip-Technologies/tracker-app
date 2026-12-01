@@ -12,7 +12,7 @@ Scope extension (2026-10-05): complete account deletion, provider cancellation a
 ## Status
 
 _As of 2026-10-17._
-- **Outcome so far:** code is complete for everything decided. Deletion scope now follows the owner's 2026-10-13 decision (§5): web deletion cancels the Cashfree mandate and ends Pro time with no refund (T0041); App Store and Google Play subscriptions are cancelled by the user in the store, which the Delete view says and links to; recovering paid time after deletion is deferred (K14). The sandbox-on-production policy (migration 0057) is implemented, not applied anywhere.
+- **Outcome so far:** code is complete for everything decided. Deletion scope now follows the owner's 2026-10-13 decision (§5): web deletion cancels the Razorpay subscription and ends Pro time with no refund (T0053; Cashfree, T0041, before 2026-12-01); App Store and Google Play subscriptions are cancelled by the user in the store, which the Delete view says and links to; recovering paid time after deletion is deferred (K14). The sandbox-on-production policy (migration 0057) is implemented, not applied anywhere.
 - **Verified evidence:** none; 0 of 9 boxes. Every remaining box needs real providers, signed builds or devices.
 - **Decided (owner):** all channels at launch; USD $7.99/$49.99, INR ₹299/₹1,999; no trials at launch; sandbox purchases count only for operator-approved accounts (`POST /api/internal/billing/sandbox-approvals`), kept out of revenue metrics.
 - **Findings:** RevenueCat promotional grants do not unlock Pro; qualify the same product id in sandbox and production.
@@ -22,7 +22,7 @@ _As of 2026-10-17._
 
 Once the providers are connected, complete the real purchase-to-access journey, correct integration issues found with actual provider responses, and qualify release on web, iOS and Android. Close T0029 only when its remaining purchase and reminder acceptance criteria have evidence, or an explicit owner-approved scope change records a deferred platform/feature.
 
-Also deliver a complete deletion journey per the owner's 2026-10-13 decision: erase the account and its content, stop web renewal (Cashfree, T0041), and send App Store / Google Play subscribers to their store to cancel. Extend T0030's existing workers and lifecycle guards; do not build a second deletion system.
+Also deliver a complete deletion journey per the owner's 2026-10-13 decision: erase the account and its content, stop web renewal (Razorpay, T0053), and send App Store / Google Play subscribers to their store to cancel. Extend T0030's existing workers and lifecycle guards; do not build a second deletion system.
 
 ## Current state
 
@@ -36,7 +36,7 @@ Also deliver a complete deletion journey per the owner's 2026-10-13 decision: er
 
 ## Scope and decisions to preserve
 
-Web billing is Cashfree (a payment aggregator, not a merchant of record) bridged into RevenueCat by T0041; Apple/Google native purchases; RevenueCat is the single access authority. Keep the backend's verified entitlement and database quota projection authoritative; a checkout return, SDK entitlement or dev override must never substitute for server verification.
+Web billing is Razorpay Subscriptions (a payment aggregator, not a merchant of record) bridged into RevenueCat by T0053 (it replaced Cashfree, T0041, whose code was deleted 2026-12-01); Apple/Google native purchases; RevenueCat is the single access authority. Keep the backend's verified entitlement and database quota projection authoritative; a checkout return, SDK entitlement or dev override must never substitute for server verification.
 
 Preserve Free/Pro, annual default, USD base prices $7.99/month and $49.99/year, current limits (3 active habits, 8 Story items, 250 MB Free; 20 GB Pro), reminders on every plan (not a limit), unlimited text journaling and existing internal safety caps. Show actual localized provider prices and eligible trial terms. Retain the planned 30-day web/Android and one-calendar-month iOS trial, with the provider's actual eligibility authoritative and durable account trial history respected. Preserve T0031's latest reminder scope: reminders for every eligible habit on either plan survive downgrade; custom schedules remain Pro-only and Weekly Review remains retired.
 
@@ -65,7 +65,7 @@ Owner-approved direction (2026-10-16); ask the owner the open choices below, and
 
 - **One upgrade component, two placements.** On Plans & usage, a Free account sees the upgrade content inline (benefits, Annual/Monthly choice with Annual default, price per period, "Renews at … unless cancelled", Terms and Privacy links, Restore) with one Subscribe button that opens the store purchase sheet directly. Contextual (limit reached) and acquisition triggers keep the modal with the same content. `PaywallModal.vue` already splits its content (`createReusableTemplate`); extract it rather than duplicating it. Apple 3.1.2 requires that title, length, price, contents, renewal and the links sit on the screen that starts the purchase, so no bare button may skip them; the inline section is also the App Review screenshot.
 - **Conversion content, in order of expected impact:** show the annual saving ("save 48%": $49.99 vs 12 × $7.99); lead with benefits rather than limits ("Keep every memory, with 20 GB for photos and video"); show the refund promise (T0040 D5) next to the button.
-- **Web:** Cashfree needs currency, and for INR the State and a phone number, so web cannot be one tap. Open choice: inline on web too, or keep the modal on web.
+- **Web:** Razorpay needs currency and a phone number, and for INR the State, so web cannot be one tap. Open choice: inline on web too, or keep the modal on web.
 - **Measure, don't assume:** `paywall_viewed` must fire with `trigger: 'settings'` when the inline section is shown (once per visit), so settings-started and limit-started upgrades can be compared after launch (KIM K13).
 - **Open choices for the owner:** web placement (above); the exact benefit lines.
 - **Refund mechanics (T0040 D5):** Google Play refunds within the 14-day promise through RevenueCat/Play's refund API (operator action, like the web reversal endpoint); App Store refunds stay with Apple: set RevenueCat's *Refund request handling* to recommend granting within 14 days of the first purchase, and link Apple's refund request from the policy and the Apple manage flow. Qualify one sandbox refund per store with the existing refund/revocation checks.
@@ -76,7 +76,7 @@ Owner-approved direction (2026-10-16); ask the owner the open choices below, and
 
 Produce a compact per-environment/per-channel configuration and qualification table. Verify real product/price/base-plan IDs, offerings, `pro` entitlement mappings, trial eligibility, returning-customer prices, public SDK keys and server credentials against the installed SDKs and actual provider data. Replace default identifiers through the existing configuration owner where necessary. Every package the adapter selects, including returning web packages, must be present in the selected offering.
 
-Web billing is Cashfree bridged into RevenueCat's External Purchases ([T0041](archive/T0041__cashfree-web-billing-and-revenuecat-bridge.md) owns its configuration and qualification). Configure RevenueCat-to-app webhooks separately from the Cashfree bridge. Do not assume the repository's friendly default names are provider IDs.
+Web billing is Razorpay bridged into RevenueCat's External Purchases ([T0053](T0053__razorpay-web-billing.md) and `docs/web-billing-operations.md` own its configuration). Configure RevenueCat-to-app webhooks separately from the Razorpay bridge. Do not assume the repository's friendly default names are provider IDs.
 
 Configure the current raw-body webhook bearer/HMAC contract and environment filtering, using project-specific credentials. Prove the actual emitted header/payload matches the handler and the configured API key belongs to the intended project; the stored project label alone is not proof. Preserve signature verification, bounded payloads and duplicate handling. Reference [RevenueCat webhooks](https://www.revenuecat.com/docs/integrations/webhooks).
 
@@ -116,7 +116,7 @@ Owner decision (T0041): cancelling a subscription (Settings → Plan) and deleti
 
 | Purchase provider | Deletion behavior (implemented) |
 | --- | --- |
-| Cashfree (web) | Deletion records a durable cancellation; web sync cancels the mandate and posts `will_not_renew` to RevenueCat. Remaining Pro time ends with the account; no automatic refund (support may refund through `/api/internal/billing/web-reversal`). The Delete view offers "Stop renewal instead". |
+| Razorpay (web) | Deletion records a durable cancellation; web sync cancels the Razorpay subscription and posts `will_not_renew` to RevenueCat. Remaining Pro time ends with the account; no automatic refund (support may refund through `/api/internal/billing/web-reversal`). The Delete view offers "Stop renewal instead". |
 | App Store, Google Play | Not cancelled by deletion. The Delete view states it per source, links to the store's subscription manager and requires an acknowledgment. Opening the manager is not recorded as cancellation. |
 
 Implemented: per-source subscription display and acknowledgment, deletion blocked up front when the server reports it switched off (`GET /api/account/deletion`), the operation ID shown after deletion as the support reference (operator diagnostics look it up), and the KV deletion ledger that keeps restores from reviving a deleted account (T0037).
@@ -142,9 +142,9 @@ Run relevant existing billing and account-data regressions and add focused cover
 2. **Recovery and identity:** cancel checkout; delayed verification/pending approval then recover without a second charge; restore to the original account; reject wrong-account restore and late account-switch results. Exercise the real channel-specific error paths.
 3. **Lifecycle and retained data:** cancel, expire and restore/re-purchase using sandbox acceleration; verify renewal, grace/recovery and refund events through the server; replay one event and delay another. Confirm plan, mutation limits, retained history and management access agree.
 4. **Native reminders:** one real background delivery and safe tap per native platform, plus account-switch/opt-out suppression, and reminders unchanged after a downgrade. Existing deterministic tests cover the wider timing/race matrix.
-5. **Deletion, each released provider:** delete a disposable Free account and a subscribed account; verify OTP or re-authentication, final confirmation, Cashfree mandate cancelled with no refund, the store warning and manager link, auth/session/export/phone-upload rejection, data/media removal and unaffected unrelated accounts.
+5. **Deletion, each released provider:** delete a disposable Free account and a subscribed account; verify OTP or re-authentication, final confirmation, Razorpay subscription cancelled with no refund, the store warning and manager link, auth/session/export/phone-upload rejection, data/media removal and unaffected unrelated accounts.
 6. **Store subscriber after deletion:** delete an account whose sandbox store subscription is still renewing, sign up anew and tap Restore purchases; record what RevenueCat does (transfer, refusal or alias) and that no history returns. Decide K14 handling from the result.
-7. **Recovery and races:** existing deterministic tests cover lost responses, provider outages, duplicate acceptance and late webhooks; run one real sandbox Cashfree cancellation through a deletion.
+7. **Recovery and races:** existing deterministic tests cover lost responses, provider outages, duplicate acceptance and late webhooks; run one real Razorpay test-mode cancellation through a deletion.
 
 These are provider/signed-device qualification steps, not a request for a broad browser audit. Historical mocked pass counts are not release evidence. Production smoke purchases and destructive account tests require the appropriate explicit authorization.
 
@@ -154,8 +154,8 @@ Sanitized evidence only (channel, build, environment, expected, actual, blocker)
 
 | Channel | Environment | Config switches | Purchase / restore / manage | Lifecycle | Deletion | Native reminders | Blocker |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Web (Cashfree) | preview | billing and web on (sandbox) | not run | not run | gates off | n/a | deletion secrets and D1 gate (T0035) |
-| Web (Cashfree) | production | all billing off | not run | not run | gates off | n/a | Cashfree production, RevenueCat production app (T0041) |
+| Web (Razorpay) | preview | billing and web on (Razorpay test mode) | not run | not run | gates off | n/a | deletion secrets and D1 gate (T0035) |
+| Web (Razorpay) | production | all billing off | not run | not run | gates off | n/a | Razorpay live keys, webhook and plans on production, RevenueCat production app (T0035, T0053 Phase 3) |
 | iOS (App Store) | preview, production | Apple billing off | not run | not run | gates off | not run | App Store Connect products, signed sandbox build (K6) |
 | Android (Google Play) | preview, production | Google billing off | not run | not run | gates off | not run | Play products, signed build (K6) |
 
@@ -174,7 +174,7 @@ For the final human check: buy/restore on each released platform, confirm Pro on
 - [ ] Lifecycle, outage, duplicate-event and wrong-account scenarios preserve correct access and user data.
 - [ ] Runtime/build configuration, schema/accounting readiness, scheduled recovery and rollback are documented and verified for the deployment.
 - [ ] Web/mobile deletion erases the account and owned data through T0030's verified lifecycle, with truthful availability, progress and completion handling.
-- [ ] Web deletion stops Cashfree renewal (no refund) with real sandbox evidence; store subscribers see the per-store warning and manager link; RevenueCat's restore behavior for a deleted store subscriber is recorded.
+- [ ] Web deletion stops Razorpay renewal (no refund) with real test-mode evidence; store subscribers see the per-store warning and manager link; RevenueCat's restore behavior for a deleted store subscriber is recorded.
 - [ ] Deletion credentials, both admission gates, scheduled processors and operator recovery are documented and qualified in the target environment; T0030's ownership/runbook and completion evidence are updated.
 - [ ] T0029's remaining native reminder qualification has evidence or an explicit approved scope disposition.
 - [ ] Carried from T0049 (2026-10-28): a Free user buying Pro from the Life Setup over-limit offer (web redirect and native) returns to the same review with the selection intact and saves all; a cancelled purchase changes nothing; a quota-rejected save shows the offer again. With purchasable offers, the Pro screen shows the annual total, monthly equivalent and saving (about 48% USD, 44% INR).
