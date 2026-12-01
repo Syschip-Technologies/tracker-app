@@ -1004,6 +1004,53 @@ test('billing status coalesces reads and a refresh supersedes stale data and err
   }
 });
 
+test('background status reads fail quietly; a check someone asked for reports, even when it joins one', async () => {
+  const globals = globalThis as any;
+  const names = ['useRequestFetch', 'useRuntimeConfig', 'useSupabaseClient', 'useSupabaseSession',
+    'useSupabaseUser', 'useAnalytics', 'useNuxtApp', 'useState', 'isCapacitorNativeRuntime'];
+  const previous = new Map(names.map(name => [name, globals[name]]));
+  const states = new Map<string, ReturnType<typeof ref>>();
+  const requests: Array<{ resolve: (value: any) => void; reject: (error: Error) => void }> = [];
+  globals.useRequestFetch = () => () => new Promise((resolve, reject) => requests.push({ resolve, reject }));
+  globals.useRuntimeConfig = () => ({ public: {} });
+  globals.useSupabaseClient = () => ({});
+  globals.useSupabaseSession = () => ref(null);
+  globals.useSupabaseUser = () => ref({ id: 'u' });
+  globals.useAnalytics = () => ({});
+  globals.useNuxtApp = () => ({ payload: { state: {} } });
+  globals.isCapacitorNativeRuntime = () => false;
+  globals.useState = (key: string, initialize: () => unknown) => {
+    if (!states.has(key)) states.set(key, ref(initialize()));
+    return states.get(key);
+  };
+  try {
+    const billing = useBilling();
+    const background = billing.fetchStatus(true);
+    await Promise.resolve();
+    requests.at(-1)!.reject(new Error('offline'));
+    await assert.rejects(background);
+    assert.equal(billing.error.value, null, 'a background refresh never turns red');
+    assert.equal(billing.statusReadFailed.value, true, 'Plan can still offer its quiet retry');
+
+    const sdkRefresh = billing.fetchStatus(true);
+    const asked = billing.recheckStatus(true);
+    await Promise.resolve();
+    assert.equal(requests.length, 2, 'the explicit check joined the background refresh');
+    requests.at(-1)!.reject(new Error('offline'));
+    await assert.rejects(sdkRefresh);
+    await assert.rejects(asked);
+    assert.match(String(billing.error.value), /could not be verified/, 'the check someone asked for is reported');
+
+    const recovered = billing.fetchStatus();
+    await Promise.resolve();
+    requests.at(-1)!.resolve({ isPro: false });
+    await recovered;
+    assert.deepEqual([billing.error.value, billing.statusReadFailed.value], [null, false]);
+  } finally {
+    for (const name of names) globals[name] = previous.get(name);
+  }
+});
+
 test('multipart requests use the app transport for reservations, parts and QR capability paths', async () => {
   const globals = globalThis as any;
   const previous = globals.useAppApi;
