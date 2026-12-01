@@ -125,29 +125,31 @@ const webSubscriptionStatus = computed(() => {
   return { text: `Renewal stopped. Pro continues until ${webPaidThrough.value}.`, warning: false };
 });
 
-// Usage, one row per quota: "used of limit" with a bar where there is a limit; unlimited counts show no bar.
+// Usage tiles, one per quota: "used / limit" with a bar where there is a limit. The archive's quotas are 0: its
+// retained counts show without a bar (no "/ 0", no NaN or full bar). Journal entries are always unlimited.
 const usageRows = computed(() => {
   const value = usage.value;
   if (!value) return [];
-  // The archive's quotas are 0: its retained counts show without a bar (no "of 0", no NaN or full bar).
   const count = (label: string, item: { used: number; limit: number }) => isUnlimitedCount(item.limit)
-    ? { label, detail: `${item.used} · unlimited`, percent: null, full: false }
+    ? { label, value: `${item.used} · Unlimited`, percent: null, full: false, color: 'primary' as const }
     : item.limit > 0
-      ? { label, detail: `${item.used} of ${item.limit}`, percent: Math.min(100, Math.round(item.used / item.limit * 100)), full: item.used >= item.limit }
-      : { label, detail: `${item.used}`, percent: null, full: false };
+      ? { label, value: `${item.used} / ${item.limit}`, percent: Math.min(100, Math.round(item.used / item.limit * 100)),
+          full: item.used >= item.limit, color: item.used >= item.limit ? 'warning' as const : 'primary' as const }
+      : { label, value: `${item.used}`, percent: null, full: false, color: 'primary' as const };
   const storage = value.storageBytes;
+  const storageFull = storage.limitBytes > 0 && storage.totalChargedBytes >= storage.limitBytes;
   return [
     count('Active habits', value.activeHabits),
-    count('Memories and phases', value.storyItems),
+    count('Story items', value.storyItems),
     {
       label: 'Media storage',
-      detail: storage.limitBytes > 0
-        ? `${formatStorageGb(storage.totalChargedBytes)} of ${formatStorageGb(storage.limitBytes)} GB`
+      value: storage.limitBytes > 0
+        ? `${formatStorageGb(storage.totalChargedBytes)} / ${formatStorageGb(storage.limitBytes)} GB`
         : `${formatStorageGb(storage.totalChargedBytes)} GB`,
       percent: storage.limitBytes > 0 ? Math.min(100, Math.round(storage.totalChargedBytes / storage.limitBytes * 100)) : null,
-      full: storage.limitBytes > 0 && storage.totalChargedBytes >= storage.limitBytes
+      full: storageFull, color: storageFull ? 'warning' as const : 'primary' as const
     },
-    { label: 'Journal entries', detail: 'Unlimited', percent: null, full: false }
+    { label: 'Journal entries', value: 'Unlimited', percent: 100, full: false, color: 'success' as const }
   ];
 });
 
@@ -282,17 +284,24 @@ const usageRows = computed(() => {
       </SettingsRow>
     </Group>
 
-    <Group v-if="usageRows.length" label="Usage">
-      <SettingsRow
-        v-for="row in usageRows" :key="row.label"
-        :label="row.label" :detail="row.detail" :platform="platform"
-        :tone="row.full ? 'warning' : undefined"
-      >
-        <template v-if="row.percent !== null" #body>
-          <UProgress :model-value="row.percent" size="xs" :color="row.full ? 'warning' : 'primary'" :aria-label="`${row.label} used`" />
-        </template>
-      </SettingsRow>
-    </Group>
+    <!-- Usage tiles -->
+    <div
+      v-if="usageRows.length"
+      :class="mobile ? 'mt-5 space-y-1.5' : 'grid grid-cols-1 sm:grid-cols-[145px_minmax(0,1fr)] items-start gap-2 sm:gap-4 py-4.5 border-b border-default/40'"
+    >
+      <p v-if="mobile" class="mobile-section-label">Usage</p>
+      <label v-else class="pt-2 text-sm font-medium text-highlighted">Usage</label>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+        <div v-for="row in usageRows" :key="row.label" class="rounded-card border border-default/60 bg-default/40 p-3 space-y-1.5">
+          <div class="flex items-center justify-between gap-3 text-xs">
+            <span class="font-medium text-highlighted">{{ row.label }}</span>
+            <span :class="row.full ? 'text-warning' : row.color === 'success' ? 'text-highlighted' : 'text-muted'">{{ row.value }}</span>
+          </div>
+          <UProgress v-if="row.percent !== null" :model-value="row.percent" size="xs" :color="row.color" :aria-label="`${row.label} used`" />
+        </div>
+      </div>
+    </div>
+
 
     <!-- Error state -->
     <UAlert v-if="error && !(showWebSubscription && webSubscriptionStatus)" color="error" variant="soft" :title="error" :class="mobile ? 'mt-5' : 'mt-4'" />
