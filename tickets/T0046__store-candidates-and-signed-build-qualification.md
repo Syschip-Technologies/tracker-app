@@ -5,13 +5,14 @@ Created: 2026-10-14 18:45 · Split from [T0039](archive/T0039__ios-setup-and-mob
 
 ## Status
 
-_As of 2026-11-26._
+_As of 2026-12-01._
 - **Scope:** stage 3 of [T0045](T0045__production-beta-and-public-release.md): production-backed signed builds pass the packaged checklist and the stores are ready for the external beta (includes T0036/T0043 A12 device checks).
 - **Needs first:** T0034 sandbox policy and products, T0035 production release. Signed builds need Capacitor ≥8.4.3.
-- **Play Console (2026-11-26):** identity verified, merchant account exists (the India payout bank account isn't added yet), BillDesk verification in progress. Saved: Advertising ID, government, financial, trader status, Terms URL, category and contacts, Free pricing, Health (no health features), content rating (Everyone/PEGI 3; Brazil 14+ for in-app purchases; Life Setup's AI drafts declared as online content), listing copy (approved). Data safety is a saved draft that submits after Target audience. Missing: phone screenshots, reviewer sign-in details, reviewer Pro (item 6). Steps: `HUMAN_TO_DO.md` (root checkout), tracks 3–7.
+- **Play Console (2026-11-26):** identity verified, merchant account exists (no payout bank yet), BillDesk verification in progress. App content forms, Free pricing, content rating and listing copy saved. Data safety is a saved draft that submits after Target audience. Missing: phone screenshots, reviewer sign-in details, reviewer Pro (item 6). Steps: `HUMAN_TO_DO.md` (root checkout), tracks 3–7.
+- **Play billing (2026-12-01):** `pro_subscription` monthly/annual active; imported into RevenueCat (`pro`, `default` offering); RTDN connected; licence testers set. Preview Google switch and `goog_` key wait for T0061 to land; the preview webhook secret is the owner's (A10 step 6).
 - **TestFlight on preview:** Apple sign-in, saves, photo upload, sign-out revocation, image swipe and the Apple credential save pass (2026-10-28); deletion → Apple revocation needs a disposable Apple account.
 - **iOS push fixed (2026-10-28).** **Media:** the viewer rework needs an iPhone check; MP4/MOV faststart normalisation shipped (export v9, migration 0060).
-- **Remaining:** everything below; store submission only on explicit instruction (T0045).
+- **Remaining:** everything below; submit only when told (T0045).
 
 ## Acceptance criteria
 
