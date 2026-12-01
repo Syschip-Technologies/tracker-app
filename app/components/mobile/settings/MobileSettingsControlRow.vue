@@ -6,6 +6,7 @@
 <script setup lang="ts">
 defineProps<{
   title: string
+  icon?: string
   detail?: string
   description?: string
 }>()
@@ -16,8 +17,9 @@ defineProps<{
     <div class="mobile-settings-control-row grid min-h-[62px] grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2.5 gap-y-2 px-3.5 py-3">
       <div class="mobile-settings-control-row__label min-w-0 flex-1">
         <MobileSettingsLabelWithInfo>
-          <p class="mobile-settings-label-with-info__text text-sm font-semibold leading-tight text-[var(--mobile-ledger-heading)]">
-            <span>{{ title }}</span>
+          <p class="mobile-settings-label-with-info__text text-sm font-semibold leading-tight text-[var(--mobile-ledger-heading)]" :class="{ 'flex items-center gap-1.5': icon }">
+            <UIcon v-if="icon" :name="icon" class="size-4 shrink-0 text-primary" aria-hidden="true" />
+            <span class="min-w-0">{{ title }}</span>
           </p>
           <MobileSettingsInfoButton
             v-if="description"
