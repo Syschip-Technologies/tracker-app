@@ -263,24 +263,25 @@ Back up both files (the `.jks` and its passwords) in your password manager or an
    - Until the store listing is complete and reviewed, Play shows testers a temporary app name. That's expected.
    3. **Android test, part 1 (12 min).** It checks only what can break in an app installed from Play; the screens shared with iOS and the web are already tested, and billing waits for part 2 (A11). Keep this order: it fits the other checks into the wait for the reminder.
 	   1. **User notes** live build, not play build:
+	      Is The play build: really necessary when this live build works well? could We offloaded to beta testing. 
 	   2. ~~**Open and sign in (1 min).**~~ Open the app from its icon. The icon and splash look right, the app stays portrait, and nothing sits under the status bar or notch. Sign in with Google: the browser returns you to the app. Skip the sign-in if you already did it on this build.
 	   3. ~~**Set a reminder (1 min).** Open a habit you haven't ticked today → **Reminder** → set it for **6 minutes from now** → tap **Allow notifications** when it appears → save. Leave the habit unticked. Use a habit, not the daily check-in: the check-in is skipped if you've had Today open in the last 10 minutes.~~
 	   4. **~~Photo and video (2 min)~~.** Journal → today's entry → add media → choose one photo and one short video together in the system picker. Both upload, and the video plays.
 	   5. **~~Offline journal (2 min)~~.** With today's entry open, turn on airplane mode → type a line you'll recognise. The keyboard doesn't cover it → turn airplane mode off with the entry still open → it saves → Android **Back** closes the entry, not the app.
 	   6. ~~**Reminder with the app closed.** Before the reminder time, swipe the app away in Recents. The notification arrives with the app's icon (not a grey square). Tapping it opens that habit, and you're still signed in.~~
-	   7. **New-user voice (4 min).** Every new tester starts with Life Setup, and only a brand-new account sees it.
-		  - Sign out → **Sign up** with email, using a new alias such as `yourname+amd1@gmail.com` → confirm from the email.
-		  - Back in the app, sign in with that email. This also checks email sign-in.
-		  - In Life Setup, tap the microphone → **Allow** → speak for 5 seconds → stop → play it back. You don't need to finish Life Setup.
+	   7. ~~**New-user voice (4 min).** Every new tester starts with Life Setup, and only a brand-new account sees it.~~
+		  - ~~Sign out → **Sign up** with email, using a new alias such as `yourname+amd1@gmail.com` → confirm from the email.~~
+		  - ~~Back in the app, sign in with that email. This also checks email sign-in.~~
+		  - ~~In Life Setup, tap the microphone → **Allow** → speak for 5 seconds → stop → play it back. You don't need to finish Life Setup.~~
    - Left out on purpose: Apple sign-in (it returns to the app the same way as Google), export (it opens the website), and Play extras such as Play Protect or backup (the app doesn't depend on them).
    - If something fails, tell me what failed and where. I fix it with the fast loop below, the fix goes into build 3, and in part 2 you re-check only that item.
    - **Fixes for your notes (agent, 2026-11-27; T0061).** Say "android live on w2", then re-check only these:
      1. ~~Auth: a deep-blue background behind darker cards, slightly tighter on the phone.~~
      2. ~~Time: in Settings → Notifications and habit create/edit, hour and minute work as before, with a separate **AM | PM** switch beside them (replaces the phone's own time picker).~~
-     3. Reminder permission: turning a reminder on (habit create/edit, or a switch or new reminder in Settings → Notifications) asks to allow notifications if this phone hasn't yet. Deny it once: the reminder still saves and tells you to use system settings. If the phone already allows notifications but your account's delivery is off, it never turns on by itself: tap **Allow notifications** (habit) or **Enable** (Settings → Notifications). To see the prompt again, turn the app's notifications off in Android settings first.
+     3. ~~Reminder permission: turning a reminder on (habit create/edit, or a switch or new reminder in Settings → Notifications) asks to allow notifications if this phone hasn't yet. Deny it once: the reminder still saves and tells you to use system settings. If the phone already allows notifications but your account's delivery is off, it never turns on by itself: tap **Allow notifications** (habit) or **Enable** (Settings → Notifications). To see the prompt again, turn the app's notifications off in Android settings first.~~
      4. ~~Adding media: no full-screen spinner. Android now opens its standard file chooser, which may look different from before; if picking feels worse, tell me and I'll switch to the Photo Picker (needs a new live build).~~
      5. ~~Video: while it loads, a pause button with a spinning ring; no play-button or black flash at the start. Judge smoothness and upload speed on Play build 3, not the live build: the live build streams every video through your PC.~~
-     6. Journal list: a day with a photo and a video shows the photo; a video-only day shows a play mark. A newly added video takes its preview from a quarter of the way in, skipping black frames; videos already uploaded keep their old preview.
+     6. ~~Journal list: a day with a photo and a video shows the photo; a video-only day shows a play mark. A newly added video takes its preview from a quarter of the way in, skipping black frames; videos already uploaded keep their old preview.~~
      7. ~~"Failed to fetch": the dev-only error overlay, for a sign-up count that failed when the sign-in popup closed. The popup no longer sends it, so nothing shows; Play and web releases never showed the overlay.~~
 
 **Fixing what you find (fast loop).** Don't upload a build for each fix:
