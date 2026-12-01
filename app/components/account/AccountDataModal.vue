@@ -2,7 +2,7 @@
   Invariants:
   Launch: Settings Export/Delete actions open the matching view via useAccountDataModal.launch(); the layout remounts this modal per request, so `view` reads initialView once.
   Stable title with an Export / Delete segmented switch below the header boundary; Delete uses the shared error color. Switching away from Delete clears verification; the switch is locked while a request runs.
-  Both views are Settings-style rows (AccountDataRow inside MobileRowGroup on mobile, the label/control grid on web): one short line per row, no icon tiles or per-stage headings. Export: what it contains, the latest export's status with its action, a previous export. Delete: "Before you delete" (export, subscriptions), then the one active step (acknowledge, email code, or type DELETE); its buttons sit in the mobile footer and right-aligned on web.
+  Both views are Settings-style rows (SettingsRow inside MobileRowGroup on mobile, the label/control grid on web): one short line per row, no icon tiles or per-stage headings. Export: what it contains, the latest export's status with its action, a previous export. Delete: "Before you delete" (export, subscriptions), then the one active step (acknowledge, email code, or type DELETE); its buttons sit in the mobile footer and right-aligned on web.
   Export polling runs only while open on Export with an export in progress and no request running (5s backing off to 30s). Create export is disabled while a failed export is retryable, so retry happens from the status section.
   Deletion needs verification (email code, or a fresh Apple/Google sign-in for accounts using that login) plus an acknowledgment, and is blocked up front when the server reports deletion switched off. Active subscriptions are shown per source before deleting: a renewing web subscription offers "Stop renewal instead" (keeps the account; cancelling a subscription is Settings → Plan, deletion is separate). Deletion stops web renewal and ends remaining Pro time with no automatic refund; App Store / Google Play subscriptions must be cancelled in the store.
 -->
@@ -358,7 +358,7 @@ watch(
     >
       <template v-if="view === 'export'">
         <Group label="Export">
-          <AccountDataRow
+          <SettingsRow
             label="Export"
             title="A copy of your data"
             :detail="account.exportsUiEnabled.value
@@ -372,9 +372,9 @@ watch(
               :disabled="account.busy.value || exportInProgress || account.initialStatusPending.value || exportStatusUnavailable || Boolean(account.exportStatus.value?.retryable)"
               @click="account.requestExport"
             >Create export</AppButton>
-          </AccountDataRow>
+          </SettingsRow>
 
-          <AccountDataRow
+          <SettingsRow
             v-if="account.exportsUiEnabled.value && (account.initialStatusPending.value || exportStatusUnavailable || account.exportStatus.value)"
             label="Latest export"
             live
@@ -406,9 +406,9 @@ watch(
             <template v-if="exportProgressPercent !== null" #body>
               <UProgress :model-value="exportProgressPercent" size="xs" aria-label="Export preparation progress" />
             </template>
-          </AccountDataRow>
+          </SettingsRow>
 
-          <AccountDataRow
+          <SettingsRow
             v-if="account.exportsUiEnabled.value && account.availableExport.value"
             label="Previous export"
             title="Previous export"
@@ -419,7 +419,7 @@ watch(
               :disabled="account.busy.value"
               @click="account.downloadAvailableExport"
             >{{ isNative ? 'Download on web' : 'Download' }}</UButton>
-          </AccountDataRow>
+          </SettingsRow>
         </Group>
         <UAlert v-if="account.error.value" color="error" variant="soft" :title="account.error.value" />
       </template>
@@ -427,51 +427,51 @@ watch(
       <template v-else>
         <template v-if="deletionStage === 'explain'">
           <Group label="Before you delete">
-            <AccountDataRow label="Your data" title="Export a copy" :detail="deleteExportDetail">
+            <SettingsRow label="Your data" title="Export a copy" :detail="deleteExportDetail">
               <UButton
                 v-if="account.exportsUiEnabled.value"
                 size="sm" color="neutral" variant="outline" icon="i-lucide-download"
                 :disabled="account.busy.value" @click="changeView('export')"
               >Export</UButton>
-            </AccountDataRow>
+            </SettingsRow>
 
             <template v-if="!billing.status.value || activeSubscriptions.length || billing.error.value">
-              <AccountDataRow
+              <SettingsRow
                 v-if="!billing.status.value"
                 label="Subscription"
                 title="Subscription"
                 :detail="billing.isLoading.value ? 'Checking subscriptions…' : 'Couldn’t check. Cancel any App Store or Google Play subscription yourself.'"
               />
-              <AccountDataRow v-if="webSubscription" label="Subscription" title="Website subscription" :detail="webSubscriptionDetail">
+              <SettingsRow v-if="webSubscription" label="Subscription" title="Website subscription" :detail="webSubscriptionDetail">
                 <AppButton
                   v-if="billing.channel === 'web' && !renewalStopped && !webSubscription.cancelAtPeriodEnd"
                   tone="secondary" size="sm"
                   :loading="stoppingRenewal" :disabled="account.busy.value" @click="stopRenewalInstead"
                 >Stop renewal instead</AppButton>
-              </AccountDataRow>
-              <AccountDataRow
+              </SettingsRow>
+              <SettingsRow
                 v-for="subscription in storeSubscriptions" :key="subscription.source"
                 label="Subscription"
                 :title="subscription.source === 'apple' ? 'App Store subscription' : 'Google Play subscription'"
                 :detail="`Deleting won’t stop ${storeLabel(subscription.source)} charges. Cancel there first.`"
               >
                 <UButton size="sm" color="neutral" variant="outline" :aria-label="`Manage in ${storeLabel(subscription.source)}`" @click="billing.manageSubscription(subscription.source)">Manage</UButton>
-              </AccountDataRow>
+              </SettingsRow>
               <p v-if="billing.error.value" class="px-3.5 py-2 text-xs text-error sm:px-0">{{ billing.error.value }}</p>
             </template>
           </Group>
 
           <Group label="Delete account">
-            <AccountDataRow label="Delete" title="Delete your account" detail="Your account and everything in it are permanently deleted.">
+            <SettingsRow label="Delete" title="Delete your account" detail="Your account and everything in it are permanently deleted.">
               <template #body>
                 <UCheckbox v-model="subscriptionAcknowledged" :label="acknowledgment" />
               </template>
-            </AccountDataRow>
+            </SettingsRow>
           </Group>
         </template>
 
         <Group v-else-if="deletionStage === 'verify'" label="Verify it’s you">
-          <AccountDataRow label="Email code" title="Check your email" detail="Enter the code sent to your account email.">
+          <SettingsRow label="Email code" title="Check your email" detail="Enter the code sent to your account email.">
             <template #body>
               <UInput
                 v-model="otp" inputmode="numeric" autocomplete="one-time-code" maxlength="10" autofocus
@@ -479,18 +479,18 @@ watch(
                 @keydown.enter.prevent="verifyCode"
               />
             </template>
-          </AccountDataRow>
+          </SettingsRow>
         </Group>
 
         <Group v-else label="Confirm deletion">
-          <AccountDataRow label="Confirm" title="Permanently delete your account?" detail="This can’t be undone. Export links stop working.">
+          <SettingsRow label="Confirm" title="Permanently delete your account?" detail="This can’t be undone. Export links stop working.">
             <template #body>
               <UInput
                 v-model="confirmation" autocomplete="off" placeholder="Type DELETE" aria-label="Type DELETE to confirm"
                 class="w-full max-w-sm" @keydown.enter.prevent="account.permanentlyDelete(confirmation)"
               />
             </template>
-          </AccountDataRow>
+          </SettingsRow>
         </Group>
 
         <UAlert v-if="deletionStage === 'explain' && deletionUnavailable" color="warning" variant="soft" title="Deletion is temporarily unavailable." />
