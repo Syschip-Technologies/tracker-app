@@ -365,10 +365,9 @@ async function downloadCardImage() {
                 :items="suppressionMenuItems"
                 :content="{ align: 'start', side: 'bottom', sideOffset: 6 }"
               >
-                <UButton
-                  icon="i-lucide-x"
-                  color="neutral"
-                  variant="ghost"
+                <CloseButton
+                  kind="inline"
+                  platform="web"
                   size="xs"
                   class="rounded-full !p-0.5"
                   :loading="suppressing"

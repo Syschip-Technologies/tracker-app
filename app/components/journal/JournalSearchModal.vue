@@ -139,14 +139,7 @@ const handleSelect = (result: JournalSearchResult) => {
             :ui="{ root: 'min-w-0 flex-1', base: 'min-w-0' }"
             autofocus
           />
-          <UButton
-            icon="i-lucide-x"
-            color="error"
-            variant="ghost"
-            class="web-close-x shrink-0"
-            aria-label="Close journal search"
-            @click="open = false"
-          />
+          <CloseButton platform="web" class="shrink-0" aria-label="Close journal search" @click="open = false" />
         </div>
 
         <div class="mt-4 flex-1 min-h-0 overflow-y-auto border-t border-default pt-3 pr-1">

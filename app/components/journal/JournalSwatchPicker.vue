@@ -198,7 +198,7 @@ const armTooltips = () => {
         <template #header>
           <div class="relative flex items-center justify-center">
             <h3 class="text-base font-semibold text-highlighted">Custom color</h3>
-            <UButton color="error" variant="ghost" icon="i-lucide-x" class="web-close-x absolute right-0 top-1/2 -translate-y-1/2" aria-label="Close color picker" @click="closeCustomPicker" />
+            <CloseButton platform="web" class="absolute right-0 top-1/2 -translate-y-1/2" aria-label="Close color picker" @click="closeCustomPicker" />
           </div>
         </template>
 

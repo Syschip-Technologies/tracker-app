@@ -625,7 +625,7 @@ async function saveHabit() {
             </button>
           </template>
         </nav>
-        <UButton class="mobile-icon-button mobile-icon-button--close" color="error" variant="soft" square icon="i-lucide-x" aria-label="Close habit setup" :disabled="saving" @click="requestClose" />
+        <CloseButton platform="mobile" aria-label="Close habit setup" :disabled="saving" @click="requestClose" />
       </div>
     </template>
 

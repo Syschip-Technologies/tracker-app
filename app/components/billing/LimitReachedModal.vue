@@ -310,7 +310,7 @@ function afterLeave() {
       <span class="min-w-0 break-words">{{ title }}</span>
     </template>
     <template #actions>
-      <UButton color="error" variant="soft" square icon="i-lucide-x" class="mobile-icon-button mobile-icon-button--close shrink-0" aria-label="Close plan limit" @click="emit('close')" />
+      <CloseButton platform="mobile" class="shrink-0" aria-label="Close plan limit" @click="emit('close')" />
     </template>
     <template #body><Body /></template>
     <template v-if="!context?.isPro" #footer><Actions /></template>
