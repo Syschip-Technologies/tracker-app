@@ -22,7 +22,7 @@ const webPaidThrough = computed(() => webSubscription.value?.paidThroughAt
   ? new Date(webSubscription.value.paidThroughAt).toLocaleDateString() : null);
 async function stopRenewal() {
   cancelling.value = true;
-  try { await cancelWebSubscription(); confirmingCancel.value = false; } finally { cancelling.value = false; }
+  try { await cancelWebSubscription(); if (!error.value) confirmingCancel.value = false; } finally { cancelling.value = false; }
 }
 // Web subscriptions are managed inline below; other sources open their store's settings. Granted
 // (promotional) Pro has nothing to manage.
@@ -121,18 +121,23 @@ const webSubscriptionStatus = computed(() => {
 const usageRows = computed(() => {
   const value = usage.value;
   if (!value) return [];
+  // The archive's quotas are 0: its retained counts show without a bar (no "of 0", no NaN or full bar).
   const count = (label: string, item: { used: number; limit: number }) => isUnlimitedCount(item.limit)
     ? { label, detail: `${item.used} · unlimited`, percent: null, full: false }
-    : { label, detail: `${item.used} of ${item.limit}`, percent: Math.min(100, Math.round(item.used / item.limit * 100)), full: item.used >= item.limit };
+    : item.limit > 0
+      ? { label, detail: `${item.used} of ${item.limit}`, percent: Math.min(100, Math.round(item.used / item.limit * 100)), full: item.used >= item.limit }
+      : { label, detail: `${item.used}`, percent: null, full: false };
   const storage = value.storageBytes;
   return [
     count('Active habits', value.activeHabits),
     count('Memories and phases', value.storyItems),
     {
       label: 'Media storage',
-      detail: `${formatStorageGb(storage.totalChargedBytes)} of ${formatStorageGb(storage.limitBytes)} GB`,
-      percent: storage.limitBytes ? Math.min(100, Math.round(storage.totalChargedBytes / storage.limitBytes * 100)) : null,
-      full: storage.totalChargedBytes >= storage.limitBytes
+      detail: storage.limitBytes > 0
+        ? `${formatStorageGb(storage.totalChargedBytes)} of ${formatStorageGb(storage.limitBytes)} GB`
+        : `${formatStorageGb(storage.totalChargedBytes)} GB`,
+      percent: storage.limitBytes > 0 ? Math.min(100, Math.round(storage.totalChargedBytes / storage.limitBytes * 100)) : null,
+      full: storage.limitBytes > 0 && storage.totalChargedBytes >= storage.limitBytes
     },
     { label: 'Journal entries', detail: 'Unlimited', percent: null, full: false }
   ];
@@ -240,8 +245,9 @@ const usageRows = computed(() => {
       >
         <AppButton v-if="webSubscription?.canReplace && !returningFromCheckout" tone="secondary" size="sm" @click="openPaywall()">Use a different card</AppButton>
         <AppButton v-if="webSubscription?.canCancel && !returningFromCheckout && !confirmingCancel" tone="secondary" size="sm" @click="confirmingCancel = true">Stop renewal</AppButton>
-        <template v-if="webSubscription?.canCancel && confirmingCancel" #body>
-          <div class="space-y-2">
+        <template v-if="(webSubscription?.canCancel && confirmingCancel) || error" #body>
+          <p v-if="error" role="status" aria-live="polite" class="text-xs text-error">{{ error }}</p>
+          <div v-if="webSubscription?.canCancel && confirmingCancel" class="space-y-2">
             <p class="text-xs text-muted">Stop renewal? This period isn’t refunded; you keep Pro until {{ webPaidThrough }} and can subscribe again after that.</p>
             <div class="flex flex-wrap items-center gap-2">
               <AppButton tone="secondary" size="sm" :disabled="cancelling" @click="confirmingCancel = false">Keep subscription</AppButton>
@@ -281,7 +287,7 @@ const usageRows = computed(() => {
     </Group>
 
     <!-- Error state -->
-    <UAlert v-if="error" color="error" variant="soft" :title="error" :class="mobile ? 'mt-5' : 'mt-4'" />
+    <UAlert v-if="error && !(showWebSubscription && webSubscriptionStatus)" color="error" variant="soft" :title="error" :class="mobile ? 'mt-5' : 'mt-4'" />
 
   </div>
 </template>

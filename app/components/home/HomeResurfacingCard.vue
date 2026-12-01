@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { appIcons } from '~/utils/appIcons';
 import { useToast } from '@nuxt/ui/composables/useToast';
 import { getResurfacingExclusionIdentity, type ResurfacingCardPayload, type ResurfacingMedia } from '~~/lib/domain/home';
 import { truncateTextAtWordBoundary } from '~~/lib/utils/textExcerpt';
@@ -365,9 +366,10 @@ async function downloadCardImage() {
                 :items="suppressionMenuItems"
                 :content="{ align: 'start', side: 'bottom', sideOffset: 6 }"
               >
-                <CloseButton
-                  kind="inline"
-                  platform="web"
+                <UButton
+                  :icon="appIcons.more"
+                  color="neutral"
+                  variant="ghost"
                   size="xs"
                   class="rounded-full !p-0.5"
                   :loading="suppressing"
