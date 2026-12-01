@@ -309,7 +309,7 @@ Play Console → app → **Monetise with Play** → **Products** → **Subscript
 2. **APIs & Services** → **Library**: enable each of **Google Play Android Developer API**, **Google Play Developer Reporting API**, **Cloud Pub/Sub API**, **Cloud Resource Manager API** and **Identity and Access Management (IAM) API**.
 3. **IAM & Admin** → **Service accounts** → **Create service account**:
    - Name: `revenuecat-play` → **Create and continue**.
-   - Roles: add **Pub/Sub Editor** and **Monitoring Viewer** → **Done**.
+   - Roles: add **Pub/Sub Editor** (`roles/pubsub.editor`; not "Pub/Sub Lite Editor", which RevenueCat rejects) and **Monitoring Viewer** → **Done**.
 4. Open the new account's ⋮ menu → **Manage keys** → **Add key** → **Create new key** → **JSON** → **Create**. A `.json` file downloads.
    - It's a secret: don't put it in the repo or chat. You upload it straight to RevenueCat in A10, then keep it in `~/.secrets/android/` or delete it.
 5. In Play Console → **Users and permissions** (account level) → **Invite new users**:
