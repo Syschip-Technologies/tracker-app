@@ -57,6 +57,7 @@ const statusSettings = useJournalStatusSettings()
 const haptics = useNativeHaptics()
 const user = useSupabaseUser()
 const { signingOut } = useSignOut()
+const { isLoading: billingLoading, fetchStatus: fetchBillingStatus } = useBilling()
 const accountData = useAccountDataModal()
 const legalLink = useLegalLink()
 const { isNative, isPreview, useMobileShell } = useMobileShellRuntime()
@@ -367,6 +368,18 @@ onBeforeUnmount(() => {
     <MobileSettingsHeader :title="title" :back-to="backTo">
       <template #actions>
         <UButton v-if="section === 'profile'" color="primary" variant="ghost" class="min-h-11 font-bold" :loading="profileSaving" :disabled="!profileDirty" @click="saveProfile()">Save</UButton>
+        <UButton
+          v-else-if="section === 'billing'"
+          color="neutral"
+          variant="soft"
+          size="sm"
+          square
+          icon="i-lucide-refresh-cw"
+          aria-label="Refresh purchases and usage"
+          class="mobile-icon-button mobile-icon-button--page-header mobile-icon-button--header"
+          :loading="billingLoading"
+          @click="fetchBillingStatus(true).catch(() => undefined)"
+        />
       </template>
     </MobileSettingsHeader>
     <MobileScrollSurface :padded="false" class="min-h-0 flex-1">

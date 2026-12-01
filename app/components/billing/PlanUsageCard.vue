@@ -95,14 +95,17 @@ function openPaywall() { billingPaywall.showPlanDetails(); }
   <div>
     <!-- Current Plan Row -->
     <MobileRowGroup v-if="mobile" label="Plan">
-      <MobileSettingsControlRow :title="access.planLabel.value" :detail="planDetail" />
-      <MobileListRow
-        v-if="access.canBuy.value"
-        title="Get Pro"
-        icon="i-lucide-crown"
-        icon-style="plain"
-        @click="openPaywall"
-      />
+      <MobileSettingsControlRow :title="access.planLabel.value" :detail="planDetail">
+        <UButton
+          v-if="access.canBuy.value"
+          color="primary"
+          variant="solid"
+          icon="i-lucide-crown"
+          label="Get Pro"
+          class="min-h-11 rounded-full"
+          @click="openPaywall"
+        />
+      </MobileSettingsControlRow>
       <MobileListRow
         v-for="source in sources"
         :key="source"
@@ -111,15 +114,6 @@ function openPaywall() { billingPaywall.showPlanDetails(); }
         icon-style="plain"
         :trailing-icon="false"
         @click="manageSubscription(source)"
-      />
-      <MobileListRow
-        title="Refresh purchases and usage"
-        icon="i-lucide-refresh-cw"
-        icon-style="plain"
-        :trailing-icon="false"
-        :disabled="isLoading"
-        :aria-busy="isLoading"
-        @click="fetchStatus(true)"
       />
     </MobileRowGroup>
     <div v-else class="grid grid-cols-1 sm:grid-cols-[145px_minmax(0,1fr)] items-center gap-2 sm:gap-4 py-4.5 border-b border-default/40">
