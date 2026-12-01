@@ -213,11 +213,12 @@ export function useBilling() {
     }
   }
 
-  async function loadOffers() {
+  /** `quiet` (background prefetch): failures leave `error` alone; the paywall's own load reports them. */
+  async function loadOffers({ quiet = false }: { quiet?: boolean } = {}) {
     if (!import.meta.client || busy.value) return;
     const current = guard();
     isCatalogLoading.value = true;
-    error.value = null;
+    if (!quiet) error.value = null;
     try {
       return await runtime.session.serial(async () => {
         current();
@@ -241,11 +242,20 @@ export function useBilling() {
       });
     } catch (cause) {
       current();
-      error.value = cause instanceof Error ? cause.message : 'Subscription prices could not load. Try again.';
+      if (!quiet) error.value = cause instanceof Error ? cause.message : 'Subscription prices could not load. Try again.';
       offers.value = [];
     } finally {
       try { current(); isCatalogLoading.value = false; } catch { /* old account */ }
     }
+  }
+
+  /** Loads prices before Pro details opens (store SDK setup and product queries take seconds on a phone),
+   * once per account while it can buy; the paywall refreshes them again on open without a skeleton. */
+  function prefetchOffers() {
+    const latest = status.value;
+    if (!import.meta.client || offers.value.length || busy.value || !latest) return;
+    if (!isPurchasableAccess(latest.accessStatus) || !latest.purchaseChannels[channel].enabled) return;
+    void loadOffers({ quiet: true }).catch(() => undefined);
   }
 
   async function reconcilePurchase(current: () => void) {
@@ -414,7 +424,7 @@ export function useBilling() {
 
   return { status, isLoading, isPurchasing, isRestoring, isCatalogLoading, pendingPurchase, error, offers, canPurchase, channel,
     isPro, usage: computed(() => status.value?.usage ?? null), capabilities: computed(() => status.value?.capabilities ?? null),
-    fetchStatus, loadOffers, purchase: (cadence: BillingCadence = 'annual') => transact(cadence),
+    fetchStatus, loadOffers: () => loadOffers(), prefetchOffers, purchase: (cadence: BillingCadence = 'annual') => transact(cadence),
     restorePurchases: () => transact(), manageSubscription, resetBillingState,
     webOffers, webCurrency, webDetails, webSubscription, webReturnPending, webHistory, loadWebHistory, applyWebCurrency, canReplaceWebMandate, loadWebSubscription, cancelWebSubscription, confirmWebReturn };
 }
