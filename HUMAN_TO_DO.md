@@ -56,6 +56,7 @@ Tracks are independent unless a box says "needs". Long outside waits come first,
 - [ ] A10 Connect Play to RevenueCat (needs A9; its last step, importing the products, needs A8)
 - [ ] ⏳ A10 RevenueCat accepts the credentials (up to 36 h)
 - [ ] A10 Send me the `goog_` key and say "approve Play billing on preview"
+- [ ] A10 Preview purchase webhook: secret and RevenueCat webhook (5 min; where: A10 step 6)
 - [ ] ⏳ A11 Agent: build 3 with Play Billing ready and the T0061 fixes landed, automated tests passed
 - [ ] A11 Android test, part 2: update and billing (15 min; needs A7)
 - [ ] A11 Only if part 2 found bugs: one fix build, re-check just those items
@@ -346,6 +347,17 @@ Play Console → app → **Monetise with Play** → **Products** → **Subscript
    - attach them to entitlement `pro` and the `default` offering's Monthly/Yearly packages;
    - put the `goog_` key in the preview mobile build inputs;
    - set the preview Worker variables `NUXT_BILLING_GOOGLE_ENABLED=true` and `NUXT_PUBLIC_BILLING_REVENUECAT_ANDROID_KEY` (the same `goog_` key: the server offers Play checkout only when it has the key).
+
+6. **Preview purchase webhook (you; the secret never goes to chat).** Renewals, cancellations and expiries reach preview's server through this webhook. Without it, the app still updates Pro while it's open, but a change made while it's closed waits until the next refresh.
+   - From the root checkout, run `openssl rand -hex 32` and save the output in your password manager as "RevenueCat preview webhook".
+   - Run `pnpm exec wrangler secret put REVENUECAT_WEBHOOK_AUTH_SECRET -c wrangler.staging.jsonc` and paste it.
+   - RevenueCat → **Integrations** → **Webhooks** → **Add new webhook**:
+     - name `Preview (sandbox)`;
+     - URL `https://preview.allmydays.co/api/billing/webhooks/revenuecat`;
+     - Authorization header value `Bearer <the secret>`;
+     - Environment **Sandbox only**;
+     - all apps and all events.
+   - **Save** → **Send test event**. It should show success (200).
 
 ### A11. Android test, part 2: update and billing (15 min)
 
