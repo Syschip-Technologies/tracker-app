@@ -361,10 +361,10 @@ Play Console → app → **Monetise with Play** → **Products** → **Subscript
 
 ### A11. Android test, part 2: update and billing (15 min)
 
-**Agent** first builds build 3 with Play Billing on, runs the automated tests and checks that preview offers Play checkout. You sign it (A6 step 2) and upload it (A6 step 5). Use a Gmail from the licence-tester list (A7), so purchases are free and renew every 5 minutes. Steps 5 and 6 are mostly waiting.
+**Agent** first builds build 3 with Play Billing on, runs the automated tests, checks that preview offers Play checkout and that `pnpm release:config --live preview` passes (needs A10 step 6). You sign it (A6 step 2) and upload it (A6 step 5). Use a Gmail from the licence-tester list (A7), so purchases are free and renew every 5 minutes. Steps 5 and 6 are mostly waiting.
 
 1. **Update (1 min).** Update the app from Play; don't uninstall it. You're still signed in.
-2. **Buy (2 min).** Settings → Plan → **Get Pro**. Monthly and Annual both show prices → **Monthly** → pay with **Test card, always approves**. Plan shows Pro, with "Subscribed via google · Renews …". Note the time.
+2. **Buy (2 min).** Settings → Plan → **Get Pro**. Monthly and Annual both show prices → **Monthly** → pay with **Test card, always approves**. If the Play sheet shows your real card instead, close it without paying: that Google account isn't on the Core Testers list, so it would be charged and preview wouldn't grant Pro. Plan shows Pro, with "Subscribed via google · Renews …". Note the time.
 3. **Deletion notice (30 s).** Settings → **Delete account**: it tells you to cancel in Google Play first. Back out without deleting.
 4. **Reinstall (3 min).** Uninstall, install again from the Play link and sign in to the same account.
    - Pro comes back on its own. If it doesn't, tap **Get Pro** → **Restore purchases**, and tell me which one worked.
@@ -372,8 +372,8 @@ Play Console → app → **Monetise with Play** → **Products** → **Subscript
 5. **Renewal and cancel (about 5 min after buying).**
    - Play Store → profile picture → **Payments & subscriptions** → **Subscriptions**: it has renewed.
    - In the app: Plan → **Manage Google Play** → **Cancel subscription**.
-   - Back in the app, Plan shows "Access until …".
-6. **Expiry (about 5 min later).** Reopen Plan. It no longer says "Subscribed via google" (it may still show a trial, if the account has one), and the journal is still readable.
+   - Back in the app, Plan shows "Access until …". If it still says "Renews", wait a minute and tap **Refresh purchases**; tell me if that was needed.
+6. **Expiry (about 5 min later).** Reopen Plan (tap **Refresh purchases** if it hasn't changed, and tell me). It no longer says "Subscribed via google" (it may still show a trial, if the account has one), and the journal is still readable.
 
 If something fails: I fix it with the fast loop (A6), all the fixes go into one build, and you re-check only the items that failed.
 
