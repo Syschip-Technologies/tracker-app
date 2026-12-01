@@ -105,7 +105,7 @@ function openPaywall() { billingPaywall.showPlanDetails(); }
   <div>
     <!-- Current Plan Row -->
     <MobileRowGroup v-if="mobile" label="Plan">
-      <MobileSettingsControlRow :title="access.planLabel.value" :detail="planDetail">
+      <MobileSettingsControlRow :title="access.planLabel.value" :detail="planDetail" :icon="isPro ? 'i-lucide-crown' : undefined">
         <div class="flex items-center gap-3">
           <UButton
             v-if="access.canBuy.value"
