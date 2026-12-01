@@ -292,7 +292,11 @@ const usageRows = computed(() => {
       <p v-if="mobile" class="mobile-section-label">Usage</p>
       <label v-else class="pt-2 text-sm font-medium text-highlighted">Usage</label>
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-        <div v-for="row in usageRows" :key="row.label" class="rounded-card border border-default/60 bg-default/40 p-3 space-y-1.5">
+        <div
+          v-for="row in usageRows" :key="row.label"
+          class="rounded-card border border-default/60 p-3 space-y-1.5"
+          :class="mobile ? 'bg-[var(--mobile-ledger-card)]' : 'bg-default/40'"
+        >
           <div class="flex items-center justify-between gap-3 text-xs">
             <span class="font-medium text-highlighted">{{ row.label }}</span>
             <span :class="row.full ? 'text-warning' : row.color === 'success' ? 'text-highlighted' : 'text-muted'">{{ row.value }}</span>
