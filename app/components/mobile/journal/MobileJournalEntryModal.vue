@@ -189,8 +189,8 @@ const mediaUploads = useDayMediaUploads<DayMediaItem>({
   dateKey: () => props.dateKey,
   isOffline,
   remainingSlots: () => MAX_DAY_MEDIA_ITEMS - mediaItems.value.length,
-  admitBytes: bytes => billingPaywall.admit({ resource: 'storage_bytes', action: 'media', requestedDelta: bytes, onUnlocked: () => mediaUploads.retry() }),
-  handleUploadError: (error) => { billingPaywall.handleMutationError(error, { action: 'media', onUnlocked: () => mediaUploads.retry() }) },
+  admitBytes: bytes => billingPaywall.admit({ resource: 'storage_bytes', action: 'media', requestedDelta: bytes, onUnlocked: (): void => { void mediaUploads.retry() } }),
+  handleUploadError: (error) => { billingPaywall.handleMutationError(error, { action: 'media', onUnlocked: (): void => { void mediaUploads.retry() } }) },
   applyItems: (items) => {
     mediaItems.value = items
     emitMediaSummary()
