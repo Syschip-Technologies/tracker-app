@@ -350,7 +350,8 @@ Play Console → app → **Monetise with Play** → **Products** → **Subscript
 
 6. **Preview purchase webhook (you; the secret never goes to chat).** Renewals, cancellations and expiries reach preview's server through this webhook. Without it, the app still updates Pro while it's open, but a change made while it's closed waits until the next refresh.
    - From the root checkout, run `openssl rand -hex 32` and save the output in your password manager as "RevenueCat preview webhook".
-   - Run `pnpm exec wrangler secret put REVENUECAT_WEBHOOK_AUTH_SECRET -c wrangler.staging.jsonc` and paste it.
+   - Run `pnpm exec wrangler versions secret put REVENUECAT_WEBHOOK_AUTH_SECRET -c wrangler.staging.jsonc` and paste it. This only uploads a version; send me the version ID it prints. I check its settings, then you run `pnpm exec wrangler versions deploy <id>@100 -c wrangler.staging.jsonc -y`.
+   - Never use plain `wrangler secret put` on preview: it deploys the newest *uploaded* version, whatever its settings (2026-12-01, it put preview on production's database for 12 minutes).
    - RevenueCat → **Integrations** → **Webhooks** → **Add new webhook**:
      - name `Preview (sandbox)`;
      - URL `https://preview.allmydays.co/api/billing/webhooks/revenuecat`;
