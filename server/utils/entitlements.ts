@@ -204,7 +204,7 @@ export async function getAccountBillingStatus(userId: string, forceRefresh = fal
   const config = getBillingConfig();
   const runtime = await getBillingRuntimeState();
   if (!runtime) throw createError({ statusCode: 503, statusMessage: 'Billing policy is temporarily unavailable' });
-  const now = new Date();
+  let now = new Date();
   // The persisted runtime policy is deployment-owned and is also what the D1
   // quota triggers enforce. This matters when local development deliberately
   // points at preview D1: its build-time environment can differ from the
@@ -224,6 +224,9 @@ export async function getAccountBillingStatus(userId: string, forceRefresh = fal
   } else if (!entitlement && config.enabled && runtime.environment === config.environment) {
     verificationUnavailable = true;
   }
+  // Access is judged after reconciliation: a refresh that ends the trial (a purchase) stamps it with its own, later
+  // clock, so the pre-refresh time would still read the trial as running.
+  now = new Date();
 
   const fresh = isDevelopmentPlanOverride(entitlement) || isFresh(entitlement?.lastVerifiedAt, now.getTime());
   const confirmedPro = fresh && entitlementCurrentlyPro(entitlement, now.toISOString());

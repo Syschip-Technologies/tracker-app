@@ -18,6 +18,9 @@ export interface NormalizedSubscription {
   currentPeriodEndsAt: string | null;
   cancelAtPeriodEnd: boolean;
   isActive: boolean;
+  /** The latest period was charged (RevenueCat period_type is not a store free trial). Kept through expiry and
+   * refund, unlike `state`, so a lapsed purchase still proves it was paid. Absent on grants and older rows. */
+  paid?: boolean;
 }
 
 export interface NormalizedEntitlementSnapshot {
@@ -268,7 +271,8 @@ export function normalizeCustomerInfo(
       state,
       currentPeriodEndsAt: graceMs > expiryMs ? graceEndsAt : expiresAt,
       cancelAtPeriodEnd: Boolean(unsubscribedAt),
-      isActive: active
+      isActive: active,
+      paid: String(facts?.period_type || '').toLowerCase() !== 'trial'
     });
   }
 

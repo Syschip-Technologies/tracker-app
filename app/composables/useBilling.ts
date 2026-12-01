@@ -453,8 +453,13 @@ export function useBilling() {
         try { current(); void fetchStatus(true).catch(() => undefined); } catch { /* account changed */ }
       };
       document.addEventListener('visibilitychange', refreshOnReturn);
-      // Navigate rather than use the in-app browser: Capacitor hands outside URLs to the system (an Android
-      // ACTION_VIEW intent, iOS openURL), which opens the store app; a browser tab would show the store's web page.
+      // Android: the native plugin targets the Play Store app (an implicit link can open a browser); builds without
+      // it, and iOS, navigate instead: Capacitor hands outside URLs to the system (iOS opens the App Store app).
+      if (source === 'google') {
+        const { openPlayStoreLink } = await import('~/composables/useNativeCapabilities');
+        const opened = await openPlayStoreLink(url).then(() => true, () => false);
+        if (opened) return;
+      }
       window.location.assign(url);
     } catch (cause) {
       current();

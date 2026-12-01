@@ -292,6 +292,23 @@ export async function claimEntitlementRefresh(
   return { token, generation: row.refreshGeneration, environment };
 }
 
+/**
+ * Buying Pro uses up the free trial (owner, 2026-12-01). The paid periods a verified snapshot proves, judged per
+ * subscription: not a grant; a charged period (refunded implies a charge; a store free trial, active or lapsed, is
+ * not); and an environment that counts here (sandbox purchases count on staging and in tests, never on production,
+ * where approved sandbox testers are not conversions). `until` is the latest such period end (a trial that started
+ * after it is untouched); `current` when one of them gives access now. Null when there is none.
+ */
+export function trialConsumingEvidence(subscriptions: NormalizedEntitlementSnapshot['subscriptions'], environment: string) {
+  const paid = subscriptions.filter(item => item.source !== 'promotional'
+    && (item.providerEnvironment === 'production' || environment !== 'production')
+    && Boolean(item.currentPeriodEndsAt)
+    && (item.state === 'refunded' || (item.state !== 'trial' && (item.paid ?? item.isActive))));
+  if (!paid.length) return null;
+  const until = paid.map(item => item.currentPeriodEndsAt!).sort().at(-1)!;
+  return { until, current: paid.some(item => item.isActive) };
+}
+
 /** Recomputes the quota projection from the entitlement row committed under `token`. */
 function accessProjectionStatement(userId: string, environment: string, generation: number, token: string, now: string) {
   return {
@@ -322,6 +339,10 @@ export async function saveBillingEntitlement(
     getAcquisitionOffer(userId),
     getAccountTrial(userId, lease.environment)
   ]);
+  // A purchase is attributed to when it was bought, not when its webhook was generated: client verification can
+  // end the trial (above) before RevenueCat sends the webhook.
+  const purchaseAttributionAt = inbox?.eventType === 'INITIAL_PURCHASE' && snapshot.currentPeriodStartsAt
+    && snapshot.currentPeriodStartsAt <= inbox.eventTimestampAt ? snapshot.currentPeriodStartsAt : null;
   // T0051: was this purchase made during the free trial, and on which day of it?
   const trialFacts = (at: string) => {
     if (!accountTrial || at < accountTrial.startsAt) return { in_trial: false };
@@ -404,21 +425,29 @@ export async function saveBillingEntitlement(
     },
     accessProjectionStatement(userId, lease.environment, lease.generation, committedLeaseToken, now)
   ];
-  // Buying Pro uses up the free trial (owner, 2026-12-01): a verified paid store or web subscription with time
-  // after the trial started ends a running trial now, so when that subscription ends (cancelled, expired or
-  // refunded) the account is the archive, not a trial again. Every access path keys off ends_at (status, write
-  // guard, quota triggers, notices). The end is stamped as recorded: it is a purchase, not an unpaid trial end.
-  // Grants are not purchases; approved sandbox testers on production never count as conversions.
-  const paidSinceTrialStart = Boolean(accountTrial && !sandboxFacts && now < accountTrial.endsAt
-    && snapshot.subscriptions.some(item => item.source !== 'promotional'
-      && Boolean(item.currentPeriodEndsAt && item.currentPeriodEndsAt > accountTrial.startsAt)));
-  if (paidSinceTrialStart) {
+  // Buying Pro uses up the free trial (owner, 2026-12-01; see trialConsumingEvidence). Decided inside this guarded
+  // batch, so a trial row created concurrently is still ended. A paying account with no trial row yet gets one that
+  // has already ended (insert-or-ignore, like ensureAccountTrial, so either write order ends the same), and a later
+  // first visit cannot start a fresh trial. Ends only ever move earlier; the end is stamped as recorded because it
+  // is a purchase, not an unpaid trial end.
+  const evidence = trialConsumingEvidence(snapshot.subscriptions, lease.environment);
+  if (evidence) {
+    const committed = `EXISTS (SELECT 1 FROM billing_entitlements
+      WHERE environment=? AND user_id=? AND refresh_generation=? AND refresh_lease_token=?)`;
+    const committedParams = [lease.environment, userId, lease.generation, committedLeaseToken];
+    if (evidence.current) {
+      statements.push({
+        // 'signup' only satisfies the source CHECK: this trial never ran.
+        sql: `INSERT OR IGNORE INTO account_trials (user_id, environment, starts_at, ends_at, source, ended_recorded_at, created_at)
+          SELECT ?, ?, ?, ?, 'signup', ?, ? WHERE ${committed}
+            AND NOT EXISTS (SELECT 1 FROM account_lifecycle WHERE user_id=? AND state!='active')`,
+        params: [userId, lease.environment, new Date(Date.parse(now) - 1).toISOString(), now, now, now, ...committedParams, userId]
+      });
+    }
     statements.push({
       sql: `UPDATE account_trials SET ends_at=?, ended_recorded_at=COALESCE(ended_recorded_at, ?)
-        WHERE user_id=? AND environment=? AND ends_at > ? AND starts_at < ?
-          AND EXISTS (SELECT 1 FROM billing_entitlements
-            WHERE environment=? AND user_id=? AND refresh_generation=? AND refresh_lease_token=?)`,
-      params: [now, now, userId, lease.environment, now, now, lease.environment, userId, lease.generation, committedLeaseToken]
+        WHERE user_id=? AND environment=? AND ends_at > ? AND starts_at < ? AND starts_at < ? AND ${committed}`,
+      params: [now, now, userId, lease.environment, now, now, evidence.until, ...committedParams]
     });
   }
   if (inbox) {
@@ -447,7 +476,7 @@ export async function saveBillingEntitlement(
             platform: snapshot.source,
             attributed_touch_at: attributed ? touchAt : null,
             attributed_resource: attributed ? offerTouch?.lastContextualResource ?? null : null,
-            ...trialFacts(inbox.eventTimestampAt) }, analyticsPolicyFromRuntime(analyticsRuntime))),
+            ...trialFacts(purchaseAttributionAt ?? inbox.eventTimestampAt) }, analyticsPolicyFromRuntime(analyticsRuntime))),
           now,
           inbox.eventTimestampAt,
           now,

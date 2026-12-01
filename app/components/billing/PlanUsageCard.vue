@@ -69,10 +69,13 @@ const planDetail = computed(() => {
     return `Ends ${end}. No automatic charge.`;
   }
   if (access.archived.value) {
-    // A purchase uses up the trial: a former subscriber's archive says when Pro ended.
-    const ended = latest((billing.subscriptions ?? []).filter(item => item.source !== 'promotional'))?.currentPeriodEndsAt;
-    return ended ? `Ended ${new Date(ended).toLocaleDateString()}. View and export your data; get Pro to add or edit.`
-      : 'View and export your data. Get Pro to add or edit.';
+    // A purchase uses up the trial: a former subscriber's archive says when Pro ended. A refund ends access at once,
+    // so it shows no date (the stored period end is the scheduled one); a date is only shown once it has passed.
+    const last = latest((billing.subscriptions ?? []).filter(item => item.source !== 'promotional'));
+    const tail = 'View and export your data; get Pro to add or edit.';
+    if (last?.state === 'refunded') return `Refunded. ${tail}`;
+    const ended = last?.currentPeriodEndsAt && Date.parse(last.currentPeriodEndsAt) <= Date.now() ? last.currentPeriodEndsAt : null;
+    return ended ? `Ended ${new Date(ended).toLocaleDateString()}. ${tail}` : 'View and export your data. Get Pro to add or edit.';
   }
   if (billing.accessStatus === 'verification_unavailable') return 'Couldn’t verify purchases. Check again in a moment.';
 });
