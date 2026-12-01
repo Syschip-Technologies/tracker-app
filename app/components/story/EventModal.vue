@@ -938,7 +938,7 @@ watch(
                         <UButton icon="i-lucide-download" variant="ghost" color="neutral" aria-label="Download memory card" :disabled="exportHasUnsavedChanges" @click="exportPreviewOpen = true" />
                       </span>
                     </UTooltip>
-                    <UButton icon="i-lucide-x" variant="ghost" color="error" class="web-close-x" aria-label="Close memory composer" @click="handleClose" />
+                    <CloseButton platform="web" aria-label="Close memory composer" @click="handleClose" />
                   </div>
                 </div>
               </div>
@@ -1095,15 +1095,7 @@ watch(
       <div class="w-full space-y-1">
         <div class="flex items-center justify-between gap-3">
           <h2 class="text-base font-semibold text-highlighted">Upload from phone</h2>
-          <UButton
-            class="web-close-x -mr-1.5 shrink-0"
-            color="error"
-            variant="ghost"
-            square
-            icon="i-lucide-x"
-            aria-label="Close"
-            @click="phoneDialogOpen = false"
-          />
+          <CloseButton platform="web" class="-mr-1.5 shrink-0" aria-label="Close" @click="phoneDialogOpen = false" />
         </div>
         <p class="text-sm text-muted">Scan the QR code or open the link on your phone. Keep this memory modal open for live updates.</p>
       </div>

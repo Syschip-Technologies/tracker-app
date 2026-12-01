@@ -40,7 +40,7 @@ Type scale (owner, 2026-10-16): type, spacing and icons are designed once, in CS
 | Meta / caption / counter | `text-xs text-muted` / `text-caption` / `text-micro` | 12.5px row description / `text-caption` / `text-micro` |
 | Form | label `text-sm font-medium text-highlighted`, helper `text-xs text-muted`, error `text-xs text-error`; `USelect` | `MobileSettingsField`; inputs ≥16px |
 | Actions | `AppButton` tones (primary, secondary, danger); `UButton` only for ghost/icon controls | footer primary: block solid `min-h-11 rounded-full` in `.mobile-surface-footer` |
-| Close X (X glyph only closes/dismisses; deletes use trash) | modal `close` slot or `web-close-x`: error, never filled, including on hover | modal/sheet/surface close: `.mobile-icon-button--close`, right side of the header; in-card dismiss: `--plain` (no fill) |
+| Close X (X glyph only closes/dismisses; deletes use trash) | `ui/CloseButton.vue`: error, never filled, including on hover, for dialog closes and in-card dismisses | `ui/CloseButton.vue`: dialog close = error soft pill on the right of the header (`header` on ledger headers); in-card dismiss (`kind="inline"`) = plain, no fill |
 | Destructive | confirm `max-w-sm`: secondary + danger with trash icon | `MobileConfirmDialog`; row delete `.mobile-icon-button--danger` + trash |
 | Card | `rounded-card` (≈2.4px web, 13px in the mobile shell), `border-default/60`; skeletons use the real shape | `rounded-card` + `--mobile-ledger-shadow`, gutter `--mobile-page-x` |
 | States | dashed empty box, `UAlert` for page errors | `MobileEmptyState`, `MobileErrorState`, `USkeleton` |
@@ -61,7 +61,7 @@ Use the strongest existing owner: (1) accepted component; (2) `app.config.ts`; (
 ## Pattern index
 
 Web (`app/components/...`):
-- Shell: `app/AppHeader.vue`, `app/SidebarShell.vue` · Buttons: Nuxt UI + `ui/AppButton.vue` (semantic tones only)
+- Shell: `app/AppHeader.vue`, `app/SidebarShell.vue` · Buttons: Nuxt UI + `ui/AppButton.vue` (semantic tones only) · Close/dismiss X: `ui/CloseButton.vue` (both platforms)
 - Home: `home/HomeJournalCard.vue`, `HomeHabitsCard.vue`, `HomeResurfacingCard.vue`
 - Journal: `journal/JournalCard.vue`, `JournalModal.vue`, `MonthFlowRows.vue`, `WeekFlowRow.vue`, `MonthAccordionHeader.vue`
 - Habits: `habits/HabitSummaryCard.vue`, `HabitDayModal.vue`, `AddHabitModal.vue`, `HabitsManagerModal.vue`, `HabitChartModal.vue`

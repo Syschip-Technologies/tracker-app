@@ -523,11 +523,7 @@ watch(
           <span v-else class="size-7" aria-hidden="true" />
         </template>
         <template #actions>
-          <UButton
-            color="error" variant="soft" square icon="i-lucide-x"
-            class="mobile-icon-button mobile-icon-button--close" aria-label="Close account data"
-            :disabled="account.busy.value" @click="requestClose"
-          />
+          <CloseButton platform="mobile" aria-label="Close account data" :disabled="account.busy.value" @click="requestClose" />
         </template>
       </MobileFullscreenHeader>
     </template>
@@ -569,11 +565,7 @@ watch(
             />
           </div>
           <h2 class="text-balance text-center text-lg font-semibold text-highlighted sm:text-xl">{{ title }}</h2>
-          <UButton
-            color="error" variant="ghost" square icon="i-lucide-x"
-            class="web-close-x justify-self-end" aria-label="Close account data"
-            :disabled="account.busy.value" @click="requestClose"
-          />
+          <CloseButton platform="web" class="justify-self-end" aria-label="Close account data" :disabled="account.busy.value" @click="requestClose" />
         </div>
       </div>
     </template>

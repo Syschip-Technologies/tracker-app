@@ -37,15 +37,7 @@ function openOffer() {
           Get Pro
         </UButton>
         <span v-if="dismissible" class="flex size-11 shrink-0 items-center justify-center">
-          <UButton
-            color="neutral"
-            variant="ghost"
-            square
-            icon="i-lucide-x"
-            class="mobile-icon-button mobile-icon-button--plain"
-            aria-label="Close free trial reminder"
-            @click="access.dismissTrialNotice"
-          />
+          <CloseButton platform="mobile" kind="inline" aria-label="Close free trial reminder" @click="access.dismissTrialNotice" />
         </span>
       </div>
     </div>

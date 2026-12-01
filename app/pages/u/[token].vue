@@ -1102,12 +1102,11 @@ onBeforeUnmount(() => {
               >
                 Cancel
               </button>
-              <UButton
+              <CloseButton
                 v-else-if="banner"
+                kind="inline"
+                platform="web"
                 class="min-h-11 min-w-11 shrink-0 justify-center"
-                color="neutral"
-                variant="ghost"
-                icon="i-lucide-x"
                 aria-label="Dismiss upload message"
                 @click="dismissUploadMessage"
               />
