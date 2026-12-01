@@ -277,7 +277,7 @@ export async function markWebCustomerCleaned(appUserId: string) {
 /** Records an operator refund or chargeback against one settled payment. `revoke` ties it to the
  * payment's covered period, which ends access for that period once the reversal is `success`, and
  * stops renewal now. Refunds start `pending` until the provider confirms them (web sync);
- * chargebacks are recorded as Cashfree reports them. Idempotent per provider refund id. */
+ * chargebacks are recorded as the provider reports them. Idempotent per provider refund id. */
 export async function recordWebReversal(input: {
   subscription: WebSubscriptionRow; payment: WebPaymentRow; providerRefundId: string;
   kind: 'refund' | 'chargeback'; amountMinor: number; revoke: boolean; status: 'pending' | 'success';
@@ -302,7 +302,7 @@ export async function recordWebReversal(input: {
   ]);
 }
 
-/** Cashfree rejected a refund request outright: it will never settle. */
+/** The provider rejected a refund request outright: it will never settle. */
 export async function markWebRefundFailed(subscription: WebSubscriptionRow, providerRefundId: string) {
   await getDb().update(billingWebPayments).set({ status: 'failed', updatedAt: nowIso() }).where(and(
     eq(billingWebPayments.environment, subscription.environment), eq(billingWebPayments.provider, subscription.provider),

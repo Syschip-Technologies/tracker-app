@@ -17,8 +17,7 @@ Tracks are independent unless a box says "needs". Long outside waits come first,
 ### 1. Razorpay international payments (T0053)
 - [x] R1 Ask Razorpay to enable international recurring payments (USD, EUR, GBP, CAD, AUD). Blocks every non-INR tester and every non-INR web subscription.
 - [x] ⏳ R1 Razorpay confirms it's enabled
-- [ ] R2 Send the "still to ask" email, quoting ticket #21996710
-- [ ] ⏳ R2 Razorpay answers (paste the answers here as a note, or tell me)
+- [ ] Ensure renewals are working on domestic and international subscriptions. 
 
 ### 2. Apple organisation membership (T0046, K20)
 - [x] B1 Apple's D-U-N-S lookup finds the company
@@ -48,7 +47,7 @@ Tracks are independent unless a box says "needs". Long outside waits come first,
 - [x] A6 App installed on a phone from Play
 - [x] A6 Android test, part 1, on this build (12 min; where: A6 step 7)
 - [x] A6 Re-check the agent's fixes for your live-build notes (5 min, live build; where: A6 step 7, "Fixes for your notes")
-- [ ] A7 Add licence testers (any time)
+- [x] A7 Add licence testers (any time)
 
 ### 6. Play billing (T0046)
 - [ ] A9 Create the service account for RevenueCat (any time)

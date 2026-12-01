@@ -235,7 +235,7 @@ async function purgeDatabase(job: DeletionJob, preserveStorageWork = false) {
   const now = nowIso();
   const statements = [
     // Web billing rows are retained financial records. Record a durable cancellation intent (the
-    // web sync cancels the Cashfree mandate and tells RevenueCat it will not renew) and replace the
+    // web sync cancels the provider subscription and tells RevenueCat it will not renew) and replace the
     // account link with the opaque billing id. Paid time stays recoverable until it ends.
     {
       sql: `UPDATE billing_web_payments SET user_id='deleted:'||(SELECT s.app_user_id FROM billing_web_subscriptions s

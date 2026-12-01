@@ -37,7 +37,6 @@ const originOf = (value: string | undefined) => {
 }
 const supabaseOrigin = originOf(process.env.SUPABASE_URL) ?? 'https://*.supabase.co'
 const posthogOrigin = originOf(posthogHost)
-const cashfreeOrigins = ['https://sdk.cashfree.com', 'https://sandbox.cashfree.com', 'https://api.cashfree.com']
 // Razorpay Standard Checkout (checkout.js loads from checkout.razorpay.com; it calls api/lumberjack
 // and renders its form and 3-D Secure steps in frames, which frame-src already allows over HTTPS).
 const razorpayOrigins = ['https://checkout.razorpay.com', 'https://api.razorpay.com', 'https://lumberjack.razorpay.com']
@@ -49,9 +48,8 @@ const cspConnectSources = [
   ...mobileApiSources,
   supabaseOrigin,
   ...(analyticsEnabled && posthogOrigin ? [posthogOrigin, posthogOrigin.replace('.i.posthog.com', '-assets.i.posthog.com')] : []),
-  // Web billing checkouts: Razorpay (current) and Cashfree (selectable).
+  // Web billing checkout (Razorpay).
   ...razorpayOrigins,
-  ...cashfreeOrigins,
   ...(isLocalDev ? ['ws:', 'wss:', 'http://localhost:*'] : [])
 ]
 const sentryDsn = process.env.NUXT_PUBLIC_SENTRY_DSN || process.env.SENTRY_DSN || ''
@@ -563,7 +561,7 @@ export default defineNuxtConfig({
     },
     hidePoweredBy: true,
     headers: {
-      // Razorpay and Cashfree checkouts run in cross-origin frames and popups. nuxt-security's default COEP
+      // Razorpay's checkout runs in cross-origin frames and popups. nuxt-security's default COEP
       // (credentialless) makes browsers refuse any frame that does not itself send COEP and CORP, which
       // theirs don't ("api.razorpay.com refused to connect"); nothing here needs cross-origin isolation.
       // COOP still keeps other sites' windows away from ours, while our checkout popups keep their opener.
@@ -585,7 +583,7 @@ export default defineNuxtConfig({
         'frame-src': ["'self'", 'https:'],
         'base-uri': ["'none'"],
         'font-src': ["'self'", 'https:', 'data:'],
-        'form-action': ["'self'", ...razorpayOrigins, ...cashfreeOrigins],
+        'form-action': ["'self'", ...razorpayOrigins],
         'frame-ancestors': ["'self'"],
         'img-src': ["'self'", ...mobileApiSources, 'data:', 'blob:', 'https://cdn.razorpay.com'],
         'object-src': ["'none'"],

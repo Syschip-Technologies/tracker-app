@@ -5,7 +5,7 @@ import { mandateFromRazorpayStatus, type PaymentStatus, type ProviderPayment, ty
 import { WebProviderError } from './providerError';
 
 /** Razorpay Subscriptions adapter: HTTP, signatures and status mapping only. Nothing outside this
- * file knows Razorpay field names (sibling of cashfree.ts). Razorpay owns renewals and retries
+ * file knows Razorpay field names. Razorpay owns renewals and retries
  * (charge at each cycle end, retries T+1..T+3, then `halted`); AMD only reads what happened.
  * Subscription ids are Razorpay's (`sub_…`, stored as `provider_ref`); AMD's ledger id travels in
  * `notes.amd_id`. Amounts are minor units on both sides. */
