@@ -132,7 +132,10 @@ export function useBilling() {
           if (runtime.statusRequest) return runtime.statusRequest.promise;
           throw cause;
         }
-        error.value = 'Purchases could not be verified. Check your connection and retry.';
+        // A plain read is background work (opening the app or Plan, the periodic re-read, a prefetch): when the
+        // connection drops, the last known plan stays and nothing turns red. A refresh someone asked for (Check
+        // purchases again, Restore, a store return, purchase reconciliation) reports its failure.
+        if (forceRefresh) error.value = 'Purchases could not be verified. Check your connection and retry.';
         throw cause;
       } finally {
         request.pending = false;

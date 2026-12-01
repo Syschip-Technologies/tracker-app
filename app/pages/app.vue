@@ -96,9 +96,17 @@ onMounted(() => {
   accessTimer = setInterval(() => {
     accessClock.value = Date.now()
     const endsAt = billing.status.value?.accessStatus === 'trial' ? billing.status.value.trial?.endsAt : null
-    if (endsAt && Date.parse(endsAt) <= accessClock.value) void billing.fetchStatus(true).catch(() => undefined)
+    // A plain read: the server derives the ended trial from the time, and a background failure stays quiet.
+    if (endsAt && Date.parse(endsAt) <= accessClock.value) void billing.fetchStatus().catch(() => undefined)
   }, 60_000)
+  window.addEventListener('online', recheckAccessOnReconnect)
 })
+// Back online: re-read quietly at once, so a plan that failed to load (or went stale offline) settles by itself.
+const recheckAccessOnReconnect = () => {
+  if (!canRenderApp.value) return
+  lastAccessCheckAt = Date.now()
+  void billing.fetchStatus().catch(() => undefined)
+}
 // Pro details should open with its prices ready: load them shortly after the account is known to be able to buy.
 let offersPrefetch: ReturnType<typeof setTimeout> | undefined
 watch(() => billing.status.value, (value) => {
@@ -108,6 +116,7 @@ watch(() => billing.status.value, (value) => {
 }, { immediate: true })
 onBeforeUnmount(() => {
   clearTimeout(offersPrefetch)
+  window.removeEventListener('online', recheckAccessOnReconnect)
   window.removeEventListener(ACCESS_ARCHIVED_EVENT, onAccessArchived)
   document.removeEventListener('visibilitychange', recheckAccessOnReturn)
   if (accessTimer) clearInterval(accessTimer)
