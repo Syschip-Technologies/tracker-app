@@ -16,8 +16,8 @@ AGENT_PW_LOGIN_PATH="/login"
 AGENT_GATE_HINT="pnpm -s gate --dev (no local web build: the Cloudflare preview build checks it after the PR lands)"
 
 # Optional repo-local defaults (empty = use the per-slot config.toml values).
-AGENT_PLANNER_MODEL_DEFAULT="gpt-6.1-sol"
-AGENT_WORKER_MODEL_DEFAULT="gpt-6.1-sol"
+AGENT_PLANNER_MODEL_DEFAULT="gpt-6.2-sol"
+AGENT_WORKER_MODEL_DEFAULT="gpt-6.2-sol"
 AGENT_PLANNER_REASONING_EFFORT_DEFAULT="high"
 AGENT_WORKER_REASONING_EFFORT_DEFAULT="xhigh"
 

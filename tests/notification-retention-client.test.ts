@@ -25,13 +25,15 @@ function transpile(source: string) {
   }).outputText
 }
 
-function habitReminderHarness(options: { native?: boolean } = {}) {
+function habitReminderHarness(options: { native?: boolean; pushConfigured?: boolean; permission?: string } = {}) {
   const scope = effectScope(), user = ref<any>({ id: 'a' }), open = ref(true)
   const settings = ref<any>({ deliveryOptIn: false, timezone: 'Asia/Kolkata' })
   const weekStartsOn = ref<0 | 1>(0)
   const rows = ref<any[]>([]), calls: any[] = []
   const exports: any = {}
   let failSave: any = null, failLoad = false, denied = false, commitBeforeFailure = false
+  let devicePermission = options.permission ?? 'prompt'
+  let pendingPermission: ReturnType<typeof deferred> | null = null
   let pendingLoad: ReturnType<typeof deferred> | null = null
   let cacheOwner: string | null = null
   const reminders = {
@@ -77,15 +79,21 @@ function habitReminderHarness(options: { native?: boolean } = {}) {
     exports, require: (name: string) => name === 'vue' ? vue : name.includes('weekStart') ? weekStartDomain : reminderDomain,
     useReminders: () => reminders, useSupabaseUser: () => user,
     useUserPreferences: () => ({ weekStartsOn }),
-    useNativeCapabilities: () => ({ isNative: () => options.native !== false, requestAndRegisterPushDevice: async () => {
-      calls.push(['permission']); return denied ? { ok: false, reason: 'permission-denied' } : { ok: true }
-    } })
+    useNativeCapabilities: () => ({ isNative: () => options.native !== false,
+      isPushNotificationsConfigured: async () => options.pushConfigured !== false,
+      checkPushPermissions: async () => ({ receive: devicePermission }),
+      requestAndRegisterPushDevice: async () => {
+        calls.push(['permission'])
+        if (pendingPermission) await pendingPermission.promise
+        devicePermission = denied ? 'denied' : 'granted'
+        return denied ? { ok: false, reason: 'permission-denied' } : { ok: true }
+      } })
   }
   new Function(...Object.keys(globals), transpile(readFileSync(resolve(process.cwd(), 'app/composables/useHabitReminderEditor.ts'), 'utf8')))(...Object.values(globals))
   const editor = scope.run(() => exports.useHabitReminderEditor(open))
   return { editor, user, open, settings, rows, calls, reminders, weekStartsOn,
     primeCache: () => { cacheOwner = user.value?.id },
-    failSave: (value: any) => { failSave = value }, commitBeforeFailure: () => { commitBeforeFailure = true }, failLoad: () => { failLoad = true }, deny: () => { denied = true },
+    failSave: (value: any) => { failSave = value }, commitBeforeFailure: () => { commitBeforeFailure = true }, failLoad: () => { failLoad = true }, deny: () => { denied = true }, deferPermission: () => { pendingPermission = deferred(); return pendingPermission },
     deferLoad: () => { pendingLoad = deferred(); return pendingLoad }, close: () => scope.stop() }
 }
 
@@ -93,7 +101,7 @@ test('reminder checkbox and segmented time input round-trip their canonical draf
   function control(relative: string, model: ReturnType<typeof ref>, exposed: string) {
     const source = parseSfc(readFileSync(resolve(process.cwd(), relative), 'utf8')).descriptor.scriptSetup!.content
     const globals = { exports: {}, require: () => ({ Time }), computed,
-      defineModel: () => model, defineProps: () => ({}), useMobileShellRuntime: () => ({ useMobileShell: ref(false) }) }
+      defineModel: () => model, defineProps: () => ({}), defineOptions: () => undefined, useMobileShellRuntime: () => ({ useMobileShell: ref(false) }) }
     return new Function(...Object.keys(globals), `${transpile(source)}\nreturn ${exposed};`)(...Object.values(globals))
   }
   const mode = ref('selected_days')
@@ -119,6 +127,19 @@ test('reminder checkbox and segmented time input round-trip their canonical draf
   assert.equal(input.value, undefined)
   time.value = 'bad'
   assert.equal(input.value, undefined)
+
+  // AM/PM is its own tap control (Android keyboards can't change Reka's day-period segment, T0061).
+  const clock = control('app/components/reminders/ReminderTimeInput.vue', time, '{ period, setPeriod }')
+  for (const [from, next, expected] of [['07:45', 'PM', '19:45'], ['19:45', 'AM', '07:45'], ['00:05', 'PM', '12:05'],
+    ['12:30', 'AM', '00:30'], ['09:00', 'AM', '09:00']] as const) {
+    time.value = from
+    clock.setPeriod(next)
+    assert.equal(time.value, expected)
+    assert.equal(clock.period.value, next)
+  }
+  time.value = ''
+  clock.setPeriod('PM')
+  assert.equal(time.value, '', 'no time to move')
 })
 
 test('habit reminder drafts default off, validate time/days, and request permission only explicitly', async () => {
@@ -151,6 +172,87 @@ test('habit reminder drafts default off, validate time/days, and request permiss
     assert.equal(h.calls.find(call => call[0] === 'create')[1].time, '06:00')
     assert.equal(h.calls.filter(call => call[0] === 'consent').length, 0)
   } finally { h.close() }
+})
+
+test('turning a habit reminder on asks for notifications only when this device or the account cannot deliver', async () => {
+  const settle = async () => { for (let i = 0; i < 6; i += 1) await flushRequests() }
+  const h = habitReminderHarness()
+  try {
+    await h.editor.load(null)
+    h.editor.setEnabled(true)
+    assert.equal(h.editor.enabled.value, true)
+    assert.equal(h.editor.permissionPending.value, true)
+    assert.match(h.editor.validationError.value, /Finish allowing/, 'saving waits for the prompt')
+    await settle()
+    assert.deepEqual(h.calls.map(call => call[0]), ['permission', 'consent'])
+    assert.equal(h.settings.value.deliveryOptIn, true)
+    assert.equal(h.editor.permissionPending.value, false)
+    h.editor.setEnabled(false)
+    h.editor.setEnabled(true)
+    await settle()
+    assert.equal(h.calls.length, 2, 'already delivering: no second prompt')
+  } finally { h.close() }
+
+  // Permission already granted, account delivery off: no prompt to stand in for consent, so nothing is written;
+  // the "Allow notifications" card stays the explicit way (review r20261127090927-drl F1).
+  const granted = habitReminderHarness({ permission: 'granted' })
+  try {
+    await granted.editor.load(null)
+    granted.editor.setEnabled(true)
+    await settle()
+    assert.deepEqual(granted.calls, [])
+    assert.equal(granted.settings.value.deliveryOptIn, false)
+    assert.equal(granted.editor.permissionPending.value, false)
+  } finally { granted.close() }
+
+  // Switched off while setup is still running: the device may register, but the account write is skipped.
+  const cancelled = habitReminderHarness()
+  try {
+    await cancelled.editor.load(null)
+    const registration = cancelled.deferPermission()
+    cancelled.editor.setEnabled(true)
+    await settle()
+    cancelled.editor.setEnabled(false)
+    registration.resolve(undefined)
+    await settle()
+    assert.deepEqual(cancelled.calls.map(call => call[0]), ['permission'])
+    assert.equal(cancelled.settings.value.deliveryOptIn, false)
+    assert.equal(cancelled.editor.permissionPending.value, false)
+    assert.equal(cancelled.editor.dirty.value, false, 'the draft ends unchanged')
+  } finally { cancelled.close() }
+
+  // The account opted in on another device, but this one never allowed notifications.
+  const other = habitReminderHarness()
+  try {
+    other.settings.value.deliveryOptIn = true
+    await other.editor.load(null)
+    other.editor.setEnabled(true)
+    await settle()
+    assert.deepEqual(other.calls.map(call => call[0]), ['permission', 'consent'])
+  } finally { other.close() }
+
+  // Denied: the reminder stays on and the habit can still be saved.
+  const denied = habitReminderHarness()
+  try {
+    denied.deny()
+    await denied.editor.load(null)
+    denied.editor.setEnabled(true)
+    await settle()
+    assert.equal(denied.editor.enabled.value, true)
+    assert.match(denied.editor.permissionMessage.value, /still save/)
+    assert.equal(denied.editor.validationError.value, null)
+  } finally { denied.close() }
+
+  for (const options of [{ native: false }, { pushConfigured: false }]) {
+    const quiet = habitReminderHarness(options)
+    try {
+      await quiet.editor.load(null)
+      quiet.editor.setEnabled(true)
+      await settle()
+      assert.deepEqual(quiet.calls, [], JSON.stringify(options))
+      assert.equal(quiet.editor.permissionMessage.value, null)
+    } finally { quiet.close() }
+  }
 })
 
 test('habit reminder summaries follow week-start settings without remapping saved weekday identities', async () => {

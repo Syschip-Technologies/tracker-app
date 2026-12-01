@@ -147,8 +147,9 @@ const recoveryRedirectTarget = computed(() =>
 const signupAf = signupAttributionFromQuery(route.query.af);
 
 const trackSignupCompleted = async (userId: string | null | undefined) => {
-  // Started first, so it is under way before an OAuth popup closes; the server counts new accounts once.
-  if (userId) void reportPublicSignup(signupAf);
+  // The server counts new accounts once. An OAuth popup leaves it to its opener (login.vue): the popup closes at
+  // once, which cancels its own request (a "Failed to fetch", shown by the dev error overlay; T0061).
+  if (userId && !isPopup.value) void reportPublicSignup(signupAf);
   if (!userId || analyticsConsent.ownerId.value !== userId) return;
   await analyticsConsent.adoptAnonymousChoiceForSignup();
 };
@@ -586,10 +587,6 @@ onUnmounted(() => {
               Resend code
             </UButton>
           </div>
-
-          <p class="text-center text-xs leading-relaxed text-[color:var(--auth-text-faint)]">
-            You can also verify by opening the link in the same email.
-          </p>
 
           <p class="text-center text-sm text-[color:var(--auth-text-muted)]">
             Already have an account?

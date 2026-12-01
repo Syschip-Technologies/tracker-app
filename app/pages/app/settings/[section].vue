@@ -251,8 +251,10 @@ const pushAccountId = computed(() => {
   const current = user.value as { id?: string; sub?: string } | null
   return current?.id || current?.sub || null
 })
+// Also shown while account delivery is off, so turning it on is always this explicit tap (never a side effect).
+const pushDeliveryOff = computed(() => reminders.settings.value?.deliveryOptIn === false)
 const showPushSetup = computed(() => (isNative.value || isPreview.value) && pushPermissionReady.value
-  && (pushPermission.value !== 'granted' || pushSetupFailed.value))
+  && (pushPermission.value !== 'granted' || pushSetupFailed.value || pushDeliveryOff.value))
 let pushPermissionRequest = 0
 let pushDisposed = false
 let removePushResume: (() => void) | undefined
@@ -293,6 +295,8 @@ const registerPush = async () => {
     if (pushDisposed || accountId !== pushAccountId.value) return
     if (!result?.ok) {
       if (result?.reason === 'permission-denied') pushPermission.value = 'denied'
+      // Keep the row (message and retry) visible when a granted device fails to register.
+      else if (result?.reason !== 'not-native' && result?.reason !== 'not-configured') pushSetupFailed.value = true
       pushMessage.value = result?.reason === 'not-native'
         ? 'Push registration is available in the installed mobile app.'
         : result?.reason === 'permission-denied'
@@ -312,11 +316,29 @@ const registerPush = async () => {
     void haptics.success()
   } catch {
     if (pushDisposed || accountId !== pushAccountId.value) return
+    pushSetupFailed.value = true
     pushMessage.value = 'Could not enable notifications. Try again.'
     void haptics.error()
   } finally {
     pushEnabling.value = false
   }
+}
+
+// Turning a reminder on (its switch or a new one) asks for this device's permission when it isn't granted (owner,
+// 2026-11-27): the system prompt is the consent, as with Enable, and a denial shows on the device row. With permission
+// granted it never turns on account delivery silently; the device row's Enable stays the explicit way.
+const ensurePushForReminder = async () => {
+  if (!isNative.value || pushEnabling.value || pushDisposed) return
+  const accountId = pushAccountId.value
+  try {
+    if (!(await nativeCapabilities.isPushNotificationsConfigured())) return
+    const permission = await push.refreshPermission()
+    if (pushDisposed || pushEnabling.value || accountId !== pushAccountId.value) return
+    if (permission?.receive === 'granted') return
+  } catch {
+    return
+  }
+  await registerPush()
 }
 
 watch(pushAccountId, () => {
@@ -526,7 +548,7 @@ onBeforeUnmount(() => {
       </template>
 
       <template v-else-if="section === 'notifications'">
-        <RemindersSettingsCard :device-ready="pushPermissionReady">
+        <RemindersSettingsCard :device-ready="pushPermissionReady" @reminder-enabled="ensurePushForReminder">
           <template #device>
             <MobileRowGroup v-if="showPushSetup" label="This device">
               <MobileSettingsControlRow
@@ -537,7 +559,9 @@ onBeforeUnmount(() => {
                   ? 'Unavailable in this build'
                   : pushPermission === 'denied'
                     ? 'Blocked in system settings'
-                    : 'Permission needed'"
+                    : pushPermission === 'granted'
+                      ? 'Off for this account'
+                      : 'Permission needed'"
               >
                 <UButton
                   color="primary"

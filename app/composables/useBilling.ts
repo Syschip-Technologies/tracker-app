@@ -398,6 +398,13 @@ export function useBilling() {
       if (source === 'web') return;
       const url = source === 'apple' ? 'https://apps.apple.com/account/subscriptions' : 'https://play.google.com/store/account/subscriptions';
       current();
+      // A cancel or plan change made in the store must show on return, not after the app's 5-minute access recheck.
+      const refreshOnReturn = () => {
+        if (document.visibilityState !== 'visible') return;
+        document.removeEventListener('visibilitychange', refreshOnReturn);
+        try { current(); void fetchStatus(true).catch(() => undefined); } catch { /* account changed */ }
+      };
+      document.addEventListener('visibilitychange', refreshOnReturn);
       await (await import('@capacitor/browser')).Browser.open({ url });
     } catch (cause) {
       current();
