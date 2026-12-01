@@ -1,12 +1,12 @@
 <script setup lang="ts">
-import { ref, onMounted, computed } from 'vue';
+import { ref, onMounted, onBeforeUnmount, computed } from 'vue';
 import { PLAN_LIMITS, isUnlimitedCount } from '~~/lib/domain/billing';
 import { formatWebMoney } from '~~/lib/domain/webBilling';
 import { useBilling } from '~~/app/composables/useBilling';
 
 defineProps<{ mobile?: boolean }>();
 
-const { status, isLoading, isPro, usage, error, fetchStatus, manageSubscription, channel,
+const { status, isLoading, isPro, usage, error, pendingPurchase, fetchStatus, manageSubscription, channel,
   webSubscription, webReturnPending: returningFromCheckout, webHistory, loadWebSubscription, loadWebHistory, cancelWebSubscription } = useBilling();
 const showWebSubscription = computed(() => channel === 'web' && (returningFromCheckout.value
   || (webSubscription.value !== null && !['expired', 'abandoned'].includes(webSubscription.value.state))));
@@ -77,12 +77,19 @@ function formatStorageGb(bytes: number): string {
   return Number.parseFloat(gigabytes.toFixed(gigabytes < 1 ? 2 : 1)).toString();
 }
 
-// Opening Plan reads fresh status (usage is recomputed per read; the server re-syncs a purchase snapshot older
-// than five minutes, and webhooks, store returns and the native SDK listener update it sooner), so there is no
-// routine refresh button: a manual re-check shows only while the store check is unavailable or a purchase pends.
-const needsRecheck = computed(() => status.value?.accessStatus === 'verification_unavailable'
-  || status.value?.accessStatus === 'purchase_pending');
+// Plan reads fresh status on open and every five minutes while it stays visible (usage is recomputed per read;
+// the server re-syncs a purchase snapshot older than five minutes, and webhooks, store returns and the native SDK
+// listener update it sooner), so there is no routine refresh button. A manual re-check shows only when it can
+// help: a status read failed, the store check is unavailable, or a purchase is pending.
+const needsRecheck = computed(() => Boolean(error.value) || !status.value
+  || status.value?.accessStatus === 'verification_unavailable' || status.value?.accessStatus === 'purchase_pending'
+  || (pendingPurchase.value && !isPro.value));
+let revalidateTimer: ReturnType<typeof setInterval> | undefined;
+onBeforeUnmount(() => clearInterval(revalidateTimer));
 onMounted(() => {
+  revalidateTimer = setInterval(() => {
+    if (document.visibilityState === 'visible' && !returningFromCheckout.value) fetchStatus().catch(() => {});
+  }, 300_000);
   if (!returningFromCheckout.value) fetchStatus().catch(() => {});
   if (channel === 'web') {
     void loadWebSubscription().catch(() => undefined);

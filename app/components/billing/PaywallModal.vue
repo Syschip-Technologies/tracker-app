@@ -103,9 +103,15 @@ function regularPrice(offer: { cadence: BillingCadence; currency: string; amount
   const regular = WEB_REGULAR_PRICES[offer.currency as WebCurrencyCode][offer.cadence];
   return regular > Math.round(offer.amount * 100) ? formatWebMoney(regular, offer.currency) : null;
 }
-const reassurance = computed(() => channel === 'web'
-  ? 'Cancel anytime. 14-day money-back on your first purchase.'
-  : `Cancel anytime in ${channel === 'apple' ? 'the App Store' : 'Google Play'}.`);
+// Beside the purchase button, so price, period and what follows a store trial are visible with it on any screen.
+const purchaseTerms = computed(() => {
+  const offer = selected.value;
+  if (!offer) return null;
+  const period = offer.cadence === 'annual' ? 'year' : 'month';
+  const cancel = channel === 'web' ? 'Cancel anytime; 14-day money-back on your first purchase.'
+    : `Cancel anytime in ${channel === 'apple' ? 'the App Store' : 'Google Play'}.`;
+  return `${offer.trial ? `${offer.trial} free, then ` : ''}${offer.price} / ${period}, renews until cancelled. ${cancel}`;
+});
 function dismiss() {
   analytics.capture('paywall_dismissed', { trigger: trigger.value,
     resource: props.reason ?? null, platform: channel });
@@ -157,8 +163,8 @@ async function complete(action: () => Promise<unknown>) {
     one line of fine print. The footer is one row (Back, only when opened from the limit sheet, beside the
     purchase button), the cancel-anytime line, and recovery actions in rare states; X is the only dismiss. No boxed sections other than the plan choices
     and no usage numbers (Plan & usage and the limit sheet own those). Prices are prefetched (app.vue), so a
-    skeleton shows only while no plans are known. The renewal price and period, Restore, Terms and Privacy stay
-    visible before purchase (store rules).
+    skeleton shows only while no plans are known. The selected price, period and what follows a store trial sit
+    beside the purchase button; Restore, Terms and Privacy stay visible before purchase (store rules).
   -->
   <DefineContent>
     <div class="space-y-6">
@@ -198,7 +204,7 @@ async function complete(action: () => Promise<unknown>) {
           <span class="min-w-0 flex-1">
             <span class="flex flex-wrap items-center gap-x-2 gap-y-1">
               <span class="text-sm font-semibold text-highlighted">{{ offer.cadence === 'annual' ? 'Annual' : 'Monthly' }}</span>
-              <UBadge v-if="offer.cadence === 'annual' && annualFraming?.savingPercent" color="primary" variant="subtle" size="xs">Save {{ annualFraming.savingPercent }}%</UBadge>
+              <UBadge v-if="offer.cadence === 'annual' && annualFraming?.savingPercent" color="primary" variant="subtle" size="xs">Save {{ annualFraming.savingPercent }}% on monthly</UBadge>
             </span>
             <span v-if="offer.cadence === 'annual' && annualFraming" class="block text-xs text-muted">{{ annualFraming.monthlyEquivalent }} / month</span>
             <span v-if="offer.trial" class="block text-xs text-muted">{{ offer.trial }} free</span>
@@ -252,8 +258,8 @@ async function complete(action: () => Promise<unknown>) {
       </div>
 
       <div class="space-y-1.5 text-center text-caption text-muted">
-        <p v-if="selected && canBuy">
-          {{ selected.trial ? 'Payment method required for the free trial. ' : '' }}Renews at {{ selected.price }} / {{ cadence === 'annual' ? 'year' : 'month' }} until you cancel.{{ channel === 'web' && webCurrency && webTaxNote(webCurrency) ? ` ${webTaxNote(webCurrency)}` : '' }}
+        <p v-if="selected && canBuy && (selected.trial || (channel === 'web' && webCurrency && webTaxNote(webCurrency)))">
+          {{ selected.trial ? 'Payment method required for the free trial. ' : '' }}{{ channel === 'web' && webCurrency ? webTaxNote(webCurrency) : '' }}
         </p>
         <p class="flex flex-wrap gap-x-3 gap-y-1" :class="useMobileShell ? 'justify-end' : 'justify-center'">
           <button
@@ -282,10 +288,7 @@ async function complete(action: () => Promise<unknown>) {
           {{ selected?.trial ? 'Start free trial' : 'Subscribe' }}
         </UButton>
       </div>
-      <p v-if="showSubscribe" class="flex items-center justify-center gap-1.5 text-xs text-muted">
-        <UIcon name="i-lucide-circle-check" class="size-3.5 shrink-0 text-primary" aria-hidden="true" />
-        <span>{{ reassurance }}</span>
-      </p>
+      <p v-if="showSubscribe && purchaseTerms" class="text-center text-xs text-muted">{{ purchaseTerms }}</p>
       <div v-if="sources.length || pendingPurchase || status?.accessStatus === 'verification_unavailable' || !status || (purchaseEnabled && !offers.length && !isPro && !isCatalogLoading)" class="flex flex-wrap items-center justify-center gap-2">
         <UButton v-for="source in sources.filter(item => !(channel === 'web' && item === 'web'))" :key="source" color="neutral" variant="outline" @click="manageSubscription(source)">
           {{ source === 'apple' ? 'Manage Apple' : source === 'google' ? 'Manage Google Play' : 'Purchased on the website' }}

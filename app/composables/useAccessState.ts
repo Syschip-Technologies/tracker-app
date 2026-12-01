@@ -12,7 +12,7 @@ import { isPurchasableAccess, TRIAL_DURATION_DAYS } from '~~/lib/domain/billing'
  * they explain why adding and editing are blocked.
  */
 export function useAccessState() {
-  const { status } = useBilling();
+  const { status, pendingPurchase } = useBilling();
   const preferences = useUserPreferences();
   const inTrial = computed(() => status.value?.accessStatus === 'trial');
   const archived = computed(() => Boolean(status.value?.quotaEnforcementEnabled) && status.value?.accessStatus === 'archived');
@@ -33,7 +33,8 @@ export function useAccessState() {
     const value = status.value;
     if (!value) return 'Loading';
     if (value.accessStatus === 'verification_unavailable') return 'Unverified';
-    if (value.accessStatus === 'purchase_pending') return 'Syncing';
+    // A store payment still pending on this device shows as syncing before the server hears of it.
+    if (value.accessStatus === 'purchase_pending' || (pendingPurchase.value && !value.isPro)) return 'Syncing';
     if (value.isPro) return 'Pro';
     return inTrial.value ? 'Free trial' : 'Trial ended';
   });
