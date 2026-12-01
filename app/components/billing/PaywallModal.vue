@@ -17,7 +17,7 @@ const emit = defineEmits<{ 'update:open': [value: boolean]; close: []; back: [];
 const { useMobileShell } = useMobileShellRuntime();
 const legalLink = useLegalLink();
 const { status, isPro, offers, isLoading, isCatalogLoading, isPurchasing, isRestoring, pendingPurchase,
-  canPurchase, channel, error, loadOffers, purchase, restorePurchases, fetchStatus, manageSubscription,
+  canPurchase, channel, error, loadOffers, purchase, restorePurchases, fetchStatus, recheckStatus, manageSubscription,
   webOffers, webCurrency, webDetails, applyWebCurrency, canReplaceWebMandate } = useBilling();
 // Trial and archived accounts can buy (T0051); a web subscriber in a failed-renewal grace period can switch payment method.
 const canBuy = computed(() => !isPro.value || canReplaceWebMandate.value);
@@ -320,8 +320,8 @@ async function complete(action: () => Promise<unknown>) {
         </UButton>
         <UButton
           v-if="pendingPurchase || status?.accessStatus === 'verification_unavailable'" variant="outline"
-          :loading="isLoading" @click="checkPurchases(() => fetchStatus(true))">Refresh purchases</UButton>
-        <UButton v-if="!status" variant="outline" :loading="isLoading" @click="() => { void fetchStatus(); }">Try again</UButton>
+          :loading="isLoading" @click="checkPurchases(() => recheckStatus())">Refresh purchases</UButton>
+        <UButton v-if="!status" variant="outline" :loading="isLoading" @click="() => { void recheckStatus(false).catch(() => undefined); }">Try again</UButton>
         <UButton v-if="purchaseEnabled && !offers.length && !isPro && !isCatalogLoading" color="neutral" variant="outline" @click="() => { void loadOffers(); }">Retry loading prices</UButton>
       </div>
     </div>

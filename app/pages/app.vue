@@ -105,7 +105,10 @@ onMounted(() => {
 const recheckAccessOnReconnect = () => {
   if (!canRenderApp.value) return
   lastAccessCheckAt = Date.now()
-  void billing.fetchStatus().catch(() => undefined)
+  // The read may join one started before the connection returned; if that fails, try once more with a fresh request.
+  void billing.fetchStatus().catch(() => {
+    if (canRenderApp.value && navigator.onLine) void billing.fetchStatus().catch(() => undefined)
+  })
 }
 // Pro details should open with its prices ready: load them shortly after the account is known to be able to buy.
 let offersPrefetch: ReturnType<typeof setTimeout> | undefined

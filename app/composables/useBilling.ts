@@ -37,6 +37,8 @@ export function useBilling() {
   const isRestoring = useState('billing_restoring', () => false);
   const isCatalogLoading = useState('billing_catalog_loading', () => false);
   const pendingPurchase = useState('billing_pending_purchase', () => false);
+  /** The latest status read failed (the last known plan is still shown); cleared by the next success. */
+  const statusReadFailed = useState('billing_status_read_failed', () => false);
   const error = useState<string | null>('billing_error', () => null);
   const offers = useState<BillingOffer[]>('billing_offers', () => []);
   const webOffers = useState<WebOffersResponse | null>('billing_web_offers', () => null);
@@ -79,6 +81,7 @@ export function useBilling() {
     isRestoring.value = false;
     isCatalogLoading.value = false;
     pendingPurchase.value = false;
+    statusReadFailed.value = false;
     error.value = null;
     useState<null>('billing_limit_stage', () => null).value = null;
     useState<null>('billing_limit_context', () => null).value = null;
@@ -104,6 +107,16 @@ export function useBilling() {
   }
   const guard = () => { syncOwner(); return runtime.session.capture(); };
 
+  /** A status check someone asked for (Check purchases again, Try again): its failure is reported, including when it
+   * joined a background read already in flight. Background reads stay quiet (fetchStatus). */
+  function recheckStatus(forceRefresh = true) {
+    const current = guard();
+    return fetchStatus(forceRefresh).catch((cause) => {
+      try { current(); error.value = 'Purchases could not be verified. Check your connection and retry.'; } catch { /* account changed */ }
+      throw cause;
+    });
+  }
+
   async function fetchStatus(forceRefresh = false, timeoutMs = 10_000) {
     const current = guard();
     const pending = runtime.statusRequest;
@@ -124,6 +137,7 @@ export function useBilling() {
         }
         status.value = result;
         error.value = null;
+        statusReadFailed.value = false;
         if (result.isPro) pendingPurchase.value = false;
         return result;
       } catch (cause) {
@@ -132,10 +146,9 @@ export function useBilling() {
           if (runtime.statusRequest) return runtime.statusRequest.promise;
           throw cause;
         }
-        // A plain read is background work (opening the app or Plan, the periodic re-read, a prefetch): when the
-        // connection drops, the last known plan stays and nothing turns red. A refresh someone asked for (Check
-        // purchases again, Restore, a store return, purchase reconciliation) reports its failure.
-        if (forceRefresh) error.value = 'Purchases could not be verified. Check your connection and retry.';
+        // Reads report nothing themselves: when the connection drops the last known plan stays and nothing turns
+        // red. `statusReadFailed` lets Plan offer a quiet retry; recheckStatus reports for a check someone asked for.
+        statusReadFailed.value = true;
         throw cause;
       } finally {
         request.pending = false;
@@ -472,7 +485,7 @@ export function useBilling() {
 
   return { status, isLoading, isPurchasing, isRestoring, isCatalogLoading, pendingPurchase, error, offers, canPurchase, channel,
     isPro, usage: computed(() => status.value?.usage ?? null), capabilities: computed(() => status.value?.capabilities ?? null),
-    fetchStatus, loadOffers: () => loadOffers(), prefetchOffers, purchase: (cadence: BillingCadence = 'annual') => transact(cadence),
+    fetchStatus, recheckStatus, statusReadFailed, loadOffers: () => loadOffers(), prefetchOffers, purchase: (cadence: BillingCadence = 'annual') => transact(cadence),
     restorePurchases: () => transact(), manageSubscription, resetBillingState,
     webOffers, webCurrency, webDetails, webSubscription, webReturnPending, webHistory, loadWebHistory, applyWebCurrency, canReplaceWebMandate, loadWebSubscription, cancelWebSubscription, confirmWebReturn };
 }

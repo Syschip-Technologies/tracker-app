@@ -9,7 +9,7 @@ const props = defineProps<{ mobile?: boolean }>();
 const platform = computed(() => props.mobile ? 'mobile' as const : 'web' as const);
 const [DefineGroup, Group] = createReusableTemplate<{ label: string }>();
 
-const { status, isLoading, isPro, usage, error, pendingPurchase, fetchStatus, manageSubscription, channel,
+const { status, isLoading, isPro, usage, error, pendingPurchase, statusReadFailed, fetchStatus, recheckStatus, manageSubscription, channel,
   webSubscription, webReturnPending: returningFromCheckout, webHistory, loadWebSubscription, loadWebHistory, cancelWebSubscription } = useBilling();
 const showWebSubscription = computed(() => channel === 'web' && (returningFromCheckout.value
   || (webSubscription.value !== null && !['expired', 'abandoned'].includes(webSubscription.value.state))));
@@ -92,7 +92,7 @@ function formatStorageGb(bytes: number): string {
 // the server re-syncs a purchase snapshot older than five minutes, and webhooks, store returns and the native SDK
 // listener update it sooner), so there is no routine refresh button. A manual re-check shows only when it can
 // help: a status read failed, the store check is unavailable, or a purchase is pending.
-const needsRecheck = computed(() => Boolean(error.value) || !status.value
+const needsRecheck = computed(() => Boolean(error.value) || statusReadFailed.value || !status.value
   || status.value?.accessStatus === 'verification_unavailable' || status.value?.accessStatus === 'purchase_pending'
   || (pendingPurchase.value && !isPro.value));
 let revalidateTimer: ReturnType<typeof setInterval> | undefined;
@@ -179,7 +179,7 @@ const usageRows = computed(() => {
             aria-label="Check purchases again"
             class="mobile-icon-button mobile-icon-button--plain shrink-0"
             :loading="isLoading"
-            @click="fetchStatus(true).catch(() => undefined)"
+            @click="recheckStatus().catch(() => undefined)"
           />
         </div>
       </MobileSettingsControlRow>
@@ -236,7 +236,7 @@ const usageRows = computed(() => {
             icon="i-lucide-refresh-cw"
             aria-label="Check purchases again"
             :loading="isLoading"
-            @click="fetchStatus(true).catch(() => undefined)"
+            @click="recheckStatus().catch(() => undefined)"
           />
         </div>
       </div>
@@ -297,7 +297,11 @@ const usageRows = computed(() => {
             <span class="font-medium text-highlighted">{{ row.label }}</span>
             <span :class="row.full ? 'text-warning' : row.color === 'success' ? 'text-highlighted' : 'text-muted'">{{ row.value }}</span>
           </div>
-          <UProgress v-if="row.percent !== null" :model-value="row.percent" size="xs" :color="row.color" :aria-label="`${row.label} used`" />
+          <!-- Journal entries' full bar is decorative (no quota): hidden from assistive technology. -->
+          <UProgress
+            v-if="row.percent !== null" :model-value="row.percent" size="xs" :color="row.color"
+            v-bind="row.color === 'success' ? { 'aria-hidden': 'true' } : { 'aria-label': `${row.label} used` }"
+          />
         </div>
       </div>
     </div>
