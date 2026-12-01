@@ -51,12 +51,12 @@ Tracks are independent unless a box says "needs". Long outside waits come first,
 - [x] A7 Add licence testers (any time)
 
 ### 6. Play billing (T0046)
-- [ ] A9 Create the service account for RevenueCat (any time)
-- [ ] A8 Create the subscription (needs A6's first upload and A4a's merchant account; not the bank verification)
-- [ ] A10 Connect Play to RevenueCat (needs A9; its last step, importing the products, needs A8)
-- [ ] ⏳ A10 RevenueCat accepts the credentials (up to 36 h)
-- [ ] A10 Send me the `goog_` key and say "approve Play billing on preview"
-- [ ] A10 Preview purchase webhook: secret and RevenueCat webhook (5 min; where: A10 step 6)
+- [x] A9 Create the service account for RevenueCat (any time)
+- [x] A8 Create the subscription (needs A6's first upload and A4a's merchant account; not the bank verification)
+- [x] A10 Connect Play to RevenueCat (needs A9; its last step, importing the products, needs A8)
+- [x] ⏳ A10 RevenueCat accepts the credentials (up to 36 h)
+- [x] A10 Send me the `goog_` key and say "approve Play billing on preview"
+- [x] A10 Preview purchase webhook: secret and RevenueCat webhook (5 min; where: A10 step 6)
 - [ ] ⏳ A11 Agent: build 3 with Play Billing ready and the T0061 fixes landed, automated tests passed
 - [ ] A11 Android test, part 2: update and billing (15 min; needs A7)
 - [ ] A11 Only if part 2 found bugs: one fix build, re-check just those items
@@ -364,6 +364,10 @@ Play Console → app → **Monetise with Play** → **Products** → **Subscript
 
 **Agent** first builds build 3 with Play Billing on, runs the automated tests, checks that preview offers Play checkout and that `pnpm release:config --live preview` passes (needs A10 step 6). You sign it (A6 step 2) and upload it (A6 step 5). Use a Gmail from the licence-tester list (A7), so purchases are free and renew every 5 minutes. Steps 5 and 6 are mostly waiting.
 
+Notes: the "Manage Google Play" button goes to a web browser link instead of the Google Play app. Is that expected behavior? If we can go to the Play Store app, that might be better UX. 
+There is a major regression in step 6, where the app is showing the free trial plan instead of the existing Pro subscription that has been cancelled. Diagnose that and fix it. 
+The rest of the steps behave as expected. 
+
 1. **Update (1 min).** Update the app from Play; don't uninstall it. You're still signed in.
 2. **Buy (2 min).** Settings → Plan → **Get Pro**. Monthly and Annual both show prices → **Monthly** → pay with **Test card, always approves**. If the Play sheet shows your real card instead, close it without paying: that Google account isn't on the Core Testers list, so it would be charged and preview wouldn't grant Pro. Plan shows Pro, with "Subscribed via google · Renews …". Note the time.
 3. **Deletion notice (30 s).** Settings → **Delete account**: it tells you to cancel in Google Play first. Back out without deleting.
@@ -372,9 +376,9 @@ Play Console → app → **Monetise with Play** → **Products** → **Subscript
    - Part 1's offline journal line is there, which shows it reached the server.
 5. **Renewal and cancel (about 5 min after buying).**
    - Play Store → profile picture → **Payments & subscriptions** → **Subscriptions**: it has renewed.
-   - In the app: Plan → **Manage Google Play** → **Cancel subscription**.
-   - Back in the app, Plan shows "Access until …". If it still says "Renews", wait a minute and tap **Refresh purchases**; tell me if that was needed.
-6. **Expiry (about 5 min later).** Reopen Plan (tap **Refresh purchases** if it hasn't changed, and tell me). It no longer says "Subscribed via google" (it may still show a trial, if the account has one), and the journal is still readable.
+   - In the app: Plan → **Manage Google Play**: it opens the Play Store app on this subscription → **Cancel subscription**.
+   - Back in the app, Plan shows "Access until …". If it still says "Renews", wait a minute, then close and reopen Plan (it re-reads on open); tell me if that was needed.
+6. **Expiry (at the end of the paid period: 5 min for Monthly, 30 min for Annual).** Reopen Plan (if it hasn't changed, close and reopen it once more, and tell me). It shows **Pro ended** with the date, never the free trial: buying Pro uses up the trial. The journal is still readable but read-only, with **Get Pro** offered.
 
 If something fails: I fix it with the fast loop (A6), all the fixes go into one build, and you re-check only the items that failed.
 
