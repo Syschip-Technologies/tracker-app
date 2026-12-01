@@ -4,6 +4,8 @@ import { PLAN_LIMITS, isUnlimitedCount } from '~~/lib/domain/billing';
 import { formatWebMoney } from '~~/lib/domain/webBilling';
 import { useBilling } from '~~/app/composables/useBilling';
 
+defineProps<{ mobile?: boolean }>();
+
 const { status, isLoading, isPro, usage, error, fetchStatus, manageSubscription, channel,
   webSubscription, webReturnPending: returningFromCheckout, webHistory, loadWebSubscription, loadWebHistory, cancelWebSubscription } = useBilling();
 const showWebSubscription = computed(() => channel === 'web' && (returningFromCheckout.value
@@ -31,6 +33,43 @@ const paidAccess = computed(() => latest((status.value?.subscriptions ?? []).fil
 const grantAccess = computed(() => latest((status.value?.subscriptions ?? []).filter(item => item.isActive && item.source === 'promotional')));
 const billingPaywall = useBillingPaywall();
 const access = useAccessState();
+const planDetail = computed(() => {
+  const billing = status.value;
+  if (!billing) return;
+
+  if (isPro.value) {
+    const paid = paidAccess.value;
+    const grant = grantAccess.value;
+    const source = paid?.source ?? (grant ? null : billing.source);
+    const state = paid ? paid.state : billing.subscriptionState;
+    const periodEnd = paid ? paid.currentPeriodEndsAt : billing.currentPeriodEndsAt;
+    const cancels = paid ? paid.cancelAtPeriodEnd : billing.cancelAtPeriodEnd;
+    const details: string[] = [];
+    if (source) {
+      details.push(`Subscribed via ${source}`);
+      if (state === 'trial' && billing.trialEndsAt) {
+        details.push(`Trial ends ${new Date(billing.trialEndsAt).toLocaleDateString()}`);
+      } else if (periodEnd) {
+        details.push(`${cancels ? 'Access until' : 'Renews'} ${new Date(periodEnd).toLocaleDateString()}`);
+      }
+    }
+    if (grant) {
+      details.push(grant.currentPeriodEndsAt
+        ? `Complimentary Pro until ${new Date(grant.currentPeriodEndsAt).toLocaleDateString()}`
+        : 'Complimentary Pro');
+    }
+    if (details.length) return details.join(' · ');
+  }
+
+  if (access.inTrial.value && access.trialEndsAt.value) {
+    const end = new Date(access.trialEndsAt.value).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+    return `Ends ${end}. No automatic charge.`;
+  }
+  if (access.archived.value) return 'View and export your data. Get Pro to add or edit.';
+  if (billing.accessStatus === 'verification_unavailable') return 'Couldn’t verify purchases. Try refreshing.';
+});
+const manageLabels = { apple: 'Manage Apple', google: 'Manage Google Play', web: 'Purchased on the website' };
+
 function formatStorageGb(bytes: number): string {
   if (bytes <= 0) return '0';
   const gigabytes = bytes / 1_000_000_000;
@@ -55,7 +94,35 @@ function openPaywall() { billingPaywall.showPlanDetails(); }
 <template>
   <div>
     <!-- Current Plan Row -->
-    <div class="grid grid-cols-1 sm:grid-cols-[145px_minmax(0,1fr)] items-center gap-2 sm:gap-4 py-4.5 border-b border-default/40">
+    <MobileRowGroup v-if="mobile" label="Plan">
+      <MobileSettingsControlRow :title="access.planLabel.value" :detail="planDetail" />
+      <MobileListRow
+        v-if="access.canBuy.value"
+        title="Get Pro"
+        icon="i-lucide-crown"
+        icon-style="plain"
+        @click="openPaywall"
+      />
+      <MobileListRow
+        v-for="source in sources"
+        :key="source"
+        :title="manageLabels[source]"
+        icon="i-lucide-external-link"
+        icon-style="plain"
+        :trailing-icon="false"
+        @click="manageSubscription(source)"
+      />
+      <MobileListRow
+        title="Refresh purchases and usage"
+        icon="i-lucide-refresh-cw"
+        icon-style="plain"
+        :trailing-icon="false"
+        :disabled="isLoading"
+        :aria-busy="isLoading"
+        @click="fetchStatus(true)"
+      />
+    </MobileRowGroup>
+    <div v-else class="grid grid-cols-1 sm:grid-cols-[145px_minmax(0,1fr)] items-center gap-2 sm:gap-4 py-4.5 border-b border-default/40">
       <label class="text-sm font-medium text-highlighted">Plan</label>
       <div class="flex items-center justify-between gap-3">
         <div class="space-y-1">
@@ -69,38 +136,7 @@ function openPaywall() { billingPaywall.showPlanDetails(); }
               {{ access.planLabel.value }}
             </UBadge>
           </div>
-          <p v-if="status && isPro && (paidAccess || grantAccess)" class="text-xs text-muted">
-            <template v-if="paidAccess">
-              Subscribed via {{ paidAccess.source }}
-              <span v-if="paidAccess.state === 'trial' && status.trialEndsAt">
-                · Trial ends {{ new Date(status.trialEndsAt).toLocaleDateString() }}
-              </span>
-              <span v-else-if="paidAccess.currentPeriodEndsAt">
-                · {{ paidAccess.cancelAtPeriodEnd ? 'Access until' : 'Renews' }} {{ new Date(paidAccess.currentPeriodEndsAt).toLocaleDateString() }}
-              </span>
-            </template>
-            <template v-if="grantAccess">
-              {{ paidAccess ? ' · ' : '' }}Complimentary Pro<template v-if="grantAccess.currentPeriodEndsAt"> until {{ new Date(grantAccess.currentPeriodEndsAt).toLocaleDateString() }}</template>
-            </template>
-          </p>
-          <p v-else-if="status && isPro && status.source" class="text-xs text-muted">
-            Subscribed via {{ status.source }}
-            <span v-if="status.subscriptionState === 'trial' && status.trialEndsAt">
-              · Trial ends {{ new Date(status.trialEndsAt).toLocaleDateString() }}
-            </span>
-            <span v-else-if="status?.currentPeriodEndsAt">
-              · {{ status.cancelAtPeriodEnd ? 'Access until' : 'Renews' }} {{ new Date(status.currentPeriodEndsAt).toLocaleDateString() }}
-            </span>
-          </p>
-          <p v-else-if="access.inTrial.value && access.trialEndsAt.value" class="text-xs text-muted">
-            {{ access.trialLabel.value }} · ends {{ new Date(access.trialEndsAt.value).toLocaleDateString() }}. Nothing is charged automatically.
-          </p>
-          <p v-else-if="access.archived.value" class="text-xs text-muted">
-            Everything you saved stays viewable and exportable. Get Pro to add or change things.
-          </p>
-          <p v-else-if="status?.accessStatus === 'verification_unavailable'" class="text-xs text-muted">
-            Purchases could not be verified. Refresh to try again.
-          </p>
+          <p v-if="planDetail" class="text-xs text-muted">{{ planDetail }}</p>
         </div>
 
         <div class="flex items-center justify-end gap-2 shrink-0">
@@ -119,7 +155,7 @@ function openPaywall() { billingPaywall.showPlanDetails(); }
             size="sm"
             @click="manageSubscription(source)"
           >
-            {{ source === 'apple' ? 'Manage Apple' : source === 'google' ? 'Manage Google Play' : 'Purchased on the website' }}
+            {{ manageLabels[source] }}
           </AppButton>
           <UButton
             color="neutral"
