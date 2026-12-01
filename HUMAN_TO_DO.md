@@ -65,8 +65,8 @@ Tracks are independent unless a box says "needs". Long outside waits come first,
 - [x] C Agent: fill every form with a settled answer (2026-11-26; Data safety and the store listing saved as drafts)
 - [x] C1 Answer the four questions under C1 below, in chat
 - [x] ⏳ C1 Agent: content rating, Health and Free pricing saved
-- [ ] C2 Add the reviewer's sign-in details (any time; this unlocks Target audience)
-- [ ] ⏳ C2 Agent: Target audience saved and Data safety submitted
+- [x] C2 Add the reviewer's sign-in details (any time; this unlocks Target audience)
+- [ ] ⏳ C2 Agent: Target audience saved and Data safety submitted (Play blocks the Data safety submit until production serves `/delete-account`, T0035)
 - [ ] C3 Choose how to make the phone screenshots, in chat
 - [ ] C4 Create the reviewer account on production and say "grant reviewer Pro" (needs T0035 production and your item-6 decision; before the first closed-testing review)
 
