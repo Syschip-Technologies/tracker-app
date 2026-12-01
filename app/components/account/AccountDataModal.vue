@@ -18,6 +18,7 @@ const billing = useBilling()
 const { isNative, useMobileShell } = useMobileShellRuntime()
 const [DefineContent, Content] = createReusableTemplate()
 const [DefineViewSwitch, ViewSwitch] = createReusableTemplate()
+const [DefineDeletionActions, DeletionActions] = createReusableTemplate()
 
 const view = ref<AccountDataView>(props.initialView)
 const viewItems = [
@@ -41,8 +42,8 @@ const storeLabel = (source: string) => source === 'apple' ? 'the App Store' : 'G
 const stoppingRenewal = ref(false)
 const renewalStopped = ref(false)
 const acknowledgment = computed(() => activeSubscriptions.value.length
-  ? 'I understand deleting ends my Pro access now, without a refund.'
-  : 'I understand this permanently deletes my account and data.')
+  ? 'I understand deletion ends Pro now, with no automatic refund.'
+  : 'I understand my account and data will be permanently deleted.')
 
 // The gentler path: stop paying, keep the account and data (same action as Settings → Plan).
 const stopRenewalInstead = async () => {
@@ -329,6 +330,46 @@ watch(
     </div>
   </DefineViewSwitch>
 
+  <DefineDeletionActions>
+    <div
+      class="flex flex-wrap gap-2"
+      :class="useMobileShell ? 'flex-col [&_button]:min-h-11 [&_button]:justify-center [&_button]:rounded-full' : deletionStage === 'explain' ? 'justify-end' : 'items-center'"
+    >
+      <template v-if="deletionStage === 'explain'">
+        <AppButton
+          tone="danger" icon="i-lucide-mail-check"
+          :loading="account.operation.value === 'request-deletion-code'"
+          :disabled="account.busy.value || !subscriptionAcknowledged || deletionUnavailable"
+          @click="startDeletionVerification"
+        >Send email code</AppButton>
+        <UButton
+          v-if="account.reauthProvider.value"
+          color="neutral" variant="outline"
+          :icon="account.reauthProvider.value === 'apple' ? 'i-simple-icons-apple' : 'i-simple-icons-google'"
+          :loading="account.operation.value === 'reauth-deletion'"
+          :disabled="account.busy.value || !subscriptionAcknowledged || deletionUnavailable"
+          @click="confirmBySignIn"
+        >Continue with {{ account.reauthProvider.value === 'apple' ? 'Apple' : 'Google' }}</UButton>
+      </template>
+      <template v-else-if="deletionStage === 'verify'">
+        <AppButton
+          tone="danger"
+          :loading="account.operation.value === 'verify-deletion-code'"
+          :disabled="account.busy.value || otp.trim().length < 6"
+          @click="verifyCode"
+        >Verify code</AppButton>
+        <UButton color="neutral" variant="outline" :disabled="account.busy.value" :loading="account.operation.value === 'request-deletion-code'" @click="resendCode">Resend code</UButton>
+      </template>
+      <AppButton
+        v-else
+        tone="danger" icon="i-lucide-trash-2"
+        :loading="account.operation.value === 'delete-account'"
+        :disabled="account.busy.value || confirmation !== 'DELETE'"
+        @click="account.permanentlyDelete(confirmation)"
+      >Permanently delete account</AppButton>
+    </div>
+  </DefineDeletionActions>
+
   <DefineContent>
     <div
       class="mx-auto w-full"
@@ -482,77 +523,68 @@ watch(
             <div class="min-w-0 flex-1">
               <h3 id="delete-explanation-title" class="text-base font-semibold text-error">Delete your account</h3>
               <p class="mt-2 text-sm leading-relaxed text-muted">
-                Permanently deletes your account and all saved data. This cannot be undone.
+                Your account and saved data will be permanently deleted.
               </p>
             </div>
           </div>
 
-          <div class="flex items-start gap-3 rounded-card bg-elevated/60 p-3.5 text-sm leading-relaxed text-muted">
+          <MobileRowGroup v-if="useMobileShell && account.exportsUiEnabled.value">
+            <MobileListRow
+              title="Export your data"
+              :description="exportInProgress ? 'Download it when ready. Deletion cancels unfinished exports.'
+                : exportAvailable ? 'Download your copy before deletion disables its links.' : 'Keep a copy before deleting.'"
+              icon="i-lucide-download"
+              icon-style="plain"
+              :disabled="account.busy.value"
+              @click="changeView('export')"
+            />
+          </MobileRowGroup>
+          <div v-else class="flex items-start gap-3 text-sm leading-relaxed text-muted">
             <UIcon name="i-lucide-download" class="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-            <p v-if="!account.exportsUiEnabled.value">Export is not available yet. Only delete your account if you no longer need your saved data.</p>
+            <p v-if="!account.exportsUiEnabled.value">Data export is not available yet.</p>
             <p v-else-if="exportInProgress">Wait for your export and download it first. Deletion cancels unfinished exports.</p>
             <p v-else-if="exportAvailable">Download your export first. Deletion disables its download links.</p>
             <p v-else>Export your data first if you want to keep a copy.</p>
           </div>
 
-          <div class="space-y-3 border-y border-default/60 py-4">
-            <h4 class="text-base font-semibold text-highlighted">Your subscription</h4>
+          <div v-if="!billing.status.value || activeSubscriptions.length || billing.error.value" class="space-y-2">
+            <h4 :class="useMobileShell ? 'mobile-section-label' : 'text-base font-semibold text-highlighted'">Subscription</h4>
             <p v-if="billing.isLoading.value && !billing.status.value" class="text-sm text-muted">Checking subscriptions…</p>
             <p v-else-if="!billing.status.value" class="text-sm leading-relaxed text-muted">
-              Subscription status unavailable. If you subscribed in the App Store or Google Play, cancel it there; deleting does not cancel it.
+              Couldn’t check subscriptions. Cancel any App Store or Google Play subscription separately.
             </p>
-            <p v-else-if="!activeSubscriptions.length" class="text-sm leading-relaxed text-muted">You have no active subscription.</p>
             <template v-else>
-              <div v-if="webSubscription" class="space-y-3 rounded-card bg-elevated/60 p-3.5 text-sm leading-relaxed text-muted">
+              <div v-if="webSubscription" class="space-y-2 p-3.5 text-sm leading-snug text-muted" :class="useMobileShell ? 'mobile-group' : 'rounded-card bg-elevated/60'">
                 <p>
                   You have Pro{{ webSubscription.currentPeriodEndsAt ? ` until ${formatExportDate(webSubscription.currentPeriodEndsAt)}` : '' }}
                   ({{ webSubscription.cadence === 'annual' ? 'yearly' : 'monthly' }}, paid on the website).
                   <template v-if="renewalStopped || webSubscription.cancelAtPeriodEnd"> Renewal is stopped.</template>
                 </p>
                 <template v-if="!renewalStopped && !webSubscription.cancelAtPeriodEnd">
-                  <p>If you only want to stop paying, stop renewal instead. You keep your account and everything you saved, and you won't be charged again.</p>
+                  <p>Stop renewal to keep your account and data without future charges.</p>
                   <AppButton
                     v-if="billing.channel === 'web'" tone="secondary" size="sm"
                     :loading="stoppingRenewal" :disabled="account.busy.value" @click="stopRenewalInstead"
                   >Stop renewal instead</AppButton>
-                  <p v-else>Manage it from Settings → Plan on the website.</p>
+                  <p v-else>On the website, go to Settings → Plan.</p>
                 </template>
-                <p v-else-if="renewalStopped" class="text-highlighted">Done. You won't be charged again, and your account stays as it is. You can close this.</p>
-                <p>Deleting your account ends your remaining Pro time now. There is no automatic refund.</p>
+                <p v-else-if="renewalStopped" class="text-highlighted">Your account and data are unchanged.</p>
               </div>
-              <div v-for="subscription in storeSubscriptions" :key="subscription.source" class="space-y-3 rounded-card bg-elevated/60 p-3.5 text-sm leading-relaxed text-muted">
+              <div v-for="subscription in storeSubscriptions" :key="subscription.source" class="space-y-2 p-3.5 text-sm leading-snug text-muted" :class="useMobileShell ? 'mobile-group' : 'rounded-card bg-elevated/60'">
                 <p>
-                  Your Pro subscription from {{ storeLabel(subscription.source) }} is not cancelled by deleting your account.
-                  Cancel it in {{ storeLabel(subscription.source) }} first, or you will keep being charged.
+                  Deleting your account won’t stop {{ subscription.source === 'apple' ? 'App Store' : 'Google Play' }} charges. Cancel there first.
                 </p>
-                <UButton size="sm" color="neutral" variant="outline" @click="billing.manageSubscription(subscription.source)">
+                <UButton size="sm" color="neutral" variant="outline" :class="useMobileShell ? 'min-h-11 rounded-full' : undefined" @click="billing.manageSubscription(subscription.source)">
                   Manage in {{ storeLabel(subscription.source) }}
                 </UButton>
               </div>
             </template>
             <p v-if="billing.error.value" class="text-sm leading-relaxed text-error">{{ billing.error.value }}</p>
-            <UCheckbox v-model="subscriptionAcknowledged" :label="acknowledgment" />
           </div>
 
-          <UAlert v-if="deletionUnavailable" color="warning" variant="soft" title="Account deletion is temporarily unavailable. Try again later." />
+          <UCheckbox v-model="subscriptionAcknowledged" :label="acknowledgment" />
+          <UAlert v-if="deletionUnavailable" color="warning" variant="soft" title="Deletion is temporarily unavailable." />
           <UAlert v-if="account.error.value" color="error" variant="soft" :title="account.error.value" />
-
-          <div class="flex flex-wrap justify-end gap-2">
-            <UButton
-              v-if="account.reauthProvider.value"
-              color="neutral" variant="outline"
-              :icon="account.reauthProvider.value === 'apple' ? 'i-simple-icons-apple' : 'i-simple-icons-google'"
-              :loading="account.operation.value === 'reauth-deletion'"
-              :disabled="account.busy.value || !subscriptionAcknowledged || deletionUnavailable"
-              @click="confirmBySignIn"
-            >Confirm with {{ account.reauthProvider.value === 'apple' ? 'Apple' : 'Google' }}</UButton>
-            <AppButton
-              tone="danger" icon="i-lucide-mail-check"
-              :loading="account.operation.value === 'request-deletion-code'"
-              :disabled="account.busy.value || !subscriptionAcknowledged || deletionUnavailable"
-              @click="startDeletionVerification"
-            >Email verification code</AppButton>
-          </div>
         </section>
 
         <section v-else-if="deletionStage === 'verify'" class="space-y-5" aria-labelledby="delete-verify-title">
@@ -562,40 +594,26 @@ watch(
             </div>
             <div class="min-w-0">
               <h3 id="delete-verify-title" class="text-base font-semibold text-highlighted">Check your email</h3>
-              <p class="mt-1 text-sm leading-relaxed text-muted">Enter the code sent to your verified account email.</p>
+              <p class="mt-1 text-sm leading-relaxed text-muted">Enter the code sent to your account email.</p>
             </div>
           </div>
           <UFormField label="Verification code" class="max-w-sm">
             <UInput v-model="otp" inputmode="numeric" autocomplete="one-time-code" maxlength="10" autofocus class="w-full" @keydown.enter.prevent="verifyCode" />
           </UFormField>
           <UAlert v-if="account.error.value" color="error" variant="soft" :title="account.error.value" />
-          <div class="flex flex-wrap items-center gap-2">
-            <AppButton
-              tone="danger"
-              :loading="account.operation.value === 'verify-deletion-code'"
-              :disabled="account.busy.value || otp.trim().length < 6"
-              @click="verifyCode"
-            >Verify code</AppButton>
-            <UButton color="neutral" variant="outline" :disabled="account.busy.value" :loading="account.operation.value === 'request-deletion-code'" @click="resendCode">Send a new code</UButton>
-          </div>
         </section>
 
         <section v-else class="space-y-5" aria-labelledby="delete-confirm-title">
           <div>
             <h3 id="delete-confirm-title" class="text-base font-semibold text-error">Permanently delete your account?</h3>
-            <p class="mt-2 text-sm leading-relaxed text-muted">Type DELETE to confirm. Your data cannot be recovered and export links will stop working.</p>
+            <p class="mt-2 text-sm leading-relaxed text-muted">Your data cannot be recovered. Export links will stop working.</p>
           </div>
           <UFormField label="Type DELETE to confirm" class="max-w-sm">
             <UInput v-model="confirmation" autocomplete="off" class="w-full" @keydown.enter.prevent="account.permanentlyDelete(confirmation)" />
           </UFormField>
           <UAlert v-if="account.error.value" color="error" variant="soft" :title="account.error.value" />
-          <AppButton
-            tone="danger" icon="i-lucide-trash-2"
-            :loading="account.operation.value === 'delete-account'"
-            :disabled="account.busy.value || confirmation !== 'DELETE'"
-            @click="account.permanentlyDelete(confirmation)"
-          >Permanently delete account</AppButton>
         </section>
+        <DeletionActions v-if="!useMobileShell" />
       </template>
     </div>
   </DefineContent>
@@ -606,7 +624,7 @@ watch(
     :title="title"
     header-tone="ledger"
     :dismissible="!account.busy.value"
-    :footer-visible="false"
+    :footer-visible="view === 'delete'"
     :native-back="handleBack"
     @update:open="value => { if (!value) requestClose() }"
     @after:leave="afterLeave"
@@ -637,6 +655,9 @@ watch(
       </div>
     </template>
     <Content />
+    <template #footer>
+      <DeletionActions />
+    </template>
   </MobileFullscreenModal>
 
   <UModal
