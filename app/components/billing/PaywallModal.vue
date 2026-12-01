@@ -8,7 +8,11 @@ import { loadPhoneTools, type PhoneTools } from '~/utils/phoneInput';
 import PhoneNumberField from '~/components/billing/PhoneNumberField.vue';
 import { formatWebMoney, INDIAN_STATES, razorpayContact, WEB_CURRENCY_LABELS, WEB_REGULAR_PRICES, webTaxNote, type WebCurrencyCode } from '~~/lib/domain/webBilling';
 
-const props = defineProps<{ open: boolean; reason?: string | null; context?: LimitContext | null; trigger?: 'contextual' | 'acquisition' | 'settings' }>();
+const props = defineProps<{
+  open: boolean; reason?: string | null; context?: LimitContext | null; trigger?: 'contextual' | 'acquisition' | 'settings';
+  /** A limit sheet opened this one and Back returns to it (not for offers that open Pro directly). */
+  canGoBack?: boolean;
+}>();
 const emit = defineEmits<{ 'update:open': [value: boolean]; close: []; back: []; success: []; 'after:leave': [] }>();
 const { useMobileShell } = useMobileShellRuntime();
 const legalLink = useLegalLink();
@@ -108,7 +112,7 @@ function dismiss() {
   emit('update:open', false);
   emit('close');
 }
-// Back returns to the limit options that opened this sheet; every other entry closes with the X only.
+// Back returns to the limit sheet that opened this one; every other entry closes with the X only.
 function back() {
   emit('update:open', false);
   emit('back');
@@ -254,8 +258,8 @@ async function complete(action: () => Promise<unknown>) {
         <p class="flex flex-wrap gap-x-3 gap-y-1" :class="useMobileShell ? 'justify-end' : 'justify-center'">
           <button
             v-if="purchaseEnabled || pendingPurchase || sources.length" type="button"
-            class="underline underline-offset-2 transition-colors hover:text-default disabled:cursor-default disabled:opacity-60"
-            :disabled="busy" :aria-busy="isRestoring" @click="complete(restorePurchases)">
+            class="relative underline underline-offset-2 transition-colors after:absolute after:-inset-x-2 after:-inset-y-4 after:content-[''] hover:text-default disabled:cursor-default disabled:opacity-60"
+            :disabled="busy || isCatalogLoading" :aria-busy="isRestoring" @click="complete(restorePurchases)">
             {{ isRestoring ? 'Checking purchases…' : channel === 'web' ? 'Refresh purchases' : 'Restore purchases' }}
           </button>
           <NuxtLink v-bind="legalLink('/terms', { newTab: true })" class="underline underline-offset-2 transition-colors hover:text-default">Terms</NuxtLink>
@@ -267,9 +271,9 @@ async function complete(action: () => Promise<unknown>) {
   <DefineActions>
     <div class="w-full space-y-2">
       <p v-if="error" role="status" class="text-center text-xs text-error">{{ error }}</p>
-      <div v-if="showSubscribe || trigger === 'contextual'" class="flex items-center gap-2">
+      <div v-if="showSubscribe || canGoBack" class="flex items-center gap-2">
         <UButton
-          v-if="trigger === 'contextual'" color="neutral" variant="outline" size="lg" icon="i-lucide-arrow-left"
+          v-if="canGoBack" color="neutral" variant="outline" size="lg" icon="i-lucide-arrow-left"
           class="shrink-0" :class="useMobileShell ? 'min-h-11 rounded-full' : undefined" @click="back">Back</UButton>
         <UButton
           v-if="showSubscribe" block size="lg" variant="solid" :loading="isPurchasing"

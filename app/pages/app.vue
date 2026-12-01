@@ -143,6 +143,7 @@ watch(() => route.fullPath, (path, previous) => {
         :reason="contextualPaywall.reason.value"
         :context="contextualPaywall.context.value"
         :trigger="contextualPaywall.context.value ? 'contextual' : 'settings'"
+        :can-go-back="contextualPaywall.canReturnToLimit.value"
         @close="contextualPaywall.dismiss"
         @back="contextualPaywall.returnToLimit"
         @success="contextualPaywall.completeUpgrade"
