@@ -47,6 +47,7 @@ Tracks are independent unless a box says "needs". Long outside waits come first,
 - [x] A6 App installed on a phone from Play
 - [x] A6 Android test, part 1, on this build (12 min; where: A6 step 7)
 - [x] A6 Re-check the agent's fixes for your live-build notes (5 min, live build; where: A6 step 7, "Fixes for your notes")
+- [ ] A6 Re-check items 8–9 of the same list (upload and slow video; added 2026-11-30, after your copy of this file was saved)
 - [x] A7 Add licence testers (any time)
 
 ### 6. Play billing (T0046)
@@ -73,6 +74,7 @@ Tracks are independent unless a box says "needs". Long outside waits come first,
 - [x] R4 Send the link to 6–8 testers (non-INR testers need R1)
 - [x] R5 Collect each tester's currency answer and record the checkout currency
 - [x] R6 Tell me when the test ends; I close intake and refund everything
+- [ ] R6 Before I run the refunds: if Razorpay Dashboard → Account & Settings → Balances shows less than the refunds still owed, add Reserve Balance (about ₹500; UPI works, 2–3 hours to show). Razorpay pays refunds only from money it still holds; the Indian payments have already gone to your bank
 
 ### 9. Launch (T0053 group B and release)
 - [ ] R7 Before the production release: ask Razorpay about currency conversion (DCC), with group A's results
@@ -83,6 +85,13 @@ Tracks are independent unless a box says "needs". Long outside waits come first,
 - [ ] R10 At launch: grant Pro in RevenueCat to each app tester
 - [ ] Q3 After the beta fixes: the same 10-minute check on the release builds, then release
 - [ ] R11 About 3 months after live sales start: ask Razorpay to re-raise the optional contact field
+
+### 10. Search and comparison pages (T0054)
+- [ ] S1 Check every competitor claim on the comparison pages against their sources, then write the date under Notes (before the pages reach production)
+- [ ] S2 Verify allmydays.co in Google Search Console (any time; DNS record in Cloudflare)
+- [ ] S3 Submit the sitemap in Search Console and Bing Webmaster Tools (needs S2 and this work on production)
+- [ ] ⏳ S3 Search Console shows the sitemap as "Success" (a few days)
+- [ ] S4 Check Cloudflare isn't blocking AI crawlers on allmydays.co (read only; tell me what you find)
 
 ---
 
@@ -274,7 +283,7 @@ Back up both files (the `.jks` and its passwords) in your password manager or an
 		  - ~~In Life Setup, tap the microphone → **Allow** → speak for 5 seconds → stop → play it back. You don't need to finish Life Setup.~~
    - Left out on purpose: Apple sign-in (it returns to the app the same way as Google), export (it opens the website), and Play extras such as Play Protect or backup (the app doesn't depend on them).
    - If something fails, tell me what failed and where. I fix it with the fast loop below, the fix goes into build 3, and in part 2 you re-check only that item.
-   - **Fixes for your notes (agent, 2026-11-27; T0061).** Say "android live on w2", then re-check only these:
+   - **Fixes for your notes (agent, 2026-11-27 and 2026-11-30; T0061).** Say "android live on w2", then re-check only these:
      1. ~~Auth: a deep-blue background behind darker cards, slightly tighter on the phone.~~
      2. ~~Time: in Settings → Notifications and habit create/edit, hour and minute work as before, with a separate **AM | PM** switch beside them (replaces the phone's own time picker).~~
      3. ~~Reminder permission: turning a reminder on (habit create/edit, or a switch or new reminder in Settings → Notifications) asks to allow notifications if this phone hasn't yet. Deny it once: the reminder still saves and tells you to use system settings. If the phone already allows notifications but your account's delivery is off, it never turns on by itself: tap **Allow notifications** (habit) or **Enable** (Settings → Notifications). To see the prompt again, turn the app's notifications off in Android settings first.~~
@@ -282,6 +291,8 @@ Back up both files (the `.jks` and its passwords) in your password manager or an
      5. ~~Video: while it loads, a pause button with a spinning ring; no play-button or black flash at the start. Judge smoothness and upload speed on Play build 3, not the live build: the live build streams every video through your PC.~~
      6. ~~Journal list: a day with a photo and a video shows the photo; a video-only day shows a play mark. A newly added video takes its preview from a quarter of the way in, skipping black frames; videos already uploaded keep their old preview.~~
      7. ~~"Failed to fetch": the dev-only error overlay, for a sign-up count that failed when the sign-in popup closed. The popup no longer sends it, so nothing shows; Play and web releases never showed the overlay.~~
+     8. Adding media in a journal day: while it uploads there is one spinner (in the progress card) with **Cancel**, and **Add** is greyed out. **Retry** after a failure works. If only the last step failed, Retry finishes it without uploading the file again. With no connection, the items say they'll continue when you're back online, and they do so by themselves. The drawer stays usable while uploading: swiping, tabs and writing all work. Closing, changing the day or switching tabs asks **Stop uploading?** (**Keep uploading** or **Stop and leave**); anything already added stays.
+     9. Video on a slow connection: when it stalls, it pauses once while the ring fills, until enough has loaded to play to the end without stopping again (no more stop-start). The live build streams through your PC, so it shows this well; Play build 3 shows real speed.
 
 **Fixing what you find (fast loop).** Don't upload a build for each fix:
 - Plug the phone into the PC with USB debugging on, and say "android live on w2". The agent runs `./agent mobile w2 android-live`: a debug copy that loads w2's dev server, so code changes show on the phone within seconds (hot reload).
@@ -433,6 +444,18 @@ One Android test pass by you, split in two so nothing is tested twice: part 1 on
 2. Sign in (one method is enough).
 3. Add an entry with a photo.
 4. Buy Monthly (free for licence testers on Android and in TestFlight) → Pro unlocks; then **Restore purchases**. iPhone purchases need B3's agreements.
+
+## Details: search and comparison pages (T0054)
+
+**What's there:** `/compare` (the hub) and ten pages: All My Days vs Day One, Apple Journal and Journey; Day One vs Apple Journal, Journey and Diarium; Day One alternatives; Apple Journal on Android or Windows; Is Day One free?; and a guide, `/guides/life-timeline`. Each lists its sources at the bottom and says "Facts checked 29 November 2026".
+
+**S1.** Open each page (preview once it's merged) and check every statement about Day One, Apple Journal, Journey and Diarium, table rows included, against the linked sources. Tell me the page and the line for anything wrong or out of date; I fix it and update the checked date. Then write "S1 checked on <date>" under Notes. Read for voice too: these speak for you.
+
+**S2.** Search Console → Add property → **Domain** → `allmydays.co`. It gives a TXT record: add it in Cloudflare → allmydays.co → DNS → Records, then press Verify. Bing: Webmaster Tools → Import from Google Search Console (no second record).
+
+**S3.** Once this work is on production: Search Console → Sitemaps → submit `https://allmydays.co/sitemap.xml`. Bing → Sitemaps → the same URL. The ⏳ box is Google reading it.
+
+**S4.** The pages let AI crawlers read the public site (so ChatGPT, Perplexity, Claude and Google's AI answers can cite them); the API stays closed to every crawler, and the app and private links are closed to all but Google and Bing, which only read them to see they must stay out of search. Cloudflare can override this at the edge. In Cloudflare → allmydays.co → **AI Crawl Control** (or Security → Bots), check whether "Block AI bots" is on, and whether Cloudflare manages robots.txt for the domain. Don't change anything: tell me what you see. If you'd rather keep AI *training* crawlers out (search and answer crawlers still allowed), say so and I'll change robots.txt.
 
 ## Not covered here (still needed before the real beta)
 
