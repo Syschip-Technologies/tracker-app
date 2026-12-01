@@ -1039,6 +1039,8 @@ html.mobile-preserve-page-header-on-keyboard .mobile-journal-page-header {
   transition: border-color 120ms ease, background-color 120ms ease, color 120ms ease, transform 120ms ease;
 }
 
+.mobile-icon-button.absolute { position: absolute; }
+
 /* The visible control stays compact while the button retains a 44px touch target. */
 .mobile-icon-button::before {
   position: absolute;
