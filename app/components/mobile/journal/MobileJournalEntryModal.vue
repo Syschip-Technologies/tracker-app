@@ -98,6 +98,10 @@ const {
   persistNow
 } = useUserPreferences()
 const supabaseUser = useSupabaseUser()
+const authUserId = computed(() => {
+  const user = supabaseUser.value as { sub?: string; id?: string } | null
+  return user?.sub ?? user?.id ?? null
+})
 const todayKey = useTodayKeyState()
 const createMultipartUploader = useAppMultipartUpload()
 const appApi = useAppApi()
@@ -240,10 +244,6 @@ let headerSwipeCaptureTarget: HTMLElement | null = null
 const headerSwipeDirection = ref<HeaderSwipeDirection | null>(null)
 const headerSwipeOffset = ref(0)
 
-const authUserId = computed(() => {
-  const user = supabaseUser.value as { sub?: string; id?: string } | null
-  return user?.sub ?? user?.id ?? null
-})
 const enabledSeries = computed(() => getEnabledJournalStatusSeries(journalStatusSeries.value))
 const visibleMetadataSeries = computed(() => props.example
   ? enabledSeries.value.filter(series => Boolean(statusSelections.value[series.id] && findJournalStatusOption(enabledSeries.value, series.id, statusSelections.value[series.id])))

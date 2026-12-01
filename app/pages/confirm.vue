@@ -588,10 +588,6 @@ onUnmounted(() => {
             </UButton>
           </div>
 
-          <p class="text-center text-xs leading-relaxed text-[color:var(--auth-text-faint)]">
-            You can also verify by opening the link in the same email.
-          </p>
-
           <p class="text-center text-sm text-[color:var(--auth-text-muted)]">
             Already have an account?
             <UButton color="neutral" variant="link" :class="['min-h-11 px-1', authLinkButtonClass]" @click="goToLogin">
