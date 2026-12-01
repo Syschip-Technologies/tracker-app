@@ -52,6 +52,13 @@ Owned elsewhere and consumed here as launch dependencies (blocking only within t
   - Decided: all platforms, free and paid plans, and every feature on, so every optional feature must be qualified, not hidden.
   - Export and account deletion are required at launch.
   - Anything off must be truthfully unavailable in UI and copy. Production-off switches are not permission to enable features.
+- **A1b Workers Builds hygiene (found 2026-12-01).**
+  - On 2026-12-01, a non-`dev` branch build uploaded a version to `tracker-app-preview` with `npx wrangler versions upload` and no `--config`, so it carried `wrangler.jsonc`'s production bindings. A dashboard secret edit then deployed it. Preview served on production's D1, R2 and KV from 10:51 to 11:03 UTC.
+  - The rollback and a retried `dev` build restored preview (live version `b8f8f99b`). Production D1 has no user data and showed no changes; all 12 billing-policy writes from the cron failed.
+  - Before production bring-up:
+    - give `tracker-app` the same treatment: no non-production branch builds, or a version command with an explicit `--config`;
+    - reconcile the live `tracker-app` (2026-11-23 version `b299b5ed`: legacy D1 `2607bf3f…`, R2 `tracker-app`, no crons, `workers.dev` and version preview URLs on) with `wrangler.jsonc`;
+    - make the secret workflow: `versions secret put`, check the version's bindings, then deploy that ID. Never edit secrets in the dashboard.
 - **A2 Production identity and database.**
   - Sequence:
     - Early, once Supabase tooling is connected: create and configure the production Supabase project (auth settings, SMTP, Google OAuth; A4 checklist), add the keep-alive, and rehearse the auth move with a disposable user. T0039's store builds and A4 need this project.
