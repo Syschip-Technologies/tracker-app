@@ -26,7 +26,9 @@ export function webOffers(event: H3Event): WebOffersResponse {
   const country = requestCountry(event);
   const currencies = offeredCurrencies(event, config);
   return {
-    enabled: getPurchaseChannelStatus(config).web.enabled,
+    // No configured currency for this visitor (e.g. India, which gets INR only, while INR plans are
+    // missing): checkout is unavailable here rather than an empty form offering nothing.
+    enabled: getPurchaseChannelStatus(config).web.enabled && currencies.length > 0,
     provider: 'razorpay',
     suggestedCurrency: currencies[0] ?? 'USD',
     suggestedCountry: country,

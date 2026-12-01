@@ -22,13 +22,13 @@ useSeoMeta({
 const legalLink = useLegalLink();
 const token = ref('');
 const offer = ref<GatewayTestOffer | null>(null);
-const offerState = ref<'loading' | 'ready' | 'full' | 'inactive' | 'expired' | 'error'>('loading');
+const offerState = ref<'loading' | 'ready' | 'full' | 'unavailable' | 'inactive' | 'expired' | 'error'>('loading');
 async function loadOffer() {
   offerState.value = 'loading';
   if (!token.value) { offerState.value = 'inactive'; return; }
   try {
     offer.value = await $fetch<GatewayTestOffer>('/api/gateway-test/offer', { method: 'POST', body: { token: token.value } });
-    offerState.value = offer.value.full ? 'full' : 'ready';
+    offerState.value = offer.value.full ? 'full' : offer.value.currencies.length ? 'ready' : 'unavailable';
   } catch (cause) {
     const status = (cause as { statusCode?: number })?.statusCode;
     offerState.value = status === 404 ? 'inactive' : status === 410 ? 'expired' : 'error';
@@ -171,6 +171,11 @@ async function pay() {
       <div v-else-if="offerState === 'full'" class="rounded-card border border-default/60 bg-elevated/70 p-5 text-center">
         <h1 class="font-display text-lg font-semibold text-highlighted">This test is full</h1>
         <p class="mt-1 text-sm text-muted">Enough people have already paid. Thank you for helping!</p>
+      </div>
+
+      <div v-else-if="offerState === 'unavailable'" class="rounded-card border border-default/60 bg-elevated/70 p-5 text-center">
+        <h1 class="font-display text-lg font-semibold text-highlighted">Not open where you are yet</h1>
+        <p class="mt-1 text-sm text-muted">This test can't take payments from your country right now. Let the person who sent the link know.</p>
       </div>
 
       <div v-else-if="offerState === 'inactive' || offerState === 'expired'" class="rounded-card border border-default/60 bg-elevated/70 p-5 text-center">

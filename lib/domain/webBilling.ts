@@ -119,6 +119,7 @@ export interface WebOffer {
 }
 
 export interface WebOffersResponse {
+  /** False when web checkout is off, or no currency is billable for this visitor. */
   enabled: boolean;
   /** Provider for new checkouts; decides how the phone is validated. */
   provider: 'razorpay';
