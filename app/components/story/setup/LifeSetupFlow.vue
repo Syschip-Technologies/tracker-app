@@ -1268,9 +1268,9 @@ watch(sourceKind, async (kind) => {
       v-model:open="exitChoiceOpen"
       title="Leave Life Setup?"
       :dismissible="!saveLaterPending"
-      :close="{ color: 'error', variant: props.mobile ? 'soft' : 'ghost' }"
       :ui="lifeSetupDecisionDialogUi"
     >
+      <template #close><CloseButton :platform="props.mobile ? 'mobile' : 'web'" aria-label="Close" :disabled="saveLaterPending" /></template>
       <template #description><span aria-live="polite">{{ exitDescription }}</span></template>
       <template #footer>
         <div class="w-full gap-2" :class="props.mobile ? 'grid grid-cols-2' : 'flex flex-wrap justify-end'">
