@@ -34,7 +34,8 @@ async function request<T>(config: RazorpayConfig, method: 'GET' | 'POST', path: 
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     signal: AbortSignal.timeout(TIMEOUT_MS)
   }).catch(() => { throw new RazorpayError('razorpay_network', true); });
-  const text = await response.text();
+  // A connection dropped mid-body is a network error too (the request may or may not have landed).
+  const text = await response.text().catch(() => { throw new RazorpayError('razorpay_network', true, response.status); });
   if (text.length > MAX_RESPONSE_BYTES) throw new RazorpayError('razorpay_response_too_large', true, response.status);
   if (!response.ok) {
     const retryable = response.status === 429 || response.status >= 500;
@@ -102,24 +103,46 @@ export async function findSubscriptionsByAmdId(config: RazorpayConfig, amdId: st
   return matches;
 }
 
-/** Every subscription on `planId`, all pages (the gateway test's plans are used for nothing else,
- * so this is its whole ledger). Throws past MAX_PAGES rather than return a partial list. */
-export async function listPlanSubscriptions(config: RazorpayConfig, planId: string) {
+/** A Razorpay read repeated after a rate limit (429), a 5xx or a network error, with a short backoff.
+ * Only for reads: they are safe to repeat. */
+export async function retryRead<T>(read: () => Promise<T>, tries = 3): Promise<T> {
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      return await read();
+    } catch (error) {
+      if (!(error instanceof RazorpayError) || !error.retryable || attempt >= tries) throw error;
+      await new Promise(resolve => setTimeout(resolve, 500 * 3 ** (attempt - 1)));
+    }
+  }
+}
+
+/** Every subscription on `planIds`, all pages (the gateway test's plans are used for nothing else,
+ * so this is its whole ledger). One plan is filtered by Razorpay; several are read in one
+ * account-wide scan, since a request per plan at once trips Razorpay's rate limit (429). A throttled
+ * page is retried where it failed. Throws past MAX_PAGES rather than return a partial list. */
+export async function listPlansSubscriptions(config: RazorpayConfig, planIds: readonly string[]) {
   const MAX_PAGES = 50;
-  const items: Array<{ id: string; status: string; createdAt: number; paidCount: number; notes: Record<string, string> }> = [];
+  const wanted = new Set(planIds);
+  const filter = planIds.length === 1 ? `plan_id=${encodeURIComponent(planIds[0]!)}&` : '';
+  const items: Array<{ id: string; planId: string; status: string; createdAt: number; paidCount: number; notes: Record<string, string> }> = [];
+  if (!wanted.size) return items;
   for (let page = 0; ; page += 1) {
     if (page >= MAX_PAGES) throw new RazorpayError('razorpay_too_many_subscriptions', false);
-    const result = await request<{ items?: Array<Record<string, any>> }>(config, 'GET',
-      `/subscriptions?plan_id=${encodeURIComponent(planId)}&count=${PAGE_SIZE}&skip=${page * PAGE_SIZE}`);
+    const result = await retryRead(() => request<{ items?: Array<Record<string, any>> }>(config, 'GET',
+      `/subscriptions?${filter}count=${PAGE_SIZE}&skip=${page * PAGE_SIZE}`));
     const batch = Array.isArray(result?.items) ? result.items : [];
     for (const item of batch) {
-      if (typeof item?.id !== 'string' || !item.id.startsWith('sub_') || item.plan_id !== planId) continue;
-      items.push({ id: item.id, status: String(item.status || '').toLowerCase(), createdAt: Number(item.created_at ?? 0), paidCount: Number(item.paid_count ?? 0),
+      if (typeof item?.id !== 'string' || !item.id.startsWith('sub_') || typeof item.plan_id !== 'string' || !wanted.has(item.plan_id)) continue;
+      // Newest first: one created mid-scan shifts the rest down a page, so an item can repeat.
+      if (items.some(seen => seen.id === item.id)) continue;
+      items.push({ id: item.id, planId: item.plan_id, status: String(item.status || '').toLowerCase(), createdAt: Number(item.created_at ?? 0), paidCount: Number(item.paid_count ?? 0),
         notes: item.notes && typeof item.notes === 'object' && !Array.isArray(item.notes) ? item.notes : {} });
     }
     if (batch.length < PAGE_SIZE) return items;
   }
 }
+
+export const listPlanSubscriptions = (config: RazorpayConfig, planId: string) => listPlansSubscriptions(config, [planId]);
 
 export interface SubscriptionPayment {
   id: string;

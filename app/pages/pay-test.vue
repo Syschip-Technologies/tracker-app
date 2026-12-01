@@ -68,8 +68,18 @@ const CURRENCY_COUNTRY: Partial<Record<WebCurrencyCode, string>> = { USD: 'US', 
 const phoneCountry = computed({
   get: () => currency.value === 'INR' ? 'IN'
     : chosenCountry.value ?? offer.value?.suggestedCountry ?? (currency.value && CURRENCY_COUNTRY[currency.value]) ?? 'US',
-  set: (value: string) => { chosenCountry.value = value; }
+  set: (value: string) => {
+    chosenCountry.value = value;
+    // INR needs an Indian mobile, so a foreign number moves the price to that country's currency, or USD.
+    if (currency.value !== 'INR' || value === 'IN') return;
+    const offered = offer.value?.currencies ?? [];
+    const home = (Object.keys(CURRENCY_COUNTRY) as WebCurrencyCode[]).find(code => CURRENCY_COUNTRY[code] === value);
+    const next = home && offered.includes(home) ? home : offered.includes('USD') ? 'USD' : null;
+    if (next) currency.value = next;
+  }
 });
+/** Fixed to India only when INR is the sole currency on offer. */
+const countryLocked = computed(() => currency.value === 'INR' && !(offer.value?.currencies ?? []).some(code => code !== 'INR'));
 const contact = computed(() => {
   const parsed = tools.value?.parse(phone.value, phoneCountry.value);
   return parsed && currency.value ? razorpayContact(currency.value, parsed.e164) : null;
@@ -132,7 +142,9 @@ async function pay() {
     });
     if (outcome.status !== 'paid') {
       stage.value = 'form';
-      message.value = 'Payment not completed. You can try again.';
+      // After a failed UPI attempt, the UPI network briefly refuses a new mandate ("UPI mandate already
+      // created") until the pending request lapses; retries on the same subscription succeed minutes later.
+      message.value = 'Payment not completed. You can try again. If UPI says a mandate already exists, wait a few minutes or pay by card.';
       return;
     }
     const confirmed = await $fetch<GatewayTestConfirmed>('/api/gateway-test/confirm', {
@@ -181,19 +193,21 @@ async function pay() {
         <UButton variant="outline" @click="loadOffer">Try again</UButton>
       </div>
 
-      <div v-else-if="stage === 'done'" class="space-y-2 rounded-card border border-default/60 bg-elevated/70 p-5 text-center">
-        <UIcon name="i-lucide-check-circle-2" class="size-8 text-primary" aria-hidden="true" />
-        <h1 class="font-display text-lg font-semibold text-highlighted">
-          {{ result === 'paid' ? 'Payment received. Thank you!' : result === 'pending' ? 'Thank you! Your bank is confirming the payment.' : "We couldn't confirm this payment yet" }}
-        </h1>
+      <div v-else-if="stage === 'done'" class="space-y-4 rounded-card border border-default/60 bg-elevated/70 p-5 text-center">
+        <div class="space-y-2">
+          <UIcon name="i-lucide-check-circle-2" class="size-8 text-primary" aria-hidden="true" />
+          <h1 class="font-display text-lg font-semibold text-highlighted">
+            {{ result === 'paid' ? 'Payment received. Thank you!' : result === 'pending' ? 'Thank you! Your bank is confirming the payment.' : "We couldn't confirm this payment yet" }}
+          </h1>
+        </div>
         <p v-if="result === 'unconfirmed'" class="text-sm text-muted">
-          Please don't pay again. Tell the person who sent you the link; they can see whether it went through.
+          Please don't pay again. Tell whoever sent you the link; they can check it.
         </p>
-        <p class="text-sm text-muted">
-          We'll refund every charge and cancel the subscription when the test ends. Refunds take about 5–7 working days
-          to reach a card; UPI is usually faster.
-        </p>
-        <p v-if="invite" class="text-sm text-muted">We'll email your invite when All My Days launches.</p>
+        <div class="space-y-1 text-sm text-muted">
+          <p>We'll refund every charge and cancel the subscription after the test.</p>
+          <p>Card refunds take 5–7 working days; UPI is faster.</p>
+        </div>
+        <p v-if="invite" class="text-sm text-muted">Your invite will arrive by email at launch.</p>
       </div>
 
       <form v-else class="space-y-4 rounded-card border border-default/60 bg-elevated/70 p-5" @submit.prevent="pay">
@@ -219,7 +233,7 @@ async function pay() {
             v-model="phone"
             v-model:country="phoneCountry"
             :tools="tools"
-            :country-locked="currency === 'INR'"
+            :country-locked="countryLocked"
             :placeholder="tools?.example(phoneCountry) ?? ''"
             :input-ui="inputUi"
             :disabled="busy"
