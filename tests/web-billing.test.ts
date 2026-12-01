@@ -1122,7 +1122,8 @@ function fakeRazorpay(extra: (url: URL, init?: RequestInit) => Response | null =
       return new Response(JSON.stringify(subscription));
     }
     if (parsed.pathname.endsWith('/subscriptions')) {
-      return new Response(JSON.stringify({ items: subscriptions.filter(item => item.plan_id === parsed.searchParams.get('plan_id')) }));
+      const planId = parsed.searchParams.get('plan_id');
+      return new Response(JSON.stringify({ items: subscriptions.filter(item => !planId || item.plan_id === planId) }));
     }
     const cancel = /\/subscriptions\/(sub_\w+)\/cancel$/.exec(parsed.pathname);
     if (cancel) { cancels.push(cancel[1]!); subscriptions.find(item => item.id === cancel[1])!.status = 'cancelled'; return new Response('{}'); }
@@ -1139,6 +1140,31 @@ const gatewayStart = (overrides: Record<string, unknown> = {}) => ({
   token: 't', session: 'browser-session-0001', currency: 'GBP' as const, name: 'Ben', email: 'ben@example.com', phone: '+447400123456', renewal: false, invite: false, ...overrides
 }) as any;
 const gatewayStatus = async (fn: () => Promise<unknown>) => { try { await fn(); return 200; } catch (error) { return (error as { statusCode?: number }).statusCode; } };
+
+test('a gateway test start reads every plan in one Razorpay request and rides out a rate limit', async () => {
+  const { getGatewayTestConfig, startGatewayTest } = await import('../server/utils/billing/gatewayTest');
+  const { gatewayTesterKey } = await import('../server/utils/billing/gatewayTestToken');
+  const config = getGatewayTestConfig(gatewayEnv(), 'staging')!;
+  const reads: URLSearchParams[] = [];
+  let throttled = 1;
+  const razorpay = fakeRazorpay((url, init) => {
+    if (!url.pathname.endsWith('/subscriptions') || init?.method === 'POST') return null;
+    reads.push(url.searchParams);
+    return throttled-- > 0 ? new Response(JSON.stringify({ error: { code: 'BAD_REQUEST_ERROR', description: 'Too many requests' } }), { status: 429 }) : null;
+  });
+  razorpay.setClock(Math.floor(Date.now() / 1000));
+  // A paid subscription on a plan outside the test: listed account-wide, but not part of the ledger.
+  razorpay.subscriptions.push({ id: 'sub_elsewhere01', plan_id: 'plan_other', status: 'active', paid_count: 1, created_at: 1,
+    notes: { purpose: 'gateway-test', link: 'campaign-00001', tester: gatewayTesterKey(GATEWAY_SECRET, 'ben@example.com') } });
+  try {
+    const started = await startGatewayTest(gatewayEvent('GB'), config, gatewayLink(), gatewayStart());
+    assert.equal(started.subscriptionId, 'sub_gw1xxxxx', 'a 429 is retried, and other plans do not count as paid');
+    assert.equal(reads.length, 3, 'one read before creating (throttled once, then repeated) and one after, not one per plan');
+    assert.ok(reads.every(params => !params.has('plan_id') && params.get('count') === '100'));
+  } finally {
+    setRazorpayFetchForTesting(null);
+  }
+});
 
 test('a gateway test subscription is capped at 1 charge, or 2 when the tester chose a renewal, and notes who started it', async () => {
   const { getGatewayTestConfig, startGatewayTest, gatewayTestOffer } = await import('../server/utils/billing/gatewayTest');
@@ -1393,11 +1419,19 @@ test('the gateway test ledger lists every subscription on a plan across pages, a
   const { listPlanSubscriptions, listSubscriptionPayments } = await import('../server/utils/billing/providers/razorpay');
   const config = { keyId: 'rzp_test_gw', keySecret: 's', webhookSecret: '', mode: 'test', plans: {} } as any;
   const skips: number[] = [];
+  let troubled = 0;
   setRazorpayFetchForTesting(async (url) => {
     const parsed = new URL(String(url));
     if (parsed.pathname.endsWith('/subscriptions')) {
       const skip = Number(parsed.searchParams.get('skip'));
       skips.push(skip);
+      // The second page is throttled once, then its body drops mid-read once.
+      if (skip === 100 && troubled < 2) {
+        troubled += 1;
+        return troubled === 1
+          ? new Response(JSON.stringify({ error: { description: 'Too many requests' } }), { status: 429 })
+          : new Response(new ReadableStream({ start: controller => controller.error(new Error('connection reset')) }));
+      }
       const size = skip === 0 ? 100 : 1;
       return new Response(JSON.stringify({ items: Array.from({ length: size }, (_, i) => ({ id: `sub_${skip + i}x`, plan_id: i === 0 && skip === 100 ? 'plan_other' : 'plan_gw', status: 'active', notes: { purpose: 'gateway-test' } })) }));
     }
@@ -1406,7 +1440,7 @@ test('the gateway test ledger lists every subscription on a plan across pages, a
   });
   try {
     const subscriptions = await listPlanSubscriptions(config, 'plan_gw');
-    assert.deepEqual(skips, [0, 100], 'pages until a short page');
+    assert.deepEqual(skips, [0, 100, 100, 100], 'pages until a short page; a throttled or cut-off page is retried where it failed');
     assert.equal(subscriptions.length, 100, 'another plan\'s subscription is dropped');
     assert.deepEqual(await listSubscriptionPayments(config, 'sub_1x'), [{ id: 'pay_a', status: 'captured', amountMinor: 100, refundedMinor: 40, currency: 'USD', method: 'card', email: 'a@example.com' }]);
   } finally {
