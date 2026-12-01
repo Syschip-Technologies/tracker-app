@@ -22,14 +22,16 @@ const webhookEnvelopeSchema = z.object({
     environment: z.enum(['SANDBOX', 'PRODUCTION']),
     app_user_id: z.string().min(1).max(512).nullable().optional(),
     original_app_user_id: z.string().min(1).max(512).nullable().optional(),
-    transferred_from: z.array(z.string().min(1).max(512)).max(20).optional(),
-    transferred_to: z.array(z.string().min(1).max(512)).max(20).optional(),
-    aliases: z.array(z.string().min(1).max(512)).max(20).optional(),
+    // RevenueCat sends these arrays as null when empty (e.g. entitlement_ids for a product mapped to no
+    // entitlement, and in dashboard TEST events); rejecting null failed every such delivery.
+    transferred_from: z.array(z.string().min(1).max(512)).max(20).nullable().optional(),
+    transferred_to: z.array(z.string().min(1).max(512)).max(20).nullable().optional(),
+    aliases: z.array(z.string().min(1).max(512).nullable()).max(20).nullable().optional(),
     product_id: z.string().min(1).max(512).nullable().optional(),
     transaction_id: z.string().min(1).max(512).nullable().optional(),
     original_transaction_id: z.string().min(1).max(512).nullable().optional(),
     cancel_reason: z.string().min(1).max(100).nullable().optional(),
-    entitlement_ids: z.array(z.string().max(200)).max(20).optional(),
+    entitlement_ids: z.array(z.string().max(200)).max(20).nullable().optional(),
     period_type: z.string().max(100).nullable().optional(),
     store: z.string().max(100).nullable().optional()
   }).passthrough()
@@ -86,6 +88,9 @@ export default defineEventHandler(async (event) => {
   }
 
   const eventData = parsed.data.event;
+  // A dashboard test is authenticated and well-formed but describes no purchase: acknowledge it before the
+  // environment gate (its environment may be either value) and before any database access.
+  if (eventData.type === 'TEST') return { ok: true, duplicate: false, status: 'ignored' as const };
   if (!webhookEnvironmentAdmitted(eventData.environment, config.environment)) {
     throw createError({ statusCode: 403, statusMessage: 'Webhook environment mismatch' });
   }

@@ -124,13 +124,31 @@ export function useHabitReminderEditor(open: Ref<boolean>) {
     }
   }
 
-  async function allowNotifications() {
+  // Turning the reminder on asks for this device's permission when it isn't granted (owner, 2026-11-27); the system
+  // prompt is the consent, as with "Allow notifications". With permission already granted it never turns on account
+  // delivery silently: that stays the card's explicit tap. Switching off before setup finishes skips the account write.
+  let automaticRequest = 0
+  function setEnabled(value: boolean) {
+    enabled.value = value
+    automaticRequest += 1
+    if (value) void allowNotifications({ automatic: automaticRequest })
+  }
+
+  async function allowNotifications(options: { automatic?: number } = {}) {
     if (!native.isNative() || permissionPending.value || !ready.value) return
     draftOperation += 1
     const request = generation
+    const automatic = options.automatic !== undefined
+    const stillWanted = () => !automatic || (options.automatic === automaticRequest && enabled.value)
     permissionPending.value = true
     permissionMessage.value = null
     try {
+      if (automatic) {
+        const configured = await native.isPushNotificationsConfigured()
+        const permission = configured ? await native.checkPushPermissions() : null
+        if (request !== generation || !open.value) return
+        if (!configured || permission?.receive === 'granted' || !stillWanted()) return
+      }
       const wasAllowed = deliveryOptIn.value
       const result = await native.requestAndRegisterPushDevice()
       if (request !== generation || !open.value) return
@@ -140,7 +158,7 @@ export function useHabitReminderEditor(open: Ref<boolean>) {
           : 'This device could not enable notifications. You can still save this habit.'
         return
       }
-      if (request !== generation || !open.value) return
+      if (request !== generation || !open.value || !stillWanted()) return
       await reminders.updateSettings({ deliveryOptIn: true })
       if (!wasAllowed && request === generation && open.value) await refreshAfterAccountChange()
       if (request === generation) permissionMessage.value = 'Notifications allowed for this account.'
@@ -254,5 +272,5 @@ export function useHabitReminderEditor(open: Ref<boolean>) {
 
   return { enabled, time, daysOfWeek, habitReminderMode, loading, ready, error, conflict, dirty, summary, summarySegments, timezone,
     deliveryOptIn, permissionPending, permissionMessage, savedHabit, validationError, timeError, daysError,
-    reset, load, reload: () => load(habitId, true), allowNotifications, refreshAfterAccountChange, save }
+    reset, load, reload: () => load(habitId, true), setEnabled, allowNotifications, refreshAfterAccountChange, save }
 }

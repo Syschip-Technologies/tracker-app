@@ -1121,6 +1121,11 @@ test('landing videos are served as byte ranges through the Worker ASSETS binding
   // A range for another copy than the client holds gets the whole file.
   assert.equal((await call('keep.mp4', { range: 'bytes=0-9', 'if-range': '"old"' }) as Response).status, 200)
   await assert.rejects(call('nuxt.config.ts'), (error: any) => error.statusCode === 404)
+  const fetchedBefore = fetched.length
+  for (const inherited of ['constructor', 'toString', '__proto__', 'hasOwnProperty']) {
+    await assert.rejects(call(inherited), (error: any) => error.statusCode === 404, inherited)
+  }
+  assert.equal(fetched.length, fetchedBefore, 'inherited names never reach the ASSETS binding')
   // Without the binding the static file is still reachable, unseekable.
   await call('keep.mp4', {}, null)
   assert.equal(lastResponse.statusCode, 302)

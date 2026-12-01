@@ -29,6 +29,10 @@
     "NUXT_BILLING_WEB_PROVIDER": "razorpay",
     "REVENUECAT_PROJECT_ID": "offline-review-12",
     "REVENUECAT_EXTERNAL_APP_ID": "offline-review-11",
+    // Play Billing (T0046 A10): licence testers on Play internal testing buy pro_subscription through the
+    // RevenueCat Play Store app (app144a424055). Its goog_ SDK key ships in the app and is not a secret.
+    "NUXT_BILLING_GOOGLE_ENABLED": "true",
+    "NUXT_PUBLIC_BILLING_REVENUECAT_ANDROID_KEY": "",
     "NUXT_BILLING_QUOTA_ENFORCEMENT": "true",
     // PayGlocal UAT webhook observer (T0052 Phase 1); the keys are PayGlocal's public keys for the UAT MID.
     "NUXT_PAYGLOCAL_WEBHOOK_OBSERVE": "true",
