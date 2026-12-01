@@ -251,7 +251,7 @@ async function complete(action: () => Promise<unknown>) {
         <p v-if="selected && canBuy">
           {{ selected.trial ? 'Payment method required for the free trial. ' : '' }}Renews at {{ selected.price }} / {{ cadence === 'annual' ? 'year' : 'month' }} until you cancel.{{ channel === 'web' && webCurrency && webTaxNote(webCurrency) ? ` ${webTaxNote(webCurrency)}` : '' }}
         </p>
-        <p class="flex flex-wrap justify-center gap-x-3 gap-y-1">
+        <p class="flex flex-wrap gap-x-3 gap-y-1" :class="useMobileShell ? 'justify-end' : 'justify-center'">
           <button
             v-if="purchaseEnabled || pendingPurchase || sources.length" type="button"
             class="underline underline-offset-2 transition-colors hover:text-default disabled:cursor-default disabled:opacity-60"
