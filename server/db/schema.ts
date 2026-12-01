@@ -743,7 +743,7 @@ export const billingWebPayments = sqliteTable('billing_web_payments', {
   environment: text('environment').notNull(),
   provider: text('provider').notNull(),
   providerPaymentId: text('provider_payment_id').notNull(),
-  /** Cashfree's own payment reference (cf_payment_id); disputes are keyed by it. */
+  /** The provider's own payment reference, where it differs from the payment id; disputes are keyed by it. */
   providerReference: text('provider_reference'),
   kind: text('kind').notNull(),
   status: text('status').notNull(),

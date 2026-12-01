@@ -121,13 +121,11 @@ export function requiredWorkerSecrets(environment, vars) {
     // Store purchases arrive through revenuecat.post.ts: bearer always, signature too on production.
     ...(on('NUXT_BILLING_APPLE_ENABLED') || on('NUXT_BILLING_GOOGLE_ENABLED') ? ['REVENUECAT_WEBHOOK_AUTH_SECRET',
       ...(environment === 'production' ? ['REVENUECAT_WEBHOOK_SECRET'] : [])] : []),
-    // Web checkout (billingConfig.ts): Razorpay unless NUXT_BILLING_WEB_PROVIDER=cashfree. Plan ids
-    // are stored as secrets too, so test and live modes switch with the keys.
-    ...(on('NUXT_BILLING_WEB_ENABLED') ? ['REVENUECAT_EXTERNAL_SECRET_API_KEY', ...(vars.NUXT_BILLING_WEB_PROVIDER === 'cashfree'
-      ? ['CASHFREE_CLIENT_ID', 'CASHFREE_CLIENT_SECRET']
-      : ['RAZORPAY_KEY_ID', 'RAZORPAY_KEY_SECRET', 'RAZORPAY_WEBHOOK_SECRET',
-        // One plan per web currency (lib/domain/webBilling.ts WEB_PRICES) and cadence.
-        ...['USD', 'INR', 'EUR', 'GBP', 'CAD', 'AUD'].flatMap(currency => [`RAZORPAY_PLAN_${currency}_MONTHLY`, `RAZORPAY_PLAN_${currency}_ANNUAL`])])] : []),
+    // Web checkout (billingConfig.ts, Razorpay). Plan ids are stored as secrets too, so test and
+    // live modes switch with the keys.
+    ...(on('NUXT_BILLING_WEB_ENABLED') ? ['REVENUECAT_EXTERNAL_SECRET_API_KEY', 'RAZORPAY_KEY_ID', 'RAZORPAY_KEY_SECRET', 'RAZORPAY_WEBHOOK_SECRET',
+      // One plan per web currency (lib/domain/webBilling.ts WEB_PRICES) and cadence.
+      ...['USD', 'INR', 'EUR', 'GBP', 'CAD', 'AUD'].flatMap(currency => [`RAZORPAY_PLAN_${currency}_MONTHLY`, `RAZORPAY_PLAN_${currency}_ANNUAL`])] : []),
     // Operator diagnostics/retry for both; deletion also needs the admin key and proof binding (accountDeletionSecurity.ts).
     ...(on('NUXT_ACCOUNT_DATA_EXPORT_REQUESTS_ENABLED') || on('NUXT_ACCOUNT_DATA_DELETION_ACCEPTANCE_ENABLED') ? ['ACCOUNT_DATA_OPERATIONS_SECRET'] : []),
     ...(on('NUXT_ACCOUNT_DATA_DELETION_ACCEPTANCE_ENABLED') ? ['SUPABASE_SERVICE_ROLE_KEY', 'ACCOUNT_DELETION_HMAC_SECRET'] : []),

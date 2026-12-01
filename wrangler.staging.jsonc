@@ -26,7 +26,6 @@
     // webhook secret and plan ids are Worker secrets (test mode by default; live only for the pilot).
     "NUXT_BILLING_ENABLED": "true",
     "NUXT_BILLING_WEB_ENABLED": "true",
-    "NUXT_BILLING_WEB_PROVIDER": "razorpay",
     "REVENUECAT_PROJECT_ID": "offline-review-12",
     "REVENUECAT_EXTERNAL_APP_ID": "offline-review-11",
     "NUXT_BILLING_QUOTA_ENFORCEMENT": "true",

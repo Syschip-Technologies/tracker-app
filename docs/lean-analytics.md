@@ -93,7 +93,7 @@ Every insight must show numerator, denominator, opt-in coverage, acquisition-unk
 
 ### 6. MRR / paid churn
 
-- **Source:** RevenueCat's normalized authoritative subscription/revenue reports, cross-checked with Apple/Google/Cashfree under their documented currency/refund conventions—not a PostHog formula.
+- **Source:** RevenueCat's normalized authoritative subscription/revenue reports, cross-checked with Apple/Google/Razorpay under their documented currency/refund conventions—not a PostHog formula.
 - **Rules:** exclude trials; deduplicate cross-platform aliases; cancellation while paid access remains is not realized churn; never multiply `isPro` accounts by list price or add unlike currencies.
 - **Decision:** financial health for all subscribers. PostHog billing events are explicitly opt-in coverage only and cannot represent total users or revenue.
 

@@ -110,7 +110,7 @@ The channel steps, the not-doing list and the tools to build later are in [launc
 
 ## The weekly routine (about 1 hour)
 
-1. **Monday, 30 minutes:** an agent fills the Funnel log from the PostHog dashboard and the billing dashboards (Cashfree, RevenueCat). Add your hours and spend.
+1. **Monday, 30 minutes:** an agent fills the Funnel log from the PostHog dashboard and the billing dashboards (Razorpay, RevenueCat). Add your hours and spend.
 2. **Read three numbers per funnel:** trials started, purchases, net cash per founder hour.
 3. **Decide:** feed the best funnel, fix the leakiest step (Step 1 problems first), and stop anything past its cap.
 

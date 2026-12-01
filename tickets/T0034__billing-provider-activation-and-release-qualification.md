@@ -76,7 +76,7 @@ Owner-approved direction (2026-10-16); ask the owner the open choices below, and
 
 Produce a compact per-environment/per-channel configuration and qualification table. Verify real product/price/base-plan IDs, offerings, `pro` entitlement mappings, trial eligibility, returning-customer prices, public SDK keys and server credentials against the installed SDKs and actual provider data. Replace default identifiers through the existing configuration owner where necessary. Every package the adapter selects, including returning web packages, must be present in the selected offering.
 
-Web billing is Cashfree bridged into RevenueCat's External Purchases ([T0041](T0041__cashfree-web-billing-and-revenuecat-bridge.md) owns its configuration and qualification). Configure RevenueCat-to-app webhooks separately from the Cashfree bridge. Do not assume the repository's friendly default names are provider IDs.
+Web billing is Cashfree bridged into RevenueCat's External Purchases ([T0041](archive/T0041__cashfree-web-billing-and-revenuecat-bridge.md) owns its configuration and qualification). Configure RevenueCat-to-app webhooks separately from the Cashfree bridge. Do not assume the repository's friendly default names are provider IDs.
 
 Configure the current raw-body webhook bearer/HMAC contract and environment filtering, using project-specific credentials. Prove the actual emitted header/payload matches the handler and the configured API key belongs to the intended project; the stored project label alone is not proof. Preserve signature verification, bounded payloads and duplicate handling. Reference [RevenueCat webhooks](https://www.revenuecat.com/docs/integrations/webhooks).
 

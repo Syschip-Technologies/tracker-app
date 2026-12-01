@@ -109,7 +109,6 @@ export type WebCheckoutRequest = z.infer<typeof webCheckoutRequestSchema>;
 
 /** What the browser needs to open checkout. Razorpay: Standard Checkout on its `sub_` id. */
 export type WebCheckoutStart =
-  | { provider: 'cashfree'; subscriptionId: string; sessionId: string; mode: 'sandbox' | 'production' }
   | { provider: 'razorpay'; subscriptionId: string; keyId: string; providerSubscriptionId: string; mode: 'test' | 'live';
     prefill: { email: string; contact: string } };
 
@@ -122,7 +121,7 @@ export interface WebOffer {
 export interface WebOffersResponse {
   enabled: boolean;
   /** Provider for new checkouts; decides how the phone is validated. */
-  provider: 'razorpay' | 'cashfree';
+  provider: 'razorpay';
   suggestedCurrency: WebCurrencyCode;
   suggestedCountry: string | null;
   /** Currencies this visitor may buy in (INR only from India). */
