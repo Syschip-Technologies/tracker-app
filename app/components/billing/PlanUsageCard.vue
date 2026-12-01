@@ -66,7 +66,7 @@ const planDetail = computed(() => {
     return `Ends ${end}. No automatic charge.`;
   }
   if (access.archived.value) return 'View and export your data. Get Pro to add or edit.';
-  if (billing.accessStatus === 'verification_unavailable') return 'Couldn’t verify purchases. Try refreshing.';
+  if (billing.accessStatus === 'verification_unavailable') return 'Couldn’t verify purchases. Check again in a moment.';
 });
 const manageLabels = { apple: 'Manage Apple', google: 'Manage Google Play', web: 'Purchased on the website' };
 
@@ -77,10 +77,13 @@ function formatStorageGb(bytes: number): string {
   return Number.parseFloat(gigabytes.toFixed(gigabytes < 1 ? 2 : 1)).toString();
 }
 
+// Opening Plan reads fresh status (usage is recomputed per read; the server re-syncs a purchase snapshot older
+// than five minutes, and webhooks, store returns and the native SDK listener update it sooner), so there is no
+// routine refresh button: a manual re-check shows only while the store check is unavailable or a purchase pends.
+const needsRecheck = computed(() => status.value?.accessStatus === 'verification_unavailable'
+  || status.value?.accessStatus === 'purchase_pending');
 onMounted(() => {
-  if (!status.value && !returningFromCheckout.value) {
-    fetchStatus().catch(() => {});
-  }
+  if (!returningFromCheckout.value) fetchStatus().catch(() => {});
   if (channel === 'web') {
     void loadWebSubscription().catch(() => undefined);
     void loadWebHistory().catch(() => undefined);
@@ -107,11 +110,12 @@ function openPaywall() { billingPaywall.showPlanDetails(); }
             @click="openPaywall"
           />
           <UButton
+            v-if="needsRecheck"
             color="neutral"
             variant="ghost"
             square
             icon="i-lucide-refresh-cw"
-            aria-label="Refresh purchases and usage"
+            aria-label="Check purchases again"
             class="mobile-icon-button mobile-icon-button--plain shrink-0"
             :loading="isLoading"
             @click="fetchStatus(true).catch(() => undefined)"
@@ -164,13 +168,14 @@ function openPaywall() { billingPaywall.showPlanDetails(); }
             {{ manageLabels[source] }}
           </AppButton>
           <UButton
+            v-if="needsRecheck"
             color="neutral"
             variant="ghost"
             size="xs"
             icon="i-lucide-refresh-cw"
-            aria-label="Refresh purchases and usage"
+            aria-label="Check purchases again"
             :loading="isLoading"
-            @click="fetchStatus(true)"
+            @click="fetchStatus(true).catch(() => undefined)"
           />
         </div>
       </div>
