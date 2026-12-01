@@ -144,23 +144,36 @@ watch(cadence, (value) => {
     offering_id: offer?.offeringId, eligible_trial: Boolean(offer?.trial), platform: channel });
 });
 
-const toast = useToast();
-// Restore answers once ("nothing found", "store unreachable"), so its failure is a toast, not a lasting line by the
-// purchase button. A purchase still syncing keeps its own Refresh purchases action in the footer.
-async function restore() {
-  await complete(restorePurchases);
-  if (isPro.value || !error.value) return;
-  toast.add({ title: 'No purchase restored', description: error.value, color: 'error' });
+// Restore and Refresh purchases answer once, so their failure is a short-lived notice in the sheet's own live
+// region (a modal hides app-level toasts from screen readers), never a lasting line by the purchase button. The
+// sheet closes only on this check's own verified Pro result; a check that ends after the account changed is ignored.
+const user = useSupabaseUser();
+const accountId = () => { const value = user.value as { id?: string; sub?: string } | null; return value?.id ?? value?.sub ?? null; };
+const checkNotice = ref<string | null>(null);
+let noticeTimer: ReturnType<typeof setTimeout> | undefined;
+onBeforeUnmount(() => clearTimeout(noticeTimer));
+watch(() => props.open, () => { clearTimeout(noticeTimer); checkNotice.value = null; });
+async function checkPurchases(action: () => Promise<{ isPro: boolean } | null | undefined>) {
+  const owner = accountId();
+  let result: { isPro: boolean } | null | undefined = null;
+  try { result = await action(); } catch { /* the shared error carries the message */ }
+  if (accountId() !== owner) return;
+  if (result?.isPro) { succeed(); return; }
+  if (!error.value) return; // a store dialog the user cancelled
+  checkNotice.value = error.value;
   error.value = null;
+  clearTimeout(noticeTimer);
+  noticeTimer = setTimeout(() => { checkNotice.value = null; }, 8000);
+}
+function succeed() {
+  if (props.reason) analytics.capture('quota_upgrade_converted', { resource: props.reason, platform: channel });
+  emit('success');
+  emit('update:open', false);
 }
 async function complete(action: () => Promise<unknown>) {
   try {
     await action();
-    if (isPro.value) {
-      if (props.reason) analytics.capture('quota_upgrade_converted', { resource: props.reason, platform: channel });
-      emit('success');
-      emit('update:open', false);
-    }
+    if (isPro.value) succeed();
   } catch { /* The shared account-scoped model owns actionable feedback. */ }
 }
 </script>
@@ -274,7 +287,7 @@ async function complete(action: () => Promise<unknown>) {
           <button
             v-if="purchaseEnabled || pendingPurchase || sources.length" type="button"
             class="relative underline underline-offset-2 transition-colors after:absolute after:-inset-x-2 after:-inset-y-4 after:content-[''] hover:text-default disabled:cursor-default disabled:opacity-60"
-            :disabled="busy || isCatalogLoading" :aria-busy="isRestoring" @click="restore">
+            :disabled="busy || isCatalogLoading" :aria-busy="isRestoring" @click="checkPurchases(restorePurchases)">
             {{ isRestoring ? 'Checking purchases…' : channel === 'web' ? 'Refresh purchases' : 'Restore purchases' }}
           </button>
           <NuxtLink v-bind="legalLink('/terms', { newTab: true })" class="underline underline-offset-2 transition-colors hover:text-default">Terms</NuxtLink>
@@ -286,6 +299,7 @@ async function complete(action: () => Promise<unknown>) {
   <DefineActions>
     <div class="w-full space-y-2">
       <p v-if="error" role="status" class="text-center text-xs text-error">{{ error }}</p>
+      <p role="status" aria-live="polite" class="text-center text-xs text-error empty:hidden">{{ checkNotice ?? '' }}</p>
       <div v-if="showSubscribe || canGoBack" class="flex items-center gap-2">
         <UButton
           v-if="canGoBack" color="neutral" variant="outline" size="lg" icon="i-lucide-arrow-left"
@@ -304,7 +318,7 @@ async function complete(action: () => Promise<unknown>) {
         </UButton>
         <UButton
           v-if="pendingPurchase || status?.accessStatus === 'verification_unavailable'" variant="outline"
-          :loading="isLoading" @click="complete(() => fetchStatus(true))">Refresh purchases</UButton>
+          :loading="isLoading" @click="checkPurchases(() => fetchStatus(true))">Refresh purchases</UButton>
         <UButton v-if="!status" variant="outline" :loading="isLoading" @click="() => { void fetchStatus(); }">Try again</UButton>
         <UButton v-if="purchaseEnabled && !offers.length && !isPro && !isCatalogLoading" color="neutral" variant="outline" @click="() => { void loadOffers(); }">Retry loading prices</UButton>
       </div>
