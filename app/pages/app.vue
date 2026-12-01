@@ -99,7 +99,15 @@ onMounted(() => {
     if (endsAt && Date.parse(endsAt) <= accessClock.value) void billing.fetchStatus(true).catch(() => undefined)
   }, 60_000)
 })
+// Pro details should open with its prices ready: load them shortly after the account is known to be able to buy.
+let offersPrefetch: ReturnType<typeof setTimeout> | undefined
+watch(() => billing.status.value, (value) => {
+  if (!import.meta.client || !value || billing.offers.value.length) return
+  clearTimeout(offersPrefetch)
+  offersPrefetch = setTimeout(() => billing.prefetchOffers(), 1500)
+}, { immediate: true })
 onBeforeUnmount(() => {
+  clearTimeout(offersPrefetch)
   window.removeEventListener(ACCESS_ARCHIVED_EVENT, onAccessArchived)
   document.removeEventListener('visibilitychange', recheckAccessOnReturn)
   if (accessTimer) clearInterval(accessTimer)

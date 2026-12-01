@@ -96,15 +96,27 @@ function openPaywall() { billingPaywall.showPlanDetails(); }
     <!-- Current Plan Row -->
     <MobileRowGroup v-if="mobile" label="Plan">
       <MobileSettingsControlRow :title="access.planLabel.value" :detail="planDetail">
-        <UButton
-          v-if="access.canBuy.value"
-          color="primary"
-          variant="solid"
-          icon="i-lucide-crown"
-          label="Get Pro"
-          class="min-h-11 rounded-full"
-          @click="openPaywall"
-        />
+        <div class="flex items-center gap-3">
+          <UButton
+            v-if="access.canBuy.value"
+            color="primary"
+            variant="solid"
+            icon="i-lucide-crown"
+            label="Get Pro"
+            class="min-h-11 rounded-full"
+            @click="openPaywall"
+          />
+          <UButton
+            color="neutral"
+            variant="ghost"
+            square
+            icon="i-lucide-refresh-cw"
+            aria-label="Refresh purchases and usage"
+            class="mobile-icon-button mobile-icon-button--plain shrink-0"
+            :loading="isLoading"
+            @click="fetchStatus(true).catch(() => undefined)"
+          />
+        </div>
       </MobileSettingsControlRow>
       <MobileListRow
         v-for="source in sources"
