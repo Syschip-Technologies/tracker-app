@@ -359,7 +359,7 @@ Play Console → app → **Monetise with Play** → **Products** → **Subscript
      - Environment **Sandbox only**;
      - all apps and all events.
    - **Save** → **Send test event**. It should show success (200).
-
+- 
 ### A11. Android test, part 2: update and billing (15 min)
 
 **Agent** first builds build 3 with Play Billing on, runs the automated tests, checks that preview offers Play checkout and that `pnpm release:config --live preview` passes (needs A10 step 6). You sign it (A6 step 2) and upload it (A6 step 5). Use a Gmail from the licence-tester list (A7), so purchases are free and renew every 5 minutes. Steps 5 and 6 are mostly waiting.
@@ -462,7 +462,7 @@ One Android test pass by you, split in two so nothing is tested twice: part 1 on
 
 **What's there:** `/compare` (the hub) and ten pages: All My Days vs Day One, Apple Journal and Journey; Day One vs Apple Journal, Journey and Diarium; Day One alternatives; Apple Journal on Android or Windows; Is Day One free?; and a guide, `/guides/life-timeline`. Each lists its sources at the bottom and says "Facts checked 29 November 2026".
 
-**S1.** Open each page (preview once it's merged) and check every statement about Day One, Apple Journal, Journey and Diarium, table rows included, against the linked sources. Tell me the page and the line for anything wrong or out of date; I fix it and update the checked date. Then write "S1 checked on <date>" under Notes. Read for voice too: these speak for you.
+**S1.** Open each page (preview once it's merged) and check every statement about Day One, Apple Journal, Journey and Diarium, table rows included, against the linked sources. Tell me the page and the line for anything wrong or out of date; I fix it and update the checked date. Then write "S1 checked on `<date>`" under Notes. Read for voice too: these speak for you.
 
 **S2.** Search Console → Add property → **Domain** → `allmydays.co`. It gives a TXT record: add it in Cloudflare → allmydays.co → DNS → Records, then press Verify. Bing: Webmaster Tools → Import from Google Search Console (no second record).
 
