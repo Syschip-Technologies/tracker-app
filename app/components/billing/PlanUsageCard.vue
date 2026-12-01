@@ -163,11 +163,13 @@ const usageRows = computed(() => {
         <div class="flex items-center gap-3">
           <UButton
             v-if="access.canBuy.value"
+            size="sm"
             color="primary"
             variant="solid"
             icon="i-lucide-crown"
             label="Get Pro"
-            class="min-h-11 rounded-full"
+            class="relative min-h-8 rounded-full px-3 before:absolute before:inset-x-0 before:-inset-y-1.5"
+            :ui="{ leadingIcon: 'size-4' }"
             @click="openPaywall"
           />
           <UButton
@@ -190,6 +192,7 @@ const usageRows = computed(() => {
         icon="i-lucide-external-link"
         icon-style="plain"
         :trailing-icon="false"
+        class="!min-h-11 !py-1 [&_.mobile-row-title]:!text-sm"
         @click="manageSubscription(source)"
       />
     </MobileRowGroup>
