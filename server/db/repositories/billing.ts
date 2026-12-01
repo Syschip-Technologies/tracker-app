@@ -404,6 +404,23 @@ export async function saveBillingEntitlement(
     },
     accessProjectionStatement(userId, lease.environment, lease.generation, committedLeaseToken, now)
   ];
+  // Buying Pro uses up the free trial (owner, 2026-12-01): a verified paid store or web subscription with time
+  // after the trial started ends a running trial now, so when that subscription ends (cancelled, expired or
+  // refunded) the account is the archive, not a trial again. Every access path keys off ends_at (status, write
+  // guard, quota triggers, notices). The end is stamped as recorded: it is a purchase, not an unpaid trial end.
+  // Grants are not purchases; approved sandbox testers on production never count as conversions.
+  const paidSinceTrialStart = Boolean(accountTrial && !sandboxFacts && now < accountTrial.endsAt
+    && snapshot.subscriptions.some(item => item.source !== 'promotional'
+      && Boolean(item.currentPeriodEndsAt && item.currentPeriodEndsAt > accountTrial.startsAt)));
+  if (paidSinceTrialStart) {
+    statements.push({
+      sql: `UPDATE account_trials SET ends_at=?, ended_recorded_at=COALESCE(ended_recorded_at, ?)
+        WHERE user_id=? AND environment=? AND ends_at > ? AND starts_at < ?
+          AND EXISTS (SELECT 1 FROM billing_entitlements
+            WHERE environment=? AND user_id=? AND refresh_generation=? AND refresh_lease_token=?)`,
+      params: [now, now, userId, lease.environment, now, now, lease.environment, userId, lease.generation, committedLeaseToken]
+    });
+  }
   if (inbox) {
     const analyticsRuntime = useRuntimeConfig();
     const analyticsEnabled = analyticsRuntime.public.analytics?.enabled && analyticsRuntime.public.posthog?.publicKey;

@@ -58,6 +58,7 @@ Known limits and the conversion check: KIM K31.
 - Settled (owner, 2026-10-27): trial limits are the Pro limits except storage, which is **2 GB**. Reaching it opens the Pro offer.
 - Settled (owner, 2026-10-27): every existing account without paid access gets a fresh 7-day trial from its first authenticated visit after release. Paid access is never reduced.
 - Settled (owner, 2026-10-27, from the playbook): the Pro offer stays available at any time during the trial, including at the Life Setup reveal. Purchasing during a trial charges today and says so.
+- Settled (owner, 2026-12-01, A11): buying Pro uses up the trial. A verified paid store or web purchase ends a running trial at once (`account_trials.ends_at` moves to the commit); when that subscription is cancelled, expires or is refunded, the account is the archive ("Pro ended"), never the trial again. Complimentary grants don't end it. The paywall says so while the trial runs.
 - Settled (ui tickets, required): Browser verification — visual — developer, 2026-10-27.
 - Planner defaults:
   - one reminder about 24 hours before the end, by email (plus push only where the user already allows it);

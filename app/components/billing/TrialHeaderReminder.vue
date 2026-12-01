@@ -36,7 +36,7 @@ function openOffer() {
   >
     <div class="flex min-w-0 items-center gap-1" :class="props.row ? 'flex-1' : ''">
       <p class="min-w-0 text-sm leading-snug">
-        <span class="font-semibold text-highlighted">{{ access.archived.value ? 'Free trial' : 'Free trial,' }}</span>
+        <span class="font-semibold text-highlighted">{{ access.archived.value ? access.archiveSubject.value : 'Free trial,' }}</span>
         <span class="text-muted">{{ access.archived.value ? ' ended' : ` ${detail}` }}</span>
       </p>
       <UTooltip v-if="access.archived.value" :text="endedDetail" :content="{ side: 'bottom' }">
