@@ -6,6 +6,7 @@
   Signed-in app only, never the /app/welcome first run. Web: bottom-right pill on every app page. Mobile shell: a round
   icon above the bottom tabs, only on pages that show them, hidden while the native keyboard is open.
   It sits under every overlay (z-30; tabs are z-40, modals and drawers above), so it never covers a sheet or editor.
+  Web: moves left by --app-floating-right-clearance, which a page with a fixed right panel sets (My Story).
   Native opens the form in the in-app browser; web opens a new tab.
 -->
 <script setup lang="ts">
@@ -32,7 +33,8 @@ onMounted(async () => {
     const info = await (await import('@capacitor/app')).App.getInfo().catch(() => null)
     version.value = [info ? `${info.version} (${info.build})` : 'app', env].filter(Boolean).join(' · ')
   } else {
-    version.value = ['web', String(config.public.sentry?.dist || ''), env].filter(Boolean).join(' · ')
+    const build = String(config.public.sentry?.dist || config.public.sentry?.release || '').slice(0, 12)
+    version.value = ['web', build, env].filter(Boolean).join(' · ')
   }
 })
 
@@ -72,7 +74,7 @@ async function openFeedback() {
 
 <style scoped>
 .app-feedback-button--web {
-  right: 1.25rem;
+  right: calc(1.25rem + var(--app-floating-right-clearance, 0px));
   bottom: 1.25rem;
 }
 .app-feedback-button--mobile {

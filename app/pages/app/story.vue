@@ -333,6 +333,13 @@ const canvasReservedRight = computed(() => {
   // Reserve the full panel width so the story gutters never sit under the panel.
   return `${Math.max(0, rightPanelWidthClamped.value)}px`;
 });
+// App-wide floating controls (FeedbackButton) keep clear of the open panel, which owns the bottom-right corner above them.
+const floatingRightClearance = computed(() => storyCanvasReady.value && birthDateReady.value && rightPanelOpen.value
+  ? `${rightPanelWidthClamped.value}px` : '0px');
+watch(floatingRightClearance, (value) => {
+  if (import.meta.client) document.documentElement.style.setProperty('--app-floating-right-clearance', value);
+}, { immediate: true });
+onBeforeUnmount(() => document.documentElement.style.removeProperty('--app-floating-right-clearance'));
 const scrollStoryToYear = (year: number) => {
   storyCanvasRef.value?.scrollToDateKey(`${year}-07-01`);
 };
