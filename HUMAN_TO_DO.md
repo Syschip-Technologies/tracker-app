@@ -465,10 +465,11 @@ Create the form in your Google account (about 5 minutes):
    - **Your name (optional, if you'd like a reply).** Short answer.
    - **App version**, **Platform**, **Screen**: three short-answer questions, not required. The app fills them in; testers can ignore them.
 2. **Settings → Responses:** turn off "Collect email addresses" and "Limit to 1 response", so nobody needs a Google sign-in and people can send as many as they like.
+   Then click **Publish** (top right) and, under **Responders** (Manage), choose **Anyone with the link**. Without this, testers who aren't signed in to your Google account see an access prompt instead of the form.
 3. **⋮ → Get pre-filled link:** type `VERSION`, `PLATFORM` and `SCREEN` (capitals) in the last three answers, click **Get link**, copy it and send it to me in chat.
 4. Optional: **Responses → Link to Sheets**, so reports arrive as rows.
 
-Then I put the link in the app (web shows the button after the next deploy; phones from the next build). The Privacy Policy already lists Google Forms. When you fill Apple App Privacy (after B3), also tick **User Content → Customer support** (not linked to the user); Play's Data safety already covers it.
+Before turning the button on, I open your link signed out, check the three context answers fill in, and send two test responses (mark them TEST; delete them afterwards). Then I put the link in the app (web shows the button after the next deploy; phones from the next build). The Privacy Policy already lists Google Forms. When you fill Apple App Privacy (after B3), also tick **User Content → Customer support** (not linked to the user); Play's Data safety already covers it.
 
 **Q2 and Q3. The 10-minute check**, on each production build (Android from Play, iPhone from TestFlight). It checks the production setup (servers, keys, store products), the only thing that differs from the builds you already tested:
 1. Install or update; it opens without errors.
