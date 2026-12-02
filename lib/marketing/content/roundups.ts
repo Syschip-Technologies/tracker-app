@@ -17,7 +17,7 @@ export const dayOneAlternatives: ContentPage = {
   title: 'Day One alternatives,',
   accent: 'matched to why you\'re leaving.',
   answer: [
-    'It depends on why you\'re leaving: Apple Journal to go free on Apple devices, Diarium to pay once, Journey for Linux, a watch or a monthly plan. Journey and Diarium both import Day One journals.'
+    'It depends on why you\'re leaving: Apple Journal to go free on Apple devices, Diarium to pay once, Journey for Linux or a watch. Journey and Diarium both import Day One journals.'
   ],
   table: {
     caption: 'Find your reason',
@@ -26,7 +26,7 @@ export const dayOneAlternatives: ContentPage = {
       { label: 'You want it free', cells: ['Apple Journal', 'Apple devices only', 'No'] },
       { label: 'Only the price bothers you', cells: ['Day One Basic', 'One photo per entry', 'It\'s Day One'] },
       { label: 'You\'re done with subscriptions', cells: ['Diarium', 'No web app', 'Yes'] },
-      { label: 'You want Linux, a watch or monthly pay', cells: ['Journey', 'Encryption is opt-in', 'Yes'] },
+      { label: 'You want Linux or a watch', cells: ['Journey', 'Encryption is opt-in', 'Yes'] },
       { label: 'You don\'t want AI features', cells: ['Day One Silver (AI is Gold only)', 'Still $49.99 a year', 'It\'s Day One'] }
     ]
   },
@@ -177,7 +177,7 @@ export const dayOnePricing: ContentPage = {
         {
           list: [
             '**Apple Journal:** free, on iPhone, iPad and Mac only. [Compare](/compare/day-one-vs-apple-journal)',
-            '**Journey:** a free version, with monthly and lifetime Membership. [Compare](/compare/day-one-vs-journey)',
+            '**Journey:** a free version, with yearly and lifetime Membership. [Compare](/compare/day-one-vs-journey)',
             '**Diarium:** free on most platforms; Pro is paid once. [Compare](/compare/day-one-vs-diarium)'
           ]
         }
