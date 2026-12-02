@@ -61,6 +61,8 @@ export type ContentPage = {
   matchup?: [BrandId, BrandId]
   /** The one app a page without a matchup is about (alternatives, pricing): its colour lights the opening. */
   brand?: BrandId
+  /** Every app whose details the page gives, when its table doesn't name them in its columns (the line under it). */
+  covers?: BrandId[]
   /** The title of a page without a matchup, and the line under it. */
   title?: string
   accent?: string

@@ -46,7 +46,7 @@ export const dayOne: ContentPage = {
       { label: 'You start with', cells: [OUR_START, 'A blank entry or a prompt'] },
       { label: 'Life chapters', cells: [OUR_CHAPTERS, 'None listed'] },
       { label: 'Every day', cells: [OUR_DAILY, 'Entries, prompts and streaks'] },
-      { label: 'Habit tracking', cells: [OUR_HABITS, 'Journaling streaks only'] },
+      { label: 'Habit tracking', cells: [OUR_HABITS, 'Only journaling streaks and reminders'] },
       { label: 'Price (US)', cells: [OUR_PRICE, 'Free plan; Silver $49.99 a year'] },
       { label: 'Devices', cells: [OURS.devices, 'Apple, Android, Windows, web'] },
       { label: 'Imports other journals', cells: ['Not yet', 'Yes: Apple Journal (iPhone, Mac), text, CSV'] }
@@ -105,7 +105,7 @@ export const appleJournal: ContentPage = {
       { label: 'You start with', cells: [OUR_START, 'Suggestions from your day'] },
       { label: 'Life chapters', cells: [OUR_CHAPTERS, 'None listed'] },
       { label: 'Every day', cells: [OUR_DAILY, 'Entries, insights and streaks'] },
-      { label: 'Habit tracking', cells: [OUR_HABITS, 'Journaling streaks only'] },
+      { label: 'Habit tracking', cells: [OUR_HABITS, 'Only journaling streaks and reminders'] },
       { label: 'Price (US)', cells: [OUR_PRICE, 'Free'] },
       { label: 'Devices', cells: [OURS.devices, 'iPhone, iPad and Mac only'] },
       { label: 'Backups', cells: ['Backed up for you', 'Synced, but not in iCloud backups'] }
