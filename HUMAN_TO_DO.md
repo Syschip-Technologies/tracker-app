@@ -7,94 +7,128 @@
 - (2026-11-26, from chat) A4 needs a couple of days on your side.
 - A subscription error was reported but I got an email from Razorpay saying that that might be a temporary error. Let's watch for renewals on INR and USD separately and ensure that they go through. 
 
+
 Proposed long-term changes (not the current release)
 - Consider making the whole app more voice-centric, with the today page being modified to just take voice input and then fill the relevant fields automatically. UI further optimized for easy daily logging, with visual UI updated automatically for user interaction. 
 - In the habit dropdown add a separate "Add Reminder" link that opens Settings Notifications for that habit. 
 
-## Tracks
+<!-- todo:begin -->
+<!-- Sorted by `./agent todo` (also run by `./agent commit`). Tick boxes anywhere; add a box under any `### Track` heading; never sort by hand. Box: `ID text · needs IDs · when trigger` (a YYYY-MM-DD trigger moves it to Do now that day). ⏳ = outside party, 🤖 = agent, unmarked = you. -->
+<!-- tracks: Razorpay | Apple | Play account | BillDesk | Android build | Play billing | Play listing | Launch | Search pages -->
 
-Tracks are independent unless a box says "needs". Long outside waits come first, so they start early.
+## ▶ Do now (11)
 
-### 1. Razorpay international payments (T0053)
-- [x] R1 Ask Razorpay to enable international recurring payments (USD, EUR, GBP, CAD, AUD). Blocks every non-INR tester and every non-INR web subscription.
-- [x] ⏳ R1 Razorpay confirms it's enabled
-- [ ] Ensure renewals are working on domestic and international subscriptions. 
+### Razorpay
+- [ ] R1c Watch renewals go through, INR and USD separately (domestic and international) · needs ~~R1w~~
+- [ ] R6b Before I run the refunds: if Balances shows less than the refunds owed, add Reserve Balance (about ₹500) · 5 min · needs ~~R6~~
 
-### 2. Apple organisation membership (T0046, K20)
-- [x] B1 Apple's D-U-N-S lookup finds the company
-- [x] B2 Submit the conversion request (put the case number in Notes)
-- [ ] ⏳ B2 Apple approves (days to weeks; answer their calls and emails promptly)
-- [ ] B3 After approval: agreements, bank and tax as the company; check the seller name; tell me "Apple converted"
+### Android build
+- [ ] A6f Re-check items 8–9 of the same list (upload and slow video); say "android live on w2" · 10 min
 
-### 3. Play account and merchant (T0046, K21)
-- [x] A1 Register the organisation developer account
-- [x] ⏳ A1 Google's "identity verified" email
-- [x] A2 Confirm there's no 12-testers/14-days rule
-- [x] A3 Create the app record
-- [x] A4a Set up the merchant account and public merchant profile
-- [x] A4a Add the bank account for India payouts (any time before the first payout; where: A4a below)
-- [x] ⏳ A4a Bank account verified (Google's test deposits, a few days; this gates payouts only)
-- [x] A4c Optional: enrol for the 15% service fee (Payments profile → **Manage account group**, accept Google's terms). Subscriptions already pay 15%, so this only matters for one-time products, which we don't sell. Enrolled 2026-11-26: account group "Syschip Technologies Private Limited" holds only this account (you confirmed the company owns no other Play developer account and no other account uses the All My Days brand). If either ever changes, add that account to the group (Developer account → Associated developer accounts).
-
-### 4. BillDesk (T0046; gates Play sales outside India after the production release, nothing before it)
-- [x] A4b Start BillDesk verification from the Payments profile banner (it appears once A4a's merchant account exists)
-- [ ] ⏳ A4b BillDesk verified (can take weeks; they may ask for documents and a video call)
-
-### 5. Android build (T0046)
-- [x] A5 Create the upload key
-- [x] A6 Say "prepare the Play build" (fine to do alongside A5)
-- [x] ⏳ A6 Agent: bundle ready
-- [x] A6 Sign it and publish it to Internal testing (needs A5)
-- [x] A6 App installed on a phone from Play
-- [x] A6 Android test, part 1, on this build (12 min; where: A6 step 7)
-- [x] A6 Re-check the agent's fixes for your live-build notes (5 min, live build; where: A6 step 7, "Fixes for your notes")
-- [ ] A6 Re-check items 8–9 of the same list (upload and slow video; added 2026-11-30, after your copy of this file was saved)
-- [x] A7 Add licence testers (any time)
-
-### 6. Play billing (T0046)
-- [x] A9 Create the service account for RevenueCat (any time)
-- [x] A8 Create the subscription (needs A6's first upload and A4a's merchant account; not the bank verification)
-- [x] A10 Connect Play to RevenueCat (needs A9; its last step, importing the products, needs A8)
-- [x] ⏳ A10 RevenueCat accepts the credentials (up to 36 h)
-- [x] A10 Send me the `goog_` key and say "approve Play billing on preview"
-- [x] A10 Preview purchase webhook: secret and RevenueCat webhook (5 min; where: A10 step 6)
-- [x] ⏳ A11 Agent: build 3 with Play Billing ready and the T0061 fixes landed, automated tests passed
-- [x] A11 Android test, part 2: update and billing (15 min; needs A7)
-- [x] A11 Only if part 2 found bugs: one fix build, re-check just those items
-
-### 7. Play listing and forms (T0046; all needed before the first closed-testing review, none for internal testing)
-- [x] C Agent: fill every form with a settled answer (2026-11-26; Data safety and the store listing saved as drafts)
-- [x] C1 Answer the four questions under C1 below, in chat
-- [x] ⏳ C1 Agent: content rating, Health and Free pricing saved
-- [x] C2 Add the reviewer's sign-in details (any time; this unlocks Target audience)
-- [ ] ⏳ C2 Agent: Target audience saved and Data safety submitted (Play blocks the Data safety submit until production serves `/delete-account`, T0035)
+### Play listing
 - [ ] C3 Choose how to make the phone screenshots, in chat
-- [ ] C4 Create the reviewer account on production and say "grant reviewer Pro" (needs T0035 production and your item-6 decision; before the first closed-testing review)
+- [ ] C4a Decide T0046 item 6: how the reviewer account gets Pro that doesn't expire, in chat · unblocks C4
 
-### 8. Razorpay gateway test, group A (T0053)
-- [x] R3 Make your own first payment on the shared link (INR works now)
-- [x] R4 Send the link to 6–8 testers (non-INR testers need R1)
-- [x] R5 Collect each tester's currency answer and record the checkout currency
-- [x] R6 Tell me when the test ends; I close intake and refund everything
-- [ ] R6 Before I run the refunds: if Razorpay Dashboard → Account & Settings → Balances shows less than the refunds still owed, add Reserve Balance (about ₹500; UPI works, 2–3 hours to show). Razorpay pays refunds only from money it still holds; the Indian payments have already gone to your bank
+### Launch
+- [ ] R7 Ask Razorpay about currency conversion (DCC), with group A's results (where: R7) · needs ~~R5~~ · unblocks R8
+- [ ] Q1a Create the beta feedback Google Form and send me its pre-filled link (where: Q1) · 5 min · unblocks R10
+- [ ] Q1b Choose the beta cut-off date (I suggest 14 days after the invites) and write it under Notes · unblocks R10
 
-### 9. Launch (T0053 group B and release)
-- [ ] R7 Before the production release: ask Razorpay about currency conversion (DCC), with group A's results
-- [ ] R8 Approve the Razorpay production release (Phase 3), after group A passes
-- [ ] Q1 Create the beta feedback Google Form and send me its pre-filled link (5 min; where: Q1 below). The app's Feedback button is built and stays hidden until I add the link
-- [ ] Q1 Before inviting app testers: choose the beta cut-off date (I suggest 14 days after the invites) and write it under Notes
-- [ ] Q2 Before inviting app testers: 10-minute check of the production builds, Android and iPhone (needs T0035 production and the production-backed builds)
-- [ ] R9 Before inviting app testers: make one real purchase on production at the real price, then refund it
-- [ ] R10 At launch: grant Pro in RevenueCat to each app tester
-- [ ] Q3 After the beta fixes: the same 10-minute check on the release builds, then release
-- [ ] R11 About 3 months after live sales start: ask Razorpay to re-raise the optional contact field
-
-### 10. Search and comparison pages (T0054)
-- [ ] S1 Check every competitor claim on the comparison pages against their sources, then write the date under Notes (before the pages reach production)
-- [ ] S2 Verify allmydays.co in Google Search Console (any time; DNS record in Cloudflare)
-- [ ] S3 Submit the sitemap in Search Console and Bing Webmaster Tools (needs S2 and this work on production)
-- [ ] ⏳ S3 Search Console shows the sitemap as "Success" (a few days)
+### Search pages
+- [ ] S1 Check every competitor claim on the comparison pages against their sources; write the date under Notes · unblocks T0054
+- [ ] S2 Verify allmydays.co in Google Search Console (DNS record in Cloudflare) · 5 min · unblocks S3
 - [ ] S4 Check Cloudflare isn't blocking AI crawlers on allmydays.co (read only; tell me what you find)
+
+## ⏳ Waiting on others (3)
+
+### Apple
+- [ ] ⏳ B2w Apple approves (days to weeks; answer their calls and emails promptly) · needs ~~B2~~ · unblocks B3
+
+### BillDesk
+- [ ] ⏳ A4bw BillDesk verified (can take weeks; gates Play sales outside India after the production release) · needs ~~A4b~~
+
+### Launch
+- [ ] 🤖 T0035 Agent: production bring-up (production serves the app, including `/delete-account`) · unblocks C2w, C4, T0046p, R9
+
+## 🔒 Blocked (13)
+
+### Apple
+- [ ] B3 Agreements, bank and tax as the company; check the seller name; tell me "Apple converted" · 20 min · needs B2w
+
+### Play listing
+- [ ] 🤖 C2w Agent: Target audience saved and Data safety submitted (Play blocks the submit until production serves `/delete-account`) · needs ~~C2~~, T0035
+- [ ] C4 Create the reviewer account on production and say "grant reviewer Pro" (before the first closed-testing review) · needs T0035, C4a
+
+### Launch
+- [ ] 🤖 T0046p Agent: production-backed signed builds, Android and iPhone · needs T0035 · unblocks Q2
+- [ ] R8 Approve the Razorpay production release (Phase 3) · needs ~~R2~~, R7 · unblocks R9, R11
+- [ ] Q2 10-minute check of the production builds, Android and iPhone · needs T0046p · unblocks R10
+- [ ] R9 One real purchase on production at the real price, then refund it · needs R8, T0035 · unblocks R10
+- [ ] R10 Invite the app testers and grant each Pro in RevenueCat · needs Q1a, Q1b, Q2, R9 · unblocks Q3
+- [ ] Q3 The same 10-minute check on the release builds, then release · needs R10 · when the beta fixes are in
+- [ ] R11 Ask Razorpay to re-raise the optional contact field · needs R8 · when about 3 months after live sales start
+
+### Search pages
+- [ ] 🤖 T0054 Agent: search and comparison pages on production · needs S1 · unblocks S3
+- [ ] S3 Submit the sitemap in Search Console and Bing Webmaster Tools · needs S2, T0054 · unblocks S3w
+- [ ] ⏳ S3w Search Console shows the sitemap as "Success" (a few days) · needs S3
+
+## ✓ Done (39)
+
+### Razorpay
+- [x] R2 Email Razorpay the four open questions (reserves, all-in pricing, premium cards, Amex/Diners), quoting #21996710 · gates the production release
+- [x] R1 Ask Razorpay to enable international recurring payments (USD, EUR, GBP, CAD, AUD)
+- [x] ⏳ R1w Razorpay confirms it's enabled · needs ~~R1~~
+- [x] R3 Make your own first payment on the shared link
+- [x] R4 Send the link to 6–8 testers · needs ~~R3~~, ~~R1w~~
+- [x] R5 Collect each tester's currency answer and record the checkout currency · needs ~~R4~~
+- [x] R6 Tell me when the test ends; I close intake and refund everything · needs ~~R5~~
+
+### Apple
+- [x] B1 Apple's D-U-N-S lookup finds the company
+- [x] B2 Submit the conversion request (case number under Notes) · needs ~~B1~~
+
+### Play account
+- [x] A1 Register the organisation developer account
+- [x] ⏳ A1w Google's "identity verified" email · needs ~~A1~~
+- [x] A2 Confirm there's no 12-testers/14-days rule · needs ~~A1w~~
+- [x] A3 Create the app record · needs ~~A1w~~
+- [x] A4a Set up the merchant account and public merchant profile · needs ~~A3~~
+- [x] A4e Add the bank account for India payouts (where: A4a) · needs ~~A4a~~
+- [x] ⏳ A4ew Bank account verified (Google's test deposits; gates payouts only) · needs ~~A4e~~
+- [x] A4c Optional: enrol for the 15% service fee (enrolled 2026-11-26; see A4c in Details)
+
+### BillDesk
+- [x] A4b Start BillDesk verification from the Payments profile banner · needs ~~A4a~~
+
+### Android build
+- [x] A5 Create the upload key
+- [x] A6 Say "prepare the Play build"
+- [x] 🤖 A6w Agent: bundle ready · needs ~~A6~~
+- [x] A6b Sign it and publish it to Internal testing · needs ~~A5~~, ~~A6w~~
+- [x] A6c App installed on a phone from Play · needs ~~A6b~~
+- [x] A6d Android test, part 1 (where: A6 step 7) · needs ~~A6c~~
+- [x] A6e Re-check the agent's fixes for your live-build notes, items 1–7 (where: A6 step 7, "Fixes for your notes") · needs ~~A6d~~
+- [x] A7 Add licence testers
+
+### Play billing
+- [x] A9 Create the service account for RevenueCat
+- [x] A8 Create the subscription · needs ~~A6b~~, ~~A4a~~
+- [x] A10 Connect Play to RevenueCat · needs ~~A9~~, ~~A8~~
+- [x] ⏳ A10w RevenueCat accepts the credentials (up to 36 h) · needs ~~A10~~
+- [x] A10b Send me the `goog_` key and say "approve Play billing on preview" · needs ~~A10w~~
+- [x] A10c Preview purchase webhook: secret and RevenueCat webhook (where: A10 step 6) · needs ~~A10b~~
+- [x] 🤖 A11w Agent: build 3 with Play Billing and the T0061 fixes, automated tests passed · needs ~~A10c~~
+- [x] A11 Android test, part 2: update and billing · needs ~~A11w~~, ~~A7~~
+- [x] A11b Only if part 2 found bugs: one fix build, re-check just those items · needs ~~A11~~
+
+### Play listing
+- [x] 🤖 C0 Agent: fill every form with a settled answer (Data safety and store listing saved as drafts)
+- [x] C1 Answer the four questions under C1, in chat
+- [x] 🤖 C1w Agent: content rating, Health and Free pricing saved · needs ~~C1~~
+- [x] C2 Add the reviewer's sign-in details
+
+<!-- todo:end -->
 
 ---
 
@@ -300,7 +334,7 @@ Back up both files (the `.jks` and its passwords) in your password manager or an
 **Fixing what you find (fast loop).** Don't upload a build for each fix:
 - Plug the phone into the PC with USB debugging on, and say "android live on w2". The agent runs `./agent mobile w2 android-live`: a debug copy that loads w2's dev server, so code changes show on the phone within seconds (hot reload).
 - It can't test Play billing or the Play install, and it's signed with a different key: switching between it and the Play copy means uninstalling first, which signs you out.
-- When the fixes look right, say "prepare the Play build" for the next build number and repeat steps 2 and 5. InterWork on C3 end-to-end till you get the necessary screenshots. You may use a browser. nal testing has no review, so later builds usually reach you within minutes; update from Play.
+- When the fixes look right, say "prepare the Play build" for the next build number and repeat steps 2 and 5. Internal testing has no review, so later builds usually reach you within minutes; update from Play.
 
 ### A7. Licence testers: free test purchases (3 min)
 
