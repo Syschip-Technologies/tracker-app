@@ -16,7 +16,7 @@ Proposed long-term changes (not the current release)
 <!-- Sorted by `./agent todo` (also run by `./agent commit`). Tick boxes anywhere; add a box under any `### Track` heading; never sort by hand. Box: `ID text · needs IDs · when trigger` (a YYYY-MM-DD trigger moves it to Do now that day). ⏳ = outside party, 🤖 = agent, unmarked = you. -->
 <!-- tracks: Razorpay | Apple | Play account | BillDesk | Android build | Play billing | Play listing | Launch | Search pages -->
 
-## ▶ Do now (9)
+## ▶ Do now (10)
 
 ### Razorpay
 - [ ] R1c Watch renewals go through, INR and USD separately (domestic and international) · needs ~~R1w~~
@@ -29,6 +29,7 @@ Proposed long-term changes (not the current release)
 - [ ] R7 Ask Razorpay about currency conversion (DCC), with group A's results (where: R7) · needs ~~R5~~ · unblocks R8
 - [ ] Q1a Create the beta feedback Google Form and send me its pre-filled link (where: Q1) · 5 min · unblocks R10
 - [ ] Q1b Choose the beta cut-off date (I suggest 14 days after the invites) and write it under Notes · unblocks R10
+- [ ] Q1c About 7–14 days into the beta: send testers the two-question check-in, once (5 min to make; where: Q1, "Check-in")
 
 ### Search pages
 - [ ] S1 Check every competitor claim on the comparison pages against their sources; write the date under Notes · unblocks T0054
@@ -504,6 +505,11 @@ Create the form in your Google account (about 5 minutes):
 4. Optional: **Responses → Link to Sheets**, so reports arrive as rows.
 
 Before turning the button on, I open your link signed out, check the three context answers fill in, and send two test responses (mark them TEST; delete them afterwards). Then I put the link in the app (web shows the button after the next deploy; phones from the next build). The Privacy Policy already lists Google Forms. When you fill Apple App Privacy (after B3), also tick **User Content → Customer support** (not linked to the user); Play's Data safety already covers it.
+
+**Check-in (Q1c), a second small form, sent once** by WhatsApp or email about 7–14 days after testers get access (Sol, 2026-12-02; the Feedback form stays as it is, since a rating on every report would be repeated and coloured by whatever just broke). Same settings as above (no email collection, Anyone with the link); both questions optional:
+1. "Imagine you could keep a copy of everything you've saved. How would you feel if you could no longer use All My Days?" Very disappointed / Somewhat disappointed / Not disappointed / I haven't used it enough to say.
+2. "What's the main reason for your answer? One recent example is enough." Short answer.
+If pricing is the decision you need then, replace question 1 with: "When your free beta access ends, what would you most likely do at these prices?" Subscribe monthly at [price] / Subscribe annually at [price] / Use only the read-only archive / Stop using the app / Unsure. Testers with free Pro lose nothing by saying yes, so weigh real purchases after their grant ends more. Read the reasons and count answers; ignore percentage targets at this size.
 
 **Q2 and Q3. The 10-minute check**, on each production build (Android from Play, iPhone from TestFlight). It checks the production setup (servers, keys, store products), the only thing that differs from the builds you already tested:
 1. Install or update; it opens without errors.
