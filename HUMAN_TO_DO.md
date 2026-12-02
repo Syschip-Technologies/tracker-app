@@ -16,7 +16,7 @@ Proposed long-term changes (not the current release)
 <!-- Sorted by `./agent todo` (also run by `./agent commit`). Tick boxes anywhere; add a box under any `### Track` heading; never sort by hand. Box: `ID text · needs IDs · when trigger` (a YYYY-MM-DD trigger moves it to Do now that day). ⏳ = outside party, 🤖 = agent, unmarked = you. -->
 <!-- tracks: Razorpay | Apple | Play account | BillDesk | Android build | Play billing | Play listing | Launch | Search pages -->
 
-## ▶ Do now (11)
+## ▶ Do now (10)
 
 ### Razorpay
 - [ ] R1c Watch renewals go through, INR and USD separately (domestic and international) · needs ~~R1w~~
@@ -26,8 +26,7 @@ Proposed long-term changes (not the current release)
 - [ ] A6f Re-check items 8–9 of the same list (upload and slow video); say "android live on w2" · 10 min
 
 ### Play listing
-- [ ] C3 Choose how to make the phone screenshots, in chat
-- [ ] C4a Decide T0046 item 6: how the reviewer account gets Pro that doesn't expire, in chat · unblocks C4
+- [ ] C4a Decide T0046 item 6 in chat: how the reviewer account keeps Pro. I recommend a 1-year Pro grant in RevenueCat (the same mechanism as R10), renewed each year · unblocks C4
 
 ### Launch
 - [ ] R7 Ask Razorpay about currency conversion (DCC), with group A's results (where: R7) · needs ~~R5~~ · unblocks R8
@@ -73,7 +72,7 @@ Proposed long-term changes (not the current release)
 - [ ] S3 Submit the sitemap in Search Console and Bing Webmaster Tools · needs S2, T0054 · unblocks S3w
 - [ ] ⏳ S3w Search Console shows the sitemap as "Success" (a few days) · needs S3
 
-## ✓ Done (39)
+## ✓ Done (40)
 
 ### Razorpay
 - [x] R2 Email Razorpay the four open questions (reserves, all-in pricing, premium cards, Amex/Diners), quoting #21996710 · gates the production release
@@ -123,6 +122,7 @@ Proposed long-term changes (not the current release)
 - [x] A11b Only if part 2 found bugs: one fix build, re-check just those items · needs ~~A11~~
 
 ### Play listing
+- [x] C3 Choose how to make the phone screenshots, in chat
 - [x] 🤖 C0 Agent: fill every form with a settled answer (Data safety and store listing saved as drafts)
 - [x] C1 Answer the four questions under C1, in chat
 - [x] 🤖 C1w Agent: content rating, Health and Free pricing saved · needs ~~C1~~
@@ -482,7 +482,7 @@ Play needs 2–8 phone screenshots (9:16, PNG or JPEG) before the first review, 
 
 ### C4. Reviewer account (before the first closed-testing review)
 
-Create `review@allmydays.co` in the **production** app or on allmydays.co with **email and password** (the C2 password), not Google. Play says reviewers can't use free trials, so the account needs Pro that doesn't expire: decide T0046 item 6, then say "grant reviewer Pro". Also needed before that review: production must serve `https://allmydays.co/delete-account` (Play got a 404 on 2026-11-26; it ships with T0035).
+Create `review@allmydays.co` in the **production** app or on allmydays.co with **email and password** (the C2 password), not Google. Play says reviewers can't use free trials, so the account needs Pro that outlasts its 7-day trial (T0046 item 6, decided in C4a). With the recommended option: once the account exists, say "grant reviewer Pro" and I give you its RevenueCat customer ID; then RevenueCat → Customers → that customer → Entitlements → Grant → `pro` → **1 year** (a grant needs an end date; lifetime grants are not honoured). Before it ends, grant another year; the app shows "Complimentary Pro until [date]". Also needed before that review: production must serve `https://allmydays.co/delete-account` (Play got a 404 on 2026-11-26; it ships with T0035).
 
 ---
 
