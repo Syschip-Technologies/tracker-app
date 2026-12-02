@@ -16,7 +16,7 @@ Proposed long-term changes (not the current release)
 <!-- Sorted by `./agent todo` (also run by `./agent commit`). Tick boxes anywhere; add a box under any `### Track` heading; never sort by hand. Box: `ID text · needs IDs · when trigger` (a YYYY-MM-DD trigger moves it to Do now that day). ⏳ = outside party, 🤖 = agent, unmarked = you. -->
 <!-- tracks: Razorpay | Apple | Play account | BillDesk | Android build | Play billing | Play listing | Launch | Search pages -->
 
-## ▶ Do now (10)
+## ▶ Do now (9)
 
 ### Razorpay
 - [ ] R1c Watch renewals go through, INR and USD separately (domestic and international) · needs ~~R1w~~
@@ -27,12 +27,11 @@ Proposed long-term changes (not the current release)
 
 ### Launch
 - [ ] R7 Ask Razorpay about currency conversion (DCC), with group A's results (where: R7) · needs ~~R5~~ · unblocks R8
-- [ ] Q1a Create the beta feedback Google Form and send me its pre-filled link (where: Q1) · 5 min · unblocks R10
 - [ ] Q1b Choose the beta cut-off date (I suggest 14 days after the invites) and write it under Notes · unblocks R10
 - [ ] Q1c About 7–14 days into the beta: send testers the two-question check-in, once (5 min to make; where: Q1, "Check-in")
 
 ### Search pages
-- [ ] S1 Check every competitor claim on the comparison pages against their sources; write the date under Notes · unblocks T0054
+- [ ] S1 Read the claim check's "Needs you" list and the pages' voice; write the date under Notes (where: S1) · 10 min · needs ~~S1a~~ · unblocks T0054
 - [ ] S2 Verify allmydays.co in Google Search Console (DNS record in Cloudflare) · 5 min · unblocks S3
 - [ ] S4 Check Cloudflare isn't blocking AI crawlers on allmydays.co (read only; tell me what you find)
 
@@ -61,7 +60,7 @@ Proposed long-term changes (not the current release)
 - [ ] R8 Approve the Razorpay production release (Phase 3) · needs ~~R2~~, R7 · unblocks R9, R11
 - [ ] Q2 10-minute check of the production builds, Android and iPhone · needs T0046p · unblocks R10
 - [ ] R9 One real purchase on production at the real price, then refund it · needs R8, T0035 · unblocks R10
-- [ ] R10 Invite the app testers and grant each Pro in RevenueCat · needs Q1a, Q1b, Q2, R9 · unblocks Q3
+- [ ] R10 Invite the app testers and grant each Pro in RevenueCat · needs ~~Q1a~~, Q1b, Q2, R9 · unblocks Q3
 - [ ] Q3 The same 10-minute check on the release builds, then release · needs R10 · when the beta fixes are in
 - [ ] R11 Ask Razorpay to re-raise the optional contact field · needs R8 · when about 3 months after live sales start
 
@@ -70,7 +69,7 @@ Proposed long-term changes (not the current release)
 - [ ] S3 Submit the sitemap in Search Console and Bing Webmaster Tools · needs S2, T0054 · unblocks S3w
 - [ ] ⏳ S3w Search Console shows the sitemap as "Success" (a few days) · needs S3
 
-## ✓ Done (41)
+## ✓ Done (43)
 
 ### Razorpay
 - [x] R2 Email Razorpay the four open questions (reserves, all-in pricing, premium cards, Amex/Diners), quoting #21996710 · gates the production release
@@ -126,6 +125,12 @@ Proposed long-term changes (not the current release)
 - [x] C1 Answer the four questions under C1, in chat
 - [x] 🤖 C1w Agent: content rating, Health and Free pricing saved · needs ~~C1~~
 - [x] C2 Add the reviewer's sign-in details
+
+### Launch
+- [x] Q1a Create the beta feedback Google Form and send me its pre-filled link (where: Q1) · 5 min
+
+### Search pages
+- [x] 🤖 S1a Agent: check every competitor claim on the comparison pages against its source and report what it can't confirm (where: S1)
 
 <!-- todo:end -->
 
@@ -521,7 +526,9 @@ If pricing is the decision you need then, replace question 1 with: "When your fr
 
 **What's there:** `/compare` (the hub) and ten pages: All My Days vs Day One, Apple Journal and Journey; Day One vs Apple Journal, Journey and Diarium; Day One alternatives; Apple Journal on Android or Windows; Is Day One free?; and a guide, `/guides/life-timeline`. Each lists its sources at the bottom and says "Facts checked 29 November 2026".
 
-**S1.** Open each page (preview once it's merged) and check every statement about Day One, Apple Journal, Journey and Diarium, table rows included, against the linked sources. Tell me the page and the line for anything wrong or out of date; I fix it and update the checked date. Then write "S1 checked on `<date>`" under Notes. Read for voice too: these speak for you.
+**S1a.** The agent reads each source page live and checks every statement about Day One, Apple Journal, Journey and Diarium (table cells, quick picks, sections, FAQ answers), fixes what it can confirm is wrong, and writes the report to `_ops/claim-check/T0054-<date>.md`: what it fixed, each confirmed claim in the source's own words, and a short "Needs you" list.
+
+**S1.** Open the latest report in `_ops/claim-check/` and answer only its "Needs you" items (tell me in chat or under Notes). Then read the pages once for voice: these speak for you. Write "S1 checked on `<date>`" under Notes.
 
 **S2.** Search Console → Add property → **Domain** → `allmydays.co`. It gives a TXT record: add it in Cloudflare → allmydays.co → DNS → Records, then press Verify. Bing: Webmaster Tools → Import from Google Search Console (no second record).
 
