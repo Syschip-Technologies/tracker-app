@@ -13,7 +13,7 @@ export const dayOneAlternatives: ContentPage = {
   summary: 'Leaving Day One? The right app for your reason.',
   seoTitle: 'Day One Alternatives: The Right Journal for Why You\'re Leaving',
   description: 'The best Day One alternatives for price, privacy and platforms: Apple Journal, Journey and Diarium, and how to take your journal with you.',
-  kicker: 'Alternatives',
+  brand: 'day-one',
   title: 'Day One alternatives,',
   accent: 'matched to why you\'re leaving.',
   answer: [
@@ -23,13 +23,12 @@ export const dayOneAlternatives: ContentPage = {
     caption: 'Find your reason',
     columns: ['Consider', 'Watch out for', 'Imports Day One?'],
     rows: [
-      { label: 'You want it free', cells: ['Apple Journal', 'Apple devices only', '—'] },
+      { label: 'You want it free', cells: ['Apple Journal', 'Apple devices only', 'No'] },
       { label: 'Only the price bothers you', cells: ['Day One Basic', 'One photo per entry', 'It\'s Day One'] },
       { label: 'You\'re done with subscriptions', cells: ['Diarium', 'No web app', 'Yes'] },
       { label: 'You want Linux, a watch or monthly pay', cells: ['Journey', 'Encryption is opt-in', 'Yes'] },
-      { label: 'You don\'t want AI features', cells: ['Day One Silver', 'Still $49.99 a year', 'It\'s Day One'] }
-    ],
-    note: 'A dash means the app\'s own pages don\'t list it. AI features are on Day One Gold only.'
+      { label: 'You don\'t want AI features', cells: ['Day One Silver (AI is Gold only)', 'Still $49.99 a year', 'It\'s Day One'] }
+    ]
   },
   sections: [
     {
@@ -71,7 +70,7 @@ export const appleJournalAlternatives: ContentPage = {
   summary: 'There\'s no Apple Journal off Apple devices. What to use instead.',
   seoTitle: 'Apple Journal for Android or Windows? What to Use Instead',
   description: 'There is no Apple Journal app for Android, Windows or the web. The journals that run there, and how to move your Apple Journal entries.',
-  kicker: 'Alternatives',
+  brand: 'apple-journal',
   title: 'Apple Journal on Android or Windows?',
   accent: 'Here\'s what to use instead.',
   answer: [
@@ -86,7 +85,7 @@ export const appleJournalAlternatives: ContentPage = {
     ]
   },
   table: {
-    caption: 'At a glance',
+    caption: 'Six things that change the decision',
     columns: ['Day One', 'Journey', 'Diarium'],
     rows: [
       { label: 'Android', cells: ['Yes', 'Yes', 'Yes'] },
@@ -95,8 +94,7 @@ export const appleJournalAlternatives: ContentPage = {
       { label: 'Imports Apple Journal', cells: ['On iPhone or Mac', 'On its desktop apps', 'On its Apple apps'] },
       { label: 'Price (US)', cells: ['Free plan; $49.99 a year', 'Free; about $50 a year', 'Pro paid once; paid on Windows'] },
       { label: 'End-to-end encryption', cells: ['Yes, by default for new journals', 'Optional', 'Optional beta'] }
-    ],
-    note: 'Day One\'s free plan keeps one Day One app active, plus the web app; its Windows app doesn\'t count, for a limited time. Diarium\'s Apple Journal import, per its developer (November 2025).'
+    ]
   },
   sections: [
     {
@@ -107,7 +105,7 @@ export const appleJournalAlternatives: ContentPage = {
           steps: [
             { title: 'Export from Journal on your iPhone', text: 'All your entries, as one ZIP with their photos ([Apple\'s guide](https://support.apple.com/en-us/121822)).' },
             { title: 'Import where your new app allows', text: 'Day One on iPhone or Mac; Journey on its Mac, Windows or Linux app.' },
-            { title: 'Sync to Android or Windows', text: 'Install the same app there and sign in. On Day One\'s free plan, make the new device your one active Day One app (you can switch once every 30 days). Keep the ZIP as your copy.' }
+            { title: 'Sync to Android or Windows', text: 'Install the same app there and sign in. On Day One\'s free plan, make the new device your one active Day One app (you can switch once every 30 days; for now, the Windows app doesn\'t count). Keep the ZIP as your copy.' }
           ]
         }
       ]
@@ -138,7 +136,7 @@ export const dayOnePricing: ContentPage = {
   summary: 'Day One\'s Basic, Silver and Gold plans, and what happened to Premium.',
   seoTitle: 'Is Day One Free? Day One Pricing and Plans Explained',
   description: 'Day One has a free Basic plan with limits. Silver is $49.99 a year and Gold $74.99. What each plan includes, what happened to Premium, and cheaper options.',
-  kicker: 'Pricing',
+  brand: 'day-one',
   title: 'Is Day One free?',
   accent: 'Yes, with limits.',
   answer: [
@@ -150,14 +148,13 @@ export const dayOnePricing: ContentPage = {
     rows: [
       { label: 'Price', cells: ['Free', '$49.99 a year', '$74.99 a year'] },
       { label: 'Photos and video', cells: ['One photo per entry', 'Up to 30 per entry', 'Up to 30 per entry'] },
-      { label: 'Day One apps', cells: ['One, plus the web app', 'All, in sync', 'All, in sync'] },
+      { label: 'Day One apps', cells: ['One, plus web and Windows (for now)', 'All, in sync', 'All, in sync'] },
       { label: 'End-to-end encryption', cells: ['Yes', 'Yes', 'Yes'] },
-      { label: 'Audio, drawings, PDFs', cells: ['—', 'Yes', 'Yes'] },
-      { label: 'Strava, Zapier, IFTTT', cells: ['—', 'Yes', 'Yes'] },
-      { label: 'AI features', cells: ['—', '—', 'Yes'] },
-      { label: 'Printed books', cells: ['—', '25% off', '35% off'] }
-    ],
-    note: 'A dash means the plan doesn\'t include it. On Basic, the Windows app doesn\'t count as your one app for a limited time, and you can switch the active app once every 30 days. Silver is the plan Day One used to call Premium.'
+      { label: 'Audio, drawings, PDFs', cells: ['No', 'Yes', 'Yes'] },
+      { label: 'Strava, Zapier, IFTTT', cells: ['No', 'Yes', 'Yes'] },
+      { label: 'AI features', cells: ['No', 'No', 'Yes'] },
+      { label: 'Printed books', cells: ['No discount', '25% off', '35% off'] }
+    ]
   },
   sections: [
     {
@@ -166,7 +163,7 @@ export const dayOnePricing: ContentPage = {
       blocks: [
         {
           list: [
-            '**Basic** if you write on one phone, perhaps with the web or Windows app on a computer, and rarely add more than one photo.',
+            '**Basic** if you write on one phone, perhaps with the web or Windows app on a computer, and rarely add more than one photo. You can switch which app is active once every 30 days.',
             '**Silver** if you use two Day One apps, such as an iPhone and a Mac, or add photos freely.',
             '**Gold** only for Day One\'s AI features.'
           ]

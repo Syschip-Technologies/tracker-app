@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
 import test from 'node:test';
 import {
   parseSignupAttribution, PUBLIC_ENTRY_PAGES, PUBLIC_PAGE_VERSIONS, publicPageAt
 } from '../lib/domain/publicFunnel';
 import { OURS } from '../lib/marketing/apps';
+import { BRANDS } from '../lib/marketing/brands';
 import { COMPARE_MENU } from '../lib/marketing/nav';
 import { CONTENT_PAGES, HUB, INDEXABLE_PAGES } from '../lib/marketing/pages';
 
@@ -79,8 +81,34 @@ test('our own comparisons keep each material trade-off in the table', () => {
   }
 });
 
+test('two-app pages face off; our own put All My Days first and say where it is stronger', () => {
+  for (const page of CONTENT_PAGES) {
+    if (page.matchup) {
+      assert.equal(page.title, undefined, `${page.id}: the matchup is the title`);
+      if (page.table && page.kind !== 'guide') assert.deepEqual(page.table.columns, page.matchup.map(id => BRANDS[id].name), `${page.id}: columns follow the matchup`);
+    } else {
+      assert.ok(page.title && page.accent, `${page.id}: a page without a matchup has a title`);
+    }
+    if (page.kind === 'ours') {
+      assert.equal(page.matchup?.[0], 'all-my-days', `${page.id}: All My Days comes first`);
+      assert.equal(page.strengths?.length, 2, `${page.id}: two short paragraphs on where All My Days is stronger`);
+    } else {
+      assert.equal(page.strengths, undefined, `${page.id}: only our own comparisons say where All My Days is stronger`);
+      assert.notEqual(page.matchup?.[0], 'all-my-days', page.id);
+    }
+  }
+});
+
+test('app icons are our own copies, and Apple Journal appears by name only', () => {
+  // Apple's trademark guidelines allow its icons only under a written licence (owner, 2026-12-02).
+  assert.equal(BRANDS['apple-journal'].logo, undefined);
+  for (const brand of Object.values(BRANDS)) {
+    if (brand.logo) assert.ok(existsSync(`public${brand.logo}`), `${brand.name}: ${brand.logo} is served from public/`);
+  }
+});
+
 test('tables are read at a glance: short answers, one per column', () => {
-  // Owner, 2026-11-30: every cell a short answer; detail belongs in the sections and sources.
+  // Owner, 2026-11-30: every cell a short answer; 2026-12-02: no notes under the table, so qualifiers fit here.
   for (const page of CONTENT_PAGES) {
     for (const row of page.table?.rows ?? []) {
       assert.equal(row.cells.length, page.table!.columns.length, `${page.id}: ${row.label}`);
