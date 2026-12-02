@@ -14,10 +14,11 @@ export const dayOneAlternatives: ContentPage = {
   seoTitle: 'Day One Alternatives: The Right Journal for Why You\'re Leaving',
   description: 'The best Day One alternatives for price, privacy and platforms: Apple Journal, Journey and Diarium, and how to take your journal with you.',
   brand: 'day-one',
+  covers: ['day-one', 'apple-journal', 'diarium', 'journey'],
   title: 'Day One alternatives,',
   accent: 'matched to why you\'re leaving.',
   answer: [
-    'It depends on why you\'re leaving: Apple Journal to go free on Apple devices, Diarium to pay once, Journey for Linux or a watch. Journey and Diarium both import Day One journals.'
+    'It depends on why you\'re leaving: Apple Journal to go free on Apple devices, Diarium to pay once, Journey for Linux, a watch or a monthly plan. Journey and Diarium both import Day One journals.'
   ],
   table: {
     caption: 'Find your reason',
@@ -26,7 +27,7 @@ export const dayOneAlternatives: ContentPage = {
       { label: 'You want it free', cells: ['Apple Journal', 'Apple devices only', 'No'] },
       { label: 'Only the price bothers you', cells: ['Day One Basic', 'One photo per entry', 'It\'s Day One'] },
       { label: 'You\'re done with subscriptions', cells: ['Diarium', 'No web app', 'Yes'] },
-      { label: 'You want Linux or a watch', cells: ['Journey', 'Encryption is opt-in', 'Yes'] },
+      { label: 'You want Linux, a watch or monthly pay', cells: ['Journey', 'Encryption is opt-in', 'Yes'] },
       { label: 'You don\'t want AI features', cells: ['Day One Silver (AI is Gold only)', 'Still $49.99 a year', 'It\'s Day One'] }
     ]
   },
@@ -57,7 +58,7 @@ export const dayOneAlternatives: ContentPage = {
     { q: 'Which Day One alternative can import my entries?', a: 'Journey and Diarium. Export a JSON archive from Day One first.' },
     { q: 'Is there a Day One alternative without a subscription?', a: 'Yes. Diarium Pro is a one-time purchase per platform, Journey sells a lifetime Membership, and Apple Journal is free.' }
   ],
-  sources: [SOURCES.dayOnePlans, SOURCES.dayOneWeb, SOURCES.dayOneExport, SOURCES.dayOneImport, SOURCES.appleJournalStore, SOURCES.appleICloudSecurity, SOURCES.journeyHome, SOURCES.journeyMembership, SOURCES.journeyPlans, SOURCES.journeyEncryption, SOURCES.journeyImportExport, SOURCES.diariumHome, SOURCES.diariumEncryption, SOURCES.ourPricing, SOURCES.ourPrivacy],
+  sources: [SOURCES.dayOnePlans, SOURCES.dayOneWeb, SOURCES.dayOneExport, SOURCES.dayOneImport, SOURCES.appleJournalStore, SOURCES.appleICloudSecurity, SOURCES.journeyHome, SOURCES.journeyMembership, SOURCES.journeyAppStore, SOURCES.journeyPlans, SOURCES.journeyEncryption, SOURCES.journeyImportExport, SOURCES.diariumHome, SOURCES.diariumEncryption, SOURCES.ourPricing, SOURCES.ourPrivacy],
   reviewed: CHECKED,
   related: ['compare-day-one', 'compare-day-one-vs-journey', 'compare-day-one-vs-diarium', 'compare-day-one-pricing']
 }
@@ -177,7 +178,7 @@ export const dayOnePricing: ContentPage = {
         {
           list: [
             '**Apple Journal:** free, on iPhone, iPad and Mac only. [Compare](/compare/day-one-vs-apple-journal)',
-            '**Journey:** a free version, with yearly and lifetime Membership. [Compare](/compare/day-one-vs-journey)',
+            '**Journey:** a free version, with monthly (in its apps), yearly and lifetime Membership. [Compare](/compare/day-one-vs-journey)',
             '**Diarium:** free on most platforms; Pro is paid once. [Compare](/compare/day-one-vs-diarium)'
           ]
         }
@@ -196,7 +197,7 @@ export const dayOnePricing: ContentPage = {
     { q: 'What happened to Day One Premium?', a: 'It\'s now called Silver, at $49.99 a year in the US. Gold, above it, adds the AI features.' },
     { q: 'Is Day One encrypted on the free plan?', a: 'Yes. Basic includes end-to-end encryption with Day One Sync.' }
   ],
-  sources: [SOURCES.dayOnePlans, SOURCES.dayOnePricingGuide, SOURCES.dayOneSubscribe, SOURCES.dayOneWeb, SOURCES.dayOneBasicDevice, SOURCES.dayOneWindows, SOURCES.dayOneE2ee, SOURCES.appleJournalStore, SOURCES.journeyMembership, SOURCES.journeyPlans, SOURCES.diariumHome, SOURCES.ourPricing],
+  sources: [SOURCES.dayOnePlans, SOURCES.dayOnePricingGuide, SOURCES.dayOneSubscribe, SOURCES.dayOneWeb, SOURCES.dayOneBasicDevice, SOURCES.dayOneWindows, SOURCES.dayOneE2ee, SOURCES.appleJournalStore, SOURCES.journeyMembership, SOURCES.journeyAppStore, SOURCES.journeyPlans, SOURCES.diariumHome, SOURCES.ourPricing],
   reviewed: CHECKED,
   related: ['compare-day-one-alternatives', 'compare-day-one', 'compare-day-one-vs-journey', 'compare-day-one-vs-apple-journal']
 }

@@ -45,6 +45,7 @@ const tones = {
 const named = [
   ...(page.matchup ?? []).map(id => BRANDS[id]),
   ...(page.brand ? [BRANDS[page.brand]] : []),
+  ...(page.covers ?? []).map(id => BRANDS[id]),
   ...(page.table?.columns.flatMap(name => brandNamed(name) ?? []) ?? [])
 ].filter(brand => brand !== BRANDS['all-my-days'])
 const companies = [...new Set(named.map(brand => brand.company ?? brand.name))]
@@ -350,7 +351,8 @@ usePublicPageSeo({
   width: 0.86em;
   aspect-ratio: 1;
   border-radius: 50%;
-  background: radial-gradient(circle at 35% 30%, #f08a4b, #cf4f14 72%);
+  background: radial-gradient(circle at 35% 30%, #f59a5f, #e0631f 72%);
+  color: #1c0d04;
   box-shadow: 0 0 0 0.09em rgba(240, 138, 75, 0.24), 0 0.12em 0.5em rgba(207, 79, 20, 0.45);
 }
 
@@ -483,7 +485,7 @@ usePublicPageSeo({
   --wide: min(1080px, 100cqw);
   position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  grid-template-columns: minmax(0, 4fr) minmax(0, 7fr);
   align-items: center;
   gap: clamp(32px, 5vw, 64px);
   width: var(--wide);
@@ -533,11 +535,8 @@ usePublicPageSeo({
   display: block;
   width: 100%;
   height: auto;
-  aspect-ratio: 1;
-  border-radius: 18px;
-  object-fit: cover;
-  object-position: 0 0;
-  mask-image: radial-gradient(130% 120% at 0% 0%, #000 52%, transparent 82%);
+  border-radius: 14px;
+  mask-image: linear-gradient(to bottom, #000 78%, transparent);
 }
 
 @media (max-width: 860px) {

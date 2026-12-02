@@ -91,13 +91,13 @@ export const dayOneVsJourney: ContentPage = {
   description: 'Day One and Journey both run on every major platform and cost about $50 a year. How they differ on encryption, devices, payment options and import.',
   matchup: ['day-one', 'journey'],
   answer: [
-    'Day One for the deeper writing app, with encryption on by default for new journals. Journey for Linux and Wear OS, a lifetime option, and imports from other apps. Both cost about $50 a year.'
+    'Day One for the deeper writing app, with encryption on by default for new journals. Journey for Linux and Wear OS, monthly or lifetime payment, and imports from other apps. Both cost about $50 a year.'
   ],
   verdict: {
     title: 'Quick pick',
     picks: [
       { name: 'Pick Day One if', points: ['You want encryption on, with nothing to set up', 'You want templates, prompts and audio transcription', 'You add lots of photos: up to 30 per entry'] },
-      { name: 'Pick Journey if', points: ['You use Linux or a Wear OS watch', 'You\'d rather pay once, for life', 'You\'re arriving from Day One, Apple Journal or Daylio'] }
+      { name: 'Pick Journey if', points: ['You use Linux or a Wear OS watch', 'You\'d rather pay monthly, or once', 'You\'re arriving from Day One, Apple Journal or Daylio'] }
     ]
   },
   table: {
@@ -107,7 +107,7 @@ export const dayOneVsJourney: ContentPage = {
       { label: 'End-to-end encryption', cells: ['Yes, by default for new journals', 'Optional; you turn it on'] },
       { label: 'Devices', cells: [DAY_ONE_DEVICES, 'Those, plus Linux and Wear OS'] },
       { label: 'Price (US)', cells: [DAY_ONE_PRICE, 'Free version; about $50 a year'] },
-      { label: 'Ways to pay', cells: ['Yearly', 'Yearly or lifetime'] },
+      { label: 'Ways to pay', cells: ['Yearly', 'Monthly (in app), yearly, lifetime'] },
       { label: 'Media per entry', cells: ['Up to 30 on Silver', 'Up to 20 on Membership'] },
       { label: 'Imports', cells: [DAY_ONE_IMPORTS, 'Day One, Daylio; Apple Journal on desktop'] },
       { label: 'Looking back', cells: ['On This Day', 'Throwback, on Membership'] },
@@ -138,11 +138,11 @@ export const dayOneVsJourney: ContentPage = {
     ]
   },
   faqs: [
-    { q: 'Is Journey better than Day One?', a: 'Neither outright. Day One has deeper writing tools and encryption on by default; Journey runs on more platforms, offers a lifetime option and imports from more apps.' },
+    { q: 'Is Journey better than Day One?', a: 'Neither outright. Day One has deeper writing tools and encryption on by default; Journey runs on more platforms, offers monthly (in its apps) and lifetime payment and imports from more apps.' },
     { q: 'Does Day One have a monthly plan?', a: 'No. Day One says monthly plans aren\'t offered at this time; Silver and Gold are yearly.' },
     { q: 'Which works on Linux?', a: 'Journey has a Linux app. Day One works on Linux only through its web app.' }
   ],
-  sources: [SOURCES.dayOnePlans, SOURCES.dayOnePricingGuide, SOURCES.dayOneSubscribe, SOURCES.dayOneE2ee, SOURCES.dayOneWeb, SOURCES.dayOneImport, SOURCES.dayOneImportJourney, SOURCES.dayOneImportAppleJournal, SOURCES.dayOneExport, SOURCES.dayOneHome, SOURCES.journeyHome, SOURCES.journeyMembership, SOURCES.journeyPlans, SOURCES.journeyEncryption, SOURCES.journeyImportExport, SOURCES.journeyImportAppleJournal],
+  sources: [SOURCES.dayOnePlans, SOURCES.dayOnePricingGuide, SOURCES.dayOneSubscribe, SOURCES.dayOneE2ee, SOURCES.dayOneWeb, SOURCES.dayOneImport, SOURCES.dayOneImportJourney, SOURCES.dayOneImportAppleJournal, SOURCES.dayOneExport, SOURCES.dayOneHome, SOURCES.journeyHome, SOURCES.journeyMembership, SOURCES.journeyAppStore, SOURCES.journeyPlans, SOURCES.journeyEncryption, SOURCES.journeyImportExport, SOURCES.journeyImportAppleJournal],
   reviewed: CHECKED,
   related: ['compare-day-one-alternatives', 'compare-day-one-pricing', 'compare-day-one', 'compare-journey']
 }

@@ -147,7 +147,7 @@ const mark = (cell: string) => /^(?:\*\*)?Yes\b/.test(cell) ? 'yes' : /^(?:\*\*)
 }
 
 .cmp thead th.corner {
-  color: var(--lp-t3);
+  color: var(--lp-t2);
   font-family: var(--lp-text);
   font-size: 13px;
   font-weight: 400;

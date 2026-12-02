@@ -6,7 +6,7 @@ import { formatWebMoney, WEB_PRICES } from '../domain/webBilling'
 import { APPS_LIVE, siteUrl } from './site'
 
 /** The day the competitor sources were last read. Shown on every page as its reviewed date. */
-export const CHECKED = '2026-11-29'
+export const CHECKED = '2026-12-02'
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
 /** A checked date as people read it ('29 November 2026'), the same on server and client. */
@@ -40,12 +40,13 @@ export const SOURCES = {
   journeyBasics: { label: 'Journey: What is Journey? (views, throwback, mood, attachments)', url: 'https://support.journey.cloud/en/categories/journey-basics/articles/what-is-journey' },
   journeyMembership: { label: 'Journey: Membership', url: 'https://journey.cloud/membership' },
   journeyPlans: { label: 'Journey: Comparison of Free and Paid Plans', url: 'https://support.journey.cloud/en/categories/purchase-payment/articles/journey-license-comparison' },
+  journeyAppStore: { label: 'Journey on the App Store (US): in-app Membership, monthly, yearly and lifetime', url: 'https://apps.apple.com/us/app/journey-diary-journal/id1300202543' },
   journeyImportExport: { label: 'Journey: Import, Export & Publish guides', url: 'https://support.journey.cloud/categories/import-export-publish' },
   journeyEncryption: { label: 'Journey: How does encryption work in Journey', url: 'https://support.journey.cloud/en/categories/synchronization-cloud/articles/how-does-encryption-work-in-journey' },
   journeyImportAppleJournal: { label: 'Journey: Import Apple Journal', url: 'https://support.journey.cloud/en/categories/import-export-publish/articles/import-apple-journal' },
   diariumHome: { label: 'Diarium: home page, features and FAQ', url: 'https://diariumapp.com/en' },
   diariumWindows: { label: 'Diarium on the Microsoft Store', url: 'https://apps.microsoft.com/detail/9nblggh4vzz1' },
-  diariumEncryption: { label: 'Diarium forum: Set password for cloud sync encryption (the developer)', url: 'https://forum.diariumapp.com/d/22' },
+  diariumEncryption: { label: 'Diarium forum: Security and encryption (the developer, on the optional end-to-end encryption beta)', url: 'https://forum.diariumapp.com/d/1331-sicherheit-und-verschlusselung' },
   diariumAppleJournal: { label: 'Diarium forum: Apple Journal import (the developer, November 2025)', url: 'https://forum.diariumapp.com/d/5304' },
   ourPricing: { label: 'All My Days: Pricing', url: siteUrl('/pricing') },
   ourPrivacy: { label: 'All My Days: Privacy Policy', url: siteUrl('/privacy') }
