@@ -1,22 +1,25 @@
 // All My Days compared with one other app (owner, 2026-11-30 and 2026-12-02: marketing pages, truthful, written to
 // convert and to be read at a glance). The opening says what All My Days does and offers the trial; the table puts
-// All My Days first in short answers and keeps each material trade-off in its row (no end-to-end encryption, apps
-// coming soon, no import yet); "Where All My Days is stronger" shows the product. Facts about the other app come
-// from SOURCES (lib/marketing/apps.ts); ours come from OURS, which reads the code.
+// All My Days first in short answers, with rows for what only All My Days does (life chapters drafted for you,
+// habit tracking) and none for encryption or export (owner, 2026-12-02). Where it runs and the missing import stay
+// in their rows; no end-to-end encryption is answered in the FAQ. "Where All My Days is stronger" shows the product.
+// Facts about the other app come from SOURCES (lib/marketing/apps.ts), where a feature its pages don't list reads
+// "None listed"; ours come from OURS, which reads the code.
 import { CHECKED, OURS, SOURCES } from '../apps'
 import { APPS_LIVE } from '../site'
 import type { ContentPage } from '../types'
 
 const OUR_ORGANISED = 'Life chapters on one timeline'
 const OUR_START = 'A few memories you speak or type'
-const OUR_DAILY = 'Journal, mood and habits'
+const OUR_DAILY = 'Journal with mood and tags'
+const OUR_CHAPTERS = 'Yes, drafted for you to review'
+const OUR_HABITS = 'Yes, with reminders and milestones'
 const OUR_PRICE = `${OURS.annual} a year or ${OURS.monthly} a month`
-const OUR_EXPORT = 'Everything, in one ZIP'
 
 const PRIVACY_ANSWER = 'No. Your archive is private to your account and encrypted in transit, and it\'s never sold, used for ads or used to train AI models. It isn\'t end-to-end encrypted, so it\'s protected by our security rather than a key only you hold.'
 const AFTER_TRIAL_ANSWER = `Nothing is charged automatically. Choose Pro (${OURS.annual} a year or ${OURS.monthly} a month) to keep adding; if you don't, nothing is deleted, and everything stays yours to view, search and export.`
 const CAPTION = 'Eight things that change the decision'
-const DAILY_STRENGTH = 'Then every day adds to it: your journal, mood and habits sit beside that story, in the same place.'
+const DAILY_STRENGTH = 'Then every day adds to it: your journal, mood and the habits you track sit beside that story, in the same place.'
 
 const APPS_ANSWER = APPS_LIVE
   ? 'Yes. All My Days runs on iPhone, Android and in any modern browser, with one account and one Pro subscription.'
@@ -41,12 +44,12 @@ export const dayOne: ContentPage = {
     rows: [
       { label: 'Organised as', cells: [OUR_ORGANISED, 'Journals of dated entries'] },
       { label: 'You start with', cells: [OUR_START, 'A blank entry or a prompt'] },
+      { label: 'Life chapters', cells: [OUR_CHAPTERS, 'None listed'] },
       { label: 'Every day', cells: [OUR_DAILY, 'Entries, prompts and streaks'] },
+      { label: 'Habit tracking', cells: [OUR_HABITS, 'Journaling streaks only'] },
       { label: 'Price (US)', cells: [OUR_PRICE, 'Free plan; Silver $49.99 a year'] },
       { label: 'Devices', cells: [OURS.devices, 'Apple, Android, Windows, web'] },
-      { label: 'End-to-end encryption', cells: ['No', 'Yes, by default for new journals'] },
-      { label: 'Imports other journals', cells: ['Not yet', 'Yes: Apple Journal (iPhone, Mac), text, CSV'] },
-      { label: 'Export', cells: [OUR_EXPORT, 'PDF, JSON, Markdown'] }
+      { label: 'Imports other journals', cells: ['Not yet', 'Yes: Apple Journal (iPhone, Mac), text, CSV'] }
     ]
   },
   strengths: [
@@ -100,12 +103,12 @@ export const appleJournal: ContentPage = {
     rows: [
       { label: 'Organised as', cells: [OUR_ORGANISED, 'Entries in journals, by date'] },
       { label: 'You start with', cells: [OUR_START, 'Suggestions from your day'] },
+      { label: 'Life chapters', cells: [OUR_CHAPTERS, 'None listed'] },
       { label: 'Every day', cells: [OUR_DAILY, 'Entries, insights and streaks'] },
+      { label: 'Habit tracking', cells: [OUR_HABITS, 'Journaling streaks only'] },
       { label: 'Price (US)', cells: [OUR_PRICE, 'Free'] },
       { label: 'Devices', cells: [OURS.devices, 'iPhone, iPad and Mac only'] },
-      { label: 'End-to-end encryption', cells: ['No', 'Yes'] },
-      { label: 'Backups', cells: ['Backed up for you', 'Synced, but not in iCloud backups'] },
-      { label: 'Export', cells: [OUR_EXPORT, 'All entries as a ZIP'] }
+      { label: 'Backups', cells: ['Backed up for you', 'Synced, but not in iCloud backups'] }
     ]
   },
   strengths: [
@@ -158,12 +161,12 @@ export const journey: ContentPage = {
     rows: [
       { label: 'Organised as', cells: [OUR_ORGANISED, 'Dated entries, in timeline and map views'] },
       { label: 'You start with', cells: [OUR_START, 'A new entry, with an AI companion'] },
+      { label: 'Life chapters', cells: [OUR_CHAPTERS, 'None listed'] },
       { label: 'Every day', cells: [OUR_DAILY, 'Entries with a mood tag'] },
+      { label: 'Habit tracking', cells: [OUR_HABITS, 'None listed'] },
       { label: 'Price (US)', cells: [OUR_PRICE, 'Free version; Membership about $50 a year'] },
       { label: 'Devices', cells: [OURS.devices, 'All major platforms, Linux and watches'] },
-      { label: 'End-to-end encryption', cells: ['No', 'Optional; you turn it on'] },
-      { label: 'Imports other journals', cells: ['Not yet', 'Yes: Day One; Apple Journal on desktop'] },
-      { label: 'Export', cells: [OUR_EXPORT, 'ZIP and PDF; Word on Membership'] }
+      { label: 'Imports other journals', cells: ['Not yet', 'Yes: Day One; Apple Journal on desktop'] }
     ]
   },
   strengths: [

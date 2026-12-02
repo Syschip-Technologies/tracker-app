@@ -70,14 +70,16 @@ test('pages are dated, sourced where they make claims, and place the All My Days
   }
 });
 
-test('our own comparisons keep each material trade-off in the table', () => {
-  // Marketing pages, truthful (owner, 2026-11-29): no end-to-end encryption and where it runs stay in the rows a
-  // reader compares, not only in an FAQ.
+test('our own comparisons state each material trade-off', () => {
+  // Marketing pages, truthful (owner, 2026-11-29). Where it runs and the missing import stay in the rows a reader
+  // compares; the table has no encryption or export rows (owner, 2026-12-02), so no end-to-end encryption is
+  // answered in the FAQ.
   for (const page of CONTENT_PAGES.filter(item => item.kind === 'ours')) {
     const cell = (label: string) => page.table?.rows.find(row => row.label === label)?.cells[0];
-    assert.equal(cell('End-to-end encryption'), 'No', `${page.id}: encryption row`);
     assert.equal(cell('Devices'), OURS.devices, `${page.id}: devices row`);
     assert.match(JSON.stringify([page.table, page.sections]), /Not yet|isn't available yet|can't import/, `${page.id}: no import`);
+    assert.ok(page.faqs.some(item => /isn't end-to-end encrypted/.test(item.a)), `${page.id}: FAQ answers encryption`);
+    assert.ok(!page.table?.rows.some(row => /encryption|^Export$/i.test(row.label)), `${page.id}: no encryption or export row`);
   }
 });
 

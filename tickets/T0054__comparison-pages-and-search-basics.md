@@ -5,16 +5,16 @@ Created: 2026-11-13 14:18
 
 ## Status
 
-_As of 2026-12-02._ **Redesigned from the owner's reference screenshots; the agent runs the claim check (S1a), the owner reads its mismatches.**
+_As of 2026-12-02._ **Redesigned from the owner's reference screenshots; claims checked by the agent (S1a), two left for the owner.**
 
 - **Pages (11)**, registry `lib/marketing/`: marketing pages, truthful but written to convert (owner, 2026-11-29).
 - **Look:** split hero with a VS disc; a wide glass table with each app's icon and colour (`brands.ts`; Apple Journal by name only, per Apple's trademark rules).
-- **Tables:** eight short answers per app (tests cap 44 characters), Yes/No marks, names pinned while scrolling. No notes and no source list: one line under the table gives the gathered date and non-affiliation (owner, 2026-12-02); qualifiers moved into cells, steps and answers.
-- **Our comparisons:** answer and "Start my story", table, trial, "Where All My Days is stronger" beside the product, switching section, FAQ, closing.
+- **Tables:** short answers (tests cap 44 characters), names pinned while scrolling; no notes or source list, one line on the gathered date and non-affiliation (owner, 2026-12-02).
+- **Our comparisons:** answer and "Start my story", table (rows for what only All My Days does; no encryption or export rows, encryption answered in the FAQ), trial, "Where All My Days is stronger", switching section, FAQ, closing.
 - **Pages about other apps:** answer, quick pick, table, one labelled panel, at most two short sections.
 - **Checked:** 9 page tests; no overflow on all 10 pages at 1440, 820 and 360 px.
 
-**Owner (HUMAN_TO_DO S1–S4):** read the claim-check mismatches, Search Console and Bing, the Cloudflare crawler setting.
+**Owner (HUMAN_TO_DO S1–S4):** the claim check's two open items, Search Console and Bing, the Cloudflare crawler setting.
 
 **Gap:** revisit after the beta's objections (T0045). Phase 3 (paid search) stays gated.
 

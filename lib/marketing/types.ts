@@ -38,8 +38,9 @@ export type ContentExample = { after: 'opening' | 'table' | string, title: strin
 /**
  * A comparison or guide page.
  * - `ours` compares All My Days with one app: the opening answers with what All My Days does, beside the trial,
- *   then the table puts All My Days first, and "Where All My Days is stronger" shows the product. Each material
- *   trade-off sits in the table row where it affects the choice.
+ *   then the table puts All My Days first, with rows for what only it does, and "Where All My Days is stronger"
+ *   shows the product. Where it runs and the missing import stay in their rows; no end-to-end encryption is
+ *   answered in the FAQ (no encryption or export rows, owner 2026-12-02).
  * - `others` compares other apps: the answer and verdict first; All My Days appears only in the labelled panel.
  * - `guide` teaches a method and places the panel where the reader would otherwise start by hand.
  */
@@ -67,7 +68,7 @@ export type ContentPage = {
   answer: Rich[]
   /**
    * On `ours` pages, "Where All My Days is stronger": two short paragraphs beside the product, after the table.
-   * Each names something All My Days does that the other app doesn't; the trade-offs stay in the table.
+   * Each names something All My Days does that the other app doesn't.
    */
   strengths?: Rich[]
   /** On `others` pages, the quick verdict that follows the opening. */

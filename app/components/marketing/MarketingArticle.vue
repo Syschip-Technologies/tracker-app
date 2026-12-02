@@ -16,7 +16,8 @@ import { LEGAL_COMPANY } from '~/utils/legal'
 //   gathered and who we aren't affiliated with; the page lists no sources (owner, 2026-12-02).
 // - Everything else reads in one centred column, briefly: short sections and short answers.
 // - Our own comparisons offer "Start my story" (the web trial, no card) in the opening and after the table, then show
-//   the product in "Where All My Days is stronger". Each material trade-off stays in its table row.
+//   the product in "Where All My Days is stronger". Where it runs and the missing import stay in their table rows;
+//   no end-to-end encryption is answered in the FAQ (content: lib/marketing/content/ours.ts).
 // - Pages about other apps answer their own question; All My Days appears only in the labelled panel, with no
 //   closing call to action.
 // Each signup link names this page and its placement (lib/domain/publicFunnel.ts).

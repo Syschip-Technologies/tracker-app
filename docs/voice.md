@@ -4,7 +4,7 @@ Purpose: how the comparison pages and guides sound when they speak as All My Day
 
 **Sounds like:** a well-read friend thinking out loud, then landing on a clear practical answer.
 
-- **Answer the reader's decision first.** On our comparisons, show what someone can do in All My Days and give them a way to try it. State each material trade-off (no end-to-end encryption, the apps, no import yet) plainly where it affects the choice: in its table row or beside the switching question, not as a sermon and never with hedges stacked on hedges. No essays on a rival's strengths.
+- **Answer the reader's decision first.** On our comparisons, show what someone can do in All My Days and give them a way to try it. State each material trade-off (no end-to-end encryption, the apps, no import yet) plainly where it affects the choice: the apps and import in their table rows or beside the switching question, encryption in the FAQ (the table compares what All My Days does, with no encryption or export rows; owner, 2026-12-02), not as a sermon and never with hedges stacked on hedges. No essays on a rival's strengths.
 - **Concrete numbers make stakes real.** "About 4,000 weeks", "one photo per entry", "$49.99 a year". Prefer a number to an adjective.
 - **One everyday analogy per section at most**, short, from ordinary life (a shoebox of photos, a menu with pictures). Never stretch it.
 - **Talk to the reader as "you".** Rhetorical questions are allowed when they set up the answer in the next sentence.
