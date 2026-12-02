@@ -506,9 +506,11 @@ export default defineNuxtConfig({
         offeringIds: process.env.NUXT_PUBLIC_ANALYTICS_OFFERING_IDS || ''
       },
       appTarget,
-      // Beta feedback (HUMAN_TO_DO Q1): the Google Form's pre-filled link (answers VERSION, PLATFORM, SCREEN). Empty hides
-      // the floating Feedback button (components/app/FeedbackButton.vue). Native builds take the value they were built with.
-      feedbackFormUrl: process.env.NUXT_PUBLIC_FEEDBACK_FORM_URL || '',
+      // Beta feedback (HUMAN_TO_DO Q1): the owner's Google Form, as its pre-filled link (answers VERSION, PLATFORM, SCREEN).
+      // NUXT_PUBLIC_FEEDBACK_FORM_URL overrides it; set it to an empty value to hide the floating Feedback button
+      // (components/app/FeedbackButton.vue). Native builds keep the value they were built with.
+      feedbackFormUrl: process.env.NUXT_PUBLIC_FEEDBACK_FORM_URL
+        ?? 'https://docs.google.com/forms/d/e/1FAIpQLSdnmgH9VpIHH7Rivc2f0El9oFdD9WOmnHGNdCfAobPTW264Xg/viewform?usp=pp_url&entry.117017443=VERSION&entry.1700891700=PLATFORM&entry.271773688=SCREEN',
       mobileApiOrigin,
       webOrigin,
       phoneUploadBaseUrl,
