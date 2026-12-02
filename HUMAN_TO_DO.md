@@ -5,6 +5,7 @@
 - (2026-11-26, from your T0053 notes) Blockers:
   - international Recurring payments need to be enabled the Razorpay side
 - (2026-11-26, from chat) A4 needs a couple of days on your side.
+- A subscription error was reported but I got an email from Razorpay saying that that might be a temporary error. Let's watch for renewals on INR and USD separately and ensure that they go through. 
 
 Proposed long-term changes (not the current release)
 - Consider making the whole app more voice-centric, with the today page being modified to just take voice input and then fill the relevant fields automatically. UI further optimized for easy daily logging, with visual UI updated automatically for user interaction. 
@@ -57,9 +58,9 @@ Tracks are independent unless a box says "needs". Long outside waits come first,
 - [x] ⏳ A10 RevenueCat accepts the credentials (up to 36 h)
 - [x] A10 Send me the `goog_` key and say "approve Play billing on preview"
 - [x] A10 Preview purchase webhook: secret and RevenueCat webhook (5 min; where: A10 step 6)
-- [ ] ⏳ A11 Agent: build 3 with Play Billing ready and the T0061 fixes landed, automated tests passed
-- [ ] A11 Android test, part 2: update and billing (15 min; needs A7)
-- [ ] A11 Only if part 2 found bugs: one fix build, re-check just those items
+- [x] ⏳ A11 Agent: build 3 with Play Billing ready and the T0061 fixes landed, automated tests passed
+- [x] A11 Android test, part 2: update and billing (15 min; needs A7)
+- [x] A11 Only if part 2 found bugs: one fix build, re-check just those items
 
 ### 7. Play listing and forms (T0046; all needed before the first closed-testing review, none for internal testing)
 - [x] C Agent: fill every form with a settled answer (2026-11-26; Data safety and the store listing saved as drafts)
@@ -80,7 +81,8 @@ Tracks are independent unless a box says "needs". Long outside waits come first,
 ### 9. Launch (T0053 group B and release)
 - [ ] R7 Before the production release: ask Razorpay about currency conversion (DCC), with group A's results
 - [ ] R8 Approve the Razorpay production release (Phase 3), after group A passes
-- [ ] Q1 Before inviting app testers: choose one place for beta bug reports and a cut-off date (write both under Notes)
+- [ ] Q1 Create the beta feedback Google Form and send me its pre-filled link (5 min; where: Q1 below). The app's Feedback button is built and stays hidden until I add the link
+- [ ] Q1 Before inviting app testers: choose the beta cut-off date (I suggest 14 days after the invites) and write it under Notes
 - [ ] Q2 Before inviting app testers: 10-minute check of the production builds, Android and iPhone (needs T0035 production and the production-backed builds)
 - [ ] R9 Before inviting app testers: make one real purchase on production at the real price, then refund it
 - [ ] R10 At launch: grant Pro in RevenueCat to each app tester
@@ -298,7 +300,7 @@ Back up both files (the `.jks` and its passwords) in your password manager or an
 **Fixing what you find (fast loop).** Don't upload a build for each fix:
 - Plug the phone into the PC with USB debugging on, and say "android live on w2". The agent runs `./agent mobile w2 android-live`: a debug copy that loads w2's dev server, so code changes show on the phone within seconds (hot reload).
 - It can't test Play billing or the Play install, and it's signed with a different key: switching between it and the Play copy means uninstalling first, which signs you out.
-- When the fixes look right, say "prepare the Play build" for the next build number and repeat steps 2 and 5. Internal testing has no review, so later builds usually reach you within minutes; update from Play.
+- When the fixes look right, say "prepare the Play build" for the next build number and repeat steps 2 and 5. InterWork on C3 end-to-end till you get the necessary screenshots. You may use a browser. nal testing has no review, so later builds usually reach you within minutes; update from Play.
 
 ### A7. Licence testers: free test purchases (3 min)
 
@@ -454,7 +456,19 @@ Create `review@allmydays.co` in the **production** app or on allmydays.co with *
 
 One Android test pass by you, split in two so nothing is tested twice: part 1 on build 2 (A6 step 7), part 2 with billing on build 3 (A11). Then the beta, then release. Your own user testing has passed and iOS testing is mostly done, so later builds get a 10-minute check, not another full pass. Before any build reaches you, the agent runs the automated tests, so your checks only look for problems on the phone itself.
 
-**Q1.** One place for beta bug reports (for example one form or one chat group) and a cut-off date after which only blockers get fixed. Without both, the beta doesn't end.
+**Q1.** One place for beta bug reports and a cut-off date after which only blockers get fixed. Without both, the beta doesn't end. Chosen 2026-12-02: a floating **Feedback** button in the app (web and phones) opens one Google Form; WhatsApp only for announcements, if at all.
+
+Create the form in your Google account (about 5 minutes):
+1. New form, titled "All My Days feedback". Questions, in this order:
+   - **What's this about?** Multiple choice: Something's broken / Idea / I love this. Required.
+   - **Tell us more.** Paragraph. Required.
+   - **Your name (optional, if you'd like a reply).** Short answer.
+   - **App version**, **Platform**, **Screen**: three short-answer questions, not required. The app fills them in; testers can ignore them.
+2. **Settings → Responses:** turn off "Collect email addresses" and "Limit to 1 response", so nobody needs a Google sign-in and people can send as many as they like.
+3. **⋮ → Get pre-filled link:** type `VERSION`, `PLATFORM` and `SCREEN` (capitals) in the last three answers, click **Get link**, copy it and send it to me in chat.
+4. Optional: **Responses → Link to Sheets**, so reports arrive as rows.
+
+Then I put the link in the app (web shows the button after the next deploy; phones from the next build). The Privacy Policy already lists Google Forms. When you fill Apple App Privacy (after B3), also tick **User Content → Customer support** (not linked to the user); Play's Data safety already covers it.
 
 **Q2 and Q3. The 10-minute check**, on each production build (Android from Play, iPhone from TestFlight). It checks the production setup (servers, keys, store products), the only thing that differs from the builds you already tested:
 1. Install or update; it opens without errors.
