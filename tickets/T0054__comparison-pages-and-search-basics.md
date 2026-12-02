@@ -5,16 +5,16 @@ Created: 2026-11-13 14:18
 
 ## Status
 
-_As of 2026-11-30._ **Redesigned again for scanning and brevity (owner's choice of options, with Sol); the owner's claim check and Search Console remain.**
+_As of 2026-12-02._ **Redesigned from the owner's reference screenshots; the agent runs the claim check (S1a), the owner reads its mismatches.**
 
 - **Pages (11)**, registry `lib/marketing/`: marketing pages, truthful but written to convert (owner, 2026-11-29).
-- **Layout:** a centred opening, then one centred column. Tables hold short answers (tests cap a cell at 44 characters), with Yes/No marks and column names pinned while scrolling; on phones the answers sit side by side.
-- **Our comparisons:** answer, "Start my story" and the product, the table (trade-offs in their rows), one short switching section, FAQ, closing.
-- **Pages about other apps:** answer, quick pick, table, one labelled panel, at most two short sections; no closing pitch.
-- **Hub and header Compare menu** unchanged. **Search and AI:** sitemap, canonicals, index allowlist, structured data, `/llms.txt`.
-- **Checked:** 8 tests; render at 1440 and 390 px.
+- **Look:** split hero with a VS disc; a wide glass table with each app's icon and colour (`brands.ts`; Apple Journal by name only, per Apple's trademark rules).
+- **Tables:** eight short answers per app (tests cap 44 characters), Yes/No marks, names pinned while scrolling. No notes and no source list: one line under the table gives the gathered date and non-affiliation (owner, 2026-12-02); qualifiers moved into cells, steps and answers.
+- **Our comparisons:** answer and "Start my story", table, trial, "Where All My Days is stronger" beside the product, switching section, FAQ, closing.
+- **Pages about other apps:** answer, quick pick, table, one labelled panel, at most two short sections.
+- **Checked:** 9 page tests; no overflow on all 10 pages at 1440, 820 and 360 px.
 
-**Owner (HUMAN_TO_DO S1–S4):** claim check (A3), Search Console and Bing, the Cloudflare crawler setting.
+**Owner (HUMAN_TO_DO S1–S4):** read the claim-check mismatches, Search Console and Bing, the Cloudflare crawler setting.
 
 **Gap:** revisit after the beta's objections (T0045). Phase 3 (paid search) stays gated.
 
@@ -61,7 +61,7 @@ _As of 2026-11-30._ **Redesigned again for scanning and brevity (owner's choice 
 ### Owners and contracts
 
 - `nuxt.config.ts` `robots` / route rules: indexability. Nothing is indexable by default; production allowlists the public pages; previews stay excluded.
-- `lib/marketing/`: the page registry, the competitor fact sheet (`apps.ts`, sources and checked date) and the site identity (`site.ts`, `STORE_LINKS`).
+- `lib/marketing/`: the page registry, the competitor fact sheet (`apps.ts`, sources and checked date; sources are kept for checking, not shown), each app's colours and icon (`brands.ts`) and the site identity (`site.ts`, `STORE_LINKS`).
 - `app/layouts/landing.vue`: public nav and footer; the Compare menu is `LandingCompareMenu.vue` over `lib/marketing/nav.ts`.
 - `app/pages/index.vue` and `pricing.vue`: CTA, `TRIAL_DAYS` and price sources; reuse them rather than hard-coding values.
 - `app/app.vue`: default OG image.

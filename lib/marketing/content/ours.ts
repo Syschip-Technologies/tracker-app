@@ -1,8 +1,8 @@
-// All My Days compared with one other app (owner, 2026-11-30: marketing pages, truthful, written to convert and
-// to be read at a glance). The opening says what All My Days does and offers the trial beside the product; the
-// table puts All My Days first in short answers and keeps each material trade-off in its row (no end-to-end
-// encryption, apps coming soon, no import yet). Facts about the other app come from SOURCES (lib/marketing/apps.ts);
-// ours come from OURS, which reads the code.
+// All My Days compared with one other app (owner, 2026-11-30 and 2026-12-02: marketing pages, truthful, written to
+// convert and to be read at a glance). The opening says what All My Days does and offers the trial; the table puts
+// All My Days first in short answers and keeps each material trade-off in its row (no end-to-end encryption, apps
+// coming soon, no import yet); "Where All My Days is stronger" shows the product. Facts about the other app come
+// from SOURCES (lib/marketing/apps.ts); ours come from OURS, which reads the code.
 import { CHECKED, OURS, SOURCES } from '../apps'
 import { APPS_LIVE } from '../site'
 import type { ContentPage } from '../types'
@@ -15,6 +15,9 @@ const OUR_EXPORT = 'Everything, in one ZIP'
 
 const PRIVACY_ANSWER = 'No. Your archive is private to your account and encrypted in transit, and it\'s never sold, used for ads or used to train AI models. It isn\'t end-to-end encrypted, so it\'s protected by our security rather than a key only you hold.'
 const AFTER_TRIAL_ANSWER = `Nothing is charged automatically. Choose Pro (${OURS.annual} a year or ${OURS.monthly} a month) to keep adding; if you don't, nothing is deleted, and everything stays yours to view, search and export.`
+const CAPTION = 'Eight things that change the decision'
+const DAILY_STRENGTH = 'Then every day adds to it: your journal, mood and habits sit beside that story, in the same place.'
+
 const APPS_ANSWER = APPS_LIVE
   ? 'Yes. All My Days runs on iPhone, Android and in any modern browser, with one account and one Pro subscription.'
   : 'They\'re coming soon. Today All My Days runs in any modern browser, on Windows, Mac, Linux or a Chromebook, and one Pro subscription will cover the apps too.'
@@ -27,14 +30,12 @@ export const dayOne: ContentPage = {
   summary: 'Your whole life as a story, or a journal for writing entries.',
   seoTitle: 'All My Days vs Day One: Life Story or Writing Journal?',
   description: 'Day One is built for writing entries; All My Days turns the memories you have into a timeline of your life. Price, devices, privacy and export, side by side.',
-  kicker: 'Compare',
-  title: 'All My Days vs Day One.',
-  accent: 'Start with the years you never wrote down.',
+  matchup: ['all-my-days', 'day-one'],
   answer: [
     'Day One is a journal for writing entries. All My Days builds a timeline of your whole life from the memories you already have, with a daily journal and habits beside it.'
   ],
   table: {
-    caption: 'At a glance',
+    caption: CAPTION,
     columns: ['All My Days', 'Day One'],
     ours: 0,
     rows: [
@@ -44,11 +45,14 @@ export const dayOne: ContentPage = {
       { label: 'Price (US)', cells: [OUR_PRICE, 'Free plan; Silver $49.99 a year'] },
       { label: 'Devices', cells: [OURS.devices, 'Apple, Android, Windows, web'] },
       { label: 'End-to-end encryption', cells: ['No', 'Yes, by default for new journals'] },
-      { label: 'Imports other journals', cells: ['Not yet', 'Yes: Apple Journal, text, CSV'] },
+      { label: 'Imports other journals', cells: ['Not yet', 'Yes: Apple Journal (iPhone, Mac), text, CSV'] },
       { label: 'Export', cells: [OUR_EXPORT, 'PDF, JSON, Markdown'] }
-    ],
-    note: 'Day One imports Apple Journal on iPhone and Mac.'
+    ]
   },
+  strengths: [
+    'Day One begins with a blank entry. All My Days begins with the life you\'ve already lived: speak or type a few memories, and it drafts the chapters of your life on one timeline, for you to review.',
+    DAILY_STRENGTH
+  ],
   sections: [
     {
       id: 'keep-your-day-one-journal',
@@ -85,14 +89,12 @@ export const appleJournal: ContentPage = {
   summary: 'Keep Apple Journal for today; keep your life story here, in any browser.',
   seoTitle: 'All My Days vs Apple Journal: Use Both, or Go Beyond Apple',
   description: 'Apple Journal is free for quick entries on iPhone, iPad and Mac. All My Days keeps the story of your whole life, in any browser. Side by side, and how to use both.',
-  kicker: 'Compare',
-  title: 'All My Days vs Apple Journal.',
-  accent: 'Your day there. Your life story here.',
+  matchup: ['all-my-days', 'apple-journal'],
   answer: [
     'Apple Journal is free for quick entries about your day on iPhone, iPad and Mac. All My Days keeps the story of your whole life, in any browser, with a daily journal and habits beside it.'
   ],
   table: {
-    caption: 'At a glance',
+    caption: CAPTION,
     columns: ['All My Days', 'Apple Journal'],
     ours: 0,
     rows: [
@@ -106,6 +108,10 @@ export const appleJournal: ContentPage = {
       { label: 'Export', cells: [OUR_EXPORT, 'All entries as a ZIP'] }
     ]
   },
+  strengths: [
+    'Apple Journal stays on iPhone, iPad and Mac. All My Days opens in any modern browser, so your story is there on Windows, Android, a Chromebook or a borrowed laptop.',
+    'And it keeps more than today: the chapters, the people and the turning points of your whole life, on one timeline you can search.'
+  ],
   sections: [
     {
       id: 'using-both',
@@ -141,14 +147,12 @@ export const journey: ContentPage = {
   summary: 'Your whole life as a story, or a journal on every device.',
   seoTitle: 'All My Days vs Journey: Life Story or Everyday Journal?',
   description: 'Journey is a journal for writing on every device. All My Days turns the memories you have into a timeline of your life, with a journal and habits. Side by side.',
-  kicker: 'Compare',
-  title: 'All My Days vs Journey.',
-  accent: 'The whole story, not just today\'s entry.',
+  matchup: ['all-my-days', 'journey'],
   answer: [
     'Journey is a journal for writing entries on almost any device. All My Days builds a timeline of your whole life from the memories you already have, with a daily journal and habits beside it.'
   ],
   table: {
-    caption: 'At a glance',
+    caption: CAPTION,
     columns: ['All My Days', 'Journey'],
     ours: 0,
     rows: [
@@ -158,11 +162,14 @@ export const journey: ContentPage = {
       { label: 'Price (US)', cells: [OUR_PRICE, 'Free version; Membership about $50 a year'] },
       { label: 'Devices', cells: [OURS.devices, 'All major platforms, Linux and watches'] },
       { label: 'End-to-end encryption', cells: ['No', 'Optional; you turn it on'] },
-      { label: 'Imports other journals', cells: ['Not yet', 'Yes: Day One, Daylio, Apple Journal'] },
+      { label: 'Imports other journals', cells: ['Not yet', 'Yes: Day One; Apple Journal on desktop'] },
       { label: 'Export', cells: [OUR_EXPORT, 'ZIP and PDF; Word on Membership'] }
-    ],
-    note: 'Journey imports Apple Journal on its Mac, Windows and Linux apps. With its encryption on, photos and videos are still processed on its servers first, and entry dates stay unencrypted.'
+    ]
   },
+  strengths: [
+    'Journey is built for today\'s entry. All My Days starts with the years before it: speak or type a few memories, and it drafts the chapters of your life on one timeline, for you to review.',
+    DAILY_STRENGTH
+  ],
   sections: [
     {
       id: 'keep-your-journey-journal',
@@ -180,7 +187,7 @@ export const journey: ContentPage = {
   ],
   invite: { after: 'keep-your-journey-journal', text: 'Would you use an importer?', subject: 'Journey import', label: 'Tell us' },
   faqs: [
-    { q: 'Is All My Days end-to-end encrypted?', a: `${PRIVACY_ANSWER} Journey offers end-to-end encryption on every plan once you turn it on in Journey Cloud Sync.` },
+    { q: 'Is All My Days end-to-end encrypted?', a: `${PRIVACY_ANSWER} Journey offers end-to-end encryption on every plan once you turn it on in Journey Cloud Sync; even then, photos and videos are processed on its servers first, and entry dates stay unencrypted.` },
     { q: 'Is there an All My Days app for iPhone or Android?', a: APPS_ANSWER },
     { q: 'What happens after the free trial?', a: AFTER_TRIAL_ANSWER },
     { q: 'Does All My Days work on Linux?', a: 'Yes, in any modern browser. There\'s no separate desktop app.' }

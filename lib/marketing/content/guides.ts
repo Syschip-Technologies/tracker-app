@@ -11,7 +11,6 @@ export const lifeTimeline: ContentPage = {
   summary: 'Seven steps and twelve prompts, with paper, a spreadsheet or an app.',
   seoTitle: 'How to Make a Timeline of Your Life: 7 Steps and 12 Prompts',
   description: 'A simple way to make a timeline of your life: chapters first, then turning points, then memories and photos. Seven steps, twelve prompts and what to use.',
-  kicker: 'Guide',
   title: 'How to make a timeline of your life.',
   accent: 'Chapters first, then memories.',
   answer: [

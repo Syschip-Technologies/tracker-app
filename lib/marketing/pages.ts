@@ -34,7 +34,7 @@ export const HUB = {
   id: 'compare' as const satisfies PublicPage,
   path: '/compare',
   seoTitle: 'Compare Journal Apps: Day One, Apple Journal, Journey and More',
-  description: 'All My Days, Day One, Apple Journal, Journey and Diarium side by side: what each is for, price, devices, privacy and export, with sources.',
+  description: 'All My Days, Day One, Apple Journal, Journey and Diarium side by side: what each is for, price, devices, privacy and export.',
   kicker: 'Compare',
   title: 'Compare journal apps.',
   accent: 'Find the one that fits.',

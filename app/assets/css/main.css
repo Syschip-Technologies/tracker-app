@@ -2327,6 +2327,15 @@ html:has(.marketing) {
   background: var(--lp-line-2);
 }
 
+/* A small label over a section heading on the comparison pages (the table, "Where All My Days is stronger"). */
+.marketing .eyebrow {
+  color: var(--lp-amber);
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  font-size: 12px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
 .marketing .title {
   font-family: var(--lp-display);
   font-size: clamp(32px, 4.6vw, 58px);

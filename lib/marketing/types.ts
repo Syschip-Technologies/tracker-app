@@ -1,5 +1,6 @@
 import type { PublicPage } from '../domain/publicFunnel'
 import type { Source } from './apps'
+import type { BrandId } from './brands'
 
 /** Text with optional inline links written as [label](href): internal paths or https sources, and **bold**. */
 export type Rich = string
@@ -12,11 +13,12 @@ export type ContentBlock =
 export type ContentSection = { id: string, title: string, blocks: ContentBlock[] }
 
 /**
- * One comparison table, built to be scanned (owner, 2026-11-30). Rows are the reader's questions; every cell is a
- * short answer of a few words (tests cap the length), and a cell that opens with Yes, No or Not yet gets a mark.
- * Detail goes in the sections and sources, never in a cell. A dash means the app's own pages don't list it. On our
- * own comparisons All My Days is the first column, marked as ours. It follows the opening unless `after` names a
- * section.
+ * One comparison table, built to be scanned (owner, 2026-11-30; 2026-12-02): rows are the reader's questions, and
+ * every cell is a short answer of a few words (tests cap the length); a cell that opens with Yes, No or Not yet gets
+ * a mark. A column that names an app carries that app's icon and colour (lib/marketing/brands.ts). The table has no
+ * notes and the page lists no sources (owner, 2026-12-02): one line under it says when the details were gathered,
+ * so any qualifier a reader needs fits in its cell, a section or an answer. On our own comparisons All My Days is
+ * the first column, marked as ours. It follows the opening unless `after` names a section.
  */
 export type ContentTable = {
   after?: string
@@ -25,7 +27,6 @@ export type ContentTable = {
   /** The column that is All My Days (our own comparisons). */
   ours?: number
   rows: { label: string, cells: Rich[] }[]
-  note?: Rich
 }
 
 /**
@@ -36,8 +37,9 @@ export type ContentExample = { after: 'opening' | 'table' | string, title: strin
 
 /**
  * A comparison or guide page.
- * - `ours` compares All My Days with one app: the opening answers with what All My Days does, beside the trial and
- *   the product, then the table puts All My Days first. Each material trade-off sits where it affects the choice.
+ * - `ours` compares All My Days with one app: the opening answers with what All My Days does, beside the trial,
+ *   then the table puts All My Days first, and "Where All My Days is stronger" shows the product. Each material
+ *   trade-off sits in the table row where it affects the choice.
  * - `others` compares other apps: the answer and verdict first; All My Days appears only in the labelled panel.
  * - `guide` teaches a method and places the panel where the reader would otherwise start by hand.
  */
@@ -51,13 +53,23 @@ export type ContentPage = {
   summary: string
   seoTitle: string
   description: string
-  kicker: string
-  title: string
-  accent: string
+  /**
+   * Two apps face to face: the opening is split between their colours, with both names and a VS between them as
+   * the title. All My Days comes first on our own comparisons.
+   */
+  matchup?: [BrandId, BrandId]
+  /** The one app a page without a matchup is about (alternatives, pricing): its colour lights the opening. */
+  brand?: BrandId
+  /** The title of a page without a matchup, and the line under it. */
+  title?: string
+  accent?: string
   /** The opening answer, written to stand alone when quoted. */
   answer: Rich[]
-  /** On `ours` pages, the caption of the product capture beside the opening. */
-  heroCaption?: string
+  /**
+   * On `ours` pages, "Where All My Days is stronger": two short paragraphs beside the product, after the table.
+   * Each names something All My Days does that the other app doesn't; the trade-offs stay in the table.
+   */
+  strengths?: Rich[]
   /** On `others` pages, the quick verdict that follows the opening. */
   verdict?: { title: string, picks: { name: string, points: Rich[] }[] }
   table?: ContentTable
@@ -80,6 +92,7 @@ export type ContentPage = {
   /** A secondary invitation by email to support (for example interest in a Day One import), one line at the end of the named section. */
   invite?: { after: string, text: Rich, subject: string, label: string }
   faqs: { q: string, a: Rich }[]
+  /** Where each claim about another app was read, for checking them; not shown on the page (owner, 2026-12-02). */
   sources: Source[]
   reviewed: string
   related: PublicPage[]
