@@ -161,6 +161,7 @@ watch(() => route.fullPath, (path, previous) => {
         @success="contextualPaywall.completeUpgrade"
         @after:leave="contextualPaywall.afterLeave('details')"
       />
+      <FeedbackButton />
     </template>
 
     <AuthSplash v-else loading />

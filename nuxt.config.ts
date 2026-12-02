@@ -506,6 +506,9 @@ export default defineNuxtConfig({
         offeringIds: process.env.NUXT_PUBLIC_ANALYTICS_OFFERING_IDS || ''
       },
       appTarget,
+      // Beta feedback (HUMAN_TO_DO Q1): the Google Form's pre-filled link (answers VERSION, PLATFORM, SCREEN). Empty hides
+      // the floating Feedback button (components/app/FeedbackButton.vue). Native builds take the value they were built with.
+      feedbackFormUrl: process.env.NUXT_PUBLIC_FEEDBACK_FORM_URL || '',
       mobileApiOrigin,
       webOrigin,
       phoneUploadBaseUrl,
