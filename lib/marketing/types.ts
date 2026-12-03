@@ -23,7 +23,14 @@ export type ContentSection = { id: string, title: string, blocks: ContentBlock[]
  * an optional line below it (`sub`); where an app runs is a pill per platform (`pills`). Prices lead with the paid
  * plan, a free plan in the line below (owner, 2026-12-03). Tests cap the lengths.
  */
-export type TableCell = { title?: Rich, sub?: Rich, mark?: 'yes' | 'partly' | 'no', pills?: string[] }
+export type TableCell = {
+  title?: Rich
+  sub?: Rich
+  mark?: 'yes' | 'partly' | 'no'
+  pills?: string[]
+  /** An answer that names an app (an alternatives table's pick) shows that app's icon before its name. */
+  app?: BrandId
+}
 
 /**
  * One comparison table, built to be scanned (owner, 2026-11-30; 2026-12-02; 2026-12-03): rows are the reader's
