@@ -5,10 +5,12 @@ import type { ContentTable } from '~~/lib/marketing/types'
 // Invariants: a real HTML table (search engines and AI answers read it as one), named by its heading, with row and
 // column headers, built to be scanned (owner, 2026-11-30; look from the owner's references, 2026-12-02): a heading
 // with a small label, then one glass card on the dark page with each app's glow behind it. Every cell is a short
-// answer (tests cap the length), so a row reads in one glance; a cell that opens with Yes, No or Not yet gets a mark
-// (a tick, or a muted dash) beside the same word, so the word still carries the answer. A column that names an app
-// shows its icon (or only its name, lib/marketing/brands.ts) and a tint of its colour down the column. The column
-// names stay pinned under the fixed nav while the table scrolls past, at every width. One line under the card says
+// answer (tests cap the length), so a row reads in one glance; a cell that opens with Yes, No, Not yet or None listed
+// gets a mark (a tick, or a muted dash) beside the same word, so the word still carries the answer. A column that
+// names an app shows its icon (MarketingAppIcon, lib/marketing/brands.ts); the columns share one shade (owner,
+// 2026-12-03). A row whose feature only one app has (`only`) is highlighted in amber and names that app under its
+// question, so the difference reads without colour too. The column names stay pinned under the fixed nav while the
+// table scrolls past, at every width. One line under the card says
 // when the details were gathered (`basis`); the table has no notes and the page no source list (owner, 2026-12-02).
 // The band is wider than the reading column it sits in. At phone widths each row becomes the question on its own
 // line with the answers side by side beneath it; explicit roles keep the table semantics that display changes
@@ -16,12 +18,11 @@ import type { ContentTable } from '~~/lib/marketing/types'
 const props = defineProps<{ table: ContentTable, basis?: string }>()
 const titleId = useId()
 const heads = computed(() => props.table.columns.map(name => ({ name, brand: brandNamed(name) })))
-const tints = computed(() => heads.value.map(head => head.brand ? { '--tint': head.brand.hue } : undefined))
 const glows = computed(() => {
   const [first, second] = heads.value.flatMap(head => head.brand ? [head.brand.hue] : [])
   return { '--cmp-columns': `repeat(${props.table.columns.length}, minmax(0, 1fr))`, '--glow-a': first ?? 'var(--lp-primary)', '--glow-b': second ?? first ?? 'var(--lp-amber)' }
 })
-const mark = (cell: string) => /^(?:\*\*)?Yes\b/.test(cell) ? 'yes' : /^(?:\*\*)?(?:No|Not yet)\b/.test(cell) ? 'no' : null
+const mark = (cell: string) => /^(?:\*\*)?Yes\b/.test(cell) ? 'yes' : /^(?:\*\*)?(?:No|Not yet|None listed)\b/.test(cell) ? 'no' : null
 </script>
 
 <template>
@@ -35,19 +36,21 @@ const mark = (cell: string) => /^(?:\*\*)?Yes\b/.test(cell) ? 'yes' : /^(?:\*\*)
         <thead role="rowgroup">
           <tr role="row">
             <th role="columnheader" scope="col" class="corner">Criteria</th>
-            <th v-for="(head, index) in heads" :key="head.name" role="columnheader" scope="col" :class="{ ours: index === table.ours, app: head.brand }" :style="tints[index]">
+            <th v-for="(head, index) in heads" :key="head.name" role="columnheader" scope="col" :class="{ ours: index === table.ours }">
               <span class="cmp-app">
-                <img v-if="head.brand?.logo" :src="head.brand.logo" alt="" width="24" height="24" class="cmp-logo">
-                <span v-else-if="head.brand" class="cmp-dot" aria-hidden="true" />
+                <MarketingAppIcon v-if="head.brand" :brand="head.brand" class="cmp-logo" />
                 {{ head.name }}
               </span>
             </th>
           </tr>
         </thead>
         <tbody role="rowgroup">
-          <tr v-for="row in table.rows" :key="row.label" role="row">
-            <th role="rowheader" scope="row">{{ row.label }}</th>
-            <td v-for="(cell, index) in row.cells" :key="index" role="cell" :class="[{ ours: index === table.ours, app: heads[index]?.brand }, mark(cell)]" :style="tints[index]">
+          <tr v-for="row in table.rows" :key="row.label" role="row" :class="{ 'is-only': row.only !== undefined }">
+            <th role="rowheader" scope="row">
+              {{ row.label }}
+              <span v-if="row.only !== undefined" class="cmp-only">Only in {{ table.columns[row.only] }}</span>
+            </th>
+            <td v-for="(cell, index) in row.cells" :key="index" role="cell" :class="[{ ours: index === table.ours, wins: index === row.only }, mark(cell)]">
               <svg v-if="mark(cell) === 'yes'" class="cmp-mark" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5 6.5 11.5 12.5 4.5" /></svg>
               <svg v-else-if="mark(cell) === 'no'" class="cmp-mark" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 8h7" /></svg>
               <span><MarketingRich :text="cell" /></span>
@@ -160,25 +163,29 @@ const mark = (cell: string) => /^(?:\*\*)?Yes\b/.test(cell) ? 'yes' : /^(?:\*\*)
 }
 
 .cmp-logo {
-  width: 24px;
-  height: 24px;
-  border-radius: 6px;
+  --icon: 28px;
 }
 
-.cmp-dot {
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  background: var(--tint);
+/* A feature only one app has: the row in amber, a bar at its start, the app named under the question. */
+.cmp tr.is-only > * {
+  background: color-mix(in srgb, var(--lp-amber) 7%, transparent);
 }
 
-/* An app's column: its colour in the head, a trace of it down the column. */
-.cmp thead th.app {
-  background: color-mix(in srgb, var(--tint) 16%, var(--lp-surface));
+.cmp tr.is-only > th {
+  box-shadow: inset 3px 0 0 var(--lp-amber);
 }
 
-.cmp td.app {
-  background: color-mix(in srgb, var(--tint) 4%, transparent);
+.cmp-only {
+  display: block;
+  margin-top: 4px;
+  color: var(--lp-amber);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+}
+
+.cmp td.wins {
+  font-weight: 600;
 }
 
 .cmp tbody th {
@@ -222,7 +229,11 @@ const mark = (cell: string) => /^(?:\*\*)?Yes\b/.test(cell) ? 'yes' : /^(?:\*\*)
 }
 
 .cmp td.yes .cmp-mark {
-  color: var(--tint, var(--lp-accent-text));
+  color: var(--lp-accent-text);
+}
+
+.cmp td.wins.yes .cmp-mark {
+  color: var(--lp-amber);
 }
 
 .cmp td :deep(a) {
@@ -271,8 +282,20 @@ const mark = (cell: string) => /^(?:\*\*)?Yes\b/.test(cell) ? 'yes' : /^(?:\*\*)
   }
 
   .cmp-logo {
-    width: 20px;
-    height: 20px;
+    --icon: 22px;
+  }
+
+  .cmp tr.is-only {
+    box-shadow: inset 3px 0 0 var(--lp-amber);
+  }
+
+  .cmp tr.is-only > th {
+    box-shadow: none;
+  }
+
+  .cmp-only {
+    display: inline;
+    margin: 0 0 0 8px;
   }
 
   .cmp tbody th {

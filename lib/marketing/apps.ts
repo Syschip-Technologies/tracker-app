@@ -3,7 +3,7 @@
 // it (docs/launch-marketing.md, Step 3: fair by rule). Our own facts come from the code that enforces them.
 import { PLAN_LIMITS, TRIAL_DURATION_DAYS } from '../domain/billing'
 import { formatWebMoney, WEB_PRICES } from '../domain/webBilling'
-import { APPS_LIVE, siteUrl } from './site'
+import { siteUrl } from './site'
 
 /** The day the competitor sources were last read. Shown on every page as its reviewed date. */
 export const CHECKED = '2026-12-02'
@@ -61,11 +61,12 @@ export const OURS = {
   /** Pro's storage for photos and video; the trial has every Pro feature with trialMedia instead. */
   media: `${Math.round(PLAN_LIMITS.pro.maxStorageBytes / 1e9)} GB`,
   trialMedia: `${Math.round(PLAN_LIMITS.trial.maxStorageBytes / 1e9)} GB`,
-  platforms: APPS_LIVE ? 'Web, iPhone and Android' : 'Web now; iPhone and Android apps coming soon',
+  /** The comparison pages launch with the iPhone and Android apps (owner, 2026-12-03), so they speak of all three. */
+  platforms: 'Web, iPhone and Android',
   /** Where it runs, as a comparison table's short devices answer. */
-  devices: APPS_LIVE ? 'iPhone, Android and the web' : 'Any browser today; apps coming soon',
+  devices: 'iPhone, Android and the web',
   price: `${formatWebMoney(usd.annual, 'USD')} a year or ${formatWebMoney(usd.monthly, 'USD')} a month (launch prices, US)`,
   /** The one line beside a closing call to action (owner, 2026-12-03: short). */
-  afterTrial: `${TRIAL_DURATION_DAYS} days free on the web, no card needed. Then ${formatWebMoney(usd.annual, 'USD')} a year or ${formatWebMoney(usd.monthly, 'USD')} a month.`,
+  afterTrial: `${TRIAL_DURATION_DAYS} days free on the web, no card needed. Then choose Pro for ${formatWebMoney(usd.annual, 'USD')} a year or ${formatWebMoney(usd.monthly, 'USD')} a month.`,
   trial: `${TRIAL_DURATION_DAYS}-day free trial of every Pro feature (with ${Math.round(PLAN_LIMITS.trial.maxStorageBytes / 1e9)} GB for photos and video), no card needed`
 }

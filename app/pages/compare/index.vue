@@ -6,18 +6,18 @@ import { SITE_NAME, SITE_ORIGIN, siteUrl } from '~~/lib/marketing/site'
 import type { ContentPage } from '~~/lib/marketing/types'
 
 // Invariants: the comparison hub (lib/marketing/pages.ts, HUB) in the comparison pages' look (owner, 2026-12-03):
-// - The opening is short and centred: who checked it and when, the title and one line, with no call to action.
-// - Every page is one glass card, in groups that each open with a small label and a heading, our three comparisons
-//   first. A card shows its apps' icons (Apple Journal only as a colour, lib/marketing/brands.ts), the page's label
-//   and summary, lit by the other app's colour.
+// - The opening is short and centred: the title and one line, with no call to action.
+// - Every page is one row in its group's glass panel, built to be scanned (owner, 2026-12-03): the apps' icons in a
+//   fixed column (MarketingAppIcon, so titles line up), the page's label and its one-line summary, and an arrow.
+//   Groups open with centred, accented landing-page headings, our three comparisons first.
 // - One line says when the details were gathered and that we aren't affiliated with the apps named; the closing
 //   carries the page's only "Start my story".
-definePageMeta({ layout: 'landing', ssr: true, colorMode: 'dark' })
+definePageMeta({ layout: 'landing', ssr: true, colorMode: 'dark', footerTone: 'a' })
 
 const appsOf = (page: ContentPage) => (page.matchup ?? (page.brand ? [page.brand] : [])).map(id => BRANDS[id])
 const groups = HUB.groups.map(group => ({
   ...group,
-  id: group.title.toLowerCase().replace(/[^a-z]+/g, '-').replace(/^-|-$/g, ''),
+  id: `${group.title} ${group.accent}`.toLowerCase().replace(/[^a-z]+/g, '-').replace(/^-|-$/g, ''),
   pages: group.pages.flatMap(id => contentPageById(id) ?? []).map((page) => {
     const apps = appsOf(page)
     return { page, apps, tint: { '--tint': apps.at(-1)?.hue ?? 'var(--lp-amber)' } }
@@ -60,33 +60,25 @@ usePublicPageSeo({
 <template>
   <main>
     <header class="hub-head">
-      <p class="head-pill">
-        <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2.5" y="3.5" width="11" height="10" rx="2" /><path d="M2.5 7h11M5.5 2v3M10.5 2v3" /></svg>
-        Checked <time :datetime="HUB.reviewed">{{ reviewedLabel }}</time> by All My Days
-      </p>
-      <h1 class="title hub-title">{{ HUB.title }} <span class="accent">{{ HUB.accent }}</span></h1>
+      <h1 class="title title-xl hub-title">{{ HUB.title }} <span class="accent">{{ HUB.accent }}</span></h1>
       <p class="hub-answer"><MarketingRich :text="HUB.answer" /></p>
     </header>
 
     <div class="hub-main tone-a">
       <section v-for="group in groups" :id="group.id" :key="group.id" class="hub-group" :aria-labelledby="`${group.id}-title`">
-        <p class="eyebrow" aria-hidden="true">{{ group.eyebrow }}</p>
-        <h2 :id="`${group.id}-title`" class="hub-h2">{{ group.title }}</h2>
-        <ul class="hub-cards">
+        <h2 :id="`${group.id}-title`" class="title">{{ group.title }} <span class="accent">{{ group.accent }}</span></h2>
+        <ul class="hub-list">
           <li v-for="{ page, apps, tint } in group.pages" :key="page.id">
-            <NuxtLink :to="page.path" class="hub-card" :style="tint">
-              <span class="hub-card-top">
-                <span class="hub-apps" aria-hidden="true">
-                  <template v-for="app in apps" :key="app.name">
-                    <img v-if="app.logo" :src="app.logo" alt="" width="32" height="32" class="hub-app">
-                    <span v-else class="hub-app hub-app-plain" :style="{ '--app': app.hue }" />
-                  </template>
-                  <svg v-if="!apps.length" class="hub-app hub-app-guide" viewBox="0 0 32 32"><path d="M7 16h18" /><circle cx="9" cy="16" r="2.5" /><circle cx="16" cy="16" r="2.5" /><circle cx="23" cy="16" r="2.5" /></svg>
-                </span>
-                <svg class="hub-go" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4" /></svg>
+            <NuxtLink :to="page.path" class="hub-row" :style="tint">
+              <span class="hub-apps" aria-hidden="true">
+                <MarketingAppIcon v-for="app in apps" :key="app.name" :brand="app" />
+                <svg v-if="!apps.length" class="hub-guide" viewBox="0 0 32 32"><path d="M7 16h18" /><circle cx="9" cy="16" r="2.5" /><circle cx="16" cy="16" r="2.5" /><circle cx="23" cy="16" r="2.5" /></svg>
               </span>
-              <span class="hub-card-title">{{ page.label }}</span>
-              <span class="hub-card-text">{{ page.summary }}</span>
+              <span class="hub-text">
+                <span class="hub-row-title">{{ page.label }}</span>
+                <span class="hub-row-summary">{{ page.summary }}</span>
+              </span>
+              <svg class="hub-go" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4" /></svg>
             </NuxtLink>
           </li>
         </ul>
@@ -114,12 +106,6 @@ usePublicPageSeo({
     radial-gradient(70% 60% at 50% 0%, color-mix(in srgb, var(--lp-primary) 24%, transparent), transparent 70%),
     var(--lp-bg);
   text-align: center;
-}
-
-.hub-title {
-  margin-top: 24px;
-  font-size: clamp(34px, 4.6vw, 56px);
-  text-wrap: balance;
 }
 
 .hub-title .accent {
@@ -154,77 +140,69 @@ usePublicPageSeo({
   scroll-margin-top: 104px;
 }
 
-.hub-h2 {
-  margin-top: 10px;
-  color: var(--lp-t1);
-  font-family: var(--lp-display);
-  font-size: clamp(24px, 3vw, 34px);
-  font-weight: 600;
-  letter-spacing: -0.02em;
-  line-height: 1.15;
-}
-
-.hub-cards {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
-  gap: 16px;
-  margin: clamp(20px, 3vw, 28px) 0 0;
+.hub-list {
+  max-width: 860px;
+  margin: 36px auto 0;
   padding: 0;
+  overflow: clip;
+  border: 1px solid var(--lp-line-2);
+  border-radius: 22px;
+  background: color-mix(in srgb, var(--lp-surface) 72%, transparent);
   list-style: none;
 }
 
-/* One glass card per page, lit from its corner by the other app's colour. */
-.hub-card {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  height: 100%;
-  padding: 24px 26px 26px;
-  border: 1px solid var(--lp-line-2);
-  border-radius: 22px;
-  background:
-    radial-gradient(90% 70% at 0% 0%, color-mix(in srgb, var(--tint) 14%, transparent), transparent 70%),
-    color-mix(in srgb, var(--lp-surface) 72%, transparent);
-  transition: border-color 0.2s;
+.hub-list li + li {
+  border-top: 1px solid var(--lp-line);
 }
 
-.hub-card:hover {
-  border-color: color-mix(in srgb, var(--tint) 55%, transparent);
-}
-
-.hub-card-top {
-  display: flex;
+/* One row per page: icons in a fixed column so the titles line up, then the label, its line, and the arrow. */
+.hub-row {
+  display: grid;
+  grid-template-columns: 84px minmax(0, 1fr) auto;
   align-items: center;
-  justify-content: space-between;
-  margin-bottom: 10px;
+  gap: 20px;
+  padding: 20px clamp(18px, 3vw, 28px);
+  transition: background 0.2s;
 }
 
-/* The apps' icons, overlapping when a page sets two side by side. */
+.hub-row:hover {
+  background: color-mix(in srgb, var(--tint) 8%, transparent);
+}
+
 .hub-apps {
+  --icon: 38px;
   display: flex;
+  gap: 8px;
 }
 
-.hub-app {
-  width: 32px;
-  height: 32px;
-  border-radius: 9px;
-  box-shadow: 0 0 0 2px var(--lp-surface);
-}
-
-.hub-app + .hub-app {
-  margin-left: -6px;
-}
-
-.hub-app-plain {
-  background: radial-gradient(circle at 35% 30%, var(--app), color-mix(in srgb, var(--app) 55%, #000));
-}
-
-.hub-app-guide {
-  padding: 4px;
+.hub-guide {
+  width: 38px;
+  height: 38px;
+  padding: 5px;
+  border-radius: 24%;
   background: color-mix(in srgb, var(--lp-amber) 16%, var(--lp-surface));
   fill: var(--lp-amber);
   stroke: var(--lp-amber);
   stroke-width: 1.5;
+}
+
+.hub-text {
+  display: grid;
+  gap: 3px;
+}
+
+.hub-row-title {
+  color: var(--lp-t1);
+  font-family: var(--lp-display);
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.hub-row-summary {
+  color: var(--lp-t2);
+  font-size: 15px;
+  line-height: 1.45;
 }
 
 .hub-go {
@@ -238,28 +216,33 @@ usePublicPageSeo({
   transition: stroke 0.2s, transform 0.2s;
 }
 
-.hub-card:hover .hub-go {
+.hub-row:hover .hub-go {
   stroke: var(--tint);
   transform: translateX(3px);
-}
-
-.hub-card-title {
-  color: var(--lp-t1);
-  font-family: var(--lp-display);
-  font-size: 19px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-}
-
-.hub-card-text {
-  color: var(--lp-t2);
-  font-size: 15px;
-  line-height: 1.5;
 }
 
 .hub-basis {
   margin-top: clamp(56px, 7vw, 80px);
   text-align: center;
+}
+
+/* Phones: smaller icons, same columns. */
+@media (max-width: 640px) {
+  .hub-row {
+    grid-template-columns: 70px minmax(0, 1fr) auto;
+    gap: 14px;
+    padding: 16px;
+  }
+
+  .hub-apps {
+    --icon: 32px;
+    gap: 6px;
+  }
+
+  .hub-guide {
+    width: 32px;
+    height: 32px;
+  }
 }
 
 .hub-closing-fine {

@@ -115,7 +115,7 @@ export const appleJournalAlternatives: ContentPage = {
   panel: {
     after: 'table',
     title: 'Starting fresh on Windows or the web?',
-    text: 'All My Days runs in any modern browser. Speak or type a few memories, and it drafts a timeline of your life for you to review, with a daily journal and habits beside it.',
+    text: 'All My Days runs on iPhone, Android and the web. Speak or type a few memories, and it drafts a timeline of your life for you to review, with a daily journal and habits beside it.',
     caveat: 'It isn\'t end-to-end encrypted, and it doesn\'t import Apple Journal entries yet.',
     links: [{ label: 'All My Days vs Apple Journal', to: '/compare/apple-journal' }]
   },
