@@ -276,7 +276,8 @@ const glows = computed(() => {
 
 .cmp td.no .cmp-mark {
   background: var(--lp-line);
-  color: var(--lp-t3);
+  /* The muted text colour, not the faintest: the cross alone answers the cell, so it keeps 3:1 or more. */
+  color: var(--lp-t2);
 }
 
 .cmp td.yes .cmp-cell-title,
@@ -451,6 +452,15 @@ const glows = computed(() => {
     display: inline-flex;
     margin: 0 0 0 8px;
     letter-spacing: 0;
+  }
+
+  /* The last row's two buttons share a narrow row: their labels wrap inside their cells. */
+  .cmp-try .btn-small,
+  .cmp td .cmp-out {
+    max-width: 100%;
+    padding-inline: 12px;
+    text-align: center;
+    white-space: normal;
   }
 
   .cmp-cell {

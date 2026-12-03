@@ -107,8 +107,8 @@ export const dayOneVsJourney: ContentPage = {
     columns: ['Day One', 'Journey'],
     rows: [
       { label: 'End-to-end encryption', cells: [DAY_ONE_E2EE, say('Optional', 'You turn it on')] },
-      { label: 'Devices', cells: [DAY_ONE_DEVICES, runsOn('iPhone', 'iPad', 'Mac', 'Android', 'Windows', 'Web', 'Linux', 'Wear OS')] },
-      { label: 'Price (US)', cells: [DAY_ONE_PRICE, say('$49.99 a year', '$6.99 a month · free plan')] },
+      { label: 'Devices', cells: [DAY_ONE_DEVICES, runsOn('iPhone', 'iPad', 'Mac', 'Android', 'Windows', 'Web', 'Linux', 'Apple Watch', 'Wear OS')] },
+      { label: 'Price (US)', cells: [DAY_ONE_PRICE, say('$49.99 a year', '$6.99 a month in app · free plan')] },
       { label: 'Ways to pay', cells: [say('Yearly'), say('Monthly, yearly, lifetime', 'Monthly in the app')] },
       { label: 'Media per entry', cells: [say('Up to 30', 'On the paid plan'), say('Up to 20', 'On the paid plan')] },
       { label: 'Imports', cells: [DAY_ONE_IMPORTS, say('Day One, Daylio', 'Apple Journal on desktop')] },
