@@ -14,7 +14,7 @@ import { no, partly, runsOn, say, yes } from '../cells'
 import type { ContentPage } from '../types'
 
 const OUR_DAILY = yes('Mood, photos and video')
-const OUR_STORY = yes('Drafted from your memories')
+const OUR_STORY = yes('Chapters on one timeline')
 const OUR_HABITS = yes('Reminders and milestones')
 const OUR_LOOK_BACK = yes('Memories resurface for you')
 const OUR_HELP = yes('Drafts what you say')
@@ -24,8 +24,7 @@ const OUR_PRICE = say(`${OURS.annual} a year`, `${OURS.monthly} a month`)
 const STREAKS_ONLY = partly('Journaling streaks only')
 /** What only All My Days brings together (owner, 2026-12-03): one app for all three, and a start from memories. */
 const OUR_ALL_IN_ONE = yes('Journal, habits, life story')
-const OUR_START = yes('Speak a few memories')
-const STARTS_BLANK = no('Starts blank')
+const OUR_START = yes('Speak or type a few')
 /**
  * Rows compare each app's paid plan, like for like; a free plan shows only under its price (owner, 2026-12-03). Where
  * the other app only partly has a feature (a yellow dash), our cell names the matching difference, briefly. Media: up
@@ -69,7 +68,7 @@ export const dayOne: ContentPage = {
       { label: 'All in one app', cells: [OUR_ALL_IN_ONE, partly('Journal only')] },
       { label: 'Daily journal', cells: [OUR_DAILY, yes()] },
       { label: 'Life story timeline', cells: [OUR_STORY, no()], only: 0 },
-      { label: 'Starts from your memories', cells: [OUR_START, STARTS_BLANK], only: 0 },
+      { label: 'Drafts chapters from memories', cells: [OUR_START, no()], only: 0 },
       { label: 'Habit tracking', cells: [OUR_ANY_HABIT, STREAKS_ONLY] },
       { label: 'Brings back past days', cells: [OUR_LOOK_BACK, yes('On This Day')] },
       { label: 'Writing help', cells: [OUR_HELP, yes()] },
@@ -128,7 +127,7 @@ export const appleJournal: ContentPage = {
       { label: 'All in one app', cells: [OUR_ALL_IN_ONE, partly('Journal only')] },
       { label: 'Daily journal', cells: [OUR_DAILY, yes()] },
       { label: 'Life story timeline', cells: [OUR_STORY, no()], only: 0 },
-      { label: 'Starts from your memories', cells: [OUR_START, STARTS_BLANK], only: 0 },
+      { label: 'Drafts chapters from memories', cells: [OUR_START, no()], only: 0 },
       { label: 'Habit tracking', cells: [OUR_ANY_HABIT, STREAKS_ONLY] },
       { label: 'Brings back past days', cells: [OUR_LOOK_BACK, no()], only: 0 },
       { label: 'Writing help', cells: [OUR_HELP, yes()] },
@@ -185,7 +184,7 @@ export const journey: ContentPage = {
       { label: 'All in one app', cells: [OUR_ALL_IN_ONE, partly('Journal, habit template')] },
       { label: 'Daily journal', cells: [OUR_DAILY, yes()] },
       { label: 'Life story timeline', cells: [OUR_STORY, no()], only: 0 },
-      { label: 'Starts from your memories', cells: [OUR_START, STARTS_BLANK], only: 0 },
+      { label: 'Drafts chapters from memories', cells: [OUR_START, no()], only: 0 },
       { label: 'Habit tracking', cells: [OUR_ANY_HABIT, partly('Habit tracker template')] },
       { label: 'Brings back past days', cells: [OUR_LOOK_BACK, yes('Throwback')] },
       { label: 'Writing help', cells: [OUR_HELP, yes('An AI companion')] },

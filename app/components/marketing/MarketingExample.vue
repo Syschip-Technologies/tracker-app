@@ -9,7 +9,7 @@ const TONES = ['tone-blue', 'tone-teal', 'tone-amber', 'tone-rose']
 </script>
 
 <template>
-  <section class="example" :aria-labelledby="`${id}-title`">
+  <section :id="id" class="example" :aria-labelledby="`${id}-title`">
     <h2 :id="`${id}-title`" class="example-title">{{ example.title }}</h2>
     <p v-if="example.intro" class="example-intro"><MarketingRich :text="example.intro" /></p>
     <ol class="example-steps">
@@ -25,6 +25,8 @@ const TONES = ['tone-blue', 'tone-teal', 'tone-amber', 'tone-rose']
 <style scoped>
 .example {
   margin-top: clamp(56px, 7vw, 88px);
+  /* "See an example" lands on the heading, clear of the fixed header. */
+  scroll-margin-top: 96px;
 }
 
 .example-title {

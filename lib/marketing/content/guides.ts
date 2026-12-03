@@ -91,7 +91,7 @@ export const lifeTimeline: ContentPage = {
       { label: 'Quick first draft', cells: [yes('In one sitting'), partly('Set up columns first'), yes()] },
       { label: 'Easy to change', cells: [no(), yes(), yes()] },
       { label: 'Sorted by date', cells: [no(), yes(), yes()] },
-      { label: 'Photos on memories', cells: [partly('Stuck-on prints'), no(), yes()] },
+      { label: 'Photos on memories', cells: [partly('Stuck-on prints'), partly('In a photo column'), yes()] },
       { label: 'Keeps going for years', cells: [partly('As long as the paper'), yes(), yes('Pick one that exports')] }
     ]
   },
