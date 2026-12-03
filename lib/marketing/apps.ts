@@ -65,5 +65,7 @@ export const OURS = {
   /** Where it runs, as a comparison table's short devices answer. */
   devices: APPS_LIVE ? 'iPhone, Android and the web' : 'Any browser today; apps coming soon',
   price: `${formatWebMoney(usd.annual, 'USD')} a year or ${formatWebMoney(usd.monthly, 'USD')} a month (launch prices, US)`,
+  /** The one line beside a closing call to action (owner, 2026-12-03: short). */
+  afterTrial: `${TRIAL_DURATION_DAYS} days free on the web, no card needed. Then ${formatWebMoney(usd.annual, 'USD')} a year or ${formatWebMoney(usd.monthly, 'USD')} a month.`,
   trial: `${TRIAL_DURATION_DAYS}-day free trial of every Pro feature (with ${Math.round(PLAN_LIMITS.trial.maxStorageBytes / 1e9)} GB for photos and video), no card needed`
 }

@@ -27,7 +27,6 @@ const ours = page.kind === 'ours'
 
 const { signupLink } = usePublicFunnel()
 const trialNote = `${TRIAL_DURATION_DAYS}-day free trial on the web. No card needed.`
-const afterTrial = `${TRIAL_DURATION_DAYS} days free on the web, no card needed. Then Pro is ${OURS.annual} a year or ${OURS.monthly} a month; if you don't buy, everything stays yours to view, search and export.`
 const reviewedLabel = formatCheckedDate(page.reviewed)
 
 const matchup = page.matchup?.map(id => BRANDS[id])
@@ -220,7 +219,7 @@ usePublicPageSeo({
 
     <section v-if="page.closing" class="closing tone-b">
       <h2 class="closing-title">{{ page.closing.title }} <span class="accent">{{ page.closing.accent }}</span></h2>
-      <p class="fine closing-fine">{{ afterTrial }}</p>
+      <p class="fine closing-fine">{{ OURS.afterTrial }}</p>
       <div class="closing-actions">
         <NuxtLink :to="signupLink(page.id, 'closing')" class="btn-solid">Start my story</NuxtLink>
         <NuxtLink to="/" class="btn-quiet">See how it works</NuxtLink>
@@ -273,27 +272,6 @@ usePublicPageSeo({
     linear-gradient(to top, var(--lp-bg), transparent 140px),
     radial-gradient(48% 70% at 6% 0%, color-mix(in srgb, var(--hue-a) 42%, transparent), transparent 70%);
   pointer-events: none;
-}
-
-.head-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 7px 14px;
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.07);
-  color: rgba(255, 255, 255, 0.86);
-  font-size: 13px;
-}
-
-.head-pill svg {
-  width: 14px;
-  height: 14px;
-  fill: none;
-  stroke: var(--lp-amber);
-  stroke-width: 1.5;
-  stroke-linecap: round;
 }
 
 .article-title {
