@@ -16,7 +16,7 @@ Proposed long-term changes (not the current release)
 <!-- Sorted by `./agent todo` (also run by `./agent commit`). Tick boxes anywhere; add a box under any `### Track` heading; never sort by hand. Box: `ID text · needs IDs · when trigger` (a YYYY-MM-DD trigger moves it to Do now that day). ⏳ = outside party, 🤖 = agent, unmarked = you. -->
 <!-- tracks: Razorpay | Apple | Play account | BillDesk | Android build | Play billing | Play listing | Launch | Search pages -->
 
-## ▶ Do now (9)
+## ▶ Do now (7)
 
 ### Razorpay
 - [ ] R1c Watch renewals go through, INR and USD separately (domestic and international) · needs ~~R1w~~
@@ -31,9 +31,7 @@ Proposed long-term changes (not the current release)
 - [ ] Q1c About 7–14 days into the beta: send testers the two-question check-in, once (5 min to make; where: Q1, "Check-in")
 
 ### Search pages
-- [ ] S1 Read the claim check's "Needs you" list and the pages' voice; write the date under Notes (where: S1) · 10 min · needs ~~S1a~~ · unblocks T0054
-- [ ] S2 Verify allmydays.co in Google Search Console (DNS record in Cloudflare) · 5 min · unblocks S3
-- [ ] S4 Check Cloudflare isn't blocking AI crawlers on allmydays.co (read only; tell me what you find)
+- [ ] S5 Approve the Privacy Policy change that ships with the comparison pages (where: S5) · 5 min · unblocks T0054
 
 ## ⏳ Waiting on others (3)
 
@@ -46,7 +44,7 @@ Proposed long-term changes (not the current release)
 ### Launch
 - [ ] 🤖 T0035 Agent: production bring-up (production serves the app, including `/delete-account`) · unblocks C2w, C4, T0046p, R9
 
-## 🔒 Blocked (13)
+## 🔒 Blocked (14)
 
 ### Apple
 - [ ] B3 Agreements, bank and tax as the company; check the seller name; tell me "Apple converted" · 20 min · needs B2w
@@ -61,15 +59,16 @@ Proposed long-term changes (not the current release)
 - [ ] Q2 10-minute check of the production builds, Android and iPhone · needs T0046p · unblocks R10
 - [ ] R9 One real purchase on production at the real price, then refund it · needs R8, T0035 · unblocks R10
 - [ ] R10 Invite the app testers and grant each Pro in RevenueCat · needs ~~Q1a~~, Q1b, Q2, R9 · unblocks Q3
-- [ ] Q3 The same 10-minute check on the release builds, then release · needs R10 · when the beta fixes are in
+- [ ] Q3 The same 10-minute check on the release builds, then release · needs R10 · when the beta fixes are in · unblocks S6w
 - [ ] R11 Ask Razorpay to re-raise the optional contact field · needs R8 · when about 3 months after live sales start
 
 ### Search pages
-- [ ] 🤖 T0054 Agent: search and comparison pages on production · needs S1 · unblocks S3
-- [ ] S3 Submit the sitemap in Search Console and Bing Webmaster Tools · needs S2, T0054 · unblocks S3w
+- [ ] 🤖 T0054 Agent: search and comparison pages on production · needs ~~S1~~, S5, S6w · unblocks S3
+- [ ] ⏳ S6w Both apps live in the App Store and Google Play (the comparison pages say "iPhone, Android and the web") · needs Q3 · unblocks T0054
+- [ ] S3 Submit the sitemap in Search Console and Bing Webmaster Tools · needs ~~S2~~, T0054 · unblocks S3w
 - [ ] ⏳ S3w Search Console shows the sitemap as "Success" (a few days) · needs S3
 
-## ✓ Done (43)
+## ✓ Done (46)
 
 ### Razorpay
 - [x] R2 Email Razorpay the four open questions (reserves, all-in pricing, premium cards, Amex/Diners), quoting #21996710 · gates the production release
@@ -130,6 +129,9 @@ Proposed long-term changes (not the current release)
 - [x] Q1a Create the beta feedback Google Form and send me its pre-filled link (where: Q1) · 5 min
 
 ### Search pages
+- [x] S1 Read the claim check's "Needs you" list and the pages' voice; write the date under Notes (where: S1) · 10 min · needs ~~S1a~~
+- [x] S2 Verify allmydays.co in Google Search Console (DNS record in Cloudflare) · 5 min
+- [x] S4 Check Cloudflare isn't blocking AI crawlers on allmydays.co (read only; tell me what you find)
 - [x] 🤖 S1a Agent: check every competitor claim on the comparison pages against its source and report what it can't confirm (where: S1)
 
 <!-- todo:end -->
@@ -535,6 +537,10 @@ If pricing is the decision you need then, replace question 1 with: "When your fr
 **S3.** Once this work is on production: Search Console → Sitemaps → submit `https://allmydays.co/sitemap.xml`. Bing → Sitemaps → the same URL. The ⏳ box is Google reading it.
 
 **S4.** The pages let AI crawlers read the public site (so ChatGPT, Perplexity, Claude and Google's AI answers can cite them); the API stays closed to every crawler, and the app and private links are closed to all but Google and Bing, which only read them to see they must stay out of search. Cloudflare can override this at the edge. In Cloudflare → allmydays.co → **AI Crawl Control** (or Security → Bots), check whether "Block AI bots" is on, and whether Cloudflare manages robots.txt for the domain. Don't change anything: tell me what you see. If you'd rather keep AI *training* crawlers out (search and answer crawlers still allowed), say so and I'll change robots.txt.
+
+**S5.** The comparison and guide pages are counted like the home and pricing pages (daily totals, no cookies, no identifiers), so the Privacy Policy's "Visit and sign-up totals" paragraph now says so: it counts arrivals from outside the site on the first page people land on (home, pricing, comparison or guide), with its version, and for sign-ups the page and button used. Read that paragraph on `/privacy` in the branch and say "S5 approved". The agent sets the policy's effective date to the day it ships.
+
+**S6w.** The pages describe All My Days as running on iPhone, Android and the web (owner, 2026-12-03), so they go to production only once both store listings are live (after Q3).
 
 ## Not covered here (still needed before the real beta)
 
