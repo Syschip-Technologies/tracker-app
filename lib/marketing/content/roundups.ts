@@ -50,9 +50,12 @@ export const dayOneAlternatives: ContentPage = {
   panel: {
     after: 'table',
     title: 'Leaving for the bigger picture?',
-    text: 'Start a timeline of your life from the memories you have, with a daily journal and habits beside it. Speak or type a few, and All My Days drafts your first chapters for you to review.',
-    caveat: 'It isn\'t end-to-end encrypted, and it doesn\'t import Day One journals yet.',
-    links: [{ label: 'All My Days vs Day One', to: '/compare/day-one' }]
+    points: [
+      '**Your life story,** drafted for you',
+      '**Journal and habits** in one home',
+      '**Memories resurface** on their own'
+    ],
+    compare: ['compare-day-one']
   },
   faqs: [
     { q: 'What is the best free alternative to Day One?', a: 'On Apple devices, Apple Journal. Elsewhere, Journey has a free version and Diarium is free on most platforms. Day One\'s own Basic plan is free too.' },
@@ -115,10 +118,13 @@ export const appleJournalAlternatives: ContentPage = {
   ],
   panel: {
     after: 'table',
-    title: 'Starting fresh on Windows or the web?',
-    text: 'All My Days runs on iPhone, Android and the web. Speak or type a few memories, and it drafts a timeline of your life for you to review, with a daily journal and habits beside it.',
-    caveat: 'It isn\'t end-to-end encrypted, and it doesn\'t import Apple Journal entries yet.',
-    links: [{ label: 'All My Days vs Apple Journal', to: '/compare/apple-journal' }]
+    title: 'Starting fresh on Android or Windows?',
+    points: [
+      '**Android, iPhone and the web**',
+      '**Your life story,** drafted for you',
+      '**Journal and habits** in one home'
+    ],
+    compare: ['compare-apple-journal']
   },
   faqs: [
     { q: 'Is Apple Journal available on Android or Windows?', a: 'No. Apple makes Journal for iPhone, iPad and Mac only, with no web version.' },
@@ -189,9 +195,12 @@ export const dayOnePricing: ContentPage = {
   panel: {
     after: 'which-plan-fits',
     title: 'Paying for a journal? Make it your life story.',
-    text: `All My Days costs the same as Silver, ${OURS.annual} a year, or ${OURS.monthly} a month, and does a different job: speak or type a few memories, and it drafts a timeline of your life for you to review.`,
-    caveat: 'It isn\'t end-to-end encrypted, and it doesn\'t import Day One journals yet.',
-    links: [{ label: 'All My Days vs Day One', to: '/compare/day-one' }]
+    points: [
+      `**${OURS.annual} a year,** like Silver`,
+      '**Your life story,** drafted for you',
+      '**Journal and habits** in one home'
+    ],
+    compare: ['compare-day-one']
   },
   faqs: [
     { q: 'How much is Day One a month?', a: 'Day One doesn\'t sell monthly plans. Silver is $49.99 a year, about $4.17 a month; Gold is $74.99 a year.' },

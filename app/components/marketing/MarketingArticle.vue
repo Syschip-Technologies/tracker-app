@@ -130,8 +130,11 @@ usePublicPageSeo({
           <div class="verdict-grid">
             <div v-for="pick in page.verdict.picks" :key="pick.name" class="verdict-card">
               <h3 class="verdict-name">{{ pick.name }}</h3>
-              <ul class="article-list">
-                <li v-for="point in pick.points" :key="point"><MarketingRich :text="point" /></li>
+              <ul class="verdict-points">
+                <li v-for="point in pick.points" :key="point">
+                  <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5 6.5 11.5 12.5 4.5" /></svg>
+                  <span><MarketingRich :text="point" /></span>
+                </li>
               </ul>
             </div>
           </div>
@@ -163,7 +166,7 @@ usePublicPageSeo({
         <div class="col"><MarketingExample id="example" :example="page.example" /></div>
       </div>
       <div v-if="page.panel?.after === 'table'" class="band">
-        <div class="col"><MarketingPanel :page="page" /></div>
+        <MarketingPanel :page="page" />
       </div>
 
       <section v-for="section in page.sections" :id="section.id" :key="section.id" class="band article-section" :aria-labelledby="`${section.id}-title`">
@@ -478,11 +481,37 @@ usePublicPageSeo({
   font-weight: 500;
 }
 
-.verdict-card .article-list {
-  margin-top: 12px;
+/* Ticked lines, as "Where All My Days is stronger" and the panel. */
+.verdict-points {
+  display: grid;
+  gap: 10px;
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.verdict-points li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
   color: var(--lp-t1);
   font-size: 16px;
   line-height: 1.5;
+}
+
+.verdict-points svg {
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+  margin-top: 2px;
+  padding: 3px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--lp-green) 18%, transparent);
+  fill: none;
+  stroke: var(--lp-green);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 /* "Where All My Days is stronger": the words, then the product fading into the page, over both apps' glows. */

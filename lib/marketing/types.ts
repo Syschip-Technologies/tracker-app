@@ -98,10 +98,11 @@ export type ContentPage = {
   panel?: {
     after: 'table' | string
     title: string
-    text: Rich
-    /** The trade-offs a reader of this page would weigh, shown beside the trial (no end-to-end encryption, no import). */
-    caveat?: string
-    links?: { label: string, to: string }[]
+    /** Three ticked lines of a few words (comparison pages, owner 2026-12-03: scannable), or one short `text` (guides). */
+    points?: Rich[]
+    text?: Rich
+    /** Our own comparisons to read next (`ours` pages), shown as small "vs <app>" links under the trial. */
+    compare?: PublicPage[]
   }
   /** The product, shown with the landing's My Story capture (STORY_SCREENSHOT) after the named section. */
   figure?: { after: string, caption: string }
