@@ -134,7 +134,7 @@ test('internal links point at pages that exist, and no page names an AI provider
   const known = new Set(INDEXABLE_PAGES.map(page => page.path));
   const text = JSON.stringify([CONTENT_PAGES, HUB]);
   for (const [, href] of text.matchAll(/\]\((\/[^)\s#]*)/g)) assert.ok(known.has(href!), `link to ${href}`);
-  const menu = COMPARE_MENU.groups.flatMap(group => group.items);
+  const menu = [...COMPARE_MENU.groups.flatMap(group => group.items), ...COMPARE_MENU.more];
   for (const link of [...CONTENT_PAGES.flatMap(page => page.panel?.links ?? []), ...menu]) {
     assert.ok(known.has(link.to), `link to ${link.to}`);
   }

@@ -5,12 +5,13 @@ import type { Brand } from '~~/lib/marketing/brands'
 // one set): the same size (--icon, default 32px) and corners everywhere. An app icon that is a tile of its own
 // (`full`) fills it; a mark (ours, Day One) is inset on its plate, white as their own app icons are, so each keeps
 // its shape on dark and on either colour of a split opening. Decorative: the app's name always sits beside it.
-defineProps<{ brand: Brand }>()
+// `lazy`: where the icon starts hidden (the header's Compare menu), so it loads only when shown.
+defineProps<{ brand: Brand, lazy?: boolean }>()
 </script>
 
 <template>
   <span class="app-icon" :class="{ full: brand.full }" :style="{ '--app': brand.hue, '--plate': brand.plate }" aria-hidden="true">
-    <img :src="brand.logo" alt="" width="64" height="64">
+    <img :src="brand.logo" alt="" width="64" height="64" :loading="lazy ? 'lazy' : undefined">
   </span>
 </template>
 
