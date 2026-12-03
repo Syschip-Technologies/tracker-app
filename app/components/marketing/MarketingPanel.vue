@@ -240,7 +240,7 @@ const compare = (props.page.panel?.compare ?? []).flatMap(id => contentPageById(
 }
 
 .panel-chip-vs {
-  color: var(--lp-t3);
+  color: var(--lp-t2);
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.08em;

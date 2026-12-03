@@ -9,7 +9,7 @@ import { no, partly, runsOn, say, yes } from '../cells'
 import type { ContentPage } from '../types'
 
 const DAY_ONE_PRICE = say('$49.99 a year', 'No monthly · free plan')
-const DAY_ONE_DEVICES = runsOn('iPhone', 'iPad', 'Mac', 'Android', 'Windows', 'Web')
+const DAY_ONE_DEVICES = runsOn('iPhone', 'iPad', 'Mac', 'Apple Watch', 'Android', 'Windows', 'Web')
 const DAY_ONE_IMPORTS = say('Apple Journal, text', 'Journey on Android')
 const DAY_ONE_E2EE = yes('By default for new journals')
 const CAPTION = 'The key differences at a glance'
@@ -104,7 +104,7 @@ export const dayOneVsJourney: ContentPage = {
     columns: ['Day One', 'Journey'],
     rows: [
       { label: 'Daily journal', cells: [yes(), yes()] },
-      { label: 'Habit tracking', cells: [partly('Journaling streaks only'), no()] },
+      { label: 'Habit tracking', cells: [partly('Journaling streaks only'), partly('Habit tracker template')] },
       { label: 'Brings back past days', cells: [yes('On This Day'), yes('Throwback')] },
       { label: 'Writing help', cells: [yes('Prompts, templates, audio'), yes('An AI companion')] },
       { label: 'Photos and videos', cells: [yes('Up to 30 per entry'), yes('Up to 20 per entry')] },
@@ -170,7 +170,7 @@ export const dayOneVsDiarium: ContentPage = {
       { label: 'Writing help', cells: [yes('Prompts, templates, audio'), yes('Templates, daily context')] },
       { label: 'Photos and videos', cells: [yes('Up to 30 per entry'), yes('Unlimited attachments')] },
       { label: 'Devices', cells: [DAY_ONE_DEVICES, runsOn('iPhone', 'iPad', 'Mac', 'Android', 'Windows')] },
-      { label: 'Price (US)', cells: [DAY_ONE_PRICE, say('Pro, paid once', 'Per platform · free app')] },
+      { label: 'Price (US)', cells: [DAY_ONE_PRICE, say('Pro, paid once', 'Free on most · paid on Windows')] },
       { label: 'End-to-end encryption', cells: [DAY_ONE_E2EE, say('Optional beta', 'Off by default')] },
       { label: 'Account and sync', cells: [say('Day One account', 'Day One Sync'), say('No account', 'Sync via your own cloud')] }
     ]
