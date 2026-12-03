@@ -111,7 +111,7 @@ test('two-app pages face off; our own put All My Days first and say where it is 
 test('app icons are our own copies, and Apple Journal shows only a generic symbol we drew', () => {
   // Apple's trademark guidelines allow its icons and the Apple logo only under a written licence (owner, 2026-12-02
   // and 2026-12-03).
-  assert.equal(BRANDS['apple-journal'].logo, '/compare/logos/journal-symbol.svg');
+  assert.equal(BRANDS['apple-journal'].logo, '/app-icons/journal-symbol.svg');
   for (const brand of Object.values(BRANDS)) {
     if (brand.logo) assert.ok(existsSync(`public${brand.logo}`), `${brand.name}: ${brand.logo} is served from public/`);
   }

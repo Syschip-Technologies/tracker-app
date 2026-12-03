@@ -28,7 +28,7 @@ export const contentPageAt = (section: 'compare' | 'guides', slug: unknown) =>
 
 /**
  * The /compare hub (owner, 2026-11-29; restyled 2026-12-03): a short opening with no call to action, then every page
- * as a card in four groups, our three comparisons first. A card's title is the page's label, its line the summary.
+ * as a card in four sections, our three comparisons first. A card's title is the page's label, its line the summary.
  */
 export const HUB = {
   id: 'compare' as const satisfies PublicPage,
@@ -38,12 +38,13 @@ export const HUB = {
   title: 'Compare journal apps.',
   accent: 'Find the one that fits.',
   answer: 'Most journal apps record today. All My Days drafts the story of your whole life, with a daily journal and habits beside it. See how they compare.' as Rich,
+  /** One landing-style section each (owner, 2026-12-03): a chapter label, a heading, one line, then the pages' cards. */
   groups: [
-    { title: 'All My Days', accent: 'compared', pages: ['compare-day-one', 'compare-apple-journal', 'compare-journey'] },
-    { title: 'Choosing between', accent: 'other apps', pages: ['compare-day-one-vs-apple-journal', 'compare-day-one-vs-journey', 'compare-day-one-vs-diarium'] },
-    { title: 'Alternatives', accent: 'and prices', pages: ['compare-day-one-alternatives', 'compare-apple-journal-alternatives', 'compare-day-one-pricing'] },
-    { title: 'Do it', accent: 'yourself', pages: ['guide-life-timeline'] }
-  ] satisfies { title: string, accent: string, pages: PublicPage[] }[],
+    { label: 'Side by side', title: 'All My Days', accent: 'compared', intro: 'Your whole life as a story, beside a daily journal and habits. See how it compares.', pages: ['compare-day-one', 'compare-apple-journal', 'compare-journey'] },
+    { label: 'Other apps', title: 'Choosing between', accent: 'other apps', intro: "Two journals you're weighing, compared plainly.", pages: ['compare-day-one-vs-apple-journal', 'compare-day-one-vs-journey', 'compare-day-one-vs-diarium'] },
+    { label: 'Switching', title: 'Alternatives', accent: 'and prices', intro: 'Leaving an app, missing one on your phone, or checking what it costs.', pages: ['compare-day-one-alternatives', 'compare-apple-journal-alternatives', 'compare-day-one-pricing'] },
+    { label: 'Guide', title: 'Do it', accent: 'yourself', intro: 'No app needed to start.', pages: ['guide-life-timeline'] }
+  ] satisfies { label: string, title: string, accent: string, intro: string, pages: PublicPage[] }[],
   reviewed: CHECKED,
   closing: { title: 'Start with', accent: 'the years you remember.' }
 }
