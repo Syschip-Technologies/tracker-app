@@ -2,7 +2,8 @@
 // rules allow one. Apple's trademark guidelines allow its icons and the Apple logo only under a written licence from
 // Apple, so Apple Journal shows a generic journal symbol we drew (owner, 2026-12-03), in a colour of our choosing,
 // never Apple's artwork. A name always identifies the app; the icon only decorates it. The icons are copies served
-// from public/compare/logos, never hotlinked, and every one sits on the same tile (MarketingAppIcon).
+// from public/app-icons, never hotlinked, and every one sits on the same tile (MarketingAppIcon). Not under
+// public/compare: a static folder at a page's path makes the server redirect /compare to /compare/.
 export type BrandId = 'all-my-days' | 'day-one' | 'apple-journal' | 'journey' | 'diarium'
 
 export type Brand = {
@@ -22,10 +23,10 @@ export type Brand = {
 
 export const BRANDS: Record<BrandId, Brand> = {
   'all-my-days': { name: 'All My Days', hue: '#3b82f6', deep: '#1d4ed8', logo: '/brand/mark-small.svg', plate: '#fff' },
-  'day-one': { name: 'Day One', hue: '#4ec1fc', deep: '#1e75ae', logo: '/compare/logos/day-one.svg', plate: '#fff' },
-  'apple-journal': { name: 'Apple Journal', company: 'Apple', hue: '#c77dff', deep: '#7c3aed', logo: '/compare/logos/journal-symbol.svg', full: true },
-  'journey': { name: 'Journey', hue: '#00c8ed', deep: '#00687b', logo: '/compare/logos/journey.webp', full: true },
-  'diarium': { name: 'Diarium', hue: '#5875f7', deep: '#3a52d6', logo: '/compare/logos/diarium.webp', full: true }
+  'day-one': { name: 'Day One', hue: '#4ec1fc', deep: '#1e75ae', logo: '/app-icons/day-one.svg', plate: '#fff' },
+  'apple-journal': { name: 'Apple Journal', company: 'Apple', hue: '#c77dff', deep: '#7c3aed', logo: '/app-icons/journal-symbol.svg', full: true },
+  'journey': { name: 'Journey', hue: '#00c8ed', deep: '#00687b', logo: '/app-icons/journey.webp', full: true },
+  'diarium': { name: 'Diarium', hue: '#5875f7', deep: '#3a52d6', logo: '/app-icons/diarium.webp', full: true }
 }
 
 /** The brand a table column names, if it names an app. */

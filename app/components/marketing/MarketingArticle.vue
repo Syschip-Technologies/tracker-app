@@ -10,9 +10,9 @@ import { LEGAL_COMPANY } from '~/utils/legal'
 // Invariants: one layout for every comparison and guide page (lib/marketing/pages.ts), built for a reader deciding
 // (owner, 2026-11-30; look from the owner's references, 2026-12-02):
 // - The opening answers (no "checked" line: the date is under the table, owner 2026-12-03). A page about two apps
-//   (`matchup`) opens split between their colours, with each name beside its app's icon (MarketingAppIcon) and a
+//   (`matchup`) opens split between their colours, with each app's icon (MarketingAppIcon) centred above its name and a
 //   VS disc between them as the title; the disc sits on the split at every width, and icon and name
-//   are sized together to stay on one line each. Other pages open on their app's glow.
+//   are sized together, with each name on one line. Other pages open on their app's glow.
 // - The table follows as a wide glass band (MarketingTable), with one line under it on when its details were
 //   gathered and who we aren't affiliated with; the page lists no sources (owner, 2026-12-02).
 // - Everything else reads in one centred column, briefly: short sections and short answers.
@@ -101,7 +101,7 @@ usePublicPageSeo({
       <h1 v-if="matchup" class="vs-title">
         <span class="vs-name"><MarketingAppIcon :brand="matchup[0]!" class="vs-icon" />{{ matchup[0]!.name }}</span>
         <span class="vs-disc"><span> vs </span></span>
-        <span class="vs-name">{{ matchup[1]!.name }}<MarketingAppIcon :brand="matchup[1]!" class="vs-icon" /></span>
+        <span class="vs-name"><MarketingAppIcon :brand="matchup[1]!" class="vs-icon" />{{ matchup[1]!.name }}</span>
       </h1>
       <h1 v-else class="title article-title">{{ page.title }} <span class="accent">{{ page.accent }}</span></h1>
       <div class="article-answer">
@@ -281,8 +281,7 @@ usePublicPageSeo({
   display: block;
 }
 
-/* Both names on one line each, the disc exactly between them; the type is sized so the longer name and its icon
-   (0.7em plus a 0.24em gap, on both sides) fit. */
+/* Each icon sits above its single-line name; the disc stays on the split between both columns. */
 .vs-title {
   position: relative;
   display: grid;
@@ -309,6 +308,7 @@ usePublicPageSeo({
 
 .vs-name {
   display: inline-flex;
+  flex-direction: column;
   align-items: center;
   gap: 0.24em;
   white-space: nowrap;
