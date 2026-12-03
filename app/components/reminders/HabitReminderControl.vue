@@ -29,11 +29,12 @@ function toggleDay(day: number) {
     <div class="flex items-center justify-between gap-3">
       <h3 :id="headingId" class="min-w-0 flex-1 text-sm font-semibold text-highlighted">Reminder</h3>
       <USwitch
-        v-model="editor.enabled.value"
+        :model-value="editor.enabled.value"
         :disabled="disabled || editor.loading.value || !editor.ready.value"
         :ui="{ base: 'data-[state=unchecked]:bg-[var(--app-sidebar-toggle-bg)] data-[state=checked]:bg-[var(--app-toggle-active-bg)]' }"
         aria-label="Enable habit reminder"
         class="shrink-0"
+        @update:model-value="editor.setEnabled($event)"
       />
     </div>
 

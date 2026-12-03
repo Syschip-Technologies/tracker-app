@@ -24,7 +24,7 @@ const emit = defineEmits<{
 <template>
   <UCard
     class="auth-card overflow-hidden !rounded-[1.25rem] !border !border-[var(--auth-border)] !bg-[var(--auth-surface)] !shadow-[var(--auth-card-shadow)]"
-    :ui="{ body: `p-[1.125rem] ${props.bodyClass}` }"
+    :ui="{ body: `p-4 sm:p-[1.125rem] ${props.bodyClass}` }"
   >
     <header v-if="props.title" class="mb-5">
       <h1 v-if="props.title" class="font-display text-[1.375rem] font-bold leading-tight tracking-[-0.02em] text-[var(--auth-text)]">{{ props.title }}</h1>

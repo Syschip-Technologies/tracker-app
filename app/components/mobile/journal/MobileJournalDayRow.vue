@@ -76,6 +76,13 @@ const previewUrl = computed(() => mediaUrl(props.entry?.mediaThumbPreviewUrl || 
 const previewFailed = ref(false)
 watch(previewUrl, () => { previewFailed.value = false })
 const hasPreview = computed(() => !!previewUrl.value && !previewFailed.value)
+// The cover is a video only on days without a photo (dayCoverMedia); a play mark keeps a dark poster from reading
+// as a broken tile.
+const isVideoCover = computed(() => props.entry?.mediaThumbKind === 'video')
+// A video cover whose poster is missing or fails still gets its side tile: a play mark that opens the Media tab.
+// Only on a real failure or a missing thumb, not while the signed URL is still pending (no tile flash).
+const showVideoFallback = computed(() => isVideoCover.value && (props.entry?.mediaCount ?? 0) > 0
+  && (previewFailed.value || !(props.entry?.mediaThumbPreviewUrl || props.entry?.mediaThumbUrl)))
 // Wide previews can carry a readable bottom caption; square and unknown ratios stay in the side tile.
 const hasWidePreview = computed(() => {
   const width = props.entry?.mediaThumbWidth
@@ -129,10 +136,13 @@ const visibleTags = computed(() => {
       <template v-if="!props.compact">
         <div
           class="relative flex min-w-0 flex-1 items-center overflow-hidden"
-          :class="hasWidePreview ? 'min-h-[118px]' : hasPreview ? 'min-h-[96px]' : 'min-h-[62px]'"
+          :class="hasWidePreview ? 'min-h-[118px]' : hasPreview || showVideoFallback ? 'min-h-[96px]' : 'min-h-[62px]'"
         >
           <img v-if="hasWidePreview" :src="previewUrl || undefined" alt="" loading="lazy" decoding="async" class="absolute inset-0 h-full w-full object-cover" @error="previewFailed = true" @click.stop="emit('openMedia', props.dateKey)" />
           <div v-if="hasWidePreview" class="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/90 via-black/50 to-transparent" aria-hidden="true" />
+          <span v-if="hasWidePreview && isVideoCover" class="pointer-events-none absolute right-2.5 top-2.5 z-10 grid size-7 place-items-center rounded-full bg-black/55 text-white" aria-hidden="true">
+            <UIcon name="i-lucide-play" class="size-3.5 translate-x-px" />
+          </span>
           <div
             class="relative z-10 min-w-0 flex-1"
             :class="hasWidePreview ? 'self-end px-3.5 pb-2.5 pt-12' : 'px-3.5 py-3'"
@@ -163,6 +173,16 @@ const visibleTags = computed(() => {
           </div>
           <div v-if="hasPreview && !hasWidePreview" class="relative z-10 w-[4.5rem] shrink-0 self-stretch overflow-hidden rounded-l-xs bg-[color:var(--mobile-ledger-field)]" @click.stop="emit('openMedia', props.dateKey)">
             <img :src="previewUrl || undefined" alt="" loading="lazy" decoding="async" class="h-full w-full object-cover" @error="previewFailed = true" />
+            <span v-if="isVideoCover" class="pointer-events-none absolute inset-0 grid place-items-center" aria-hidden="true">
+              <span class="grid size-7 place-items-center rounded-full bg-black/55 text-white">
+                <UIcon name="i-lucide-play" class="size-3.5 translate-x-px" />
+              </span>
+            </span>
+          </div>
+          <div v-else-if="showVideoFallback" class="relative z-10 grid w-[4.5rem] shrink-0 place-items-center self-stretch rounded-l-xs bg-[color:var(--mobile-ledger-field)] text-[color:var(--mobile-ledger-muted)]" @click.stop="emit('openMedia', props.dateKey)">
+            <span class="grid size-7 place-items-center rounded-full bg-black/10 dark:bg-white/10" aria-hidden="true">
+              <UIcon name="i-lucide-play" class="size-3.5 translate-x-px" />
+            </span>
           </div>
         </div>
       </template>

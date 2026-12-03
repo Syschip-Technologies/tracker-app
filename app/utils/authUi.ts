@@ -1,6 +1,6 @@
 // rounded-(--radius-auth-control), not rounded-auth-control: tailwind-merge doesn't recognise the theme name, so
 // Nuxt UI's own rounded-md would survive the merge and win.
-export const authActionButtonBaseClass = 'min-h-[3.125rem] rounded-(--radius-auth-control) text-sm font-bold sm:text-base'
+export const authActionButtonBaseClass = 'min-h-12 rounded-(--radius-auth-control) text-sm font-bold sm:min-h-[3.125rem] sm:text-base'
 
 // The one solid action per auth screen, like the public site's primary button.
 export const authPrimaryButtonClass = `${authActionButtonBaseClass} border border-[var(--auth-action)] bg-[var(--auth-action)] text-[var(--auth-primary-text)] disabled:!bg-[var(--auth-action)] aria-disabled:!bg-[var(--auth-action)] shadow-none hover:bg-[var(--auth-action-hover)] active:bg-[var(--auth-action-hover)] focus-visible:bg-[var(--auth-action-hover)]`

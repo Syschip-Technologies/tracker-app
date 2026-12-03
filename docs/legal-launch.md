@@ -62,7 +62,8 @@ Enter these in the consoles; they match `ios/App/App/PrivacyInfo.xcprivacy` and 
 
 | Data | Apple App Privacy | Google Play Data safety | Purpose | Optional |
 | --- | --- | --- | --- | --- |
-| Email address, name | Contact Info | Personal info: email address, name | App functionality, account management | Name optional |
+| Email address, name | Contact Info | Personal info: email address, name | App functionality, account management; Play also lists developer communications for email (trial and terms emails) | Name optional |
+| Birth date (Life Setup) | Not yet declared (T0046) | Personal info: other info | App functionality | Yes |
 | Journal, Story, habits and other content | User Content: other user content | App activity: other user-generated content | App functionality | No |
 | Photos and videos | User Content: photos or videos | Photos and videos | App functionality | Yes |
 | Life Setup recording | User Content: audio data | Audio: voice or sound recordings | App functionality | Yes |
@@ -72,7 +73,7 @@ Enter these in the consoles; they match `ios/App/App/PrivacyInfo.xcprivacy` and 
 | Crash and error data | Diagnostics: crash data | App info and performance: crash logs, diagnostics | App functionality | No |
 | Product events | Usage Data: product interaction | App activity: app interactions | Analytics | Yes (consent) |
 
-Play: data is not "shared" (all recipients are service providers acting for us); users can request deletion in the app and at `https://allmydays.co/delete-account` (Play's deletion URL; it redirects to `/privacy#delete-account`). Apple: Sign in with Apple and account deletion are in the app; privacy policy URL `https://allmydays.co/privacy`.
+Play: data is not "shared" (all recipients are service providers acting for us); users can request deletion in the app and at `https://allmydays.co/delete-account` (Play's deletion URL; it redirects to `/privacy#delete-account`, and production must serve it before any Play review). Account creation: username and password, and OAuth. The optional "delete some data without deleting the account" question is left unanswered: answering Yes needs a public page with those steps. Apple: Sign in with Apple and account deletion are in the app; privacy policy URL `https://allmydays.co/privacy`.
 
 ## Drafting rules
 

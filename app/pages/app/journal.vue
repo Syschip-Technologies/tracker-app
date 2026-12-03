@@ -1,6 +1,6 @@
 <!--
   Invariants:
-  Mobile day flow: a day tap opens the quick drawer; openMobileDay ignores future dates and awaits prepareForDateChange (flushes autosave; blocked while uploading or after a failed save). Drawer -> page uses router replace plus entryReturn=drawer so Back/down returns to the drawer. Search and resurfacing open the page at the matching tab; Back returns to the launching surface.
+  Mobile day flow: a day tap opens the quick drawer; openMobileDay ignores future dates and awaits prepareForDateChange (flushes autosave; asks to stop a running upload; blocked after a failed save). Drawer -> page uses router replace plus entryReturn=drawer so Back/down returns to the drawer; closing a directly opened page, and leaving the route, pass the same upload check. Search and resurfacing open the page at the matching tab; Back returns to the launching surface.
   The today first-use example is built here outside day data (never persisted or counted); a stale example URL must never become an editable real day.
 -->
 <script setup lang="ts">
@@ -101,7 +101,7 @@ const webExampleOpen = ref(false);
 const modalOpen = ref(false);
 const webInitialPanel = ref<'overview' | 'journal' | 'memories' | null>(null);
 const mobileSearchOpen = computed(() => useMobileShell.value && route.query.search === '1');
-const mobileEntryModal = ref<{ prepareForDateChange: () => Promise<boolean> } | null>(null);
+const mobileEntryModal = ref<{ prepareForDateChange: () => Promise<boolean>; confirmLeaveWhileUploading: () => Promise<boolean> } | null>(null);
 
 const firstQueryValue = (value: unknown) => Array.isArray(value) ? value[0] : value;
 const queryString = (value: unknown) => {
@@ -286,8 +286,20 @@ const requestMobileEntryDrawer = async () => {
     });
     return;
   }
+  // Closing a page opened directly (not from the drawer) leaves the day: same checks as the entry's own close.
+  if (await mobileEntryModal.value?.prepareForDateChange() === false) return;
   await closeMobileEntry();
 };
+// Another tab, or a history step (browser Back) that closes the entry or changes its day, while the day's media is
+// uploading: ask before stopping it. Routes this page sets itself have already asked (nothing is uploading then).
+onBeforeRouteLeave(async () => {
+  if (mobileEntryOpen.value && await mobileEntryModal.value?.confirmLeaveWhileUploading() === false) return false;
+});
+onBeforeRouteUpdate(async (to) => {
+  if (!mobileEntryOpen.value) return;
+  const staysOnDay = ['drawer', 'page'].includes(queryString(to.query.entry)) && queryString(to.query.date) === mobileEntryDate.value;
+  if (!staysOnDay && await mobileEntryModal.value?.confirmLeaveWhileUploading() === false) return false;
+});
 
 const requestMobileEntryTab = async (tab: MobileJournalEntryTab) => {
   if (!mobileEntryDate.value || mobileEntryPresentation.value !== 'page') return;
@@ -1157,13 +1169,15 @@ const handleModalMediaCountChange = (payload: {
   firstThumbUrl: string | null;
   firstThumbKind: 'image' | 'video' | null;
   firstThumbDurationMs: number | null;
+  firstThumbWidth: number | null;
+  firstThumbHeight: number | null;
 }) => {
   if (!selectedEntry.value || isSelectedEntryExample.value) {
     return;
   }
 
   const dateKey = selectedEntry.value;
-  const { count, firstThumbUrl, firstThumbKind, firstThumbDurationMs } = payload;
+  const { count, firstThumbUrl, firstThumbKind, firstThumbDurationMs, firstThumbWidth, firstThumbHeight } = payload;
   const existing = getDay(dateKey);
   const now = new Date().toISOString();
 
@@ -1187,6 +1201,8 @@ const handleModalMediaCountChange = (payload: {
           mediaThumbPreviewUrl: null,
           mediaThumbKind: firstThumbKind,
           mediaThumbDurationMs: firstThumbDurationMs,
+          mediaThumbWidth: firstThumbWidth,
+          mediaThumbHeight: firstThumbHeight,
           createdAt: now,
           updatedAt: now
         }
@@ -1222,7 +1238,9 @@ const handleModalMediaCountChange = (payload: {
               ? day.mediaThumbPreviewUrl ?? null
               : null,
             mediaThumbKind: count > 0 ? firstThumbKind : null,
-            mediaThumbDurationMs: count > 0 ? firstThumbDurationMs : null
+            mediaThumbDurationMs: count > 0 ? firstThumbDurationMs : null,
+            mediaThumbWidth: count > 0 ? firstThumbWidth : null,
+            mediaThumbHeight: count > 0 ? firstThumbHeight : null
           }
         : day
     ))
