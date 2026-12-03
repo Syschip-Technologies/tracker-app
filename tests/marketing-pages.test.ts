@@ -43,7 +43,8 @@ test('pages are dated, sourced where they make claims, and place the All My Days
       assert.equal(page.table?.ours, 0, `${page.id}: All My Days is the table's first column`);
     } else {
       assert.ok(page.panel, `${page.id} has a separate All My Days panel`);
-      assert.equal(page.table?.ours, undefined, `${page.id}: no column is ours`);
+      // Alternatives pages may list All My Days in the table, labelled as ours (owner, 2026-12-03).
+      if (page.table?.ours !== undefined) assert.equal(page.table.columns[page.table.ours], 'All My Days', `${page.id}: our column is ours`);
     }
     if (page.kind === 'others') {
       // Pages about other apps name All My Days only in the labelled panel, their one pitch (owner, 2026-11-29); the
@@ -53,8 +54,14 @@ test('pages are dated, sourced where they make claims, and place the All My Days
       const points = page.panel?.points ?? [];
       assert.equal(points.length, 3, `${page.id}: the panel has three ticked lines`);
       for (const line of points) assert.ok(line.replace(/\*\*/g, '').length <= 40, `${page.id}: "${line}" is short`);
-      const body = JSON.stringify([page.description, page.answer, page.verdict, page.table, page.example, page.sections, page.faqs]);
-      assert.doesNotMatch(body, /All My Days/, `${page.id}: All My Days appears only in the panel`);
+      // In the table All My Days appears only as its own labelled column or row.
+      const table = page.table && {
+        ...page.table,
+        columns: page.table.columns.filter((_, index) => index !== page.table!.ours),
+        rows: page.table.rows.filter(row => !row.ours).map(row => row.cells.filter((_, index) => index !== page.table!.ours))
+      };
+      const body = JSON.stringify([page.description, page.answer, page.verdict, table, page.example, page.sections, page.faqs]);
+      assert.doesNotMatch(body, /All My Days/, `${page.id}: All My Days appears only in the panel and its labelled table entry`);
     } else {
       assert.ok(page.closing, `${page.id} closes with the trial`);
     }

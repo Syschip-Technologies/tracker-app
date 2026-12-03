@@ -37,13 +37,17 @@ export type ContentTable = {
   after?: string
   caption: string
   columns: string[]
-  /** The column that is All My Days (our own comparisons). */
+  /**
+   * The column that is All My Days: our own comparisons, and alternatives pages that list us beside the other apps
+   * (owner, 2026-12-03). A table with our column has no encryption, export or import-only rows beyond what decides it.
+   */
   ours?: number
   /**
    * `only`: the column of the one app that has this row's feature (owner, 2026-12-03); the row's name says so in a
-   * small green line, and the row itself isn't banded.
+   * small green line, and the row itself isn't banded. `ours`: the row recommends All My Days (an alternatives table
+   * by reason); it is labelled as ours.
    */
-  rows: { label: string, cells: TableCell[], only?: number }[]
+  rows: { label: string, cells: TableCell[], only?: number, ours?: boolean }[]
 }
 
 /**
@@ -58,7 +62,8 @@ export type ContentExample = { after: 'opening' | 'table' | string, title: strin
  *   then the table puts All My Days first, in rows for what a reader choosing a journal looks for, the features
  *   only one app has marked, and "Where All My Days is stronger" lists what it adds. No encryption, export or
  *   import rows (owner, 2026-12-02 and 2026-12-03); no end-to-end encryption is answered in the FAQ.
- * - `others` compares other apps: the answer and verdict first; All My Days appears only in the labelled panel.
+ * - `others` compares other apps: the answer and verdict first; All My Days appears in the labelled panel and, on the
+ *   alternatives pages, in the table as one labelled option (owner, 2026-12-03), never in the other copy.
  * - `guide` teaches a method and places the panel where the reader would otherwise start by hand.
  */
 export type ContentPage = {
