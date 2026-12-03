@@ -4,10 +4,11 @@
 // (owner, 2026-12-03): the daily journal, a life story, habits, looking back, writing help, photos, devices and price.
 // A few words sit beside a tick where they sell (ours) or decide (theirs); a feature our search didn't find on the
 // other app's own pages is a plain cross. A row where only one app has the feature names that app (`only`). No rows
-// for encryption, export or import (owner): no end-to-end encryption is answered in the FAQ. "Where All My Days is stronger" lists, one ticked line each, what
-// it does that the other app doesn't, in words a reader knows (no product-internal names such as Home). Facts about
-// the other app come from SOURCES (lib/marketing/apps.ts); ours come from OURS and the product (Life Setup, My Story,
-// Habits, resurfacing on Home). The pages launch with the iPhone and Android apps.
+// for encryption, export or import (owner): no end-to-end encryption is answered in the FAQ. "Where All My Days is
+// stronger" lists, one ticked line each, what it does that the other app doesn't, in words a reader knows (no
+// product-internal names such as Home). Facts about the other app come from SOURCES (lib/marketing/apps.ts); ours come
+// from OURS and the product (Life Setup, My Story, Habits, resurfacing on Home). The pages launch with the iPhone and
+// Android apps.
 import { CHECKED, OURS, SOURCES } from '../apps'
 import { no, partly, runsOn, say, yes } from '../cells'
 import type { ContentPage } from '../types'
@@ -21,6 +22,10 @@ const OUR_MEDIA = yes('Up to 50 a day, video too')
 const OUR_DEVICES = runsOn('iPhone', 'Android', 'Web')
 const OUR_PRICE = say(`${OURS.annual} a year`, `${OURS.monthly} a month`)
 const STREAKS_ONLY = partly('Journaling streaks only')
+/** What only All My Days brings together (owner, 2026-12-03): one app for all three, and a start from memories. */
+const OUR_ALL_IN_ONE = yes('Journal, habits, life story')
+const OUR_START = yes('Speak a few memories')
+const STARTS_BLANK = no('Starts blank')
 /**
  * Rows compare each app's paid plan, like for like; a free plan shows only under its price (owner, 2026-12-03). Where
  * the other app only partly has a feature (a yellow dash), our cell names the matching difference, briefly. Media: up
@@ -61,8 +66,10 @@ export const dayOne: ContentPage = {
     columns: ['All My Days', 'Day One'],
     ours: 0,
     rows: [
+      { label: 'All in one app', cells: [OUR_ALL_IN_ONE, partly('Journal only')] },
       { label: 'Daily journal', cells: [OUR_DAILY, yes()] },
       { label: 'Life story timeline', cells: [OUR_STORY, no()], only: 0 },
+      { label: 'Starts from your memories', cells: [OUR_START, STARTS_BLANK], only: 0 },
       { label: 'Habit tracking', cells: [OUR_ANY_HABIT, STREAKS_ONLY] },
       { label: 'Brings back past days', cells: [OUR_LOOK_BACK, yes('On This Day')] },
       { label: 'Writing help', cells: [OUR_HELP, yes()] },
@@ -118,8 +125,10 @@ export const appleJournal: ContentPage = {
     columns: ['All My Days', 'Apple Journal'],
     ours: 0,
     rows: [
+      { label: 'All in one app', cells: [OUR_ALL_IN_ONE, partly('Journal only')] },
       { label: 'Daily journal', cells: [OUR_DAILY, yes()] },
       { label: 'Life story timeline', cells: [OUR_STORY, no()], only: 0 },
+      { label: 'Starts from your memories', cells: [OUR_START, STARTS_BLANK], only: 0 },
       { label: 'Habit tracking', cells: [OUR_ANY_HABIT, STREAKS_ONLY] },
       { label: 'Brings back past days', cells: [OUR_LOOK_BACK, no()], only: 0 },
       { label: 'Writing help', cells: [OUR_HELP, yes()] },
@@ -173,8 +182,10 @@ export const journey: ContentPage = {
     columns: ['All My Days', 'Journey'],
     ours: 0,
     rows: [
+      { label: 'All in one app', cells: [OUR_ALL_IN_ONE, partly('Journal, habit template')] },
       { label: 'Daily journal', cells: [OUR_DAILY, yes()] },
       { label: 'Life story timeline', cells: [OUR_STORY, no()], only: 0 },
+      { label: 'Starts from your memories', cells: [OUR_START, STARTS_BLANK], only: 0 },
       { label: 'Habit tracking', cells: [OUR_ANY_HABIT, partly('Habit tracker template')] },
       { label: 'Brings back past days', cells: [OUR_LOOK_BACK, yes('Throwback')] },
       { label: 'Writing help', cells: [OUR_HELP, yes('An AI companion')] },
