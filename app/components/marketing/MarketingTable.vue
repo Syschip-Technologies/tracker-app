@@ -189,12 +189,21 @@ const glows = computed(() => {
   font-weight: 600;
 }
 
+/* The criteria column: small uppercase labels, as the landing's section labels, set off by a vertical rule. */
+.cmp thead th.corner,
+.cmp tbody th {
+  border-right: 1px solid var(--lp-line-2);
+  font-family: var(--lp-display);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  line-height: 1.5;
+  text-transform: uppercase;
+}
+
 .cmp thead th.corner {
   width: 26%;
-  color: var(--lp-t2);
-  font-family: var(--lp-text);
-  font-size: 13px;
-  font-weight: 400;
+  color: var(--lp-t3);
 }
 
 .cmp-app {
@@ -207,10 +216,10 @@ const glows = computed(() => {
   --icon: 28px;
 }
 
+/* Each label sits on the first line of its row's answers (15.5px type with a 20px mark). */
 .cmp tbody th {
-  color: var(--lp-t1);
-  font-size: 15px;
-  font-weight: 500;
+  padding-top: 20px;
+  color: color-mix(in srgb, var(--lp-t1) 78%, transparent);
 }
 
 .cmp tbody th,
@@ -297,7 +306,10 @@ const glows = computed(() => {
   display: flex;
   align-items: center;
   gap: 5px;
-  margin-top: 4px;
+  margin-top: 6px;
+  font-family: var(--lp-text);
+  letter-spacing: 0;
+  text-transform: none;
   color: var(--lp-green);
   font-size: 12px;
   font-weight: 500;
@@ -438,10 +450,10 @@ const glows = computed(() => {
     grid-column: 1 / -1;
     width: auto;
     padding: 16px 12px 4px;
+    border-right: 0;
     border-bottom: 0;
     color: var(--lp-t2);
-    font-size: 13px;
-    letter-spacing: 0.04em;
+    font-size: 11.5px;
   }
 
   .cmp td {
