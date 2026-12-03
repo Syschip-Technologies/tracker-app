@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { TRIAL_DURATION_DAYS } from '~~/lib/domain/billing'
-import { brandNamed } from '~~/lib/marketing/brands'
+import { BRANDS, brandNamed } from '~~/lib/marketing/brands'
 import type { RouteLocationRaw } from 'vue-router'
 import type { ContentTable } from '~~/lib/marketing/types'
 
@@ -65,6 +65,7 @@ const glows = computed(() => {
             </th>
             <td v-for="(cell, index) in row.cells" :key="index" role="cell" :class="[{ ours: index === table.ours }, cell.mark]">
               <div class="cmp-cell">
+                <MarketingAppIcon v-if="cell.app" :brand="BRANDS[cell.app]" class="cmp-cell-icon" />
                 <span v-if="cell.mark" class="cmp-mark" aria-hidden="true">
                   <svg v-if="cell.mark === 'yes'" viewBox="0 0 16 16"><path d="M3.5 8.5 6.5 11.5 12.5 4.5" /></svg>
                   <svg v-else-if="cell.mark === 'partly'" viewBox="0 0 16 16"><path d="M4.5 8h7" /></svg>
@@ -255,6 +256,12 @@ const glows = computed(() => {
   color: var(--lp-t2);
   font-size: 13.5px;
   line-height: 1.4;
+}
+
+/* An app to consider: its icon before its name, on the name's line. */
+.cmp-cell-icon {
+  --icon: 24px;
+  margin-top: -1px;
 }
 
 /* A yes: a green tick on a green disc. A no: a grey cross, its words muted. Words beside a mark are a note, lighter

@@ -3,7 +3,7 @@
 // briefly (owner, 2026-11-30); All My Days appears in the one labelled panel, which says where it starts fresh.
 // Facts come from SOURCES (lib/marketing/apps.ts) as read on CHECKED.
 import { CHECKED, OURS, SOURCES } from '../apps'
-import { no, partly, say, yes } from '../cells'
+import { app, no, partly, say, yes } from '../cells'
 import type { ContentPage } from '../types'
 
 export const dayOneAlternatives: ContentPage = {
@@ -25,12 +25,10 @@ export const dayOneAlternatives: ContentPage = {
     caption: 'Find your reason',
     columns: ['Consider', 'Watch out for', 'Imports Day One?'],
     rows: [
-      { label: 'You want your whole life, not just entries', ours: true, cells: [say('All My Days', 'Life story drafted for you'), say('No Day One import yet'), no()] },
-      { label: 'You want it free', cells: [say('Apple Journal', 'Free on Apple devices'), say('Apple devices only', 'No Android or web'), no()] },
-      { label: 'Only the price bothers you', cells: [say('Day One Basic', 'The free plan'), say('One photo per entry', 'One app plus the web'), say('It\'s Day One')] },
-      { label: 'You\'re done with subscriptions', cells: [say('Diarium', 'Pro paid once'), say('No web app'), yes()] },
-      { label: 'You want Linux, a watch or monthly pay', cells: [say('Journey', 'Linux, Wear OS, monthly'), say('Encryption is opt-in', 'You turn it on'), yes()] },
-      { label: 'You don\'t want AI features', cells: [say('Day One Silver', 'AI is Gold only'), say('Still $49.99 a year'), say('It\'s Day One')] }
+      { label: 'You want your whole life, not just entries', ours: true, cells: [app('all-my-days', 'All My Days', 'Life story drafted for you'), say('No Day One import yet'), no()] },
+      { label: 'You want it free', cells: [app('apple-journal', 'Apple Journal', 'Free on Apple devices'), say('Apple devices only', 'No Android or web'), no()] },
+      { label: 'You\'re done with subscriptions', cells: [app('diarium', 'Diarium', 'Pro paid once'), say('No web app'), yes()] },
+      { label: 'You want Linux, a watch or monthly pay', cells: [app('journey', 'Journey', 'Linux, Wear OS, monthly'), say('Encryption is opt-in', 'You turn it on'), yes()] }
     ]
   },
   sections: [
@@ -59,9 +57,9 @@ export const dayOneAlternatives: ContentPage = {
     compare: ['compare-day-one']
   },
   faqs: [
-    { q: 'What is the best free alternative to Day One?', a: 'On Apple devices, Apple Journal. Elsewhere, Journey has a free version and Diarium is free on most platforms. Day One\'s own Basic plan is free too.' },
+    { q: 'What is the best free alternative to Day One?', a: 'On Apple devices, Apple Journal. Elsewhere, Journey has a free version and Diarium is free on most platforms.' },
     { q: 'Which Day One alternative can import my entries?', a: 'Journey and Diarium. Export a JSON archive from Day One first.' },
-    { q: 'Is there a Day One alternative without a subscription?', a: 'Yes. Diarium Pro is a one-time purchase per platform, Journey sells a lifetime Membership, and Apple Journal is free.' }
+    { q: 'Is there a Day One alternative without a subscription?', a: 'Yes. Diarium Pro is a one-time purchase per platform, Journey sells a lifetime plan, and Apple Journal is free.' }
   ],
   sources: [SOURCES.dayOnePlans, SOURCES.dayOneWeb, SOURCES.dayOneExport, SOURCES.dayOneImport, SOURCES.appleJournalStore, SOURCES.appleICloudSecurity, SOURCES.journeyHome, SOURCES.journeyMembership, SOURCES.journeyAppStore, SOURCES.journeyPlans, SOURCES.journeyEncryption, SOURCES.journeyImportExport, SOURCES.diariumHome, SOURCES.diariumEncryption, SOURCES.ourPricing, SOURCES.ourPrivacy],
   reviewed: CHECKED,
