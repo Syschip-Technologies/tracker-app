@@ -126,7 +126,7 @@ export const dayOneVsJourney: ContentPage = {
       id: 'moving-between-them',
       title: 'Can you move from Day One to Journey?',
       blocks: [
-        { p: 'Yes. Export a JSON archive from Day One, then use Journey\'s Day One import. Going back, Day One\'s Android app imports a Journey export directly.' }
+        { p: 'Yes, without video and audio, which Journey\'s Day One import leaves out. Export your journal from Day One as JSON with its media, import it in Journey, and check a few entries before you cancel. Going back, Day One\'s Android app imports a Journey export directly.' }
       ]
     }
   ],
@@ -136,7 +136,7 @@ export const dayOneVsJourney: ContentPage = {
     { q: 'Does Day One have a monthly plan?', a: 'No. Day One says monthly plans aren\'t offered at this time; Silver and Gold are yearly.' },
     { q: 'Which works on Linux?', a: 'Journey has a Linux app. Day One works on Linux only through its web app.' }
   ],
-  sources: [SOURCES.dayOnePlans, SOURCES.dayOnePricingGuide, SOURCES.dayOneSubscribe, SOURCES.dayOneE2ee, SOURCES.dayOneWeb, SOURCES.dayOneImport, SOURCES.dayOneImportJourney, SOURCES.dayOneImportAppleJournal, SOURCES.dayOneExport, SOURCES.dayOneHome, SOURCES.journeyHome, SOURCES.journeyMembership, SOURCES.journeyAppStore, SOURCES.journeyPlans, SOURCES.journeyEncryption, SOURCES.journeyImportExport, SOURCES.journeyImportAppleJournal],
+  sources: [SOURCES.dayOnePlans, SOURCES.dayOnePricingGuide, SOURCES.dayOneSubscribe, SOURCES.dayOneE2ee, SOURCES.dayOneWeb, SOURCES.dayOneImport, SOURCES.dayOneImportJourney, SOURCES.dayOneImportAppleJournal, SOURCES.dayOneExport, SOURCES.dayOneHome, SOURCES.journeyHome, SOURCES.journeyMembership, SOURCES.journeyAppStore, SOURCES.journeyPlans, SOURCES.journeyEncryption, SOURCES.journeyImportExport, SOURCES.journeyImportAppleJournal, SOURCES.journeyImportDayOne],
   reviewed: CHECKED,
   related: ['compare-day-one-alternatives', 'compare-day-one-pricing', 'compare-day-one', 'compare-journey']
 }

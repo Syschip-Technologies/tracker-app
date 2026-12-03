@@ -101,6 +101,7 @@ test('our own comparisons ask what readers look for and highlight what only one 
       assert.ok(item.only >= 0 && item.only < page.table!.columns.length, `${page.id}: ${item.label}`);
       // "Only" means every other app has a plain no, not a partial answer (review, 2026-12-03).
       item.cells.forEach((cell, index) => index === item.only || assert.equal(cell.mark, 'no', `${page.id}: ${item.label} is only in one app`));
+      assert.equal(item.cells[item.only]?.mark, 'yes', `${page.id}: ${item.label}: the one app that has it says yes`);
     }
   }
   assert.doesNotMatch(JSON.stringify(CONTENT_PAGES), /coming soon/i);

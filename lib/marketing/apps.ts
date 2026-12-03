@@ -43,6 +43,7 @@ export const SOURCES = {
   journeyAppStore: { label: 'Journey on the App Store (US): in-app Membership, monthly, yearly and lifetime', url: 'https://apps.apple.com/us/app/journey-diary-journal/id1300202543' },
   journeyImportExport: { label: 'Journey: Import, Export & Publish guides', url: 'https://support.journey.cloud/categories/import-export-publish' },
   journeyEncryption: { label: 'Journey: How does encryption work in Journey', url: 'https://support.journey.cloud/en/categories/synchronization-cloud/articles/how-does-encryption-work-in-journey' },
+  journeyImportDayOne: { label: 'Journey: Import Day One (video and audio are not imported)', url: 'https://support.journey.cloud/en/categories/import-export-publish/articles/import-day-one' },
   journeyImportAppleJournal: { label: 'Journey: Import Apple Journal', url: 'https://support.journey.cloud/en/categories/import-export-publish/articles/import-apple-journal' },
   diariumHome: { label: 'Diarium: home page, features and FAQ', url: 'https://diariumapp.com/en' },
   diariumWindows: { label: 'Diarium on the Microsoft Store', url: 'https://apps.microsoft.com/detail/9nblggh4vzz1' },

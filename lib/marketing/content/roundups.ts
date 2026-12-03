@@ -28,7 +28,7 @@ export const dayOneAlternatives: ContentPage = {
       { label: 'You want your whole life, not just entries', ours: true, cells: [app('all-my-days', 'All My Days', 'Life story drafted for you'), say('No Day One import yet'), no()] },
       { label: 'You want it free', cells: [app('apple-journal', 'Apple Journal', 'Free on Apple devices'), say('Apple devices only', 'No Android or web'), no()] },
       { label: 'You\'re done with subscriptions', cells: [app('diarium', 'Diarium', 'Pro paid once'), say('No web app'), yes()] },
-      { label: 'You want Linux, a watch or monthly pay', cells: [app('journey', 'Journey', 'Linux, Wear OS, monthly'), say('Encryption is opt-in', 'You turn it on'), yes()] }
+      { label: 'You want Linux, a watch or monthly pay', cells: [app('journey', 'Journey', 'Linux, Wear OS, monthly'), say('Encryption is opt-in', 'You turn it on'), yes('No video or audio')] }
     ]
   },
   sections: [
@@ -38,8 +38,8 @@ export const dayOneAlternatives: ContentPage = {
       blocks: [
         {
           steps: [
-            { title: 'Export everything', text: 'Day One exports a JSON archive, with your photos, from any of its apps.' },
-            { title: 'Import it', text: 'Journey and Diarium both list a Day One import. Apple Journal doesn\'t.' },
+            { title: 'Export everything', text: 'Export your journal from Day One as JSON with its media, and keep the archive.' },
+            { title: 'Import it', text: 'Journey and Diarium both list a Day One import (Journey leaves out video and audio). Apple Journal doesn\'t.' },
             { title: 'Check before you cancel', text: 'Open a few old entries in the new app. Basic is free, so keep your account until you\'re sure.' }
           ]
         }
@@ -58,10 +58,10 @@ export const dayOneAlternatives: ContentPage = {
   },
   faqs: [
     { q: 'What is the best free alternative to Day One?', a: 'On Apple devices, Apple Journal. Elsewhere, Journey has a free version and Diarium is free on most platforms.' },
-    { q: 'Which Day One alternative can import my entries?', a: 'Journey and Diarium. Export a JSON archive from Day One first.' },
+    { q: 'Which Day One alternative can import my entries?', a: 'Journey and Diarium. Export your journal from Day One as JSON with its media first; Journey leaves out video and audio.' },
     { q: 'Is there a Day One alternative without a subscription?', a: 'Yes. Diarium Pro is a one-time purchase per platform, Journey sells a lifetime plan, and Apple Journal is free.' }
   ],
-  sources: [SOURCES.dayOnePlans, SOURCES.dayOneWeb, SOURCES.dayOneExport, SOURCES.dayOneImport, SOURCES.appleJournalStore, SOURCES.appleICloudSecurity, SOURCES.journeyHome, SOURCES.journeyMembership, SOURCES.journeyAppStore, SOURCES.journeyPlans, SOURCES.journeyEncryption, SOURCES.journeyImportExport, SOURCES.diariumHome, SOURCES.diariumEncryption, SOURCES.ourPricing, SOURCES.ourPrivacy],
+  sources: [SOURCES.dayOnePlans, SOURCES.dayOneWeb, SOURCES.dayOneExport, SOURCES.dayOneImport, SOURCES.appleJournalStore, SOURCES.appleICloudSecurity, SOURCES.journeyHome, SOURCES.journeyMembership, SOURCES.journeyAppStore, SOURCES.journeyPlans, SOURCES.journeyEncryption, SOURCES.journeyImportExport, SOURCES.diariumHome, SOURCES.diariumEncryption, SOURCES.ourPricing, SOURCES.ourPrivacy, SOURCES.journeyImportDayOne],
   reviewed: CHECKED,
   related: ['compare-day-one', 'compare-day-one-vs-journey', 'compare-day-one-vs-diarium', 'compare-day-one-pricing']
 }
@@ -96,7 +96,7 @@ export const appleJournalAlternatives: ContentPage = {
       { label: 'Android', cells: [yes(), yes(), yes(), yes()] },
       { label: 'Windows', cells: [partly('In the browser'), yes(), yes(), yes('Paid app')] },
       { label: 'Web', cells: [yes(), yes(), yes(), no()] },
-      { label: 'Drafts chapters from memories', cells: [yes('Speak or type a few'), no(), no(), no()], only: 0 },
+      { label: 'Drafts dated life chapters', cells: [yes('Speak or type a few'), no(), no(), no()], only: 0 },
       { label: 'Imports Apple Journal', cells: [no('Not yet'), say('On iPhone or Mac'), say('On its desktop apps'), say('On its Apple apps')] },
       { label: 'Price (US)', cells: [say(`${OURS.annual} a year`, `${OURS.monthly} a month`), say('$49.99 a year', 'No monthly · free plan'), say('$49.99 a year', '$6.99 a month in app · free plan'), say('Pro paid once', 'Free version; paid on Windows')] }
     ]
