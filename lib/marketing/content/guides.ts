@@ -1,6 +1,7 @@
 // Guides, in the owner's voice (docs/voice.md). They open with a filled-in example, teach a method that works with
 // paper or any app, and offer Life Setup where the reader would otherwise start by hand (owner, 2026-11-29).
 import { CHECKED, OURS } from '../apps'
+import { no, say, yes } from '../cells'
 import type { ContentPage } from '../types'
 
 export const lifeTimeline: ContentPage = {
@@ -22,10 +23,10 @@ export const lifeTimeline: ContentPage = {
     caption: 'Paper, a spreadsheet or an app',
     columns: ['Paper', 'A spreadsheet', 'An app'],
     rows: [
-      { label: 'Good for', cells: ['A first draft in one sitting', 'Sorting by date and editing as you go', 'Photos, detail, and keeping it going'] },
-      { label: 'Photos', cells: ['Stick on prints, if you have them', 'Links, at best', 'Attached to each memory'] },
-      { label: 'Changing it later', cells: ['Hard: things never fit where you left room', 'Easy', 'Easy'] },
-      { label: 'How long it lasts', cells: ['As long as the paper', 'As long as the file', 'As long as the app; choose one that exports'] }
+      { label: 'Good for', cells: [say('A first draft', 'In one sitting'), say('Sorting by date', 'Editing as you go'), say('Photos and detail', 'Keeping it going')] },
+      { label: 'Photos', cells: [say('Stuck-on prints', 'If you have them'), say('Links, at best'), say('Attached', 'To each memory')] },
+      { label: 'Changing it later', cells: [no('Hard to rearrange'), yes(), yes()] },
+      { label: 'How long it lasts', cells: [say('As long as the paper'), say('As long as the file'), say('As long as the app', 'Choose one that exports')] }
     ]
   },
   example: {

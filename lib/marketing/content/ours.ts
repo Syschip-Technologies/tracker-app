@@ -1,27 +1,41 @@
 // All My Days compared with one other app (owner, 2026-11-30, 2026-12-02 and 2026-12-03: marketing pages, truthful,
 // written to convert and to be read at a glance). The opening says what All My Days does and offers the trial; the
-// table puts All My Days first and asks what a reader choosing a journal looks for, in short answers: the daily
-// journal, a life story, habits, looking back, writing help, photos, devices and price. A row where only one app has
-// the feature names that app (`only`). No rows for encryption, export or import (owner): no end-to-end encryption is
-// answered in the FAQ. "Where All My Days is stronger" shows the product. Facts about the other app come from SOURCES
-// (lib/marketing/apps.ts), where a feature its pages don't list reads "None listed"; ours come from OURS and the
-// product (Life Setup, My Story, Habits, Home's resurfacing). The pages launch with the iPhone and Android apps.
+// table puts All My Days first and asks what a reader choosing a journal looks for, answered with ticks and crosses
+// (owner, 2026-12-03): the daily journal, a life story, habits, looking back, writing help, photos, devices and price.
+// A few words sit beside a tick where they sell (ours) or decide (theirs); a feature our search didn't find on the
+// other app's own pages is a plain cross. A row where only one app has the feature names that app (`only`). No rows
+// for encryption, export or import (owner): no end-to-end encryption is answered in the FAQ. "Where All My Days is stronger" lists, one ticked line each, what
+// it does that the other app doesn't, in words a reader knows (no product-internal names such as Home). Facts about
+// the other app come from SOURCES (lib/marketing/apps.ts); ours come from OURS and the product (Life Setup, My Story,
+// Habits, resurfacing on Home). The pages launch with the iPhone and Android apps.
 import { CHECKED, OURS, SOURCES } from '../apps'
+import { no, partly, runsOn, say, yes } from '../cells'
 import type { ContentPage } from '../types'
 
-const OUR_DAILY = 'Yes, with mood, tags and photos'
-const OUR_STORY = 'Yes, in chapters drafted for you'
-const OUR_HABITS = 'Yes, with reminders and milestones'
-const OUR_LOOK_BACK = 'Past days, memories and habit milestones'
-const OUR_HELP = 'Speak or type; memories drafted for you'
-const OUR_MEDIA = 'Yes, in days and memories'
-const OUR_PRICE = `${OURS.annual} a year or ${OURS.monthly} a month`
+const OUR_DAILY = yes('Mood, photos and video')
+const OUR_STORY = yes('Drafted from your memories')
+const OUR_HABITS = yes('Reminders and milestones')
+const OUR_LOOK_BACK = yes('Memories resurface for you')
+const OUR_HELP = yes('Drafts what you say')
+const OUR_MEDIA = yes()
+const OUR_DEVICES = runsOn('iPhone', 'Android', 'Web')
+const OUR_PRICE = say(`${OURS.annual} a year`, `${OURS.monthly} a month`)
+const STREAKS_ONLY = partly('Journaling streaks only')
+
+/**
+ * One ticked line each: what All My Days does that a journal for today's entry doesn't (owner, 2026-12-03), opening
+ * with the landing's "one home" promise.
+ */
+const ONE_HOME = '**One home for your digital life:** journal, habits, story'
+const STORY = '**Your life story,** drafted from a few memories'
+const HABITS = '**Habits** with reminders and milestones'
+const RESURFACING = '**Past days and memories resurface** for you'
+const STORY_STRENGTHS = [ONE_HOME, STORY, '**Chapters and turning points** on one timeline', HABITS, RESURFACING]
 
 const PRIVACY_ANSWER = 'Only you can see your archive. It\'s encrypted in transit, never sold, used for ads or used to train AI models, and AI features are opt-in. It isn\'t end-to-end encrypted, so it\'s protected by our security rather than a key only you hold.'
 const AFTER_TRIAL_ANSWER = `You keep everything, and nothing is charged automatically. Choose Pro (${OURS.annual} a year or ${OURS.monthly} a month) to keep adding; if you don't, your archive stays yours to view, search and export.`
-const CAPTION = 'Eight things that change the decision'
-const DAILY_STRENGTH = 'Then every day adds to it: your journal, mood and habits sit beside that story in one place, and Home brings back past days, memories and milestones.'
-const STORY_AND_HABITS = 'It drafts the chapters of your life from a few memories you speak or type, on one timeline, and tracks your habits with reminders and milestones beside your daily journal. Home brings back past days, memories and milestones.'
+const CAPTION = 'The key differences at a glance'
+const STORY_AND_HABITS = 'It drafts the chapters of your life from a few memories you speak or type, on one timeline, and tracks your habits with reminders and milestones beside your daily journal. Past days, memories and milestones resurface for you to look back on.'
 const APPS_ANSWER = 'Yes. All My Days runs on iPhone, Android and the web, with one account and one Pro subscription.'
 
 export const dayOne: ContentPage = {
@@ -41,20 +55,17 @@ export const dayOne: ContentPage = {
     columns: ['All My Days', 'Day One'],
     ours: 0,
     rows: [
-      { label: 'Daily journal', cells: [OUR_DAILY, 'Yes, with tags, photos and templates'] },
-      { label: 'Life story timeline', cells: [OUR_STORY, 'None listed'], only: 0 },
-      { label: 'Habit tracking', cells: [OUR_HABITS, 'Only journaling streaks'], only: 0 },
-      { label: 'Looking back', cells: [OUR_LOOK_BACK, 'On This Day'] },
-      { label: 'Writing help', cells: [OUR_HELP, 'Prompts, templates; audio on Silver'] },
-      { label: 'Photos and videos', cells: [OUR_MEDIA, '1 per entry free; 30 on Silver'] },
-      { label: 'Devices', cells: [OURS.devices, 'Apple, Android, Windows, web'] },
-      { label: 'Price (US)', cells: [OUR_PRICE, 'Free plan; Silver $49.99 a year'] }
+      { label: 'Daily journal', cells: [OUR_DAILY, yes()] },
+      { label: 'Life story timeline', cells: [OUR_STORY, no()], only: 0 },
+      { label: 'Habit tracking', cells: [OUR_HABITS, STREAKS_ONLY], only: 0 },
+      { label: 'Looking back', cells: [OUR_LOOK_BACK, yes('On This Day')] },
+      { label: 'Writing help', cells: [OUR_HELP, yes()] },
+      { label: 'Photos and videos', cells: [OUR_MEDIA, partly('1 free, 30 paid')] },
+      { label: 'Devices', cells: [OUR_DEVICES, runsOn('iPhone', 'iPad', 'Mac', 'Android', 'Windows', 'Web')] },
+      { label: 'Price (US)', cells: [OUR_PRICE, say('$49.99 a year', 'No monthly · free plan')] }
     ]
   },
-  strengths: [
-    'Day One begins with a blank entry. All My Days begins with the life you\'ve already lived: speak or type a few memories, and it drafts the chapters of your life on one timeline, for you to review.',
-    DAILY_STRENGTH
-  ],
+  strengths: STORY_STRENGTHS,
   sections: [
     {
       id: 'keep-your-day-one-journal',
@@ -101,20 +112,17 @@ export const appleJournal: ContentPage = {
     columns: ['All My Days', 'Apple Journal'],
     ours: 0,
     rows: [
-      { label: 'Daily journal', cells: [OUR_DAILY, 'Yes, with photos and suggestions'] },
-      { label: 'Life story timeline', cells: [OUR_STORY, 'None listed'], only: 0 },
-      { label: 'Habit tracking', cells: [OUR_HABITS, 'Only journaling streaks'], only: 0 },
-      { label: 'Looking back', cells: [OUR_LOOK_BACK, 'None listed'], only: 0 },
-      { label: 'Writing help', cells: [OUR_HELP, 'Suggestions from your day'] },
-      { label: 'Photos and videos', cells: [OUR_MEDIA, 'Yes, in entries'] },
-      { label: 'Devices', cells: [OURS.devices, 'iPhone, iPad and Mac only'], only: 0 },
-      { label: 'Price (US)', cells: [OUR_PRICE, 'Free'] }
+      { label: 'Daily journal', cells: [OUR_DAILY, yes()] },
+      { label: 'Life story timeline', cells: [OUR_STORY, no()], only: 0 },
+      { label: 'Habit tracking', cells: [OUR_HABITS, STREAKS_ONLY], only: 0 },
+      { label: 'Looking back', cells: [OUR_LOOK_BACK, no()], only: 0 },
+      { label: 'Writing help', cells: [OUR_HELP, yes()] },
+      { label: 'Photos and videos', cells: [OUR_MEDIA, yes()] },
+      { label: 'Devices', cells: [OUR_DEVICES, runsOn('iPhone', 'iPad', 'Mac')], only: 0 },
+      { label: 'Price (US)', cells: [OUR_PRICE, say('Free', 'No paid plan')] }
     ]
   },
-  strengths: [
-    'Apple Journal stays on iPhone, iPad and Mac. All My Days runs on iPhone, Android and the web, so your story is there on any phone or computer, a borrowed laptop included.',
-    'And it keeps more than today: the chapters, people and turning points of your whole life on one timeline, with your habits beside it and past days brought back on Home.'
-  ],
+  strengths: [ONE_HOME, '**On iPhone, Android and the web,** with one account', STORY, HABITS, RESURFACING],
   sections: [
     {
       id: 'using-both',
@@ -159,20 +167,17 @@ export const journey: ContentPage = {
     columns: ['All My Days', 'Journey'],
     ours: 0,
     rows: [
-      { label: 'Daily journal', cells: [OUR_DAILY, 'Yes, with mood tags and photos'] },
-      { label: 'Life story timeline', cells: [OUR_STORY, 'None listed'], only: 0 },
-      { label: 'Habit tracking', cells: [OUR_HABITS, 'None listed'], only: 0 },
-      { label: 'Looking back', cells: [OUR_LOOK_BACK, 'Throwback, on Membership'] },
-      { label: 'Writing help', cells: [OUR_HELP, 'Odyssey, an AI companion'] },
-      { label: 'Photos and videos', cells: [OUR_MEDIA, 'Up to 20 per entry on Membership'] },
-      { label: 'Devices', cells: [OURS.devices, 'All major platforms, Linux and watches'] },
-      { label: 'Price (US)', cells: [OUR_PRICE, 'Free version; Membership about $50 a year'] }
+      { label: 'Daily journal', cells: [OUR_DAILY, yes()] },
+      { label: 'Life story timeline', cells: [OUR_STORY, no()], only: 0 },
+      { label: 'Habit tracking', cells: [OUR_HABITS, no()], only: 0 },
+      { label: 'Looking back', cells: [OUR_LOOK_BACK, partly('Throwback, paid only')] },
+      { label: 'Writing help', cells: [OUR_HELP, yes('An AI companion')] },
+      { label: 'Photos and videos', cells: [OUR_MEDIA, yes('20 per entry, paid')] },
+      { label: 'Devices', cells: [OUR_DEVICES, runsOn('iPhone', 'iPad', 'Mac', 'Android', 'Windows', 'Web', 'Linux', 'Wear OS')] },
+      { label: 'Price (US)', cells: [OUR_PRICE, say('$49.99 a year', '$6.99 a month · free plan')] }
     ]
   },
-  strengths: [
-    'Journey is built for today\'s entry. All My Days starts with the years before it: speak or type a few memories, and it drafts the chapters of your life on one timeline, for you to review.',
-    DAILY_STRENGTH
-  ],
+  strengths: STORY_STRENGTHS,
   sections: [
     {
       id: 'keep-your-journey-journal',

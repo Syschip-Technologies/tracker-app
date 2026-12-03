@@ -19,13 +19,15 @@ export type Brand = {
   full?: boolean
   /** The tile behind a mark (default: a tint of the app's colour). */
   plate?: string
+  /** The app's own page, for the outbound link in the last row of our comparison tables (owner, 2026-12-03). */
+  site?: { url: string, label: string }
 }
 
 export const BRANDS: Record<BrandId, Brand> = {
   'all-my-days': { name: 'All My Days', hue: '#3b82f6', deep: '#1d4ed8', logo: '/brand/mark-small.svg', plate: '#fff' },
-  'day-one': { name: 'Day One', hue: '#4ec1fc', deep: '#1e75ae', logo: '/app-icons/day-one.svg', plate: '#fff' },
-  'apple-journal': { name: 'Apple Journal', company: 'Apple', hue: '#c77dff', deep: '#7c3aed', logo: '/app-icons/journal-symbol.svg', full: true },
-  'journey': { name: 'Journey', hue: '#00c8ed', deep: '#00687b', logo: '/app-icons/journey.webp', full: true },
+  'day-one': { name: 'Day One', hue: '#4ec1fc', deep: '#1e75ae', logo: '/app-icons/day-one.svg', plate: '#fff', site: { url: 'https://dayoneapp.com/', label: 'dayoneapp.com' } },
+  'apple-journal': { name: 'Apple Journal', company: 'Apple', hue: '#c77dff', deep: '#7c3aed', logo: '/app-icons/journal-symbol.svg', full: true, site: { url: 'https://apps.apple.com/us/app/journal/id6447391597', label: 'On the App Store' } },
+  'journey': { name: 'Journey', hue: '#00c8ed', deep: '#00687b', logo: '/app-icons/journey.webp', full: true, site: { url: 'https://journey.cloud/', label: 'journey.cloud' } },
   'diarium': { name: 'Diarium', hue: '#5875f7', deep: '#3a52d6', logo: '/app-icons/diarium.webp', full: true }
 }
 

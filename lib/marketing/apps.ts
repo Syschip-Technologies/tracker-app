@@ -63,8 +63,6 @@ export const OURS = {
   trialMedia: `${Math.round(PLAN_LIMITS.trial.maxStorageBytes / 1e9)} GB`,
   /** The comparison pages launch with the iPhone and Android apps (owner, 2026-12-03), so they speak of all three. */
   platforms: 'Web, iPhone and Android',
-  /** Where it runs, as a comparison table's short devices answer. */
-  devices: 'iPhone, Android and the web',
   price: `${formatWebMoney(usd.annual, 'USD')} a year or ${formatWebMoney(usd.monthly, 'USD')} a month (launch prices, US)`,
   /** The one line beside a closing call to action (owner, 2026-12-03: short). */
   afterTrial: `${TRIAL_DURATION_DAYS} days free on the web, no card needed. Then choose Pro for ${formatWebMoney(usd.annual, 'USD')} a year or ${formatWebMoney(usd.monthly, 'USD')} a month.`,

@@ -2178,6 +2178,10 @@ html:has(.marketing) {
   --lp-amber: #e6a23c;
   --lp-rose: #e05c7a;
   --lp-teal: #3dbfa8;
+  /* A yes in the comparison tables and lists (owner, 2026-12-03: ticks are green). */
+  --lp-green: #4ade80;
+  /* Partly, in the comparison tables (owner, 2026-12-03: a yellow dash). */
+  --lp-yellow: #facc15;
   --lp-max: 1120px;
   --lp-ease: cubic-bezier(0.16, 1, 0.3, 1);
   --lp-display: 'Outfit', var(--font-display, system-ui), sans-serif;
@@ -2332,15 +2336,6 @@ html:has(.marketing) {
   background: var(--lp-line-2);
 }
 
-/* A small label over a section heading on the comparison pages (the table, "Where All My Days is stronger"). */
-.marketing .eyebrow {
-  color: var(--lp-amber);
-  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
-  font-size: 12px;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-}
-
 .marketing .title {
   font-family: var(--lp-display);
   font-size: clamp(32px, 4.6vw, 58px);
@@ -2419,7 +2414,6 @@ html:has(.marketing) {
 }
 
 .marketing .faq-list p {
-  max-width: 62ch;
   padding-bottom: 22px;
   color: var(--lp-t2);
 }

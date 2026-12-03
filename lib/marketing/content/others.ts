@@ -5,13 +5,15 @@
 // (lib/marketing/apps.ts) as read on CHECKED; a feature one app's pages don't list is said to be "None listed" or
 // left out of the contrast, never claimed missing.
 import { CHECKED, SOURCES } from '../apps'
+import { runsOn, say, yes } from '../cells'
 import type { ContentPage } from '../types'
 
-const DAY_ONE_PRICE = 'Free plan; Silver $49.99 a year'
-const DAY_ONE_DEVICES = 'Apple, Android, Windows, web'
-const DAY_ONE_IMPORTS = 'Apple Journal, text; Journey on Android'
-const DAY_ONE_EXPORT = 'PDF, JSON, Markdown'
-const CAPTION = 'Eight things that change the decision'
+const DAY_ONE_PRICE = say('$49.99 a year', 'No monthly · free plan')
+const DAY_ONE_DEVICES = runsOn('iPhone', 'iPad', 'Mac', 'Android', 'Windows', 'Web')
+const DAY_ONE_IMPORTS = say('Apple Journal, text', 'Journey on Android')
+const DAY_ONE_EXPORT = say('PDF, JSON, Markdown', 'Whenever you like')
+const DAY_ONE_E2EE = yes('By default for new journals')
+const CAPTION = 'The key differences at a glance'
 
 /** The All My Days panel on these pages: an invitation for readers with years they never wrote down. */
 const PANEL = {
@@ -44,14 +46,14 @@ export const dayOneVsAppleJournal: ContentPage = {
     caption: CAPTION,
     columns: ['Day One', 'Apple Journal'],
     rows: [
-      { label: 'Devices', cells: [DAY_ONE_DEVICES, 'iPhone, iPad and Mac only'] },
-      { label: 'Price (US)', cells: [DAY_ONE_PRICE, 'Free'] },
-      { label: 'Free-plan limits', cells: ['One photo per entry; one app plus web', 'None'] },
-      { label: 'Writing help', cells: ['Prompts and templates; audio on Silver', 'Suggestions from your day'] },
-      { label: 'End-to-end encryption', cells: ['Yes, by default for new journals', 'Yes'] },
-      { label: 'Integrations', cells: ['Strava, Zapier, IFTTT on Silver', 'Apple Health: mood, mindful minutes'] },
-      { label: 'Backups', cells: ['Day One Sync', 'Synced, but not in iCloud backups'] },
-      { label: 'Export', cells: [DAY_ONE_EXPORT, 'All entries as a ZIP'] }
+      { label: 'Devices', cells: [DAY_ONE_DEVICES, runsOn('iPhone', 'iPad', 'Mac')] },
+      { label: 'Price (US)', cells: [DAY_ONE_PRICE, say('Free', 'No paid plan')] },
+      { label: 'Free-plan limits', cells: [say('One photo per entry', 'One app plus the web'), say('None', 'Everything is free')] },
+      { label: 'Writing help', cells: [yes('Prompts; audio paid'), yes('Suggestions from your day')] },
+      { label: 'End-to-end encryption', cells: [DAY_ONE_E2EE, yes()] },
+      { label: 'Integrations', cells: [say('Strava, Zapier, IFTTT', 'On the paid plan'), say('Apple Health', 'Mood, mindful minutes')] },
+      { label: 'Backups', cells: [say('Day One Sync', 'Its own cloud sync'), say('Not in iCloud backups', 'Entries still sync')] },
+      { label: 'Export', cells: [DAY_ONE_EXPORT, say('ZIP of all entries', 'Every entry at once')] }
     ]
   },
   sections: [
@@ -86,9 +88,9 @@ export const dayOneVsJourney: ContentPage = {
   path: '/compare/day-one-vs-journey',
   kind: 'others',
   label: 'Day One vs Journey',
-  summary: 'Two cross-platform journals at about $50 a year.',
+  summary: 'Two cross-platform journals at $49.99 a year.',
   seoTitle: 'Day One vs Journey: Which Journal App Is Better?',
-  description: 'Day One and Journey both run on every major platform and cost about $50 a year. How they differ on encryption, devices, payment options and import.',
+  description: 'Day One and Journey both run on every major platform and cost $49.99 a year. How they differ on encryption, devices, payment options and import.',
   matchup: ['day-one', 'journey'],
   answer: [
     'Day One for the deeper writing app, with encryption on by default for new journals. Journey for Linux and Wear OS, monthly or lifetime payment, and imports from other apps. Both cost about $50 a year.'
@@ -104,14 +106,14 @@ export const dayOneVsJourney: ContentPage = {
     caption: CAPTION,
     columns: ['Day One', 'Journey'],
     rows: [
-      { label: 'End-to-end encryption', cells: ['Yes, by default for new journals', 'Optional; you turn it on'] },
-      { label: 'Devices', cells: [DAY_ONE_DEVICES, 'Those, plus Linux and Wear OS'] },
-      { label: 'Price (US)', cells: [DAY_ONE_PRICE, 'Free version; about $50 a year'] },
-      { label: 'Ways to pay', cells: ['Yearly', 'Monthly (in app), yearly, lifetime'] },
-      { label: 'Media per entry', cells: ['Up to 30 on Silver', 'Up to 20 on Membership'] },
-      { label: 'Imports', cells: [DAY_ONE_IMPORTS, 'Day One, Daylio; Apple Journal on desktop'] },
-      { label: 'Looking back', cells: ['On This Day', 'Throwback, on Membership'] },
-      { label: 'Export', cells: [DAY_ONE_EXPORT, 'ZIP, PDF; Word, ePub on Membership'] }
+      { label: 'End-to-end encryption', cells: [DAY_ONE_E2EE, say('Optional', 'You turn it on')] },
+      { label: 'Devices', cells: [DAY_ONE_DEVICES, runsOn('iPhone', 'iPad', 'Mac', 'Android', 'Windows', 'Web', 'Linux', 'Wear OS')] },
+      { label: 'Price (US)', cells: [DAY_ONE_PRICE, say('$49.99 a year', '$6.99 a month · free plan')] },
+      { label: 'Ways to pay', cells: [say('Yearly'), say('Monthly, yearly, lifetime', 'Monthly in the app')] },
+      { label: 'Media per entry', cells: [say('Up to 30', 'On the paid plan'), say('Up to 20', 'On the paid plan')] },
+      { label: 'Imports', cells: [DAY_ONE_IMPORTS, say('Day One, Daylio', 'Apple Journal on desktop')] },
+      { label: 'Looking back', cells: [yes('On This Day'), yes('Throwback, paid only')] },
+      { label: 'Export', cells: [DAY_ONE_EXPORT, say('ZIP and PDF', 'Word, ePub on the paid plan')] }
     ]
   },
   sections: [
@@ -170,14 +172,14 @@ export const dayOneVsDiarium: ContentPage = {
     caption: CAPTION,
     columns: ['Day One', 'Diarium'],
     rows: [
-      { label: 'How you pay', cells: [DAY_ONE_PRICE, 'Free; Pro once; paid on Windows'] },
-      { label: 'Account', cells: ['Day One account', 'None needed'] },
-      { label: 'Where entries sync', cells: ['Day One Sync', 'Your own cloud storage, on Pro'] },
-      { label: 'End-to-end encryption', cells: ['Yes, by default for new journals', 'Optional beta, off by default'] },
-      { label: 'Devices', cells: [DAY_ONE_DEVICES, 'Apple, Android, Windows; no web'] },
-      { label: 'Integrations', cells: ['Strava, Zapier, IFTTT on Silver', 'On Pro: calendar, weather, Strava'] },
-      { label: 'Imports', cells: [DAY_ONE_IMPORTS, 'Day One, Journey, Apple Journal'] },
-      { label: 'Export', cells: [DAY_ONE_EXPORT, 'Text, HTML, JSON; PDF on Pro'] }
+      { label: 'How you pay', cells: [DAY_ONE_PRICE, say('Free; Pro once', 'Paid on Windows')] },
+      { label: 'Account', cells: [say('Day One account'), say('None needed')] },
+      { label: 'Where entries sync', cells: [say('Day One Sync', 'Its own cloud sync'), say('Your own cloud', 'On Pro')] },
+      { label: 'End-to-end encryption', cells: [DAY_ONE_E2EE, say('Optional beta', 'Off by default')] },
+      { label: 'Devices', cells: [DAY_ONE_DEVICES, runsOn('iPhone', 'iPad', 'Mac', 'Android', 'Windows')] },
+      { label: 'Integrations', cells: [say('Strava, Zapier, IFTTT', 'On the paid plan'), say('Calendar, weather, Strava', 'On the paid plan')] },
+      { label: 'Imports', cells: [DAY_ONE_IMPORTS, say('Day One, Journey', 'And Apple Journal')] },
+      { label: 'Export', cells: [DAY_ONE_EXPORT, say('Text, HTML, JSON', 'PDF on Pro')] }
     ]
   },
   sections: [

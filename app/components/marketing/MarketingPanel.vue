@@ -19,7 +19,7 @@ const fine = [`${TRIAL_DURATION_DAYS}-day free trial on the web. No card needed.
         <h2 :id="`${page.id}-panel`" class="panel-title">{{ page.panel.title }}</h2>
         <p class="panel-text"><MarketingRich :text="page.panel.text" /></p>
         <div class="panel-actions">
-          <NuxtLink :to="signupLink(page.id, 'panel')" class="btn-solid btn-small">Start my story</NuxtLink>
+          <NuxtLink :to="signupLink(page.id, 'panel')" class="btn-solid btn-small">Try All My Days free</NuxtLink>
         </div>
         <p class="fine panel-fine">{{ fine }}</p>
         <p v-if="page.panel.links?.length" class="panel-links">

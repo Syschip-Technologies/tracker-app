@@ -8,11 +8,11 @@ import type { ContentPage } from '~~/lib/marketing/types'
 // Invariants: the comparison hub (lib/marketing/pages.ts, HUB) in the comparison pages' look (owner, 2026-12-03):
 // - The opening is short and centred: the title and one line, with no call to action.
 // - Each group is its own section, as the landing's chapters (owner, 2026-12-03: less dense): bands alternate tone,
-//   each opens with a chapter label, a heading smaller than the opening's title and one line, then a card per page.
+//   each opens with a heading smaller than the opening's title and one line, then a card per page.
 // - A card shows the apps it's about face to face (MarketingAppIcon), the page's label, its one-line summary and what
 //   reading it gives; our three comparisons come first. A section with one page shows one wide card.
 // - One line says when the details were gathered and that we aren't affiliated with the apps named; the closing
-//   carries the page's only "Start my story".
+//   carries the page's only "Try All My Days free".
 definePageMeta({ layout: 'landing', ssr: true, colorMode: 'dark', footerTone: 'a' })
 
 const appsOf = (page: ContentPage) => (page.matchup ?? (page.brand ? [page.brand] : [])).map(id => BRANDS[id])
@@ -71,10 +71,9 @@ usePublicPageSeo({
       :id="group.id"
       :key="group.id"
       class="hub-section"
-      :class="index % 2 ? 'tone-a' : 'tone-b'"
+      :class="[index % 2 ? 'tone-a' : 'tone-b', { 'hub-section-with-basis': index === groups.length - 1 }]"
       :aria-labelledby="`${group.id}-title`"
     >
-      <p class="chapter"><span>{{ String(index + 1).padStart(2, '0') }}</span>{{ group.label }}</p>
       <h2 :id="`${group.id}-title`" class="title hub-section-title">{{ group.title }} <span class="accent">{{ group.accent }}</span></h2>
       <p class="hub-section-intro">{{ group.intro }}</p>
       <ul class="hub-cards" :class="{ single: group.pages.length === 1 }">
@@ -102,7 +101,7 @@ usePublicPageSeo({
       <h2 class="closing-title">{{ HUB.closing.title }}<br><span class="accent">{{ HUB.closing.accent }}</span></h2>
       <p class="fine hub-closing-fine">{{ OURS.afterTrial }}</p>
       <div class="closing-actions">
-        <NuxtLink :to="signupLink(HUB.id, 'closing')" class="btn-solid">Start my story</NuxtLink>
+        <NuxtLink :to="signupLink(HUB.id, 'closing')" class="btn-solid">Try All My Days free</NuxtLink>
         <NuxtLink to="/" class="btn-quiet">See how it works</NuxtLink>
       </div>
     </section>
@@ -136,6 +135,10 @@ usePublicPageSeo({
 .hub-section {
   padding: clamp(72px, 9vw, 120px) var(--lp-gutter);
   scroll-margin-top: 72px;
+}
+
+.hub-section-with-basis {
+  padding-bottom: 24px;
 }
 
 /* Smaller than the opening's title, so the page reads as one title and its parts. */
@@ -270,8 +273,7 @@ usePublicPageSeo({
 }
 
 .hub-basis {
-  max-width: 1080px;
-  margin: clamp(48px, 6vw, 72px) auto 0;
+  margin-top: clamp(48px, 6vw, 72px);
   font-size: 12px;
   font-style: italic;
   text-align: right;
@@ -297,9 +299,6 @@ usePublicPageSeo({
     gap: 18px;
   }
 
-  .hub-basis {
-    text-align: center;
-  }
 }
 
 .hub-closing-fine {
