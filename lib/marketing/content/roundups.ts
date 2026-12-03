@@ -3,7 +3,7 @@
 // briefly (owner, 2026-11-30); All My Days appears in the one labelled panel, which says where it starts fresh.
 // Facts come from SOURCES (lib/marketing/apps.ts) as read on CHECKED.
 import { CHECKED, OURS, SOURCES } from '../apps'
-import { no, say, yes } from '../cells'
+import { no, partly, say, yes } from '../cells'
 import type { ContentPage } from '../types'
 
 export const dayOneAlternatives: ContentPage = {
@@ -25,6 +25,7 @@ export const dayOneAlternatives: ContentPage = {
     caption: 'Find your reason',
     columns: ['Consider', 'Watch out for', 'Imports Day One?'],
     rows: [
+      { label: 'You want your whole life, not just entries', ours: true, cells: [say('All My Days', 'Life story drafted for you'), say('No Day One import yet'), no()] },
       { label: 'You want it free', cells: [say('Apple Journal', 'Free on Apple devices'), say('Apple devices only', 'No Android or web'), no()] },
       { label: 'Only the price bothers you', cells: [say('Day One Basic', 'The free plan'), say('One photo per entry', 'One app plus the web'), say('It\'s Day One')] },
       { label: 'You\'re done with subscriptions', cells: [say('Diarium', 'Pro paid once'), say('No web app'), yes()] },
@@ -91,14 +92,15 @@ export const appleJournalAlternatives: ContentPage = {
   },
   table: {
     caption: 'Six things that change the decision',
-    columns: ['Day One', 'Journey', 'Diarium'],
+    columns: ['All My Days', 'Day One', 'Journey', 'Diarium'],
+    ours: 0,
     rows: [
-      { label: 'Android', cells: [yes(), yes(), yes()] },
-      { label: 'Windows', cells: [yes(), yes(), yes('Paid app')] },
-      { label: 'Web', cells: [yes(), yes(), no()] },
-      { label: 'Imports Apple Journal', cells: [say('On iPhone or Mac'), say('On its desktop apps'), say('On its Apple apps')] },
-      { label: 'Price (US)', cells: [say('$49.99 a year', 'No monthly · free plan'), say('$49.99 a year', '$6.99 a month in app · free plan'), say('Pro paid once', 'Free version; paid on Windows')] },
-      { label: 'End-to-end encryption', cells: [yes('By default for new journals'), say('Optional', 'You turn it on'), say('Optional beta', 'Off by default')] }
+      { label: 'Android', cells: [yes(), yes(), yes(), yes()] },
+      { label: 'Windows', cells: [partly('In the browser'), yes(), yes(), yes('Paid app')] },
+      { label: 'Web', cells: [yes(), yes(), yes(), no()] },
+      { label: 'Drafts chapters from memories', cells: [yes('Speak or type a few'), no(), no(), no()], only: 0 },
+      { label: 'Imports Apple Journal', cells: [no('Not yet'), say('On iPhone or Mac'), say('On its desktop apps'), say('On its Apple apps')] },
+      { label: 'Price (US)', cells: [say(`${OURS.annual} a year`, `${OURS.monthly} a month`), say('$49.99 a year', 'No monthly · free plan'), say('$49.99 a year', '$6.99 a month in app · free plan'), say('Pro paid once', 'Free version; paid on Windows')] }
     ]
   },
   sections: [

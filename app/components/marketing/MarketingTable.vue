@@ -16,6 +16,8 @@ import type { ContentTable } from '~~/lib/marketing/types'
 //   stay clean and the difference reads without colour too.
 // - A column that names an app shows its icon (MarketingAppIcon, lib/marketing/brands.ts). The column names stay
 //   pinned under the fixed nav while the table scrolls past, at every width.
+// - A row that recommends All My Days (`ours`, alternatives tables) is labelled "Ours" with our mark (owner,
+//   2026-12-03), so the page never passes us off as a neutral pick.
 // - With `signup` (our own comparisons), the last row offers the trial under All My Days and, in a matching outline
 //   button, a link to each other app's own site, in place of a call to action under the table (owner, 2026-12-03).
 //   Outbound links open a new tab and pass no referrer or endorsement.
@@ -34,7 +36,7 @@ const glows = computed(() => {
 </script>
 
 <template>
-  <figure class="cmp" :style="glows">
+  <figure class="cmp" :class="{ many: table.columns.length > 3 }" :style="glows">
     <div class="cmp-head">
       <h2 :id="titleId" class="cmp-title">{{ table.caption }}</h2>
     </div>
@@ -55,6 +57,7 @@ const glows = computed(() => {
           <tr v-for="row in table.rows" :key="row.label" role="row">
             <th role="rowheader" scope="row">
               {{ row.label }}
+              <span v-if="row.ours" class="cmp-ours"><Logo class="cmp-ours-mark" />Ours</span>
               <span v-if="row.only !== undefined" class="cmp-only">
                 <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5l1.6 4.9 4.9 1.6-4.9 1.6L8 14.5l-1.6-4.9L1.5 8l4.9-1.6z" /></svg>
                 {{ table.columns[row.only] }} only
@@ -301,6 +304,23 @@ const glows = computed(() => {
   color: var(--lp-t2);
 }
 
+/* A row that recommends All My Days on a page about other apps: labelled as ours, in our colour, with our mark. */
+.cmp-ours {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  color: var(--lp-accent-text);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.cmp-ours-mark {
+  width: auto;
+  height: 13px;
+}
+
 /* Only one app has it: a small green line, with a spark, under the row's name. */
 .cmp-only {
   display: flex;
@@ -457,9 +477,31 @@ const glows = computed(() => {
     padding: 8px 12px 16px;
   }
 
-  .cmp-only {
+  .cmp-only,
+  .cmp-ours {
     display: inline-flex;
     margin: 0 0 0 8px;
+  }
+
+  /* Four or more apps: each name sits under its icon, smaller, so every column's name fits whole. */
+  .cmp.many thead th {
+    padding-inline: 8px;
+  }
+
+  .cmp.many .cmp-app {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+    font-size: 13px;
+    line-height: 1.2;
+  }
+
+  .cmp.many td {
+    padding-inline: 8px;
+  }
+
+  .cmp.many .cmp-cell-title {
+    font-size: 14px;
   }
 
   /* The last row's two buttons share a narrow row: their labels wrap inside their cells. */
