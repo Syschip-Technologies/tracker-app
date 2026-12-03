@@ -1,8 +1,8 @@
 <!--
   Invariants:
-  Auth is always dark (owner, 2026-11-02), on the public site's palette: pins color-scheme dark (dark form controls) and, on iOS, the dark keyboard (restored to default on unmount) and remaps Nuxt UI tokens; pages also force colorMode 'dark'. On native it sets light status-bar content on mount and restores the app theme's on unmount. Every auth page opens with the same brand (Logo + BrandWordmark in light ink, never BrandLockup); supporting pages put their back action, title and description in the card header (AuthCard), never in a separate top bar. Between auth pages a view transition keeps the brand still and morphs the card (one position for every page, so nothing jumps).
+  Auth is always dark (owner, 2026-11-02), on a brand-blue canvas behind darker slate cards, one style on web and phone (owner, 2026-11-27): pins color-scheme dark (dark form controls) and, on iOS, the dark keyboard (restored to default on unmount) and remaps Nuxt UI tokens; pages also force colorMode 'dark'. On native it sets light status-bar content on mount and restores the app theme's on unmount. Every auth page opens with the same brand (Logo + BrandWordmark in light ink, never BrandLockup); supporting pages put their back action, title and description in the card header (AuthCard), never in a separate top bar. Between auth pages a view transition keeps the brand still and morphs the card (one position for every page, so nothing jumps).
   Outfit throughout, low color load, one clear primary action, shared semantic action/error/success styling on every auth route.
-  Phone: one-step tighter type than tablet/desktop, but inputs stay 16px (smaller triggers iOS focus zoom); logo/title block starts near the top safe area.
+  Phone: one-step tighter type, spacing, brand and action height than tablet/desktop, but inputs stay 16px (smaller triggers iOS focus zoom) and touch targets stay at least 44px; logo/title block starts near the top safe area.
   Elsewhere: full-viewport splash is AuthSplash (one loading screen for web and native: launch, session check, login → app); password requirements stay quiet until a failed Create account, then remain until valid (login.vue).
 -->
 <script setup lang="ts">
@@ -29,12 +29,12 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="auth-surface native-safe-area-inset flex min-h-dvh flex-col overflow-x-hidden bg-[var(--auth-canvas)] font-['Outfit',var(--font-display),sans-serif] text-[var(--auth-text)]">
-    <main class="mx-auto flex min-h-full w-[min(100%,27rem)] flex-1 flex-col justify-start px-[1.125rem] pb-[max(1.5rem,var(--native-safe-area-bottom))] pt-[clamp(2rem,8vh,5rem)] sm:pt-[clamp(2.5rem,8vh,6rem)] [@media(max-height:680px)]:pt-4">
+    <main class="mx-auto flex min-h-full w-[min(100%,27rem)] flex-1 flex-col justify-start px-4 pb-[max(1.5rem,var(--native-safe-area-bottom))] pt-[clamp(1.5rem,6vh,3.5rem)] sm:px-[1.125rem] sm:pt-[clamp(2.5rem,8vh,6rem)] [@media(max-height:680px)]:pt-4">
       <h1 v-if="props.title" class="sr-only">{{ props.title }}</h1>
-      <div class="mb-6 flex justify-center [@media(max-height:680px)]:mb-4">
-        <span class="auth-brand inline-flex items-center justify-center gap-5 text-[var(--auth-text)]" role="img" aria-label="All My Days">
-          <Logo class="h-10 sm:h-11" />
-          <BrandWordmark class="h-[22px] sm:h-6" />
+      <div class="mb-5 flex justify-center sm:mb-6 [@media(max-height:680px)]:mb-4">
+        <span class="auth-brand inline-flex items-center justify-center gap-4 text-[var(--auth-text)] sm:gap-5" role="img" aria-label="All My Days">
+          <Logo class="h-9 sm:h-11" />
+          <BrandWordmark class="h-5 sm:h-6" />
         </span>
       </div>
 
@@ -48,10 +48,13 @@ onBeforeUnmount(() => {
   view-transition-name: auth-brand;
 }
 
-/* A faint accent glow at the top, as behind the public site's hero; fixed so it stays put while forms scroll. */
+/* The brand-blue canvas: a deep-blue gradient with an accent glow at the top; fixed so it stays put while forms
+   scroll. The cards stay darker slate, so they read clearly against it. */
 .auth-surface {
   color-scheme: dark;
-  background-image: radial-gradient(70% 45% at 50% -8%, rgb(59 130 246 / 0.16), transparent 70%);
+  background-image:
+    radial-gradient(70% 45% at 50% -8%, rgb(59 130 246 / 0.28), transparent 70%),
+    linear-gradient(180deg, var(--auth-canvas-top), var(--auth-canvas) 45%, var(--auth-canvas-bottom));
   background-attachment: fixed;
   --login-auth-divider: var(--auth-border);
   --ui-bg: var(--auth-canvas);

@@ -76,6 +76,16 @@ const shouldHoldLoginScreen = computed(() => {
   return isNativeRuntime.value && (!!user.value || !!session.value);
 });
 
+// Web OAuth popup: this page reports the signup, once, on whichever comes first: the popup's message or the shared
+// session arriving here (the popup closes at once, which would cancel its own request). The server counts new
+// accounts once. Declared before the immediate watcher below, which may call it.
+let popupSignupPending = false;
+function reportPopupSignup() {
+  if (!popupSignupPending) return;
+  popupSignupPending = false;
+  void reportPublicSignup(signupAf.value);
+}
+
 watch([authBootstrapReady, user, session], ([ready]) => {
   if (!import.meta.client) {
     return;
@@ -91,6 +101,8 @@ watch([authBootstrapReady, user, session], ([ready]) => {
   }
 
   if (ready && (user.value || session.value)) {
+    // The session can arrive from the popup (shared storage) before its message does; this page is then replaced.
+    reportPopupSignup();
     void navigateTo(authRedirectTarget.value, { replace: true });
   }
 }, { immediate: true });
@@ -293,12 +305,12 @@ const handleOAuthResult = (payload?: { type?: string; status?: string; message?:
   }
 
   if (payload.status === 'success') {
-    // The opener outlives the popup and shares its session: count here too (once per account, server-side).
-    void reportPublicSignup(signupAf.value);
+    reportPopupSignup();
     // The provider button keeps spinning until the app replaces this page.
     void navigateTo(authRedirectTarget.value, { replace: true });
     return;
   }
+  popupSignupPending = false;
   loading.value = false;
   if (payload.status === 'error' && payload.message) {
     error.value = payload.message;
@@ -670,6 +682,7 @@ const handleOAuthSignIn = async (provider: OAuthProvider) => {
     }
 
     popup.focus();
+    popupSignupPending = true;
 
     if (oauthPopupMonitor) {
       clearInterval(oauthPopupMonitor);

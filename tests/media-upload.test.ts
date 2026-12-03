@@ -3,15 +3,27 @@ import { File } from 'node:buffer';
 import test from 'node:test';
 import { normalizeMediaFile } from '../app/utils/mediaClient';
 import { planMp4Faststart } from '../lib/media/mp4Faststart';
-import { useAppMultipartUpload } from '../app/composables/useAppMultipartUpload';
+import { drawVideoPosterFrame, frameTone, isUsablePosterFrame, posterFrameScore, videoPosterCandidateTimes, type FrameTone } from '../lib/media/videoPosterFrame';
+import { partRetryDelayMs, useAppMultipartUpload } from '../app/composables/useAppMultipartUpload';
+import { useDayMediaUploads } from '../app/composables/useDayMediaUploads';
 import { MEDIA_IMAGE_MAX_BYTES, MEDIA_VIDEO_MAX_BYTES, MEDIA_DISPLAY_MAX_BYTES,
-  MEDIA_PREVIEW_MAX_BYTES, MEDIA_UPLOAD_PART_MAX_BYTES, MediaSizeLimitError, isValidMediaDisplayRole } from '../lib/domain/media';
+  MEDIA_PREVIEW_MAX_BYTES, MEDIA_UPLOAD_PART_MAX_BYTES, MediaSizeLimitError, dayCoverMedia, isValidMediaDisplayRole } from '../lib/domain/media';
 
 function fileWithSize(name: string, type: string, size: number) {
   const file = new File(['original bytes'], name, { type });
   Object.defineProperty(file, 'size', { value: size });
   return file as unknown as globalThis.File;
 }
+
+test('day cover: the first photo in gallery order, else the first item (T0061)', () => {
+  const video = { id: 'v1', mediaKind: 'video' as const }
+  const photo = { id: 'p1', mediaKind: 'image' as const }
+  const photo2 = { id: 'p2', mediaKind: 'image' as const }
+  assert.equal(dayCoverMedia([video, photo, photo2])?.id, 'p1', 'a photo beats an earlier video')
+  assert.equal(dayCoverMedia([photo2, video, photo])?.id, 'p2', 'gallery order among photos')
+  assert.equal(dayCoverMedia([video, { id: 'v2', mediaKind: 'video' as const }])?.id, 'v1', 'video-only days keep the first')
+  assert.equal(dayCoverMedia([]), null)
+})
 
 test('display copies: optional JPEG for images, required for HEIC, never for video', () => {
   assert.equal(isValidMediaDisplayRole('image', 'image/jpeg', null), true)
@@ -73,12 +85,15 @@ test('25 MB images are accepted and HEIC keeps original bytes with bounded displ
   }
 });
 
-function multipartHarness(handler?: (path: string, options: any) => unknown | Promise<unknown>) {
+function multipartHarness(
+  handler?: (path: string, options: any) => unknown | Promise<unknown>,
+  network?: { online: () => boolean; waitForOnline: (signal: AbortSignal, timeoutMs: number) => Promise<boolean> }
+) {
   const prefix = 'users/u/media/one';
   const calls: Array<{ path: string; options: any }> = [];
   const handled: unknown[] = [];
   const createUploader = useAppMultipartUpload({
-    blobProvider: 'r2', billingPaywall: { handleMutationError: error => handled.push(error) },
+    blobProvider: 'r2', billingPaywall: { handleMutationError: error => handled.push(error) }, network,
     requestFactory: (() => async (path: string, options: any = {}) => {
       calls.push({ path, options });
       if (handler) {
@@ -162,6 +177,59 @@ test('cancellation while allocation is pending cleans up after creation', async 
   assert.equal(await operation.completed, undefined);
   assert.equal(h.calls.filter(call => call.path.startsWith('/abort/')).length, 1);
   assert.equal(h.calls.filter(call => call.path.startsWith('/upload/')).length, 0);
+});
+
+test('cancel after complete was sent lets it settle instead of aborting, and returns the object to remove', async () => {
+  let entered!: () => void;
+  let release!: () => void;
+  const completing = new Promise<void>(resolve => { entered = resolve; });
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  const h = multipartHarness(async path => {
+    if (path.startsWith('/complete/')) { entered(); await gate; }
+  });
+  const operation = h.createUploader('/api/media/blob', { prefix: h.prefix })(h.file(1));
+  await completing;
+  const aborted = operation.abort();
+  release();
+  await aborted;
+  assert.equal((await operation.completed)?.pathname, `${h.prefix}/original.mp4`);
+  assert.equal(h.calls.filter(call => call.path.startsWith('/abort/')).length, 0);
+});
+
+test('a known disconnect waits for the connection without spending the part retry budget', async () => {
+  let online = true;
+  let waits = 0;
+  let failed = false;
+  const h = multipartHarness(path => {
+    if (path.startsWith('/upload/') && !failed) {
+      failed = true;
+      online = false;
+      throw new TypeError('Failed to fetch');
+    }
+  }, {
+    online: () => online,
+    waitForOnline: async () => { waits += 1; online = true; return true; }
+  });
+  const result = await h.createUploader('/api/media/blob', { prefix: h.prefix, maxRetry: 0 })(h.file(1)).completed;
+  assert.ok(result?.pathname);
+  assert.equal(waits, 1);
+  assert.equal(h.calls.filter(call => call.path.startsWith('/upload/')).length, 2);
+});
+
+test('a part request carries its own deadline signal, cancelled with the upload', async () => {
+  let signal: AbortSignal | null = null;
+  const h = multipartHarness((path, options) => {
+    if (path.startsWith('/upload/')) {
+      signal = options.signal;
+      return new Promise((_, reject) => options.signal.addEventListener('abort', () => reject(new Error('aborted')), { once: true }));
+    }
+  });
+  const operation = h.createUploader('/api/media/blob', { prefix: h.prefix })(h.file(1));
+  while (!signal) await new Promise(resolve => setTimeout(resolve, 0));
+  assert.equal(h.calls.find(call => call.path.startsWith('/upload/'))!.options.timeout, undefined, 'ofetch ignores timeout beside a signal');
+  await operation.abort();
+  assert.equal((signal as AbortSignal).aborted, true);
+  assert.equal(await operation.completed, undefined);
 });
 
 test('expired capabilities fail without retries and allocation errors remain observed', async () => {
@@ -261,4 +329,303 @@ test('faststart keeps files it cannot rewrite safely', async () => {
   const zeroSized = bytes.slice(); new DataView(zeroSized.buffer).setUint32(bytes.length - moovWith(chunkOffsets([0, 0])).length, 0);
   assert.equal(await planMp4Faststart(reader(zeroSized)), null, 'size-0 moov');
   assert.equal(await planMp4Faststart(reader(concat(bytes, box('sidx', new Uint8Array(24))))), null, 'segment index');
+});
+
+test('video posters look past the opening frames and skip black or flat ones', () => {
+  assert.deepEqual(videoPosterCandidateTimes(12), [3, 6, 1, 0], 'a quarter in, the middle, near the start (≤ 1 s), the opening frame');
+  assert.deepEqual(videoPosterCandidateTimes(4), [1, 2, 0.4, 0]);
+  assert.deepEqual(videoPosterCandidateTimes(0.04), [0], 'a tiny clip collapses to its first frame');
+  assert.deepEqual(videoPosterCandidateTimes(Number.NaN), [0]);
+  const pixels = (lumas: number[]) => lumas.flatMap(value => [value, value, value, 255]);
+  const black = frameTone(pixels(Array(64).fill(6)));
+  const flatGrey = frameTone(pixels(Array(64).fill(128)));
+  const scene = frameTone(pixels(Array.from({ length: 64 }, (_, index) => 30 + index * 3)));
+  assert.equal(isUsablePosterFrame(black), false);
+  assert.equal(isUsablePosterFrame(flatGrey), false, 'one flat colour (a covered lens, a fade) is not a poster');
+  assert.equal(isUsablePosterFrame(scene), true);
+  assert.ok(posterFrameScore(flatGrey) > posterFrameScore(black), 'when nothing is usable, the brightest wins');
+  assert.deepEqual(frameTone(pixels([200, 0, 200, 0]), 2), { mean: 200, spread: 0 }, 'step samples every nth pixel');
+  assert.deepEqual(frameTone([]), { mean: 0, spread: 0 });
+});
+
+test('video poster candidates share one decode budget and check the opening frame before a dark fallback', async () => {
+  const usable: FrameTone = { mean: 120, spread: 40 };
+  const dark = (mean: number): FrameTone => ({ mean, spread: 2 });
+  function source(frames: Record<number, FrameTone | 'stall'>, clock = { now: 0 }) {
+    let shown = -1;
+    const seeks: number[] = [];
+    const restored: number[] = [];
+    return {
+      seeks, restored, clock,
+      seek: async (seconds: number, timeoutMs: number) => {
+        seeks.push(seconds);
+        if (frames[seconds] === 'stall') { clock.now += timeoutMs; return false; }
+        clock.now += 50;
+        shown = seconds;
+        return true;
+      },
+      draw: () => frames[shown] as FrameTone,
+      wait: async (ms: number) => { clock.now += ms; },
+      snapshot: () => shown,
+      restore: (snapshot: number) => { restored.push(snapshot); }
+    };
+  }
+
+  // F5: three dark samples, a usable opening frame.
+  const opening = source({ 5: dark(4), 10: dark(6), 1: dark(5), 0: usable });
+  assert.equal(await drawVideoPosterFrame(opening, 20, 12_000, () => opening.clock.now), 0);
+  assert.deepEqual(opening.seeks, [5, 10, 1, 0]);
+  assert.deepEqual(opening.restored, []);
+
+  // Nothing usable: the brightest rejected frame is restored.
+  const allDark = source({ 5: dark(4), 10: dark(18), 1: dark(5), 0: dark(3) });
+  assert.equal(await drawVideoPosterFrame(allDark, 20, 12_000, () => allDark.clock.now), 10);
+  assert.deepEqual(allDark.restored, [10]);
+
+  // F4: a seek that never finishes spends the shared budget once, then the caller shows the opening frame.
+  const stalled = source({ 5: 'stall', 10: 'stall', 1: 'stall', 0: 'stall' });
+  assert.equal(await drawVideoPosterFrame(stalled, 20, 12_000, () => stalled.clock.now), null);
+  assert.deepEqual(stalled.seeks, [5]);
+  assert.equal(stalled.clock.now, 12_000);
+
+  // The first usable candidate wins without further seeks.
+  const quick = source({ 5: usable });
+  assert.equal(await drawVideoPosterFrame(quick, 20, 12_000, () => quick.clock.now), 5);
+  assert.deepEqual(quick.seeks, [5]);
+});
+
+// --- Day media upload batches (app/composables/useDayMediaUploads.ts) ---
+function dayUploadHarness(options: {
+  offline?: boolean
+  attach?: (call: number, body: any, state: { items: Array<{ id: string }> }) => unknown
+  /** Items a GET returns, by GET call number (defaults to the stored items). */
+  get?: (call: number, items: Array<{ id: string }>) => Array<{ id: string }>
+  holdBlobs?: boolean
+  holdAborts?: boolean
+} = {}) {
+  let getCalls = 0;
+  const abortGates: Array<() => void> = [];
+  const calls: Array<{ path: string; method: string; body?: any }> = [];
+  const applied: Array<Array<{ id: string }>> = [];
+  const admitted: number[] = [];
+  const blobGates: Array<() => void> = [];
+  const state = { offline: options.offline ?? false, dateKey: '2026-11-30', userId: 'u', items: [] as Array<{ id: string }> };
+  let attachCalls = 0;
+  const fetchApi = async (path: string, request: { method?: string; body?: any } = {}) => {
+    const method = request.method ?? 'GET';
+    calls.push({ path, method, body: request.body });
+    if (path.startsWith('/api/media/blob/remove/')) return { ok: true };
+    if (method === 'POST') {
+      attachCalls += 1;
+      const custom = await options.attach?.(attachCalls, request.body, state);
+      if (custom instanceof Error || (custom && typeof custom === 'object' && 'statusCode' in custom)) throw custom;
+      if (!state.items.some(item => item.id === request.body.mediaId)) state.items = [...state.items, { id: request.body.mediaId }];
+      return { items: state.items };
+    }
+    getCalls += 1;
+    return { items: options.get ? options.get(getCalls, state.items) : state.items };
+  };
+  const createMultipartUploader = (_base: string, config: { prefix?: string }) => (file: File) => {
+    let finish!: (value: { pathname: string } | undefined) => void;
+    const completed = new Promise<{ pathname: string } | undefined>(resolve => { finish = resolve; });
+    const pathname = `${config.prefix}/${file.name}`;
+    if (options.holdBlobs) blobGates.push(() => finish({ pathname }));
+    else queueMicrotask(() => finish({ pathname }));
+    return { completed, progress: { value: 0 } as any, abort: async () => {
+      if (options.holdAborts) await new Promise<void>(resolve => abortGates.push(resolve));
+      finish(undefined);
+    } };
+  };
+  const normalize = async (file: File) => ({
+    mediaKind: 'image', originalFile: file, displayFile: null, previewFile: new File(['p'], 'p.jpg', { type: 'image/jpeg' }),
+    originalWidth: 10, originalHeight: 10, displayWidth: null, displayHeight: null, previewWidth: 4, previewHeight: 4,
+    durationMs: null, posterTimeMs: null, originalNormalization: null
+  }) as any;
+  const uploads = useDayMediaUploads<{ id: string }>({
+    fetchApi: fetchApi as any, createMultipartUploader: createMultipartUploader as any, normalize,
+    userId: () => state.userId, dateKey: () => state.dateKey, isOffline: () => state.offline,
+    remainingSlots: () => 30 - state.items.length,
+    admitBytes: async (bytes) => { admitted.push(bytes); return true; },
+    handleUploadError: () => undefined,
+    applyItems: items => applied.push(items),
+    refreshFailed: () => undefined
+  });
+  const photo = (name = 'a.jpg') => new File(['bytes'], name, { type: 'image/jpeg' });
+  const removed = () => calls.filter(call => call.path.startsWith('/api/media/blob/remove/')).length;
+  const attaches = () => calls.filter(call => call.method === 'POST');
+  return { uploads, calls, applied, admitted, state, photo, removed, attaches, blobGates, abortGates };
+}
+
+test('a lost attach answer keeps its blobs and Retry re-sends the same media ID, never a second upload', async () => {
+  // The first attach fails before an answer arrives and the day doesn't list it yet: the outcome is unknown.
+  const h = dayUploadHarness({ attach: call => (call === 1 ? new TypeError('Failed to fetch') : undefined) });
+  const uploads = h.uploads;
+  await uploads.upload([h.photo()]);
+  // The lost answer: the GET found nothing (attach call 1 threw before recording), so it stays pending.
+  assert.equal(uploads.failures.value.length, 1);
+  const failure = uploads.failures.value[0]!;
+  assert.equal(failure.stage, 'attach');
+  assert.ok(failure.pendingAttach, 'payload kept for a resend');
+  assert.equal(h.removed(), 0, 'blobs kept: the attach may have committed');
+  const firstId = failure.pendingAttach!.body.mediaId;
+  const blobUploadsBefore = h.admitted.length;
+  await uploads.retry();
+  assert.equal(uploads.failures.value.length, 0);
+  const posts = h.attaches();
+  assert.equal(posts.length, 2);
+  assert.equal(posts[1]!.body.mediaId, firstId, 'the same media ID is re-sent');
+  assert.equal(h.admitted.length, blobUploadsBefore, 'no new quota check or upload for stored blobs');
+  assert.deepEqual(h.state.items.map(item => item.id), [firstId]);
+});
+
+test('a refused attach removes its blobs and Retry uploads the file again', async () => {
+  const h = dayUploadHarness({ attach: call => (call === 1 ? { statusCode: 409 } : undefined) });
+  await h.uploads.upload([h.photo()]);
+  assert.equal(h.uploads.failures.value.length, 1);
+  assert.equal(h.uploads.failures.value[0]!.pendingAttach, undefined);
+  assert.equal(h.removed(), 2, 'original and preview removed');
+  await h.uploads.retry();
+  assert.equal(h.uploads.failures.value.length, 0);
+  assert.equal(h.admitted.length, 2, 'a fresh upload');
+  assert.equal(h.state.items.length, 1);
+});
+
+test('cancel while blobs upload removes what was stored, attaches nothing and records no failure', async () => {
+  const h = dayUploadHarness({ holdBlobs: true });
+  // Two images upload side by side (original + preview each); the third waits its turn.
+  const running = h.uploads.upload([h.photo('a.jpg'), h.photo('b.jpg'), h.photo('c.jpg')]);
+  while (h.blobGates.length < 4) await new Promise(resolve => setTimeout(resolve, 0));
+  h.blobGates[0]!(); // the first original finished; everything else is still uploading
+  const cancelled = h.uploads.cancel();
+  assert.equal(h.uploads.canceling.value, true);
+  await cancelled;
+  await running;
+  assert.equal(h.uploads.uploading.value, false);
+  assert.equal(h.uploads.failures.value.length, 0);
+  assert.equal(h.attaches().length, 0);
+  assert.equal(h.removed(), 1, 'the finished original is removed');
+  assert.equal(h.blobGates.length, 4, 'the third file never started');
+});
+
+test('offline files wait without a billing check and go when the connection returns', async () => {
+  const h = dayUploadHarness({ offline: true });
+  await h.uploads.upload([h.photo()]);
+  assert.equal(h.admitted.length, 0, 'no quota check while offline (it would open the paywall)');
+  assert.equal(h.uploads.failures.value[0]!.offline, true);
+  assert.match(h.uploads.failures.value[0]!.reason, /offline/);
+  h.state.offline = false;
+  await h.uploads.retry({ offlineOnly: true });
+  assert.equal(h.uploads.failures.value.length, 0);
+  assert.equal(h.state.items.length, 1);
+});
+
+test('a batch attaches to the day it started on and stays out of another day it ends on', async () => {
+  const h = dayUploadHarness({ holdBlobs: true, attach: call => (call === 1 ? { statusCode: 500 } : undefined) });
+  const running = h.uploads.upload([h.photo('a.jpg'), h.photo('b.jpg')]);
+  while (h.blobGates.length < 4) await new Promise(resolve => setTimeout(resolve, 0));
+  h.state.dateKey = '2026-11-29';
+  for (const open of h.blobGates) open();
+  await running;
+  assert.ok(h.attaches().every(call => call.path === '/api/day/2026-11-30/media'));
+  assert.equal(h.applied.length, 0, 'the shown day is not overwritten');
+  assert.equal(h.uploads.failures.value.length, 0, 'failures belong to the other day');
+});
+
+test('Retry and reconnect never send one account\'s files under another account switched in place', async () => {
+  const h = dayUploadHarness({ offline: true });
+  await h.uploads.upload([h.photo()]);
+  assert.equal(h.uploads.failures.value[0]!.userId, 'u');
+  h.state.userId = 'someone-else';
+  h.state.offline = false;
+  const before = h.calls.length;
+  await h.uploads.retry({ offlineOnly: true });
+  await h.uploads.retry();
+  assert.equal(h.calls.length, before, 'no request at all for the other account');
+  assert.equal(h.uploads.failures.value.length, 0);
+});
+
+test('an account switch during a batch stops it before any attach', async () => {
+  const h = dayUploadHarness({ holdBlobs: true });
+  const running = h.uploads.upload([h.photo()]);
+  while (h.blobGates.length < 2) await new Promise(resolve => setTimeout(resolve, 0));
+  h.state.userId = 'someone-else';
+  for (const open of h.blobGates) open();
+  await running;
+  assert.equal(h.attaches().length, 0);
+  assert.equal(h.removed(), 0, 'no removal under the other session');
+  assert.equal(h.uploads.failures.value.length, 0);
+});
+
+for (const committed of [false, true]) {
+  test(`cancel during an unanswered attach (${committed ? 'committed' : 'dropped'}) never sends it again, even after reconnect`, async () => {
+    let release!: () => void;
+    const gate = new Promise<void>(resolve => { release = resolve; });
+    let entered!: () => void;
+    const attaching = new Promise<void>(resolve => { entered = resolve; });
+    const h = dayUploadHarness({
+      attach: async (call, body, state) => {
+        if (call !== 1) return undefined;
+        entered();
+        await gate;
+        if (committed) state.items = [...state.items, { id: body.mediaId }];
+        return new TypeError('Failed to fetch');
+      }
+    });
+    const running = h.uploads.upload([h.photo()]);
+    await attaching;
+    h.state.offline = true;
+    const cancelled = h.uploads.cancel();
+    h.state.offline = false; // the connection is back while it reconciles
+    release();
+    await cancelled;
+    await running;
+    await h.uploads.retry({ offlineOnly: true }); // a reconnect event afterwards
+    await h.uploads.retry();
+    assert.equal(h.attaches().length, 1, 'one attach only');
+    assert.equal(h.uploads.failures.value.length, 0);
+    assert.equal(h.state.items.length, committed ? 1 : 0);
+    // Committed: the day lists it, so it stays. Dropped: its blobs go (the server would keep them if referenced).
+    assert.equal(h.removed(), committed ? 0 : 2);
+  });
+}
+
+test('cancel settles only after the transfers have been aborted', async () => {
+  const h = dayUploadHarness({ holdBlobs: true, holdAborts: true });
+  const running = h.uploads.upload([h.photo()]);
+  while (h.blobGates.length < 2) await new Promise(resolve => setTimeout(resolve, 0));
+  let settled = false;
+  const cancelled = h.uploads.cancel().then(() => { settled = true; });
+  while (h.abortGates.length < 2) await new Promise(resolve => setTimeout(resolve, 0));
+  await new Promise(resolve => setTimeout(resolve, 5));
+  assert.equal(settled, false, 'still stopping while storage hasn\'t answered');
+  assert.equal(h.uploads.uploading.value, true);
+  for (const open of h.abortGates) open();
+  await cancelled;
+  await running;
+  assert.equal(settled, true);
+  assert.equal(h.uploads.uploading.value, false);
+});
+
+test('an unanswered attach that the final day list shows is not left as a failure', async () => {
+  const h = dayUploadHarness({
+    attach: (call, body, state) => {
+      if (call !== 1) return undefined;
+      state.items = [...state.items, { id: body.mediaId }];
+      return new TypeError('Failed to fetch');
+    },
+    get: (call, items) => (call === 1 ? [] : items)
+  });
+  await h.uploads.upload([h.photo()]);
+  assert.equal(h.uploads.failures.value.length, 0);
+  assert.equal(h.applied.at(-1)?.length, 1, 'the gallery shows it');
+  assert.equal(h.attaches().length, 1);
+});
+
+test('part retries wait for Retry-After only when it is sent, up to the server\'s 60 s', () => {
+  const response = (status: number, headers: Record<string, string>) => ({ statusCode: status, response: { status, headers: new Headers(headers) } });
+  assert.equal(partRetryDelayMs(response(502, {}), 0), 500, 'no header: backoff, not an instant retry');
+  assert.equal(partRetryDelayMs(response(502, {}), 3), 4000);
+  assert.equal(partRetryDelayMs(response(429, { 'retry-after': '60' }), 0), 60_000);
+  assert.equal(partRetryDelayMs(response(429, { 'retry-after': '120' }), 1), 1000, 'too long to wait: backoff');
+  assert.equal(partRetryDelayMs(new TypeError('Failed to fetch'), 2), 2000);
 });
