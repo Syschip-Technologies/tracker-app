@@ -81,6 +81,10 @@ test('our own comparisons ask what readers look for and highlight what only one 
     assert.equal(row('Life story timeline')?.only, 0, `${page.id}: the life story is ours alone`);
     assert.equal(row('Habit tracking')?.only, 0, `${page.id}: habit tracking is ours alone`);
     assert.ok(page.faqs.some(item => /isn't end-to-end encrypted/.test(item.a)), `${page.id}: FAQ answers encryption`);
+    // Where the other app only partly has it, our answer names the difference (owner, 2026-12-03).
+    for (const item of page.table?.rows ?? []) {
+      if (item.cells[1]?.mark === 'partly') assert.ok(item.cells[0]?.title, `${page.id}: "${item.label}" says what All My Days adds`);
+    }
     assert.ok(!page.table?.rows.some(item => /encryption|^Export|import/i.test(item.label)), `${page.id}: no encryption, export or import row`);
   }
   for (const page of CONTENT_PAGES) {
@@ -130,7 +134,7 @@ test('tables are read at a glance: ticks and a few words per answer', () => {
       for (const cell of row.cells) {
         assert.ok(plain(cell.title ?? '').length <= 30, `${page.id}: "${row.label}" words: ${cell.title}`);
         assert.ok(plain(cell.sub ?? '').length <= 34, `${page.id}: "${row.label}" line: ${cell.sub}`);
-        for (const pill of cell.pills ?? []) assert.ok(pill.length <= 10, `${page.id}: "${row.label}" pill: ${pill}`);
+        for (const pill of cell.pills ?? []) assert.ok(pill.length <= 12, `${page.id}: "${row.label}" pill: ${pill}`);
       }
     }
   }

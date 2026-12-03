@@ -21,6 +21,13 @@ const OUR_MEDIA = yes()
 const OUR_DEVICES = runsOn('iPhone', 'Android', 'Web')
 const OUR_PRICE = say(`${OURS.annual} a year`, `${OURS.monthly} a month`)
 const STREAKS_ONLY = partly('Journaling streaks only')
+/**
+ * Where the other app only partly has a feature (a yellow dash), our cell names the matching difference, briefly
+ * (owner, 2026-12-03). Media: up to MAX_DAY_MEDIA_ITEMS (50) photos and videos a day, on the trial and Pro alike.
+ */
+const OUR_ANY_HABIT = yes('Any habit, with reminders')
+const OUR_MEDIA_DAILY = yes('Up to 50 a day, video too')
+const OUR_LOOK_BACK_ALL = yes('Days, memories, milestones')
 
 /**
  * One ticked line each: what All My Days does that a journal for today's entry doesn't (owner, 2026-12-03), opening
@@ -57,10 +64,10 @@ export const dayOne: ContentPage = {
     rows: [
       { label: 'Daily journal', cells: [OUR_DAILY, yes()] },
       { label: 'Life story timeline', cells: [OUR_STORY, no()], only: 0 },
-      { label: 'Habit tracking', cells: [OUR_HABITS, STREAKS_ONLY], only: 0 },
-      { label: 'Looking back', cells: [OUR_LOOK_BACK, yes('On This Day')] },
+      { label: 'Habit tracking', cells: [OUR_ANY_HABIT, STREAKS_ONLY], only: 0 },
+      { label: 'Brings back past days', cells: [OUR_LOOK_BACK, yes('On This Day')] },
       { label: 'Writing help', cells: [OUR_HELP, yes()] },
-      { label: 'Photos and videos', cells: [OUR_MEDIA, partly('1 free, 30 paid')] },
+      { label: 'Photos and videos', cells: [OUR_MEDIA_DAILY, partly('1 free, 30 paid')] },
       { label: 'Devices', cells: [OUR_DEVICES, runsOn('iPhone', 'iPad', 'Mac', 'Android', 'Windows', 'Web')] },
       { label: 'Price (US)', cells: [OUR_PRICE, say('$49.99 a year', 'No monthly · free plan')] }
     ]
@@ -114,8 +121,8 @@ export const appleJournal: ContentPage = {
     rows: [
       { label: 'Daily journal', cells: [OUR_DAILY, yes()] },
       { label: 'Life story timeline', cells: [OUR_STORY, no()], only: 0 },
-      { label: 'Habit tracking', cells: [OUR_HABITS, STREAKS_ONLY], only: 0 },
-      { label: 'Looking back', cells: [OUR_LOOK_BACK, no()], only: 0 },
+      { label: 'Habit tracking', cells: [OUR_ANY_HABIT, STREAKS_ONLY], only: 0 },
+      { label: 'Brings back past days', cells: [OUR_LOOK_BACK, no()], only: 0 },
       { label: 'Writing help', cells: [OUR_HELP, yes()] },
       { label: 'Photos and videos', cells: [OUR_MEDIA, yes()] },
       { label: 'Devices', cells: [OUR_DEVICES, runsOn('iPhone', 'iPad', 'Mac')], only: 0 },
@@ -170,11 +177,11 @@ export const journey: ContentPage = {
       { label: 'Daily journal', cells: [OUR_DAILY, yes()] },
       { label: 'Life story timeline', cells: [OUR_STORY, no()], only: 0 },
       { label: 'Habit tracking', cells: [OUR_HABITS, no()], only: 0 },
-      { label: 'Looking back', cells: [OUR_LOOK_BACK, partly('Throwback, paid only')] },
+      { label: 'Brings back past days', cells: [OUR_LOOK_BACK_ALL, partly('Throwback, paid only')] },
       { label: 'Writing help', cells: [OUR_HELP, yes('An AI companion')] },
-      { label: 'Photos and videos', cells: [OUR_MEDIA, yes('20 per entry, paid')] },
-      { label: 'Devices', cells: [OUR_DEVICES, runsOn('iPhone', 'iPad', 'Mac', 'Android', 'Windows', 'Web', 'Linux', 'Wear OS')] },
-      { label: 'Price (US)', cells: [OUR_PRICE, say('$49.99 a year', '$6.99 a month · free plan')] }
+      { label: 'Photos and videos', cells: [OUR_MEDIA_DAILY, partly('Free: limited photos, no video')] },
+      { label: 'Devices', cells: [OUR_DEVICES, runsOn('iPhone', 'iPad', 'Mac', 'Android', 'Windows', 'Web', 'Linux', 'Apple Watch', 'Wear OS')] },
+      { label: 'Price (US)', cells: [OUR_PRICE, say('$49.99 a year', '$6.99 a month in app · free plan')] }
     ]
   },
   strengths: STORY_STRENGTHS,

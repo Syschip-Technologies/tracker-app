@@ -94,7 +94,7 @@ export const appleJournalAlternatives: ContentPage = {
       { label: 'Windows', cells: [yes(), yes(), yes('Paid app')] },
       { label: 'Web', cells: [yes(), yes(), no()] },
       { label: 'Imports Apple Journal', cells: [say('On iPhone or Mac'), say('On its desktop apps'), say('On its Apple apps')] },
-      { label: 'Price (US)', cells: [say('$49.99 a year', 'No monthly · free plan'), say('$49.99 a year', '$6.99 a month · free plan'), say('Pro paid once', 'Free version; paid on Windows')] },
+      { label: 'Price (US)', cells: [say('$49.99 a year', 'No monthly · free plan'), say('$49.99 a year', '$6.99 a month in app · free plan'), say('Pro paid once', 'Free version; paid on Windows')] },
       { label: 'End-to-end encryption', cells: [yes('By default for new journals'), say('Optional', 'You turn it on'), say('Optional beta', 'Off by default')] }
     ]
   },
