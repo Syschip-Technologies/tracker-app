@@ -1,7 +1,8 @@
 // Each app's look on the comparison pages (owner, 2026-12-02): its own colour, and its own icon where its owner's
-// rules allow one. Apple's trademark guidelines allow its icons only under a written licence from Apple, so Apple
-// Journal appears by name alone, in our typeface, with a colour of our choosing. A name always identifies the app;
-// the icon only decorates it. The icons are copies served from public/compare/logos, never hotlinked.
+// rules allow one. Apple's trademark guidelines allow its icons and the Apple logo only under a written licence from
+// Apple, so Apple Journal shows a generic journal symbol we drew (owner, 2026-12-03), in a colour of our choosing,
+// never Apple's artwork. A name always identifies the app; the icon only decorates it. The icons are copies served
+// from public/compare/logos, never hotlinked, and every one sits on the same tile (MarketingAppIcon).
 export type BrandId = 'all-my-days' | 'day-one' | 'apple-journal' | 'journey' | 'diarium'
 
 export type Brand = {
@@ -12,15 +13,19 @@ export type Brand = {
   hue: string
   /** Deep tone: a filled half of the opening, with white text at 4.5:1 or more. */
   deep: string
-  logo?: string
+  logo: string
+  /** The icon is a full tile of its own (an app icon); otherwise it is a mark, inset on a tile. */
+  full?: boolean
+  /** The tile behind a mark (default: a tint of the app's colour). */
+  plate?: string
 }
 
 export const BRANDS: Record<BrandId, Brand> = {
-  'all-my-days': { name: 'All My Days', hue: '#3b82f6', deep: '#1d4ed8', logo: '/brand/mark-small.svg' },
-  'day-one': { name: 'Day One', hue: '#4ec1fc', deep: '#1e75ae', logo: '/compare/logos/day-one.svg' },
-  'apple-journal': { name: 'Apple Journal', company: 'Apple', hue: '#c77dff', deep: '#7c3aed' },
-  'journey': { name: 'Journey', hue: '#00c8ed', deep: '#00687b', logo: '/compare/logos/journey.webp' },
-  'diarium': { name: 'Diarium', hue: '#5875f7', deep: '#3a52d6', logo: '/compare/logos/diarium.webp' }
+  'all-my-days': { name: 'All My Days', hue: '#3b82f6', deep: '#1d4ed8', logo: '/brand/mark-small.svg', plate: '#fff' },
+  'day-one': { name: 'Day One', hue: '#4ec1fc', deep: '#1e75ae', logo: '/compare/logos/day-one.svg', plate: '#fff' },
+  'apple-journal': { name: 'Apple Journal', company: 'Apple', hue: '#c77dff', deep: '#7c3aed', logo: '/compare/logos/journal-symbol.svg', full: true },
+  'journey': { name: 'Journey', hue: '#00c8ed', deep: '#00687b', logo: '/compare/logos/journey.webp', full: true },
+  'diarium': { name: 'Diarium', hue: '#5875f7', deep: '#3a52d6', logo: '/compare/logos/diarium.webp', full: true }
 }
 
 /** The brand a table column names, if it names an app. */

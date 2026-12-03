@@ -9,9 +9,10 @@ import { LEGAL_COMPANY } from '~/utils/legal'
 
 // Invariants: one layout for every comparison and guide page (lib/marketing/pages.ts), built for a reader deciding
 // (owner, 2026-11-30; look from the owner's references, 2026-12-02):
-// - The opening says who checked the page and when, then answers. A page about two apps (`matchup`) opens split
-//   between their colours, with both names and a VS disc between them as the title; the disc sits on the split at
-//   every width, and the names are sized to stay on one line each. Other pages open on their app's glow.
+// - The opening answers (no "checked" line: the date is under the table, owner 2026-12-03). A page about two apps
+//   (`matchup`) opens split between their colours, with each name beside its app's icon (MarketingAppIcon) and a
+//   VS disc between them as the title; the disc sits on the split at every width, and icon and name
+//   are sized together to stay on one line each. Other pages open on their app's glow.
 // - The table follows as a wide glass band (MarketingTable), with one line under it on when its details were
 //   gathered and who we aren't affiliated with; the page lists no sources (owner, 2026-12-02).
 // - Everything else reads in one centred column, briefly: short sections and short answers.
@@ -97,14 +98,10 @@ usePublicPageSeo({
 <template>
   <main class="article" :class="`article-${page.kind}`" :style="tones">
     <header class="article-head" :class="{ 'is-matchup': matchup }">
-      <p class="head-pill">
-        <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2.5" y="3.5" width="11" height="10" rx="2" /><path d="M2.5 7h11M5.5 2v3M10.5 2v3" /></svg>
-        Checked <time :datetime="page.reviewed">{{ reviewedLabel }}</time> by All My Days
-      </p>
       <h1 v-if="matchup" class="vs-title">
-        <span class="vs-name">{{ matchup[0]!.name }}</span>
+        <span class="vs-name"><MarketingAppIcon :brand="matchup[0]!" class="vs-icon" />{{ matchup[0]!.name }}</span>
         <span class="vs-disc"><span> vs </span></span>
-        <span class="vs-name">{{ matchup[1]!.name }}</span>
+        <span class="vs-name"><MarketingAppIcon :brand="matchup[1]!" class="vs-icon" />{{ matchup[1]!.name }}</span>
       </h1>
       <h1 v-else class="title article-title">{{ page.title }} <span class="accent">{{ page.accent }}</span></h1>
       <div class="article-answer">
@@ -275,7 +272,6 @@ usePublicPageSeo({
 }
 
 .article-title {
-  margin-top: 24px;
   font-size: clamp(34px, 4.6vw, 56px);
   text-wrap: balance;
 }
@@ -285,17 +281,17 @@ usePublicPageSeo({
   display: block;
 }
 
-/* Both names on one line each, the disc exactly between them; the type is sized so the longer name fits. */
+/* Both names on one line each, the disc exactly between them; the type is sized so the longer name and its icon
+   (0.7em plus a 0.24em gap, on both sides) fit. */
 .vs-title {
   position: relative;
   display: grid;
   grid-template-columns: 1fr auto 1fr;
   align-items: center;
   gap: clamp(14px, 2vw, 28px);
-  margin-top: 28px;
   color: #fff;
   font-family: var(--lp-display);
-  font-size: clamp(40px, calc((min(100vw, 1240px) - 2 * var(--lp-gutter) - 56px) / (var(--vs-longest) * 1.04 + 0.86)), 112px);
+  font-size: clamp(36px, calc((min(100vw, 1240px) - 2 * var(--lp-gutter) - 56px) / (var(--vs-longest) * 1.04 + 2.74)), 88px);
   font-weight: 600;
   letter-spacing: -0.035em;
   line-height: 1.05;
@@ -312,7 +308,14 @@ usePublicPageSeo({
 }
 
 .vs-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.24em;
   white-space: nowrap;
+}
+
+.vs-icon {
+  --icon: 0.7em;
 }
 
 .vs-name:first-child {
@@ -708,7 +711,7 @@ usePublicPageSeo({
     grid-template-columns: minmax(0, 1fr);
     justify-items: center;
     gap: 12px;
-    font-size: clamp(34px, calc((100vw - 2 * var(--lp-gutter)) / (var(--vs-longest) * 0.54)), 64px);
+    font-size: clamp(30px, calc((100vw - 2 * var(--lp-gutter)) / (var(--vs-longest) * 0.54 + 0.94)), 56px);
   }
 
   .vs-name:first-child,

@@ -39,11 +39,11 @@ export const HUB = {
   accent: 'Find the one that fits.',
   answer: 'Most journal apps record today. All My Days drafts the story of your whole life, with a daily journal and habits beside it. See how they compare.' as Rich,
   groups: [
-    { eyebrow: 'Side by side', title: 'All My Days compared', pages: ['compare-day-one', 'compare-apple-journal', 'compare-journey'] },
-    { eyebrow: 'Head to head', title: 'Choosing between other apps', pages: ['compare-day-one-vs-apple-journal', 'compare-day-one-vs-journey', 'compare-day-one-vs-diarium'] },
-    { eyebrow: 'Switching', title: 'Alternatives and prices', pages: ['compare-day-one-alternatives', 'compare-apple-journal-alternatives', 'compare-day-one-pricing'] },
-    { eyebrow: 'Guides', title: 'Do it yourself', pages: ['guide-life-timeline'] }
-  ] satisfies { eyebrow: string, title: string, pages: PublicPage[] }[],
+    { title: 'All My Days', accent: 'compared', pages: ['compare-day-one', 'compare-apple-journal', 'compare-journey'] },
+    { title: 'Choosing between', accent: 'other apps', pages: ['compare-day-one-vs-apple-journal', 'compare-day-one-vs-journey', 'compare-day-one-vs-diarium'] },
+    { title: 'Alternatives', accent: 'and prices', pages: ['compare-day-one-alternatives', 'compare-apple-journal-alternatives', 'compare-day-one-pricing'] },
+    { title: 'Do it', accent: 'yourself', pages: ['guide-life-timeline'] }
+  ] satisfies { title: string, accent: string, pages: PublicPage[] }[],
   reviewed: CHECKED,
   closing: { title: 'Start with', accent: 'the years you remember.' }
 }

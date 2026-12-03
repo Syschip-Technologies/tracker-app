@@ -70,17 +70,24 @@ test('pages are dated, sourced where they make claims, and place the All My Days
   }
 });
 
-test('our own comparisons state each material trade-off', () => {
-  // Marketing pages, truthful (owner, 2026-11-29). Where it runs and the missing import stay in the rows a reader
-  // compares; the table has no encryption or export rows (owner, 2026-12-02), so no end-to-end encryption is
-  // answered in the FAQ.
+test('our own comparisons ask what readers look for and highlight what only one app has', () => {
+  // Marketing pages, truthful (owner, 2026-11-29). Rows are a reader's questions, with no encryption, export or import
+  // rows (owner, 2026-12-02 and 2026-12-03), so no end-to-end encryption is answered in the FAQ. The pages launch
+  // with the apps, so All My Days runs on iPhone, Android and the web.
   for (const page of CONTENT_PAGES.filter(item => item.kind === 'ours')) {
-    const cell = (label: string) => page.table?.rows.find(row => row.label === label)?.cells[0];
-    assert.equal(cell('Devices'), OURS.devices, `${page.id}: devices row`);
-    assert.match(JSON.stringify([page.table, page.sections]), /Not yet|isn't available yet|can't import/, `${page.id}: no import`);
+    const row = (label: string) => page.table?.rows.find(item => item.label === label);
+    assert.equal(row('Devices')?.cells[0], OURS.devices, `${page.id}: devices row`);
+    assert.equal(row('Life story timeline')?.only, 0, `${page.id}: the life story is ours alone`);
+    assert.equal(row('Habit tracking')?.only, 0, `${page.id}: habit tracking is ours alone`);
     assert.ok(page.faqs.some(item => /isn't end-to-end encrypted/.test(item.a)), `${page.id}: FAQ answers encryption`);
-    assert.ok(!page.table?.rows.some(row => /encryption|^Export$/i.test(row.label)), `${page.id}: no encryption or export row`);
+    assert.ok(!page.table?.rows.some(item => /encryption|^Export|import/i.test(item.label)), `${page.id}: no encryption, export or import row`);
   }
+  for (const page of CONTENT_PAGES) {
+    for (const item of page.table?.rows ?? []) {
+      if (item.only !== undefined) assert.ok(item.only >= 0 && item.only < page.table!.columns.length, `${page.id}: ${item.label}`);
+    }
+  }
+  assert.doesNotMatch(JSON.stringify(CONTENT_PAGES), /coming soon/i);
 });
 
 test('two-app pages face off; our own put All My Days first and say where it is stronger', () => {
@@ -101,9 +108,10 @@ test('two-app pages face off; our own put All My Days first and say where it is 
   }
 });
 
-test('app icons are our own copies, and Apple Journal appears by name only', () => {
-  // Apple's trademark guidelines allow its icons only under a written licence (owner, 2026-12-02).
-  assert.equal(BRANDS['apple-journal'].logo, undefined);
+test('app icons are our own copies, and Apple Journal shows only a generic symbol we drew', () => {
+  // Apple's trademark guidelines allow its icons and the Apple logo only under a written licence (owner, 2026-12-02
+  // and 2026-12-03).
+  assert.equal(BRANDS['apple-journal'].logo, '/compare/logos/journal-symbol.svg');
   for (const brand of Object.values(BRANDS)) {
     if (brand.logo) assert.ok(existsSync(`public${brand.logo}`), `${brand.name}: ${brand.logo} is served from public/`);
   }

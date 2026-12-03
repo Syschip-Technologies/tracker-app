@@ -40,17 +40,17 @@ export function publicPageAt(pathname: string): PublicPage | null {
 export const PUBLIC_PAGE_VERSIONS: Record<PublicPage, readonly string[]> = {
   'landing': ['2026-11-11'],
   'pricing': ['2026-11-03'],
-  'compare': ['2026-11-29'],
-  'compare-day-one': ['2026-11-29'],
-  'compare-apple-journal': ['2026-11-29'],
-  'compare-journey': ['2026-11-29'],
-  'compare-day-one-vs-apple-journal': ['2026-11-29'],
-  'compare-day-one-vs-journey': ['2026-11-29'],
-  'compare-day-one-vs-diarium': ['2026-11-29'],
-  'compare-day-one-alternatives': ['2026-11-29'],
-  'compare-apple-journal-alternatives': ['2026-11-29'],
-  'compare-day-one-pricing': ['2026-11-29'],
-  'guide-life-timeline': ['2026-11-29']
+  'compare': ['2026-11-29', '2026-12-03'],
+  'compare-day-one': ['2026-11-29', '2026-12-03'],
+  'compare-apple-journal': ['2026-11-29', '2026-12-03'],
+  'compare-journey': ['2026-11-29', '2026-12-03'],
+  'compare-day-one-vs-apple-journal': ['2026-11-29', '2026-12-03'],
+  'compare-day-one-vs-journey': ['2026-11-29', '2026-12-03'],
+  'compare-day-one-vs-diarium': ['2026-11-29', '2026-12-03'],
+  'compare-day-one-alternatives': ['2026-11-29', '2026-12-03'],
+  'compare-apple-journal-alternatives': ['2026-11-29', '2026-12-03'],
+  'compare-day-one-pricing': ['2026-11-29', '2026-12-03'],
+  'guide-life-timeline': ['2026-11-29', '2026-12-03']
 }
 
 /**

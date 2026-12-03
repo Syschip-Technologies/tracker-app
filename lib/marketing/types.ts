@@ -14,8 +14,8 @@ export type ContentSection = { id: string, title: string, blocks: ContentBlock[]
 
 /**
  * One comparison table, built to be scanned (owner, 2026-11-30; 2026-12-02): rows are the reader's questions, and
- * every cell is a short answer of a few words (tests cap the length); a cell that opens with Yes, No or Not yet gets
- * a mark. A column that names an app carries that app's icon and colour (lib/marketing/brands.ts). The table has no
+ * every cell is a short answer of a few words (tests cap the length); a cell that opens with Yes, No, Not yet or None
+ * listed gets a mark. A column that names an app carries that app's icon (lib/marketing/brands.ts). The table has no
  * notes and the page lists no sources (owner, 2026-12-02): one line under it says when the details were gathered,
  * so any qualifier a reader needs fits in its cell, a section or an answer. On our own comparisons All My Days is
  * the first column, marked as ours. It follows the opening unless `after` names a section.
@@ -26,7 +26,11 @@ export type ContentTable = {
   columns: string[]
   /** The column that is All My Days (our own comparisons). */
   ours?: number
-  rows: { label: string, cells: Rich[] }[]
+  /**
+   * `only`: the column of the one app that has this row's feature (owner, 2026-12-03); the row is highlighted and
+   * names that app.
+   */
+  rows: { label: string, cells: Rich[], only?: number }[]
 }
 
 /**
@@ -38,9 +42,9 @@ export type ContentExample = { after: 'opening' | 'table' | string, title: strin
 /**
  * A comparison or guide page.
  * - `ours` compares All My Days with one app: the opening answers with what All My Days does, beside the trial,
- *   then the table puts All My Days first, with rows for what only it does, and "Where All My Days is stronger"
- *   shows the product. Where it runs and the missing import stay in their rows; no end-to-end encryption is
- *   answered in the FAQ (no encryption or export rows, owner 2026-12-02).
+ *   then the table puts All My Days first, in rows for what a reader choosing a journal looks for, the features
+ *   only one app has highlighted, and "Where All My Days is stronger" shows the product. No encryption, export or
+ *   import rows (owner, 2026-12-02 and 2026-12-03); no end-to-end encryption is answered in the FAQ.
  * - `others` compares other apps: the answer and verdict first; All My Days appears only in the labelled panel.
  * - `guide` teaches a method and places the panel where the reader would otherwise start by hand.
  */
