@@ -189,9 +189,12 @@ usePublicPageSeo({
                     <span><MarketingRich :text="item" /></span>
                   </li>
                 </ul>
-                <ul v-else-if="'chips' in block" class="article-chips">
-                  <li v-for="item in block.chips" :key="item">{{ item }}</li>
-                </ul>
+                <div v-else-if="'chips' in block" class="article-chips">
+                  <p v-if="block.label" class="chips-label">{{ block.label }}</p>
+                  <ul>
+                    <li v-for="item in block.chips" :key="item">{{ item }}</li>
+                  </ul>
+                </div>
                 <ol v-else class="article-steps">
                   <li v-for="step in block.steps" :key="step.title">
                     <p class="step-title">{{ step.title }}</p>
@@ -656,7 +659,7 @@ usePublicPageSeo({
 /* Ticked lines, as "Where All My Days is stronger", for what a reader should include or check. */
 .article-ticks {
   display: grid;
-  gap: 12px;
+  gap: 16px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -685,12 +688,27 @@ usePublicPageSeo({
   stroke-linejoin: round;
 }
 
-/* Prompts as chips: read at a glance, picked by eye. */
-.article-chips {
+/* Prompts as chips: read at a glance, picked by eye, set apart from what comes before by a rule and their label. */
+.section-body > .article-chips {
+  margin-top: clamp(32px, 4vw, 40px);
+  padding-top: clamp(24px, 3vw, 32px);
+  border-top: 1px solid var(--lp-line);
+}
+
+.chips-label {
+  color: var(--lp-t2);
+  font-family: var(--lp-display);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.article-chips ul {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
-  margin: 0;
+  gap: 10px;
+  margin: 16px 0 0;
   padding: 0;
   list-style: none;
 }

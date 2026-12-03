@@ -1,7 +1,8 @@
 // Guides, in the owner's voice (docs/voice.md). They open with a filled-in example, teach a method that works with
 // paper or any app, and offer Life Setup where the reader would otherwise start by hand (owner, 2026-11-29). Built
 // for what searchers want, to make one now (owner, 2026-12-03): a short answer with the trial, the example, one-line
-// steps, ticked lines and prompt chips, a ticks table, the panel and four short answers.
+// steps, ticked lines and prompt chips, a ticks table, the panel and four short answers (no school-project section,
+// owner 2026-12-03).
 import { CHECKED } from '../apps'
 import { no, partly, yes } from '../cells'
 import type { ContentPage } from '../types'
@@ -59,8 +60,8 @@ export const lifeTimeline: ContentPage = {
             '**Photos:** the best one or two per memory'
           ]
         },
-        { p: '**Stuck? Try one of these:**' },
         {
+          label: 'Stuck? Try one of these',
           chips: [
             'Where did you live at 10, 20 and 30?',
             'Your first job',
@@ -79,13 +80,6 @@ export const lifeTimeline: ContentPage = {
       title: 'Paper, a spreadsheet or an app?',
       blocks: [
         { p: 'Paper for a first go, a spreadsheet once the dates multiply, an app for photos and years of adding. Whichever you choose, keep a copy somewhere else.' }
-      ]
-    },
-    {
-      id: 'school-project',
-      title: 'For a school project',
-      blocks: [
-        { p: 'The same method, smaller: eight to twelve events, each with a year, a sentence and a picture. Ask a parent about the early years, and space the years evenly along the line.' }
       ]
     }
   ],

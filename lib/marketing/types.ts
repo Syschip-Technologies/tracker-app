@@ -11,8 +11,8 @@ export type ContentBlock =
   | { steps: { title: string, text: Rich }[] }
   /** Short lines with a green tick each (owner, 2026-12-03: scannable, as "Where All My Days is stronger"). */
   | { ticks: Rich[] }
-  /** Short prompts as chips, read at a glance. */
-  | { chips: string[] }
+  /** Short prompts as chips, read at a glance, under a small label of their own. */
+  | { chips: string[], label?: string }
 
 export type ContentSection = { id: string, title: string, blocks: ContentBlock[] }
 
