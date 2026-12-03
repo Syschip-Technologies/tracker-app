@@ -88,7 +88,7 @@ usePublicPageSeo({
     </div>
 
     <section class="closing tone-b">
-      <h2 class="closing-title">{{ HUB.closing.title }} <span class="accent">{{ HUB.closing.accent }}</span></h2>
+      <h2 class="closing-title">{{ HUB.closing.title }}<br><span class="accent">{{ HUB.closing.accent }}</span></h2>
       <p class="fine hub-closing-fine">{{ OURS.afterTrial }}</p>
       <div class="closing-actions">
         <NuxtLink :to="signupLink(HUB.id, 'closing')" class="btn-solid">Start my story</NuxtLink>
@@ -123,7 +123,7 @@ usePublicPageSeo({
 
 .hub-main {
   --wide: 1080px;
-  padding: clamp(24px, 4vw, 48px) var(--lp-gutter) clamp(96px, 12vw, 140px);
+  padding: clamp(24px, 4vw, 48px) var(--lp-gutter) 24px;
 }
 
 .hub-group,
@@ -223,7 +223,9 @@ usePublicPageSeo({
 
 .hub-basis {
   margin-top: clamp(56px, 7vw, 80px);
-  text-align: center;
+  font-size: 12px;
+  font-style: italic;
+  text-align: right;
 }
 
 /* Phones: smaller icons, same columns. */
