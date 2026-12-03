@@ -46,11 +46,13 @@ test('pages are dated, sourced where they make claims, and place the All My Days
       assert.equal(page.table?.ours, undefined, `${page.id}: no column is ours`);
     }
     if (page.kind === 'others') {
-      // Pages about other apps name All My Days only in the labelled panel, their one pitch (owner, 2026-11-29),
-      // and the panel states the trade-offs those pages weigh beside its trial.
+      // Pages about other apps name All My Days only in the labelled panel, their one pitch (owner, 2026-11-29); the
+      // panel is the pitch alone, with no trade-off lines (owner, 2026-12-03).
       assert.equal(page.closing, undefined, `${page.id}: no closing call to action`);
-      assert.match(page.panel?.caveat ?? '', /end-to-end encrypted/, `${page.id}: panel states no end-to-end encryption`);
-      assert.match(page.panel?.caveat ?? '', /import/, `${page.id}: panel states no import`);
+      // The panel is scanned, not read: three ticked lines of a few words (owner, 2026-12-03).
+      const points = page.panel?.points ?? [];
+      assert.equal(points.length, 3, `${page.id}: the panel has three ticked lines`);
+      for (const line of points) assert.ok(line.replace(/\*\*/g, '').length <= 40, `${page.id}: "${line}" is short`);
       const body = JSON.stringify([page.description, page.answer, page.verdict, page.table, page.example, page.sections, page.faqs]);
       assert.doesNotMatch(body, /All My Days/, `${page.id}: All My Days appears only in the panel`);
     } else {
@@ -145,7 +147,10 @@ test('internal links point at pages that exist, and no page names an AI provider
   const text = JSON.stringify([CONTENT_PAGES, HUB]);
   for (const [, href] of text.matchAll(/\]\((\/[^)\s#]*)/g)) assert.ok(known.has(href!), `link to ${href}`);
   const menu = [...COMPARE_MENU.groups.flatMap(group => group.items), ...COMPARE_MENU.more];
-  for (const link of [...CONTENT_PAGES.flatMap(page => page.panel?.links ?? []), ...menu]) {
+  for (const page of CONTENT_PAGES) {
+    for (const id of page.panel?.compare ?? []) assert.ok(CONTENT_PAGES.some(other => other.id === id && other.kind === 'ours'), `${page.id}: panel compares ${id}`);
+  }
+  for (const link of menu) {
     assert.ok(known.has(link.to), `link to ${link.to}`);
   }
   const listed = HUB.groups.flatMap(group => group.pages);
