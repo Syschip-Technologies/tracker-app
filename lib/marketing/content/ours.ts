@@ -156,7 +156,7 @@ export const appleJournal: ContentPage = {
   faqs: [
     { q: 'Apple Journal is free. Why use All My Days?', a: `Apple Journal is for today's entry on Apple devices. All My Days keeps the story of your whole life, with chapters drafted for you from a few memories and your habits beside a daily journal, on iPhone, Android and the web. Try it free for ${OURS.trialDays} days with no card; then Pro is ${OURS.annual} a year or ${OURS.monthly} a month.` },
     { q: 'Can I use All My Days on Android or Windows?', a: 'Yes. All My Days runs on iPhone, Android and the web, so your story opens on any phone or computer with one account.' },
-    { q: 'Are my entries backed up?', a: 'All My Days backs up your journal and story on our side, away from your devices. Apple says Journal entries sync to iCloud but aren\'t included in iCloud backups; they\'re only in encrypted backups made on a computer.' },
+    { q: 'Are my entries backed up?', a: 'All My Days backs up your journal and story records on our side, away from your devices; a photo or video you delete can\'t be recovered, so keep your originals. Apple says Journal entries sync to iCloud but aren\'t included in iCloud backups; they\'re only in encrypted backups made on a computer.' },
     { q: 'How private is All My Days?', a: `${PRIVACY_ANSWER} Apple lists Journal among the iCloud data that is end-to-end encrypted.` }
   ],
   sources: [SOURCES.appleJournalStore, SOURCES.appleJournalProtect, SOURCES.appleJournalExport, SOURCES.appleICloudSecurity, SOURCES.ourPricing, SOURCES.ourPrivacy],

@@ -28,7 +28,7 @@ export const dayOneAlternatives: ContentPage = {
       { label: 'You want your whole life, not just entries', ours: true, cells: [app('all-my-days', 'All My Days', 'Life story drafted for you'), say('No Day One import yet'), no()] },
       { label: 'You want it free', cells: [app('apple-journal', 'Apple Journal', 'Free on Apple devices'), say('Apple devices only', 'No Android or web'), no()] },
       { label: 'You\'re done with subscriptions', cells: [app('diarium', 'Diarium', 'Pro paid once'), say('No web app'), yes()] },
-      { label: 'You want Linux, a watch or monthly pay', cells: [app('journey', 'Journey', 'Linux, Wear OS, monthly'), say('Encryption is opt-in', 'You turn it on'), yes('No video or audio')] }
+      { label: 'You want Linux, a watch or monthly pay', cells: [app('journey', 'Journey', 'Linux, Wear OS, monthly'), say('Encryption is opt-in', 'You turn it on'), partly('No video or audio')] }
     ]
   },
   sections: [
@@ -39,7 +39,7 @@ export const dayOneAlternatives: ContentPage = {
         {
           steps: [
             { title: 'Export everything', text: 'Export your journal from Day One as JSON with its media, and keep the archive.' },
-            { title: 'Import it', text: 'Journey and Diarium both list a Day One import (Journey leaves out video and audio). Apple Journal doesn\'t.' },
+            { title: 'Import it', text: 'Journey and Diarium both list a Day One import. Journey leaves out video and audio, and on the web needs Journey Cloud Sync ([Journey\'s steps](https://support.journey.cloud/en/categories/import-export-publish/articles/import-day-one)). Apple Journal has no import.' },
             { title: 'Check before you cancel', text: 'Open a few old entries in the new app. Basic is free, so keep your account until you\'re sure.' }
           ]
         }

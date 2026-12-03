@@ -96,7 +96,7 @@ export const dayOneVsJourney: ContentPage = {
     title: 'Quick pick',
     picks: [
       { name: 'Pick Day One if', points: ['You want encryption on, with nothing to set up', 'You want templates, prompts and audio transcription', 'You add lots of photos: up to 30 per entry'] },
-      { name: 'Pick Journey if', points: ['You use Linux or a Wear OS watch', 'You\'d rather pay monthly, or once', 'You\'re arriving from Day One, Apple Journal or Daylio'] }
+      { name: 'Pick Journey if', points: ['You use Linux or a Wear OS watch', 'You\'d rather pay monthly, or once', 'You\'re arriving from Day One (minus video and audio), Apple Journal or Daylio'] }
     ]
   },
   table: {
@@ -111,7 +111,7 @@ export const dayOneVsJourney: ContentPage = {
       { label: 'Devices', cells: [DAY_ONE_DEVICES, runsOn('iPhone', 'iPad', 'Mac', 'Android', 'Windows', 'Web', 'Linux', 'Apple Watch', 'Wear OS')] },
       { label: 'Price (US)', cells: [DAY_ONE_PRICE, say('$49.99 a year', '$6.99 a month in app · free plan')] },
       { label: 'End-to-end encryption', cells: [DAY_ONE_E2EE, say('Optional', 'You turn it on')] },
-      { label: 'Imports', cells: [DAY_ONE_IMPORTS, say('Day One, Daylio', 'Apple Journal on desktop')] }
+      { label: 'Imports', cells: [DAY_ONE_IMPORTS, say('Day One, Daylio', 'No Day One video or audio')] }
     ]
   },
   sections: [
@@ -126,7 +126,7 @@ export const dayOneVsJourney: ContentPage = {
       id: 'moving-between-them',
       title: 'Can you move from Day One to Journey?',
       blocks: [
-        { p: 'Yes, without video and audio, which Journey\'s Day One import leaves out. Export your journal from Day One as JSON with its media, import it in Journey, and check a few entries before you cancel. Going back, Day One\'s Android app imports a Journey export directly.' }
+        { p: 'Yes, without video and audio, which Journey\'s Day One import leaves out. Export your journal from Day One as JSON with its media, import it in Journey ([Journey\'s steps](https://support.journey.cloud/en/categories/import-export-publish/articles/import-day-one); on the web it needs Journey Cloud Sync), and check a few entries before you cancel. Going back, Day One\'s Android app imports a Journey export directly.' }
       ]
     }
   ],
