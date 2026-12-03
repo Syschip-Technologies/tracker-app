@@ -63,11 +63,11 @@ export const dayOne: ContentPage = {
     rows: [
       { label: 'Daily journal', cells: [OUR_DAILY, yes()] },
       { label: 'Life story timeline', cells: [OUR_STORY, no()], only: 0 },
-      { label: 'Habit tracking', cells: [OUR_ANY_HABIT, STREAKS_ONLY], only: 0 },
+      { label: 'Habit tracking', cells: [OUR_ANY_HABIT, STREAKS_ONLY] },
       { label: 'Brings back past days', cells: [OUR_LOOK_BACK, yes('On This Day')] },
       { label: 'Writing help', cells: [OUR_HELP, yes()] },
       { label: 'Photos and videos', cells: [OUR_MEDIA, yes('Up to 30 per entry')] },
-      { label: 'Devices', cells: [OUR_DEVICES, runsOn('iPhone', 'iPad', 'Mac', 'Android', 'Windows', 'Web')] },
+      { label: 'Devices', cells: [OUR_DEVICES, runsOn('iPhone', 'iPad', 'Mac', 'Apple Watch', 'Android', 'Windows', 'Web')] },
       { label: 'Price (US)', cells: [OUR_PRICE, say('$49.99 a year', 'No monthly · free plan')] }
     ]
   },
@@ -120,11 +120,11 @@ export const appleJournal: ContentPage = {
     rows: [
       { label: 'Daily journal', cells: [OUR_DAILY, yes()] },
       { label: 'Life story timeline', cells: [OUR_STORY, no()], only: 0 },
-      { label: 'Habit tracking', cells: [OUR_ANY_HABIT, STREAKS_ONLY], only: 0 },
+      { label: 'Habit tracking', cells: [OUR_ANY_HABIT, STREAKS_ONLY] },
       { label: 'Brings back past days', cells: [OUR_LOOK_BACK, no()], only: 0 },
       { label: 'Writing help', cells: [OUR_HELP, yes()] },
       { label: 'Photos and videos', cells: [OUR_MEDIA, yes()] },
-      { label: 'Devices', cells: [OUR_DEVICES, runsOn('iPhone', 'iPad', 'Mac')], only: 0 },
+      { label: 'Devices', cells: [OUR_DEVICES, runsOn('iPhone', 'iPad', 'Mac')] },
       { label: 'Price (US)', cells: [OUR_PRICE, say('Free', 'No paid plan')] }
     ]
   },
@@ -175,7 +175,7 @@ export const journey: ContentPage = {
     rows: [
       { label: 'Daily journal', cells: [OUR_DAILY, yes()] },
       { label: 'Life story timeline', cells: [OUR_STORY, no()], only: 0 },
-      { label: 'Habit tracking', cells: [OUR_HABITS, no()], only: 0 },
+      { label: 'Habit tracking', cells: [OUR_ANY_HABIT, partly('Habit tracker template')] },
       { label: 'Brings back past days', cells: [OUR_LOOK_BACK, yes('Throwback')] },
       { label: 'Writing help', cells: [OUR_HELP, yes('An AI companion')] },
       { label: 'Photos and videos', cells: [OUR_MEDIA, yes('Up to 20 per entry')] },

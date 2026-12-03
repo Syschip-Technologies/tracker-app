@@ -203,7 +203,7 @@ const glows = computed(() => {
 
 .cmp thead th.corner {
   width: 26%;
-  color: var(--lp-t3);
+  color: var(--lp-t2);
 }
 
 .cmp-app {

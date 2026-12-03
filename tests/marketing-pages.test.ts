@@ -81,7 +81,6 @@ test('our own comparisons ask what readers look for and highlight what only one 
     // The last row links to the other app's own site (owner, 2026-12-03).
     assert.ok(BRANDS[page.matchup![1]].site?.url.startsWith('https://'), `${page.id}: the other app's site`);
     assert.equal(row('Life story timeline')?.only, 0, `${page.id}: the life story is ours alone`);
-    assert.equal(row('Habit tracking')?.only, 0, `${page.id}: habit tracking is ours alone`);
     assert.ok(page.faqs.some(item => /isn't end-to-end encrypted/.test(item.a)), `${page.id}: FAQ answers encryption`);
     // Where the other app only partly has it, our answer names the difference (owner, 2026-12-03).
     for (const item of page.table?.rows ?? []) {
@@ -91,7 +90,10 @@ test('our own comparisons ask what readers look for and highlight what only one 
   }
   for (const page of CONTENT_PAGES) {
     for (const item of page.table?.rows ?? []) {
-      if (item.only !== undefined) assert.ok(item.only >= 0 && item.only < page.table!.columns.length, `${page.id}: ${item.label}`);
+      if (item.only === undefined) continue;
+      assert.ok(item.only >= 0 && item.only < page.table!.columns.length, `${page.id}: ${item.label}`);
+      // "Only" means every other app has a plain no, not a partial answer (review, 2026-12-03).
+      item.cells.forEach((cell, index) => index === item.only || assert.equal(cell.mark, 'no', `${page.id}: ${item.label} is only in one app`));
     }
   }
   assert.doesNotMatch(JSON.stringify(CONTENT_PAGES), /coming soon/i);
