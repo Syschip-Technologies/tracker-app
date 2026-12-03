@@ -101,7 +101,7 @@ usePublicPageSeo({
       <h1 v-if="matchup" class="vs-title">
         <span class="vs-name"><MarketingAppIcon :brand="matchup[0]!" class="vs-icon" />{{ matchup[0]!.name }}</span>
         <span class="vs-disc"><span> vs </span></span>
-        <span class="vs-name"><MarketingAppIcon :brand="matchup[1]!" class="vs-icon" />{{ matchup[1]!.name }}</span>
+        <span class="vs-name">{{ matchup[1]!.name }}<MarketingAppIcon :brand="matchup[1]!" class="vs-icon" /></span>
       </h1>
       <h1 v-else class="title article-title">{{ page.title }} <span class="accent">{{ page.accent }}</span></h1>
       <div class="article-answer">
