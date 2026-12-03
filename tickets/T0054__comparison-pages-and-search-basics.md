@@ -5,16 +5,17 @@ Created: 2026-11-13 14:18
 
 ## Status
 
-_As of 2026-12-03._ **Redesigned to the owner's references; claims checked (S1a), two left for the owner.**
+_As of 2026-12-03._ **Owner happy with Compare and Guide; independent review (Sol) running; not landed.**
 
-- **Pages (11)**, registry `lib/marketing/`: marketing pages, truthful but written to convert (owner, 2026-11-29).
-- **Look:** split hero with both app icons and a VS disc; a wide glass table, one shade, each app's icon (`brands.ts`, one tile via `MarketingAppIcon`; Apple Journal a generic symbol we drew, per Apple's trademark rules). Hub: four landing-style sections of cards.
-- **Tables:** ticks and crosses, a few words where they sell (tests cap them), names pinned while scrolling; one line on the gathered date (owner, 2026-12-02 and 2026-12-03).
-- **Our comparisons:** answer and "Start my story", table (eight reader questions, a tag on what only one app has, a trial row; no encryption, export or import rows), ticked strengths, switching section, FAQ in our favour, closing; each part a band.
-- **Pages about other apps:** answer, quick pick, table, one labelled panel.
-- **Checked:** 9 page tests; no overflow at 1440, 820 and 360 px.
+- **Pages (11)**, registry `lib/marketing/`: truthful, written to convert (owner, 2026-11-29).
+- **Look:** split hero with both app icons; every part a landing-style band; header is brand plus Compare only; hub in four card sections.
+- **Tables:** ticks (green yes, yellow partly, grey no), a few words where they sell, paid plans like for like, device pills, one gathered-date line.
+- **Our comparisons:** "Try All My Days free", ten reader rows (two only ours), a Try it row with the rival's site, ticked strengths, FAQ in our favour. No encryption, export or import rows.
+- **Other apps' pages:** our criteria order, quick pick, branded panel. The alternatives pages also list All My Days, labelled as ours.
+- **Guide:** quick method for "make one now" intent: example, five steps, prompts, ticks table, panel.
+- **Checked:** 9 page tests; pages at 320 to 1440 px.
 
-**Owner (HUMAN_TO_DO S1–S4):** the claim check's two open items, Search Console and Bing, the Cloudflare crawler setting.
+**Owner (HUMAN_TO_DO S1–S4):** the claim check's open items, Search Console and Bing, the Cloudflare crawler setting.
 
 **Gap:** revisit after the beta's objections (T0045). Paid search stays gated.
 
