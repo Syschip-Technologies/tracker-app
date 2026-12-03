@@ -198,8 +198,7 @@ export const journey: ContentPage = {
     { q: 'What does All My Days do that Journey doesn\'t?', a: STORY_AND_HABITS },
     { q: 'Is All My Days on iPhone and Android?', a: APPS_ANSWER },
     { q: 'How private is All My Days?', a: `${PRIVACY_ANSWER} Journey offers end-to-end encryption on every plan once you turn it on in Journey Cloud Sync; even then, photos and videos are processed on its servers first, and entry dates stay unencrypted.` },
-    { q: 'What happens after the free trial?', a: AFTER_TRIAL_ANSWER },
-    { q: 'Does All My Days work on Linux?', a: 'Yes, in any modern browser, with the same account as your phone.' }
+    { q: 'What happens after the free trial?', a: AFTER_TRIAL_ANSWER }
   ],
   sources: [SOURCES.journeyHome, SOURCES.journeyBasics, SOURCES.journeyMembership, SOURCES.journeyPlans, SOURCES.journeyEncryption, SOURCES.journeyImportExport, SOURCES.journeyImportAppleJournal, SOURCES.ourPricing, SOURCES.ourPrivacy],
   reviewed: CHECKED,

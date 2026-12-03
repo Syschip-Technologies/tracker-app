@@ -389,9 +389,10 @@ const glows = computed(() => {
   stroke-linejoin: round;
 }
 
-.cmp-basis {
+.cmp-basis.fine {
   margin-top: 16px;
-  text-align: center;
+  color: var(--lp-t3);
+  text-align: right;
 }
 
 /* Phones: the question on its own line, then the answers side by side under the pinned column names. */

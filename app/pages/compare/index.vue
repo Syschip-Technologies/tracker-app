@@ -13,7 +13,7 @@ import type { ContentPage } from '~~/lib/marketing/types'
 //   reading it gives; our three comparisons come first. A section with one page shows one wide card.
 // - One line says when the details were gathered and that we aren't affiliated with the apps named; the closing
 //   carries the page's only "Try All My Days free".
-definePageMeta({ layout: 'landing', ssr: true, colorMode: 'dark', footerTone: 'a' })
+definePageMeta({ layout: 'landing', ssr: true, colorMode: 'dark', footerTone: 'a', nav: 'compare' })
 
 const appsOf = (page: ContentPage) => (page.matchup ?? (page.brand ? [page.brand] : [])).map(id => BRANDS[id])
 const groups = HUB.groups.map(group => ({

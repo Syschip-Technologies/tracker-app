@@ -5,12 +5,16 @@ import { COMPARE_MENU } from '~~/lib/marketing/nav'
 // Invariants: the Compare entry of the public nav, beside Pricing (owner, 2026-11-29): a disclosure button (W3C
 // disclosure navigation) over COMPARE_MENU (lib/marketing/nav.ts). The links stay in the server HTML (v-show), so
 // crawlers follow them from every public page. Opens on click or tap, and on hover with a mouse; Escape, a click
-// outside, focus leaving the menu and navigation close it. Hidden with the other nav links at phone widths (the
-// footer keeps Compare there).
+// outside, focus leaving the menu and navigation close it. At phone widths it hides with the other nav links (the
+// footer keeps Compare there), except on comparison pages, whose header is the brand and this menu alone (owner,
+// 2026-12-03); there its groups stack in one column.
 // - Styled as the landing page (owner, 2026-12-03): a glass panel; each group titled like a landing heading (display
 //   face, accented word); our three comparisons first, in a tinted column, then the other pages, each with the icons
 //   of the apps it covers (MarketingAppIcon, lazy so the closed menu loads none); the guide and the hub in a strip
 //   along the foot.
+// `align`: 'center' hangs the panel centred under the header; 'end' (comparison pages, where Compare is the header's
+// last item) lines its right edge up with the header's, under the button.
+const props = withDefaults(defineProps<{ align?: 'center' | 'end' }>(), { align: 'center' })
 const route = useRoute()
 const open = ref(false)
 const root = ref<HTMLElement | null>(null)
@@ -109,7 +113,7 @@ onBeforeUnmount(() => {
       </svg>
     </button>
 
-    <div v-show="open" :id="panelId" class="compare-panel">
+    <div v-show="open" :id="panelId" class="compare-panel" :class="`align-${props.align}`">
       <div class="compare-groups">
         <section v-for="(group, index) in COMPARE_MENU.groups" :key="group.title" class="compare-group" :class="{ ours: index === 0 }">
           <p class="compare-group-title">{{ group.title }} <span class="accent">{{ group.accent }}</span></p>
@@ -191,12 +195,22 @@ onBeforeUnmount(() => {
   top: calc(100% - 6px);
   left: 50%;
   width: min(820px, calc(100vw - 2 * var(--lp-gutter)));
-  overflow: clip;
-  border: 1px solid var(--lp-line-2);
+  /* Never taller than the screen below the header: the last links stay reachable by scrolling the panel. */
+  max-height: calc(100dvh - 88px);
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--lp-line);
   border-radius: 22px;
-  background: var(--lp-surface);
+  background: var(--lp-bg);
   box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
   transform: translateX(-50%);
+}
+
+/* Under a Compare button at the header's end: the panel's right edge on the header's inset. */
+.compare-panel.align-end {
+  right: calc(var(--lp-gutter) / 2);
+  left: auto;
+  transform: none;
 }
 
 .compare-groups {
@@ -208,10 +222,9 @@ onBeforeUnmount(() => {
   padding: 22px 18px 18px;
 }
 
-/* Our comparisons: lit with our colour, as the landing's sections glow. */
+/* Both groups share the header's neutral ground; the divider separates their content. */
 .compare-group.ours {
   border-right: 1px solid var(--lp-line);
-  background: radial-gradient(120% 90% at 0% 0%, color-mix(in srgb, var(--lp-primary) 16%, transparent), transparent 70%);
 }
 
 .compare-group-title {
@@ -245,10 +258,12 @@ onBeforeUnmount(() => {
   background: color-mix(in srgb, var(--lp-primary) 14%, transparent);
 }
 
-/* A fixed icon column, so the labels line up whether an item covers one app or two. */
+/* Centre one or two icons in the same column, so both the icons and labels line up. */
 .compare-item-apps {
   --icon: 28px;
   display: flex;
+  justify-content: center;
+  align-items: center;
   flex-shrink: 0;
   gap: 4px;
   width: 60px;
@@ -319,5 +334,24 @@ onBeforeUnmount(() => {
 .compare-more-link:hover svg,
 .compare-more-link:focus-visible svg {
   transform: translateX(3px);
+}
+
+/* Phones (comparison pages keep the menu in their header): one column. */
+@media (max-width: 720px) {
+  .compare-groups {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .compare-group.ours {
+    border-right: 0;
+    border-bottom: 1px solid var(--lp-line);
+  }
+}
+
+/* Phones: the header's inset doubles (layouts/landing.vue), and the panel follows it. */
+@media (max-width: 520px) {
+  .compare-panel.align-end {
+    right: var(--lp-gutter);
+  }
 }
 </style>

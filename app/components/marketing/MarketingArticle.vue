@@ -220,12 +220,12 @@ usePublicPageSeo({
               <span>{{ item.summary }}</span>
             </li>
           </ul>
-          <NuxtLink to="/compare" class="related-all">All comparisons and guides</NuxtLink>
+          <NuxtLink to="/compare" class="btn-outline related-all">All comparisons and guides</NuxtLink>
         </div>
       </nav>
 
       <section v-if="page.closing" class="band closing">
-        <h2 class="closing-title">{{ page.closing.title }} <span class="accent">{{ page.closing.accent }}</span></h2>
+        <h2 class="closing-title">{{ page.closing.title }}<br><span class="accent">{{ page.closing.accent }}</span></h2>
         <p class="fine closing-fine">{{ OURS.afterTrial }}</p>
         <div class="closing-actions">
           <NuxtLink :to="signupLink(page.id, 'closing')" class="btn-solid">Try All My Days free</NuxtLink>
@@ -712,18 +712,16 @@ usePublicPageSeo({
   margin: 18px 0 0;
   padding: 0;
   list-style: none;
-  font-size: 15px;
+  font-size: 16px;
   line-height: 1.5;
 }
 
-.related-list a,
-.related-all {
+.related-list a {
   color: var(--lp-t1);
   transition: color 0.2s;
 }
 
-.related-list a:hover,
-.related-all:hover {
+.related-list a:hover {
   color: var(--lp-accent-text);
 }
 
@@ -732,13 +730,18 @@ usePublicPageSeo({
   color: var(--lp-t2);
 }
 
-.related-all {
+.related-all.btn-outline {
   display: block;
   width: fit-content;
   max-width: 100%;
-  margin: 22px auto 0;
-  font-size: 15px;
+  margin: 40px auto 0;
   text-align: center;
+  white-space: normal;
+}
+
+.related-all.btn-outline,
+.related-all.btn-outline:hover {
+  background: transparent;
 }
 
 .closing-fine {
