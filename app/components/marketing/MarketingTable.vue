@@ -16,8 +16,8 @@ import type { ContentTable } from '~~/lib/marketing/types'
 //   stay clean and the difference reads without colour too.
 // - A column that names an app shows its icon (MarketingAppIcon, lib/marketing/brands.ts). The column names stay
 //   pinned under the fixed nav while the table scrolls past, at every width.
-// - A row that recommends All My Days (`ours`, alternatives tables) is labelled "Ours" with our mark (owner,
-//   2026-12-03), so the page never passes us off as a neutral pick.
+// - A row that recommends All My Days (`ours`, alternatives tables), or our column on a page about other apps, is
+//   labelled "Ours" with our mark (owner, 2026-12-03), so the page never passes us off as a neutral pick.
 // - With `signup` (our own comparisons), the last row offers the trial under All My Days and, in a matching outline
 //   button, a link to each other app's own site, in place of a call to action under the table (owner, 2026-12-03).
 //   Outbound links open a new tab and pass no referrer or endorsement.
@@ -50,6 +50,7 @@ const glows = computed(() => {
                 <MarketingAppIcon v-if="head.brand" :brand="head.brand" class="cmp-logo" />
                 {{ head.name }}
               </span>
+              <span v-if="index === table.ours && !signup" class="cmp-ours"><Logo class="cmp-ours-mark" />Ours</span>
             </th>
           </tr>
         </thead>
@@ -432,6 +433,23 @@ const glows = computed(() => {
   text-align: right;
 }
 
+/* Four or more apps on narrower screens: each name sits under its icon and may wrap, so every column's name shows
+   whole whatever the width. */
+@media (max-width: 960px) {
+  .cmp.many thead th {
+    padding-inline: 10px;
+  }
+
+  .cmp.many .cmp-app {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+    font-size: 14px;
+    line-height: 1.2;
+    overflow-wrap: break-word;
+  }
+}
+
 /* Phones: the question on its own line, then the answers side by side under the pinned column names. */
 @media (max-width: 640px) {
   .cmp table,
@@ -490,25 +508,26 @@ const glows = computed(() => {
     margin: 0 0 0 8px;
   }
 
-  /* Four or more apps: each name sits under its icon, smaller, so every column's name fits whole. */
-  .cmp.many thead th {
-    padding-inline: 8px;
-  }
-
-  .cmp.many .cmp-app {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 6px;
-    font-size: 13px;
-    line-height: 1.2;
-  }
-
   .cmp.many td {
     padding-inline: 8px;
   }
 
   .cmp.many .cmp-cell-title {
     font-size: 14px;
+  }
+
+  .cmp.many thead th {
+    padding-inline: 6px;
+  }
+
+  .cmp.many .cmp-app {
+    font-size: 12px;
+  }
+
+  /* Four or more apps on a phone: a mark sits above its words, so a qualifier never runs into the next column. */
+  .cmp.many .cmp-cell {
+    flex-direction: column;
+    gap: 4px;
   }
 
   /* The last row's two buttons share a narrow row: their labels wrap inside their cells. */
