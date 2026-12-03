@@ -11,6 +11,9 @@ const isScrolled = ref(false)
 const route = useRoute()
 const { signupLink } = usePublicFunnel()
 const footerTone = computed(() => route.meta.footerTone === 'a' ? 'tone-a' : 'tone-b')
+// Comparison and guide pages set definePageMeta({ nav: 'compare' }): the header keeps only the brand and the Compare
+// menu, with no home-page links, sign-in or trial button (owner, 2026-12-03); their own pages carry the trial.
+const compareNav = computed(() => route.meta.nav === 'compare')
 
 // In page order, named for what each section shows (owner, 2026-11-11), then Compare beside Pricing (owner,
 // 2026-11-29; LandingCompareMenu).
@@ -41,11 +44,13 @@ onBeforeUnmount(() => window.removeEventListener('scroll', handleScroll))
         <Logo class="brand-mark" />
         <BrandWordmark class="brand-word" />
       </NuxtLink>
-      <div class="nav-links">
-        <NuxtLink v-for="link in navLinks" :key="link.to" :to="link.to" :class="{ 'nav-section': link.to.startsWith('/#') }">{{ link.label }}</NuxtLink>
-        <LandingCompareMenu />
+      <div class="nav-links" :class="{ 'compare-only': compareNav }">
+        <template v-if="!compareNav">
+          <NuxtLink v-for="link in navLinks" :key="link.to" :to="link.to" :class="{ 'nav-section': link.to.startsWith('/#') }">{{ link.label }}</NuxtLink>
+        </template>
+        <LandingCompareMenu :align="compareNav ? 'end' : 'center'" />
       </div>
-      <div class="nav-actions">
+      <div v-if="!compareNav" class="nav-actions">
         <NuxtLink to="/login" class="nav-signin">Sign in</NuxtLink>
         <NuxtLink :to="signupLink(publicPageForPath(route.path), 'nav')" class="btn-solid btn-small">Start free trial</NuxtLink>
       </div>
@@ -181,7 +186,7 @@ onBeforeUnmount(() => window.removeEventListener('scroll', handleScroll))
 }
 
 @media (max-width: 720px) {
-  .nav-links {
+  .nav-links:not(.compare-only) {
     display: none;
   }
 
