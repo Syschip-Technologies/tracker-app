@@ -27,6 +27,9 @@ import { LEGAL_COMPANY } from '~/utils/legal'
 const props = defineProps<{ page: ContentPage }>()
 const page = props.page
 const ours = page.kind === 'ours'
+const guide = page.kind === 'guide'
+// Our comparisons and guides offer the trial in the opening; pages about other apps keep it to their panel.
+const offersTrial = ours || guide
 
 const { signupLink } = usePublicFunnel()
 const trialNote = `${TRIAL_DURATION_DAYS}-day free trial on the web. No card needed.`
@@ -109,12 +112,13 @@ usePublicPageSeo({
       <div class="article-answer">
         <p v-for="text in page.answer" :key="text"><MarketingRich :text="text" /></p>
       </div>
-      <div v-if="page.table || ours" class="head-cta">
+      <div v-if="page.table || offersTrial" class="head-cta">
         <div class="cta-actions">
-          <a v-if="page.table" :href="`#${tableId}`" class="btn-glass">See the comparison</a>
-          <NuxtLink v-if="ours" :to="signupLink(page.id, 'hero')" class="btn-solid">Try All My Days free</NuxtLink>
+          <a v-if="guide && page.example" href="#example" class="btn-glass">See an example</a>
+          <a v-else-if="page.table" :href="`#${tableId}`" class="btn-glass">See the comparison</a>
+          <NuxtLink v-if="offersTrial" :to="signupLink(page.id, 'hero')" class="btn-solid">{{ page.action ?? 'Try All My Days free' }}</NuxtLink>
         </div>
-        <p v-if="ours" class="fine">{{ trialNote }}</p>
+        <p v-if="offersTrial" class="fine">{{ trialNote }}</p>
       </div>
     </header>
 
@@ -169,38 +173,51 @@ usePublicPageSeo({
         <MarketingPanel :page="page" />
       </div>
 
-      <section v-for="section in page.sections" :id="section.id" :key="section.id" class="band article-section" :aria-labelledby="`${section.id}-title`">
-        <div class="col">
-          <h2 :id="`${section.id}-title`" class="title band-title">{{ section.title }}</h2>
-          <div class="section-body">
-            <template v-for="(block, index) in section.blocks" :key="index">
-              <p v-if="'p' in block"><MarketingRich :text="block.p" /></p>
-              <ul v-else-if="'list' in block" class="article-list">
-                <li v-for="item in block.list" :key="item"><MarketingRich :text="item" /></li>
-              </ul>
-              <ol v-else class="article-steps">
-                <li v-for="step in block.steps" :key="step.title">
-                  <p class="step-title">{{ step.title }}</p>
-                  <p><MarketingRich :text="step.text" /></p>
-                </li>
-              </ol>
-            </template>
-            <p v-if="page.invite?.after === section.id" class="article-invite">
-              <MarketingRich :text="page.invite.text" />
-              <a :href="inviteHref" class="invite-action">{{ page.invite.label }}</a>
-            </p>
+      <template v-for="section in page.sections" :key="section.id">
+        <section :id="section.id" class="band article-section" :aria-labelledby="`${section.id}-title`">
+          <div class="col">
+            <h2 :id="`${section.id}-title`" class="title band-title">{{ section.title }}</h2>
+            <div class="section-body">
+              <template v-for="(block, index) in section.blocks" :key="index">
+                <p v-if="'p' in block"><MarketingRich :text="block.p" /></p>
+                <ul v-else-if="'list' in block" class="article-list">
+                  <li v-for="item in block.list" :key="item"><MarketingRich :text="item" /></li>
+                </ul>
+                <ul v-else-if="'ticks' in block" class="article-ticks">
+                  <li v-for="item in block.ticks" :key="item">
+                    <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5 6.5 11.5 12.5 4.5" /></svg>
+                    <span><MarketingRich :text="item" /></span>
+                  </li>
+                </ul>
+                <ul v-else-if="'chips' in block" class="article-chips">
+                  <li v-for="item in block.chips" :key="item">{{ item }}</li>
+                </ul>
+                <ol v-else class="article-steps">
+                  <li v-for="step in block.steps" :key="step.title">
+                    <p class="step-title">{{ step.title }}</p>
+                    <p><MarketingRich :text="step.text" /></p>
+                  </li>
+                </ol>
+              </template>
+              <p v-if="page.invite?.after === section.id" class="article-invite">
+                <MarketingRich :text="page.invite.text" />
+                <a :href="inviteHref" class="invite-action">{{ page.invite.label }}</a>
+              </p>
+            </div>
+            <MarketingTable v-if="page.table?.after === section.id" :id="tableId" :table="page.table" :basis="basis" />
+            <MarketingExample v-if="page.example?.after === section.id" id="example" :example="page.example" />
+            <figure v-if="page.figure?.after === section.id" class="article-figure">
+              <LandingLaptop>
+                <img :src="STORY_SCREENSHOT.src" :alt="STORY_SCREENSHOT.alt" :width="STORY_SCREENSHOT.width" :height="STORY_SCREENSHOT.height" loading="lazy" decoding="async">
+              </LandingLaptop>
+              <figcaption class="fine">{{ page.figure.caption }}</figcaption>
+            </figure>
           </div>
-          <MarketingTable v-if="page.table?.after === section.id" :id="tableId" :table="page.table" :basis="basis" />
-          <MarketingExample v-if="page.example?.after === section.id" id="example" :example="page.example" />
-          <figure v-if="page.figure?.after === section.id" class="article-figure">
-            <LandingLaptop>
-              <img :src="STORY_SCREENSHOT.src" :alt="STORY_SCREENSHOT.alt" :width="STORY_SCREENSHOT.width" :height="STORY_SCREENSHOT.height" loading="lazy" decoding="async">
-            </LandingLaptop>
-            <figcaption class="fine">{{ page.figure.caption }}</figcaption>
-          </figure>
-          <MarketingPanel v-if="page.panel?.after === section.id" :page="page" />
+        </section>
+        <div v-if="page.panel?.after === section.id" class="band">
+          <MarketingPanel :page="page" />
         </div>
-      </section>
+      </template>
 
       <section class="band" aria-labelledby="faq">
         <div class="col">
@@ -634,6 +651,58 @@ usePublicPageSeo({
   height: 5px;
   border-radius: 50%;
   background: var(--lp-accent-text);
+}
+
+/* Ticked lines, as "Where All My Days is stronger", for what a reader should include or check. */
+.article-ticks {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.article-ticks li {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  color: var(--lp-t1);
+  line-height: 1.5;
+}
+
+.article-ticks svg {
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  margin-top: 2px;
+  padding: 4px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--lp-green) 18%, transparent);
+  fill: none;
+  stroke: var(--lp-green);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Prompts as chips: read at a glance, picked by eye. */
+.article-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.article-chips li {
+  padding: 7px 14px;
+  border: 1px solid var(--lp-line-2);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--lp-surface) 70%, transparent);
+  color: var(--lp-t1);
+  font-size: 15px;
+  line-height: 1.4;
 }
 
 .article-steps {

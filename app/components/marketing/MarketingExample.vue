@@ -44,7 +44,8 @@ const TONES = ['tone-blue', 'tone-teal', 'tone-amber', 'tone-rose']
 
 .example-steps {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
+  /* Two by two in the reading column (four chapters never leave one alone on a row), one column on phones. */
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
   gap: 16px;
   margin: 24px 0 0;
   padding: 0;

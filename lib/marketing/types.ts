@@ -9,6 +9,10 @@ export type ContentBlock =
   | { p: Rich }
   | { list: Rich[] }
   | { steps: { title: string, text: Rich }[] }
+  /** Short lines with a green tick each (owner, 2026-12-03: scannable, as "Where All My Days is stronger"). */
+  | { ticks: Rich[] }
+  /** Short prompts as chips, read at a glance. */
+  | { chips: string[] }
 
 export type ContentSection = { id: string, title: string, blocks: ContentBlock[] }
 
@@ -79,6 +83,8 @@ export type ContentPage = {
   /** The title of a page without a matchup, and the line under it. */
   title?: string
   accent?: string
+  /** On guides, the opening's trial button, named for what the reader came to do ("Make my timeline free"). */
+  action?: string
   /** The opening answer, written to stand alone when quoted. */
   answer: Rich[]
   /**
