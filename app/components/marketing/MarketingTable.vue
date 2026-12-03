@@ -12,7 +12,7 @@ import type { ContentTable } from '~~/lib/marketing/types'
 //   only where they sell or decide; facts that aren't yes or no (devices, price) are a short title with one line below
 //   (TableCell; tests cap both), where an app runs a pill per platform. Screen readers hear "Yes", "Partly" or "No" before the words.
 // - No banded rows and one shade for every column (owner, 2026-12-03). Where only one app has the feature (`only`),
-//   a small green line under the row's name says so (owner, 2026-12-03: not a tinted card or a pill), so the cells
+//   a small green line under the row's name ("All My Days only", in the column's uppercase) says so (owner, 2026-12-03: not a tinted card or a pill), so the cells
 //   stay clean and the difference reads without colour too.
 // - A column that names an app shows its icon (MarketingAppIcon, lib/marketing/brands.ts). The column names stay
 //   pinned under the fixed nav while the table scrolls past, at every width.
@@ -57,7 +57,7 @@ const glows = computed(() => {
               {{ row.label }}
               <span v-if="row.only !== undefined" class="cmp-only">
                 <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5l1.6 4.9 4.9 1.6-4.9 1.6L8 14.5l-1.6-4.9L1.5 8l4.9-1.6z" /></svg>
-                Only in {{ table.columns[row.only] }}
+                {{ table.columns[row.only] }} only
               </span>
             </th>
             <td v-for="(cell, index) in row.cells" :key="index" role="cell" :class="[{ ours: index === table.ours }, cell.mark]">
@@ -307,12 +307,9 @@ const glows = computed(() => {
   align-items: center;
   gap: 5px;
   margin-top: 6px;
-  font-family: var(--lp-text);
-  letter-spacing: 0;
-  text-transform: none;
   color: var(--lp-green);
-  font-size: 12px;
-  font-weight: 500;
+  font-size: 11px;
+  font-weight: 600;
   line-height: 1.4;
 }
 
@@ -463,7 +460,6 @@ const glows = computed(() => {
   .cmp-only {
     display: inline-flex;
     margin: 0 0 0 8px;
-    letter-spacing: 0;
   }
 
   /* The last row's two buttons share a narrow row: their labels wrap inside their cells. */
