@@ -5,7 +5,7 @@ Created: 2026-11-13 14:18
 
 ## Status
 
-_As of 2026-12-03._ **Owner happy with Compare and Guide; independent review (Sol) running; not landed.**
+_As of 2026-12-03._ **Owner happy with Compare and Guide; Sol reviewed; not landed.**
 
 - **Pages (11)**, registry `lib/marketing/`: truthful, written to convert (owner, 2026-11-29).
 - **Look:** split hero with both app icons; every part a landing-style band; header is brand plus Compare only; hub in four card sections.
@@ -15,7 +15,7 @@ _As of 2026-12-03._ **Owner happy with Compare and Guide; independent review (So
 - **Guide:** quick method for "make one now" intent: example, five steps, prompts, ticks table, panel.
 - **Checked:** 9 page tests; pages at 320 to 1440 px.
 
-**Owner (HUMAN_TO_DO S1–S4):** the claim check's open items, Search Console and Bing, the Cloudflare crawler setting.
+**Before production (HUMAN_TO_DO):** S5 approve the Privacy Policy change (its effective date set to the day it ships); S6w both store listings live, since the pages say iPhone and Android. Then S3 sitemaps.
 
 **Gap:** revisit after the beta's objections (T0045). Paid search stays gated.
 
