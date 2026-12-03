@@ -36,7 +36,7 @@ const glows = computed(() => {
 </script>
 
 <template>
-  <figure class="cmp" :class="{ many: table.columns.length > 3 }" :style="glows">
+  <figure class="cmp" :class="{ many: table.columns.length > 2 }" :style="glows">
     <div class="cmp-head">
       <h2 :id="titleId" class="cmp-title">{{ table.caption }}</h2>
     </div>
@@ -65,21 +65,21 @@ const glows = computed(() => {
               </span>
             </th>
             <td v-for="(cell, index) in row.cells" :key="index" role="cell" :class="[{ ours: index === table.ours }, cell.mark]">
-              <div class="cmp-cell">
+              <div class="cmp-cell" :class="{ 'has-app': cell.app }">
                 <MarketingAppIcon v-if="cell.app" :brand="BRANDS[cell.app]" class="cmp-cell-icon" />
                 <span v-if="cell.mark" class="cmp-mark" aria-hidden="true">
                   <svg v-if="cell.mark === 'yes'" viewBox="0 0 16 16"><path d="M3.5 8.5 6.5 11.5 12.5 4.5" /></svg>
                   <svg v-else-if="cell.mark === 'partly'" viewBox="0 0 16 16"><path d="M4.5 8h7" /></svg>
                   <svg v-else viewBox="0 0 16 16"><path d="M5 5l6 6M11 5l-6 6" /></svg>
                 </span>
-                <span class="cmp-text">
+                <div class="cmp-text">
                   <span v-if="cell.mark" class="sr-only">{{ { yes: 'Yes', partly: 'Partly', no: 'No' }[cell.mark] }}{{ cell.title ? ', ' : '' }}</span>
                   <span v-if="cell.title" class="cmp-cell-title"><MarketingRich :text="cell.title" /></span>
                   <span v-if="cell.sub" class="cmp-cell-sub"><MarketingRich :text="cell.sub" /></span>
                   <ul v-if="cell.pills" class="cmp-pills">
                     <li v-for="pill in cell.pills" :key="pill">{{ pill }}</li>
                   </ul>
-                </span>
+                </div>
               </div>
             </td>
           </tr>
@@ -433,7 +433,7 @@ const glows = computed(() => {
   text-align: right;
 }
 
-/* Four or more apps on narrower screens: each name sits under its icon and may wrap, so every column's name shows
+/* Three or more columns on narrower screens: each name sits under its icon and may wrap, so every column's name shows
    whole whatever the width. */
 @media (max-width: 960px) {
   .cmp.many thead th {
@@ -524,10 +524,16 @@ const glows = computed(() => {
     font-size: 12px;
   }
 
-  /* Four or more apps on a phone: a mark sits above its words, so a qualifier never runs into the next column. */
-  .cmp.many .cmp-cell {
+  /* Three or more columns on a phone: a mark sits above its words, so a qualifier never runs into the next column. */
+  .cmp.many .cmp-cell,
+  .cmp .cmp-cell.has-app {
     flex-direction: column;
     gap: 4px;
+  }
+
+  /* Narrow cells: a long word may wrap rather than run into the next column. */
+  .cmp-text {
+    overflow-wrap: break-word;
   }
 
   /* The last row's two buttons share a narrow row: their labels wrap inside their cells. */

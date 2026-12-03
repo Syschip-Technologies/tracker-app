@@ -18,7 +18,7 @@ const OUR_STORY = yes('Chapters on one timeline')
 const OUR_HABITS = yes('Reminders and milestones')
 const OUR_LOOK_BACK = yes('Memories resurface for you')
 const OUR_HELP = yes('Drafts what you say')
-const OUR_MEDIA = yes('Up to 50 a day, video too')
+const OUR_MEDIA = yes('Photos and video')
 const OUR_DEVICES = runsOn('iPhone', 'Android', 'Web')
 const OUR_PRICE = say(`${OURS.annual} a year`, `${OURS.monthly} a month`)
 const STREAKS_ONLY = partly('Journaling streaks only')
@@ -28,7 +28,8 @@ const OUR_START = yes('Speak or type a few')
 /**
  * Rows compare each app's paid plan, like for like; a free plan shows only under its price (owner, 2026-12-03). Where
  * the other app only partly has a feature (a yellow dash), our cell names the matching difference, briefly. Media: up
- * to MAX_DAY_MEDIA_ITEMS (50) photos and videos a day, on the trial and Pro alike.
+ * to MAX_DAY_MEDIA_ITEMS (50) photos and videos a day, on the trial and Pro alike; rival per-entry limits aren't the
+ * same unit, so the media row compares support, not counts (review, 2026-12-03).
  */
 const OUR_ANY_HABIT = yes('Any habit, with reminders')
 
@@ -42,7 +43,7 @@ const HABITS = '**Habits** with reminders and milestones'
 const RESURFACING = '**Past days and memories resurface** for you'
 const STORY_STRENGTHS = [ONE_HOME, STORY, '**Chapters and turning points** on one timeline', HABITS, RESURFACING]
 
-const PRIVACY_ANSWER = 'Only you can see your archive. It\'s encrypted in transit, never sold, used for ads or used to train AI models, and AI features are opt-in. It isn\'t end-to-end encrypted, so it\'s protected by our security rather than a key only you hold.'
+const PRIVACY_ANSWER = 'Your archive is private to your account. We access it only to keep the service running, to help when you ask, or where the law requires. It\'s encrypted in transit and at rest, never sold, used for ads or used to train AI models, and AI features such as Life Setup are opt-in. It isn\'t end-to-end encrypted, so it\'s protected by our security rather than a key only you hold.'
 const AFTER_TRIAL_ANSWER = `You keep everything, and nothing is charged automatically. Choose Pro (${OURS.annual} a year or ${OURS.monthly} a month) to keep adding; if you don't, your archive stays yours to view, search and export.`
 const CAPTION = 'The key differences at a glance'
 const STORY_AND_HABITS = 'It drafts the chapters of your life from a few memories you speak or type, on one timeline, and tracks your habits with reminders and milestones beside your daily journal. Past days, memories and milestones resurface for you to look back on.'
@@ -55,7 +56,7 @@ export const dayOne: ContentPage = {
   label: 'All My Days vs Day One',
   summary: 'Your whole life as a story, or a journal for writing entries.',
   seoTitle: 'All My Days vs Day One: Life Story or Writing Journal?',
-  description: 'Day One is built for writing entries; All My Days turns the memories you have into a timeline of your life. Price, devices, privacy and export, side by side.',
+  description: 'Day One is built for writing entries; All My Days turns the memories you have into a timeline of your life, with a daily journal and habits beside it. What each does, side by side.',
   matchup: ['all-my-days', 'day-one'],
   answer: [
     'Day One is a journal for writing entries. All My Days builds a timeline of your whole life from the memories you already have, with a daily journal and habits beside it.'
@@ -68,11 +69,11 @@ export const dayOne: ContentPage = {
       { label: 'All in one app', cells: [OUR_ALL_IN_ONE, partly('Journal only')] },
       { label: 'Daily journal', cells: [OUR_DAILY, yes()] },
       { label: 'Life story timeline', cells: [OUR_STORY, no()], only: 0 },
-      { label: 'Drafts chapters from memories', cells: [OUR_START, no()], only: 0 },
+      { label: 'Drafts dated life chapters', cells: [OUR_START, no()], only: 0 },
       { label: 'Habit tracking', cells: [OUR_ANY_HABIT, STREAKS_ONLY] },
       { label: 'Brings back past days', cells: [OUR_LOOK_BACK, yes('On This Day')] },
       { label: 'Writing help', cells: [OUR_HELP, yes()] },
-      { label: 'Photos and videos', cells: [OUR_MEDIA, yes('Up to 30 per entry')] },
+      { label: 'Photos and videos', cells: [OUR_MEDIA, yes()] },
       { label: 'Devices', cells: [OUR_DEVICES, runsOn('iPhone', 'iPad', 'Mac', 'Apple Watch', 'Android', 'Windows', 'Web')] },
       { label: 'Price (US)', cells: [OUR_PRICE, say('$49.99 a year', 'No monthly · free plan')] }
     ]
@@ -127,7 +128,7 @@ export const appleJournal: ContentPage = {
       { label: 'All in one app', cells: [OUR_ALL_IN_ONE, partly('Journal only')] },
       { label: 'Daily journal', cells: [OUR_DAILY, yes()] },
       { label: 'Life story timeline', cells: [OUR_STORY, no()], only: 0 },
-      { label: 'Drafts chapters from memories', cells: [OUR_START, no()], only: 0 },
+      { label: 'Drafts dated life chapters', cells: [OUR_START, no()], only: 0 },
       { label: 'Habit tracking', cells: [OUR_ANY_HABIT, STREAKS_ONLY] },
       { label: 'Brings back past days', cells: [OUR_LOOK_BACK, no()], only: 0 },
       { label: 'Writing help', cells: [OUR_HELP, yes()] },
@@ -155,7 +156,7 @@ export const appleJournal: ContentPage = {
   faqs: [
     { q: 'Apple Journal is free. Why use All My Days?', a: `Apple Journal is for today's entry on Apple devices. All My Days keeps the story of your whole life, with chapters drafted for you from a few memories and your habits beside a daily journal, on iPhone, Android and the web. Try it free for ${OURS.trialDays} days with no card; then Pro is ${OURS.annual} a year or ${OURS.monthly} a month.` },
     { q: 'Can I use All My Days on Android or Windows?', a: 'Yes. All My Days runs on iPhone, Android and the web, so your story opens on any phone or computer with one account.' },
-    { q: 'Are my entries backed up?', a: 'All My Days backs up your archive for you. Apple says Journal entries sync to iCloud but aren\'t included in iCloud backups; they\'re only in encrypted backups made on a computer.' },
+    { q: 'Are my entries backed up?', a: 'All My Days backs up your journal and story on our side, away from your devices. Apple says Journal entries sync to iCloud but aren\'t included in iCloud backups; they\'re only in encrypted backups made on a computer.' },
     { q: 'How private is All My Days?', a: `${PRIVACY_ANSWER} Apple lists Journal among the iCloud data that is end-to-end encrypted.` }
   ],
   sources: [SOURCES.appleJournalStore, SOURCES.appleJournalProtect, SOURCES.appleJournalExport, SOURCES.appleICloudSecurity, SOURCES.ourPricing, SOURCES.ourPrivacy],
@@ -184,11 +185,11 @@ export const journey: ContentPage = {
       { label: 'All in one app', cells: [OUR_ALL_IN_ONE, partly('Journal, habit template')] },
       { label: 'Daily journal', cells: [OUR_DAILY, yes()] },
       { label: 'Life story timeline', cells: [OUR_STORY, no()], only: 0 },
-      { label: 'Drafts chapters from memories', cells: [OUR_START, no()], only: 0 },
+      { label: 'Drafts dated life chapters', cells: [OUR_START, no()], only: 0 },
       { label: 'Habit tracking', cells: [OUR_ANY_HABIT, partly('Habit tracker template')] },
       { label: 'Brings back past days', cells: [OUR_LOOK_BACK, yes('Throwback')] },
       { label: 'Writing help', cells: [OUR_HELP, yes('An AI companion')] },
-      { label: 'Photos and videos', cells: [OUR_MEDIA, yes('Up to 20 per entry')] },
+      { label: 'Photos and videos', cells: [OUR_MEDIA, yes()] },
       { label: 'Devices', cells: [OUR_DEVICES, runsOn('iPhone', 'iPad', 'Mac', 'Android', 'Windows', 'Web', 'Linux', 'Apple Watch', 'Wear OS')] },
       { label: 'Price (US)', cells: [OUR_PRICE, say('$49.99 a year', '$6.99 a month in app · free plan')] }
     ]
