@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { BRANDS } from '~~/lib/marketing/brands'
 import { COMPARE_MENU } from '~~/lib/marketing/nav'
 
 // Invariants: the Compare entry of the public nav, beside Pricing (owner, 2026-11-29): a disclosure button (W3C
@@ -6,6 +7,10 @@ import { COMPARE_MENU } from '~~/lib/marketing/nav'
 // crawlers follow them from every public page. Opens on click or tap, and on hover with a mouse; Escape, a click
 // outside, focus leaving the menu and navigation close it. Hidden with the other nav links at phone widths (the
 // footer keeps Compare there).
+// - Styled as the landing page (owner, 2026-12-03): a glass panel; each group titled like a landing heading (display
+//   face, accented word); our three comparisons first, in a tinted column, then the other pages, each with the icons
+//   of the apps it covers (MarketingAppIcon, lazy so the closed menu loads none); the guide and the hub in a strip
+//   along the foot.
 const route = useRoute()
 const open = ref(false)
 const root = ref<HTMLElement | null>(null)
@@ -106,18 +111,31 @@ onBeforeUnmount(() => {
 
     <div v-show="open" :id="panelId" class="compare-panel">
       <div class="compare-groups">
-        <section v-for="group in COMPARE_MENU.groups" :key="group.title" class="compare-group">
-          <p class="compare-group-title">{{ group.title }}</p>
+        <section v-for="(group, index) in COMPARE_MENU.groups" :key="group.title" class="compare-group" :class="{ ours: index === 0 }">
+          <p class="compare-group-title">{{ group.title }} <span class="accent">{{ group.accent }}</span></p>
           <ul>
             <li v-for="item in group.items" :key="item.to">
               <NuxtLink :to="item.to" class="compare-item" @click="onItemClick(item.to)">
-                <span class="compare-item-label">{{ item.label }}</span>
-                <span v-if="item.note" class="compare-item-note">{{ item.note }}</span>
+                <span class="compare-item-apps" aria-hidden="true">
+                  <MarketingAppIcon v-for="app in item.apps" :key="app" :brand="BRANDS[app]" lazy />
+                </span>
+                <span class="compare-item-text">
+                  <span class="compare-item-label">{{ item.label }}</span>
+                  <span v-if="item.note" class="compare-item-note">{{ item.note }}</span>
+                </span>
               </NuxtLink>
             </li>
           </ul>
         </section>
       </div>
+      <ul class="compare-more">
+        <li v-for="item in COMPARE_MENU.more" :key="item.to">
+          <NuxtLink :to="item.to" class="compare-more-link" @click="onItemClick(item.to)">
+            {{ item.label }}
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4" /></svg>
+          </NuxtLink>
+        </li>
+      </ul>
     </div>
   </div>
 </template>
@@ -172,54 +190,93 @@ onBeforeUnmount(() => {
   position: absolute;
   top: calc(100% - 6px);
   left: 50%;
-  width: min(760px, calc(100vw - 2 * var(--lp-gutter)));
-  padding: 22px;
+  width: min(820px, calc(100vw - 2 * var(--lp-gutter)));
+  overflow: clip;
   border: 1px solid var(--lp-line-2);
-  border-radius: 20px;
-  background: var(--lp-surface);
+  border-radius: 22px;
+  background: color-mix(in srgb, var(--lp-surface) 94%, transparent);
   box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(18px);
   transform: translateX(-50%);
 }
 
 .compare-groups {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 18px 24px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+}
+
+.compare-group {
+  padding: 22px 18px 18px;
+}
+
+/* Our comparisons: lit with our colour, as the landing's sections glow. */
+.compare-group.ours {
+  border-right: 1px solid var(--lp-line);
+  background: radial-gradient(120% 90% at 0% 0%, color-mix(in srgb, var(--lp-primary) 16%, transparent), transparent 70%);
+}
+
+.compare-group-title {
+  padding-inline: 10px;
+  color: var(--lp-t1);
+  font-family: var(--lp-display);
+  font-size: 19px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
 }
 
 .compare-group ul {
   display: grid;
   gap: 2px;
-  margin: 8px 0 0;
+  margin: 12px 0 0;
   padding: 0;
   list-style: none;
 }
 
-.compare-group-title {
-  color: var(--lp-t3);
-  font-size: 12px;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-}
-
 .compare-item {
-  display: grid;
-  gap: 2px;
-  margin: 0 -10px;
-  padding: 8px 10px;
-  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 10px;
+  border-radius: 14px;
   transition: background 0.2s;
 }
 
 .compare-item:hover,
 .compare-item:focus-visible {
-  background: color-mix(in srgb, var(--lp-primary) 12%, transparent);
+  background: color-mix(in srgb, var(--lp-primary) 14%, transparent);
+}
+
+/* A fixed icon column, so the labels line up whether an item covers one app or two. */
+.compare-item-apps {
+  --icon: 28px;
+  display: flex;
+  flex-shrink: 0;
+  gap: 4px;
+  width: 60px;
+}
+
+.ours .compare-item-apps {
+  --icon: 36px;
+  width: 36px;
+}
+
+.compare-item-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
 }
 
 .compare-item-label {
   color: var(--lp-t1);
   font-size: 15px;
+  font-weight: 500;
   line-height: 1.35;
+}
+
+.ours .compare-item-label {
+  font-family: var(--lp-display);
+  font-size: 16px;
+  font-weight: 600;
 }
 
 .compare-item-note {
@@ -227,5 +284,41 @@ onBeforeUnmount(() => {
   font-family: var(--lp-text);
   font-size: 13px;
   line-height: 1.4;
+}
+
+.compare-more {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 24px;
+  margin: 0;
+  padding: 14px 28px;
+  border-top: 1px solid var(--lp-line);
+  list-style: none;
+}
+
+.compare-more-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--lp-accent-text);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.compare-more-link svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: transform 0.2s;
+}
+
+.compare-more-link:hover svg,
+.compare-more-link:focus-visible svg {
+  transform: translateX(3px);
 }
 </style>
