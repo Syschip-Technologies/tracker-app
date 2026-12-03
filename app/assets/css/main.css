@@ -2336,6 +2336,28 @@ html:has(.marketing) {
   text-transform: uppercase;
 }
 
+/* Who checked a public page and when: a small glass pill at the top of its opening (comparisons, the hub). */
+.marketing .head-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.07);
+  color: rgba(255, 255, 255, 0.86);
+  font-size: 13px;
+}
+
+.marketing .head-pill svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: var(--lp-amber);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+
 .marketing .title {
   font-family: var(--lp-display);
   font-size: clamp(32px, 4.6vw, 58px);

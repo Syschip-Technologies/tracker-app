@@ -27,35 +27,23 @@ export const contentPageAt = (section: 'compare' | 'guides', slug: unknown) =>
   typeof slug === 'string' ? BY_PATH.get(`/${section}/${slug}`) : undefined
 
 /**
- * The /compare hub (owner, 2026-11-29; structure with Astra): our three comparisons first, then the questions
- * readers arrive with, each one link to the page that answers it, then every other page by group.
+ * The /compare hub (owner, 2026-11-29; restyled 2026-12-03): a short opening with no call to action, then every page
+ * as a card in four groups, our three comparisons first. A card's title is the page's label, its line the summary.
  */
 export const HUB = {
   id: 'compare' as const satisfies PublicPage,
   path: '/compare',
   seoTitle: 'Compare Journal Apps: Day One, Apple Journal, Journey and More',
   description: 'All My Days, Day One, Apple Journal, Journey and Diarium side by side: what each is for, price, devices, privacy and export.',
-  kicker: 'Compare',
   title: 'Compare journal apps.',
   accent: 'Find the one that fits.',
-  answer: [
-    'Most journal apps are built for writing about today. All My Days is built for the story of your whole life: speak or type a few memories, and it drafts the chapters for you to review, with a daily journal and habits beside them. See how it compares, or start from the question you came with.'
-  ] as Rich[],
-  featured: ['compare-day-one', 'compare-apple-journal', 'compare-journey'] satisfies PublicPage[],
-  questions: [
-    { q: 'Looking for a Day One alternative?', to: '/compare/day-one-alternatives' },
-    { q: 'Moving off Apple devices?', to: '/compare/apple-journal-alternatives' },
-    { q: 'What does Day One cost?', to: '/compare/day-one-pricing' },
-    { q: 'Day One or Apple Journal?', to: '/compare/day-one-vs-apple-journal' },
-    { q: 'Day One or Journey?', to: '/compare/day-one-vs-journey' },
-    { q: 'Day One or Diarium?', to: '/compare/day-one-vs-diarium' },
-    { q: 'How do I make a timeline of my life?', to: '/guides/life-timeline' }
-  ],
+  answer: 'Most journal apps record today. All My Days drafts the story of your whole life, with a daily journal and habits beside it. See how they compare.' as Rich,
   groups: [
-    { title: 'Choosing between other apps', pages: ['compare-day-one-vs-apple-journal', 'compare-day-one-vs-journey', 'compare-day-one-vs-diarium'] },
-    { title: 'Alternatives and prices', pages: ['compare-day-one-alternatives', 'compare-apple-journal-alternatives', 'compare-day-one-pricing'] },
-    { title: 'Guides', pages: ['guide-life-timeline'] }
-  ] satisfies { title: string, pages: PublicPage[] }[],
+    { eyebrow: 'Side by side', title: 'All My Days compared', pages: ['compare-day-one', 'compare-apple-journal', 'compare-journey'] },
+    { eyebrow: 'Head to head', title: 'Choosing between other apps', pages: ['compare-day-one-vs-apple-journal', 'compare-day-one-vs-journey', 'compare-day-one-vs-diarium'] },
+    { eyebrow: 'Switching', title: 'Alternatives and prices', pages: ['compare-day-one-alternatives', 'compare-apple-journal-alternatives', 'compare-day-one-pricing'] },
+    { eyebrow: 'Guides', title: 'Do it yourself', pages: ['guide-life-timeline'] }
+  ] satisfies { eyebrow: string, title: string, pages: PublicPage[] }[],
   reviewed: CHECKED,
   closing: { title: 'Start with', accent: 'the years you remember.' }
 }

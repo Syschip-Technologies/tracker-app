@@ -127,10 +127,12 @@ test('internal links point at pages that exist, and no page names an AI provider
   const text = JSON.stringify([CONTENT_PAGES, HUB]);
   for (const [, href] of text.matchAll(/\]\((\/[^)\s#]*)/g)) assert.ok(known.has(href!), `link to ${href}`);
   const menu = COMPARE_MENU.groups.flatMap(group => group.items);
-  for (const link of [...CONTENT_PAGES.flatMap(page => page.panel?.links ?? []), ...HUB.questions, ...menu]) {
+  for (const link of [...CONTENT_PAGES.flatMap(page => page.panel?.links ?? []), ...menu]) {
     assert.ok(known.has(link.to), `link to ${link.to}`);
   }
-  for (const id of HUB.featured) assert.ok(CONTENT_PAGES.some(page => page.id === id && page.kind === 'ours'), id);
+  const listed = HUB.groups.flatMap(group => group.pages);
+  assert.deepEqual([...listed].sort(), CONTENT_PAGES.map(page => page.id).sort(), 'the hub lists every page once');
+  assert.ok(HUB.groups[0]!.pages.every(id => CONTENT_PAGES.some(page => page.id === id && page.kind === 'ours')));
   assert.doesNotMatch(text, /gemini|openai|chatgpt|anthropic|claude/i);
 });
 
