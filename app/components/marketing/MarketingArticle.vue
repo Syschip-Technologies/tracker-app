@@ -13,12 +13,14 @@ import { LEGAL_COMPANY } from '~/utils/legal'
 //   (`matchup`) opens split between their colours, with each app's icon (MarketingAppIcon) centred above its name and a
 //   VS disc between them as the title; the disc sits on the split at every width, and icon and name
 //   are sized together, with each name on one line. Other pages open on their app's glow.
-// - The table follows as a wide glass band (MarketingTable), with one line under it on when its details were
-//   gathered and who we aren't affiliated with; the page lists no sources (owner, 2026-12-02).
-// - Everything else reads in one centred column, briefly: short sections and short answers.
-// - Our own comparisons offer "Start my story" (the web trial, no card) in the opening and after the table, then show
-//   the product in "Where All My Days is stronger". Where it runs and the missing import stay in their table rows;
-//   no end-to-end encryption is answered in the FAQ (content: lib/marketing/content/ours.ts).
+// - After the opening every part is its own band, as the landing's sections, grounds alternating (owner, 2026-12-03):
+//   the table (MarketingTable, a wide glass card with one line under it on when its details were gathered and who we
+//   aren't affiliated with; no source list, owner 2026-12-02), each section under a heading smaller than the opening's
+//   title, the FAQ, related pages and the closing. Text reads in one centred column, briefly.
+// - Our own comparisons offer "Try All My Days free" (the web trial, no card; owner, 2026-12-03: a label that names
+//   the product) in the opening, in the table's last row and in the closing, and "Where All My Days is stronger" as
+//   a few ticked lines beside the product. No end-to-end encryption is answered in the FAQ (content:
+//   lib/marketing/content/ours.ts).
 // - Pages about other apps answer their own question; All My Days appears only in the labelled panel, with no
 //   closing call to action.
 // Each signup link names this page and its placement (lib/domain/publicFunnel.ts).
@@ -110,17 +112,21 @@ usePublicPageSeo({
       <div v-if="page.table || ours" class="head-cta">
         <div class="cta-actions">
           <a v-if="page.table" :href="`#${tableId}`" class="btn-glass">See the comparison</a>
-          <NuxtLink v-if="ours" :to="signupLink(page.id, 'hero')" class="btn-solid">Start my story</NuxtLink>
+          <NuxtLink v-if="ours" :to="signupLink(page.id, 'hero')" class="btn-solid">Try All My Days free</NuxtLink>
         </div>
         <p v-if="ours" class="fine">{{ trialNote }}</p>
       </div>
     </header>
 
-    <div class="article-main tone-a">
-      <div class="col">
-        <MarketingExample v-if="page.example?.after === 'opening'" id="example" class="example-opening" :example="page.example" />
-        <section v-if="page.verdict" class="article-verdict" aria-labelledby="verdict">
-          <h2 id="verdict" class="article-h2">{{ page.verdict.title }}</h2>
+    <!-- Every part after the opening is its own band, as the landing's sections (owner, 2026-12-03). -->
+    <div class="bands">
+      <div v-if="page.example?.after === 'opening'" class="band">
+        <div class="col"><MarketingExample id="example" :example="page.example" /></div>
+      </div>
+
+      <div v-if="page.verdict" class="band">
+        <section class="col" aria-labelledby="verdict">
+          <h2 id="verdict" class="title band-title">{{ page.verdict.title }}</h2>
           <div class="verdict-grid">
             <div v-for="pick in page.verdict.picks" :key="pick.name" class="verdict-card">
               <h3 class="verdict-name">{{ pick.name }}</h3>
@@ -130,35 +136,40 @@ usePublicPageSeo({
             </div>
           </div>
         </section>
+      </div>
 
-        <template v-if="page.table && !page.table.after">
-          <MarketingTable :id="tableId" :table="page.table" :basis="basis" />
-          <div v-if="ours" class="article-cta">
-            <div class="cta-actions">
-              <NuxtLink :to="signupLink(page.id, 'table')" class="btn-solid">Start my story</NuxtLink>
-              <NuxtLink to="/pricing" class="btn-quiet">See pricing</NuxtLink>
-            </div>
-            <p class="fine">{{ trialNote }}</p>
-          </div>
-        </template>
+      <div v-if="page.table && !page.table.after" class="band">
+        <MarketingTable :id="tableId" :table="page.table" :basis="basis" :signup="ours ? signupLink(page.id, 'table') : undefined" />
+      </div>
 
-        <section v-if="page.strengths" class="strengths" aria-labelledby="strengths">
+      <div v-if="page.strengths" class="band">
+        <section class="strengths" aria-labelledby="strengths">
           <div class="strengths-text">
-            <p class="eyebrow" aria-hidden="true">The difference</p>
             <h2 id="strengths" class="strengths-title">Where All My Days is stronger</h2>
-            <p v-for="text in page.strengths" :key="text"><MarketingRich :text="text" /></p>
+            <ul class="strengths-list">
+              <li v-for="text in page.strengths" :key="text">
+                <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5 6.5 11.5 12.5 4.5" /></svg>
+                <span><MarketingRich :text="text" /></span>
+              </li>
+            </ul>
           </div>
           <figure class="strengths-figure">
             <img :src="STORY_SCREENSHOT.src" :alt="STORY_SCREENSHOT.alt" :width="STORY_SCREENSHOT.width" :height="STORY_SCREENSHOT.height" loading="lazy" decoding="async">
           </figure>
         </section>
+      </div>
 
-        <MarketingExample v-if="page.example?.after === 'table'" id="example" :example="page.example" />
-        <MarketingPanel v-if="page.panel?.after === 'table'" :page="page" />
+      <div v-if="page.example?.after === 'table'" class="band">
+        <div class="col"><MarketingExample id="example" :example="page.example" /></div>
+      </div>
+      <div v-if="page.panel?.after === 'table'" class="band">
+        <div class="col"><MarketingPanel :page="page" /></div>
+      </div>
 
-        <template v-for="section in page.sections" :key="section.id">
-          <section :id="section.id" class="article-section">
-            <h2 class="article-h2">{{ section.title }}</h2>
+      <section v-for="section in page.sections" :id="section.id" :key="section.id" class="band article-section" :aria-labelledby="`${section.id}-title`">
+        <div class="col">
+          <h2 :id="`${section.id}-title`" class="title band-title">{{ section.title }}</h2>
+          <div class="section-body">
             <template v-for="(block, index) in section.blocks" :key="index">
               <p v-if="'p' in block"><MarketingRich :text="block.p" /></p>
               <ul v-else-if="'list' in block" class="article-list">
@@ -175,7 +186,7 @@ usePublicPageSeo({
               <MarketingRich :text="page.invite.text" />
               <a :href="inviteHref" class="invite-action">{{ page.invite.label }}</a>
             </p>
-          </section>
+          </div>
           <MarketingTable v-if="page.table?.after === section.id" :id="tableId" :table="page.table" :basis="basis" />
           <MarketingExample v-if="page.example?.after === section.id" id="example" :example="page.example" />
           <figure v-if="page.figure?.after === section.id" class="article-figure">
@@ -185,49 +196,49 @@ usePublicPageSeo({
             <figcaption class="fine">{{ page.figure.caption }}</figcaption>
           </figure>
           <MarketingPanel v-if="page.panel?.after === section.id" :page="page" />
-        </template>
-      </div>
-    </div>
-
-    <section class="article-faq tone-b" aria-labelledby="faq">
-      <div class="col">
-        <h2 id="faq" class="article-h2 faq-title">Questions, <span class="accent">answered.</span></h2>
-        <div class="faq-list">
-          <details v-for="item in page.faqs" :key="item.q">
-            <summary>{{ item.q }}</summary>
-            <p><MarketingRich :text="item.a" /></p>
-          </details>
         </div>
-      </div>
-    </section>
+      </section>
 
-    <nav class="article-related tone-a" aria-labelledby="related">
-      <div class="col">
-        <h2 id="related" class="related-title">Related</h2>
-        <ul class="related-list">
-          <li v-for="item in related" :key="item.id">
-            <NuxtLink :to="item.path">{{ item.label }}</NuxtLink>
-            <span>{{ item.summary }}</span>
-          </li>
-        </ul>
-        <NuxtLink to="/compare" class="related-all">All comparisons and guides</NuxtLink>
-      </div>
-    </nav>
+      <section class="band" aria-labelledby="faq">
+        <div class="col">
+          <h2 id="faq" class="title band-title">Questions, <span class="accent">answered.</span></h2>
+          <div class="faq-list">
+            <details v-for="item in page.faqs" :key="item.q">
+              <summary>{{ item.q }}</summary>
+              <p><MarketingRich :text="item.a" /></p>
+            </details>
+          </div>
+        </div>
+      </section>
 
-    <section v-if="page.closing" class="closing tone-b">
-      <h2 class="closing-title">{{ page.closing.title }} <span class="accent">{{ page.closing.accent }}</span></h2>
-      <p class="fine closing-fine">{{ OURS.afterTrial }}</p>
-      <div class="closing-actions">
-        <NuxtLink :to="signupLink(page.id, 'closing')" class="btn-solid">Start my story</NuxtLink>
-        <NuxtLink to="/" class="btn-quiet">See how it works</NuxtLink>
-      </div>
-    </section>
+      <nav class="band article-related" aria-labelledby="related">
+        <div class="col">
+          <h2 id="related" class="related-title">Related</h2>
+          <ul class="related-list">
+            <li v-for="item in related" :key="item.id">
+              <NuxtLink :to="item.path">{{ item.label }}</NuxtLink>
+              <span>{{ item.summary }}</span>
+            </li>
+          </ul>
+          <NuxtLink to="/compare" class="related-all">All comparisons and guides</NuxtLink>
+        </div>
+      </nav>
+
+      <section v-if="page.closing" class="band closing">
+        <h2 class="closing-title">{{ page.closing.title }} <span class="accent">{{ page.closing.accent }}</span></h2>
+        <p class="fine closing-fine">{{ OURS.afterTrial }}</p>
+        <div class="closing-actions">
+          <NuxtLink :to="signupLink(page.id, 'closing')" class="btn-solid">Try All My Days free</NuxtLink>
+          <NuxtLink to="/" class="btn-quiet">See how it works</NuxtLink>
+        </div>
+      </section>
+    </div>
   </main>
 </template>
 
 <style scoped>
 /* One centred column (--col) carries the reading text; the table and "Where All My Days is stronger" break out of
-   it to a wider band, centred on it (container units, measured on .article-main). */
+   it to a wider band, centred on it (container units, measured on each .band). */
 .article {
   --col: 760px;
 }
@@ -403,33 +414,54 @@ usePublicPageSeo({
   background: rgba(255, 255, 255, 0.14);
 }
 
-.article-main {
-  container-type: inline-size;
-  padding: clamp(56px, 7vw, 96px) var(--lp-gutter) clamp(80px, 10vw, 120px);
+/* The landing's sections: each part a band, the grounds alternating. Counted from the end, so the last band is
+   always the second ground and the footer (footerTone 'a') follows it, whichever parts a page has. */
+.bands {
   color: var(--lp-t2);
   font-size: 17px;
   line-height: 1.7;
 }
 
-.article-main .col > :first-child {
+.band {
+  container-type: inline-size;
+  padding: clamp(72px, 9vw, 120px) var(--lp-gutter);
+  background: var(--lp-bg);
+  scroll-margin-top: 40px;
+}
+
+.band:nth-last-child(odd) {
+  background: var(--lp-bg-2);
+}
+
+.band > :first-child,
+.band .col > :first-child {
   margin-top: 0;
 }
 
-.article-h2 {
+/* The closing keeps the landing's taller ground. */
+.band.closing {
+  padding-block: clamp(120px, 16vw, 200px);
+}
+
+/* A part's heading: the landing's, smaller than the opening's title, in the headings' colour (the band's text is
+   the body's muted colour). */
+.band-title,
+.closing-title {
   color: var(--lp-t1);
-  font-family: var(--lp-display);
-  font-size: clamp(22px, 2.4vw, 26px);
-  font-weight: 500;
-  letter-spacing: -0.01em;
-  line-height: 1.25;
-  text-wrap: balance;
+}
+
+.band-title {
+  font-size: clamp(28px, 3.2vw, 40px);
+}
+
+.band-title + * {
+  margin-top: clamp(28px, 4vw, 40px);
 }
 
 .verdict-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
   gap: 16px;
-  margin-top: 20px;
 }
 
 .verdict-card {
@@ -453,24 +485,15 @@ usePublicPageSeo({
   line-height: 1.5;
 }
 
-.article-cta {
-  display: grid;
-  justify-items: center;
-  gap: 10px;
-  margin-top: 32px;
-  text-align: center;
-}
-
 /* "Where All My Days is stronger": the words, then the product fading into the page, over both apps' glows. */
 .strengths {
-  --wide: min(1080px, 100cqw);
   position: relative;
   display: grid;
   grid-template-columns: minmax(0, 4fr) minmax(0, 7fr);
   align-items: center;
   gap: clamp(32px, 5vw, 64px);
-  width: var(--wide);
-  margin: clamp(96px, 12vw, 144px) calc((100% - var(--wide)) / 2) 0;
+  max-width: 1080px;
+  margin-inline: auto;
 }
 
 .strengths::before {
@@ -491,7 +514,6 @@ usePublicPageSeo({
 }
 
 .strengths-title {
-  margin-top: 12px;
   color: var(--lp-t1);
   font-family: var(--lp-display);
   font-size: clamp(30px, 4vw, 48px);
@@ -501,15 +523,42 @@ usePublicPageSeo({
   text-wrap: balance;
 }
 
-.strengths-text p:not(.eyebrow) {
-  margin-top: 18px;
-  font-size: 18px;
-  line-height: 1.6;
-  text-wrap: pretty;
+/* What All My Days does that the other app doesn't, one ticked line each (owner, 2026-12-03: no text blocks). */
+.strengths-list {
+  display: grid;
+  gap: 14px;
+  margin: 28px 0 0;
+  padding: 0;
+  list-style: none;
 }
 
-.strengths-text h2 + p {
+.strengths-list li {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  color: var(--lp-t2);
+  font-size: 17px;
+  font-weight: 400;
+  line-height: 1.6;
+}
+
+.strengths-list :deep(strong) {
   color: var(--lp-t1);
+  font-weight: 600;
+}
+
+.strengths-list svg {
+  flex-shrink: 0;
+  width: 24px;
+  height: 24px;
+  padding: 4px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--lp-green) 18%, transparent);
+  fill: none;
+  stroke: var(--lp-green);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 .strengths-figure img {
@@ -526,17 +575,13 @@ usePublicPageSeo({
   }
 }
 
-.article-section {
-  margin-top: clamp(48px, 6vw, 72px);
-  scroll-margin-top: 104px;
-}
-
-.article-section > * + * {
+.section-body > * + * {
   margin-top: 14px;
 }
 
-.article-section .article-h2 + * {
-  margin-top: 16px;
+.article-section .article-figure,
+.article-section :deep(.cmp) {
+  margin-top: clamp(40px, 5vw, 56px);
 }
 
 .article-list {
@@ -601,13 +646,13 @@ usePublicPageSeo({
   line-height: 1.6;
 }
 
-.article-main :deep(strong) {
+.bands :deep(strong) {
   color: var(--lp-t1);
   font-weight: 600;
 }
 
-.article-main :deep(p a),
-.article-main :deep(li a),
+.bands :deep(p a),
+.bands :deep(li a),
 .article-answer :deep(a),
 .invite-action {
   color: var(--lp-accent-text);
@@ -618,6 +663,10 @@ usePublicPageSeo({
 
 .is-matchup .article-answer :deep(a) {
   color: #fff;
+}
+
+.article-invite {
+  text-align: center;
 }
 
 .invite-action {
@@ -639,20 +688,13 @@ usePublicPageSeo({
   height: auto;
 }
 
-.article-faq {
-  padding: clamp(72px, 9vw, 112px) var(--lp-gutter);
-}
-
-.faq-title {
-  font-size: clamp(26px, 3vw, 34px);
-}
-
-.article-faq .faq-list {
-  margin-top: 24px;
+.faq-list {
+  max-width: 680px;
+  margin-inline: auto;
 }
 
 .article-related {
-  padding: clamp(56px, 7vw, 88px) var(--lp-gutter);
+  padding-block: clamp(56px, 7vw, 88px);
 }
 
 .related-title {
@@ -691,18 +733,17 @@ usePublicPageSeo({
 }
 
 .related-all {
-  display: inline-block;
-  margin-top: 22px;
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  margin: 22px auto 0;
   font-size: 15px;
+  text-align: center;
 }
 
 .closing-fine {
   max-width: 52ch;
   text-wrap: pretty;
-}
-
-.example-opening {
-  margin-top: 0;
 }
 
 /* Phones: the names stack with the disc between them, and the split turns flat through the disc. */

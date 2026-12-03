@@ -3,6 +3,7 @@
 // briefly (owner, 2026-11-30); All My Days appears in the one labelled panel, which says where it starts fresh.
 // Facts come from SOURCES (lib/marketing/apps.ts) as read on CHECKED.
 import { CHECKED, OURS, SOURCES } from '../apps'
+import { no, say, yes } from '../cells'
 import type { ContentPage } from '../types'
 
 export const dayOneAlternatives: ContentPage = {
@@ -24,11 +25,11 @@ export const dayOneAlternatives: ContentPage = {
     caption: 'Find your reason',
     columns: ['Consider', 'Watch out for', 'Imports Day One?'],
     rows: [
-      { label: 'You want it free', cells: ['Apple Journal', 'Apple devices only', 'No'] },
-      { label: 'Only the price bothers you', cells: ['Day One Basic', 'One photo per entry', 'It\'s Day One'] },
-      { label: 'You\'re done with subscriptions', cells: ['Diarium', 'No web app', 'Yes'] },
-      { label: 'You want Linux, a watch or monthly pay', cells: ['Journey', 'Encryption is opt-in', 'Yes'] },
-      { label: 'You don\'t want AI features', cells: ['Day One Silver (AI is Gold only)', 'Still $49.99 a year', 'It\'s Day One'] }
+      { label: 'You want it free', cells: [say('Apple Journal', 'Free on Apple devices'), say('Apple devices only', 'No Android or web'), no()] },
+      { label: 'Only the price bothers you', cells: [say('Day One Basic', 'The free plan'), say('One photo per entry', 'One app plus the web'), say('It\'s Day One')] },
+      { label: 'You\'re done with subscriptions', cells: [say('Diarium', 'Pro paid once'), say('No web app'), yes()] },
+      { label: 'You want Linux, a watch or monthly pay', cells: [say('Journey', 'Linux, Wear OS, monthly'), say('Encryption is opt-in', 'You turn it on'), yes()] },
+      { label: 'You don\'t want AI features', cells: [say('Day One Silver', 'AI is Gold only'), say('Still $49.99 a year'), say('It\'s Day One')] }
     ]
   },
   sections: [
@@ -81,7 +82,7 @@ export const appleJournalAlternatives: ContentPage = {
     title: 'Quick pick',
     picks: [
       { name: 'Day One', points: ['Encryption on by default for new journals', 'Imports Apple Journal on iPhone or Mac', 'Free plan; Silver $49.99 a year'] },
-      { name: 'Journey', points: ['Runs on nearly everything', 'Imports Apple Journal on its desktop apps', 'Free version; about $50 a year'] },
+      { name: 'Journey', points: ['Runs on nearly everything', 'Imports Apple Journal on its desktop apps', 'Free version; $49.99 a year'] },
       { name: 'Diarium', points: ['No account; Pro is paid once', 'Imports Apple Journal on its Apple apps', 'No web app'] }
     ]
   },
@@ -89,12 +90,12 @@ export const appleJournalAlternatives: ContentPage = {
     caption: 'Six things that change the decision',
     columns: ['Day One', 'Journey', 'Diarium'],
     rows: [
-      { label: 'Android', cells: ['Yes', 'Yes', 'Yes'] },
-      { label: 'Windows', cells: ['Yes', 'Yes', 'Yes'] },
-      { label: 'Web', cells: ['Yes', 'Yes', 'No'] },
-      { label: 'Imports Apple Journal', cells: ['On iPhone or Mac', 'On its desktop apps', 'On its Apple apps'] },
-      { label: 'Price (US)', cells: ['Free plan; $49.99 a year', 'Free; about $50 a year', 'Pro paid once; paid on Windows'] },
-      { label: 'End-to-end encryption', cells: ['Yes, by default for new journals', 'Optional', 'Optional beta'] }
+      { label: 'Android', cells: [yes(), yes(), yes()] },
+      { label: 'Windows', cells: [yes(), yes(), yes('Paid app')] },
+      { label: 'Web', cells: [yes(), yes(), no()] },
+      { label: 'Imports Apple Journal', cells: [say('On iPhone or Mac'), say('On its desktop apps'), say('On its Apple apps')] },
+      { label: 'Price (US)', cells: [say('$49.99 a year', 'No monthly · free plan'), say('$49.99 a year', '$6.99 a month · free plan'), say('Pro paid once', 'Free version; paid on Windows')] },
+      { label: 'End-to-end encryption', cells: [yes('By default for new journals'), say('Optional', 'You turn it on'), say('Optional beta', 'Off by default')] }
     ]
   },
   sections: [
@@ -147,14 +148,14 @@ export const dayOnePricing: ContentPage = {
     caption: 'Day One plans (US prices)',
     columns: ['Basic', 'Silver', 'Gold'],
     rows: [
-      { label: 'Price', cells: ['Free', '$49.99 a year', '$74.99 a year'] },
-      { label: 'Photos and video', cells: ['One photo per entry', 'Up to 30 per entry', 'Up to 30 per entry'] },
-      { label: 'Day One apps', cells: ['One, plus web and Windows (for now)', 'All, in sync', 'All, in sync'] },
-      { label: 'End-to-end encryption', cells: ['Yes', 'Yes', 'Yes'] },
-      { label: 'Audio, drawings, PDFs', cells: ['No', 'Yes', 'Yes'] },
-      { label: 'Strava, Zapier, IFTTT', cells: ['No', 'Yes', 'Yes'] },
-      { label: 'AI features', cells: ['No', 'No', 'Yes'] },
-      { label: 'Printed books', cells: ['No discount', '25% off', '35% off'] }
+      { label: 'Price', cells: [say('Free'), say('$49.99 a year'), say('$74.99 a year')] },
+      { label: 'Photos and video', cells: [say('One photo', 'Per entry'), say('Up to 30', 'Per entry'), say('Up to 30', 'Per entry')] },
+      { label: 'Day One apps', cells: [say('One app', 'Plus web and Windows, for now'), say('All apps', 'In sync'), say('All apps', 'In sync')] },
+      { label: 'End-to-end encryption', cells: [yes(), yes(), yes()] },
+      { label: 'Audio, drawings, PDFs', cells: [no(), yes(), yes()] },
+      { label: 'Strava, Zapier, IFTTT', cells: [no(), yes(), yes()] },
+      { label: 'AI features', cells: [no(), no(), yes()] },
+      { label: 'Printed books', cells: [say('No discount'), say('25% off'), say('35% off')] }
     ]
   },
   sections: [

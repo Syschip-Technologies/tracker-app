@@ -9,8 +9,8 @@ _As of 2026-12-03._ **Redesigned to the owner's references; claims checked (S1a)
 
 - **Pages (11)**, registry `lib/marketing/`: marketing pages, truthful but written to convert (owner, 2026-11-29).
 - **Look:** split hero with both app icons and a VS disc; a wide glass table, one shade, each app's icon (`brands.ts`, one tile via `MarketingAppIcon`; Apple Journal a generic symbol we drew, per Apple's trademark rules). Hub: four landing-style sections of cards.
-- **Tables:** short answers (tests cap 44 characters), names pinned while scrolling; no notes or source list, one line on the gathered date and non-affiliation (owner, 2026-12-02).
-- **Our comparisons:** answer and "Start my story", table (eight reader questions, features only one app has highlighted; no encryption, export or import rows; apps assumed live), FAQ put in All My Days' favour, trial, "Where All My Days is stronger", switching section, FAQ, closing.
+- **Tables:** ticks and crosses, a few words where they sell (tests cap them), names pinned while scrolling; one line on the gathered date (owner, 2026-12-02 and 2026-12-03).
+- **Our comparisons:** answer and "Start my story", table (eight reader questions, a tag on what only one app has, a trial row; no encryption, export or import rows), ticked strengths, switching section, FAQ in our favour, closing; each part a band.
 - **Pages about other apps:** answer, quick pick, table, one labelled panel.
 - **Checked:** 9 page tests; no overflow at 1440, 820 and 360 px.
 

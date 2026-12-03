@@ -194,9 +194,8 @@ onBeforeUnmount(() => {
   overflow: clip;
   border: 1px solid var(--lp-line-2);
   border-radius: 22px;
-  background: color-mix(in srgb, var(--lp-surface) 94%, transparent);
+  background: var(--lp-surface);
   box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
-  backdrop-filter: blur(18px);
   transform: translateX(-50%);
 }
 

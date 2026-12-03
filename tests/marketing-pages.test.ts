@@ -4,7 +4,6 @@ import test from 'node:test';
 import {
   parseSignupAttribution, PUBLIC_ENTRY_PAGES, PUBLIC_PAGE_VERSIONS, publicPageAt
 } from '../lib/domain/publicFunnel';
-import { OURS } from '../lib/marketing/apps';
 import { BRANDS } from '../lib/marketing/brands';
 import { COMPARE_MENU } from '../lib/marketing/nav';
 import { CONTENT_PAGES, HUB, INDEXABLE_PAGES } from '../lib/marketing/pages';
@@ -76,7 +75,9 @@ test('our own comparisons ask what readers look for and highlight what only one 
   // with the apps, so All My Days runs on iPhone, Android and the web.
   for (const page of CONTENT_PAGES.filter(item => item.kind === 'ours')) {
     const row = (label: string) => page.table?.rows.find(item => item.label === label);
-    assert.equal(row('Devices')?.cells[0], OURS.devices, `${page.id}: devices row`);
+    assert.deepEqual(row('Devices')?.cells[0]?.pills, ['iPhone', 'Android', 'Web'], `${page.id}: devices row`);
+    // The last row links to the other app's own site (owner, 2026-12-03).
+    assert.ok(BRANDS[page.matchup![1]].site?.url.startsWith('https://'), `${page.id}: the other app's site`);
     assert.equal(row('Life story timeline')?.only, 0, `${page.id}: the life story is ours alone`);
     assert.equal(row('Habit tracking')?.only, 0, `${page.id}: habit tracking is ours alone`);
     assert.ok(page.faqs.some(item => /isn't end-to-end encrypted/.test(item.a)), `${page.id}: FAQ answers encryption`);
@@ -100,7 +101,9 @@ test('two-app pages face off; our own put All My Days first and say where it is 
     }
     if (page.kind === 'ours') {
       assert.equal(page.matchup?.[0], 'all-my-days', `${page.id}: All My Days comes first`);
-      assert.equal(page.strengths?.length, 2, `${page.id}: two short paragraphs on where All My Days is stronger`);
+      // Ticked lines, not text blocks (owner, 2026-12-03).
+      assert.ok(page.strengths && page.strengths.length >= 3 && page.strengths.length <= 5, `${page.id}: a few ticked lines`);
+      for (const line of page.strengths) assert.ok(line.replace(/\*\*/g, '').length <= 56, `${page.id}: "${line}" is short`);
     } else {
       assert.equal(page.strengths, undefined, `${page.id}: only our own comparisons say where All My Days is stronger`);
       assert.notEqual(page.matchup?.[0], 'all-my-days', page.id);
@@ -117,14 +120,17 @@ test('app icons are our own copies, and Apple Journal shows only a generic symbo
   }
 });
 
-test('tables are read at a glance: short answers, one per column', () => {
-  // Owner, 2026-11-30: every cell a short answer; 2026-12-02: no notes under the table, so qualifiers fit here.
+test('tables are read at a glance: ticks and a few words per answer', () => {
+  // Owner, 2026-11-30: every cell a short answer; 2026-12-02: no notes under the table, so qualifiers fit here;
+  // 2026-12-03: ticks with a few words where they sell or decide; facts as a short title and one line.
+  const plain = (text: string) => text.replace(/\*\*/g, '').replace(/\[([^\]]+)\]\([^)]+\)/g, '$1');
   for (const page of CONTENT_PAGES) {
     for (const row of page.table?.rows ?? []) {
       assert.equal(row.cells.length, page.table!.columns.length, `${page.id}: ${row.label}`);
       for (const cell of row.cells) {
-        const text = cell.replace(/\*\*/g, '').replace(/\[([^\]]+)\]\([^)]+\)/g, '$1');
-        assert.ok(text.length <= 44, `${page.id}: "${row.label}" cell is ${text.length} characters: ${text}`);
+        assert.ok(plain(cell.title ?? '').length <= 30, `${page.id}: "${row.label}" words: ${cell.title}`);
+        assert.ok(plain(cell.sub ?? '').length <= 34, `${page.id}: "${row.label}" line: ${cell.sub}`);
+        for (const pill of cell.pills ?? []) assert.ok(pill.length <= 10, `${page.id}: "${row.label}" pill: ${pill}`);
       }
     }
   }

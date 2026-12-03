@@ -13,12 +13,21 @@ export type ContentBlock =
 export type ContentSection = { id: string, title: string, blocks: ContentBlock[] }
 
 /**
- * One comparison table, built to be scanned (owner, 2026-11-30; 2026-12-02): rows are the reader's questions, and
- * every cell is a short answer of a few words (tests cap the length); a cell that opens with Yes, No, Not yet or None
- * listed gets a mark. A column that names an app carries that app's icon (lib/marketing/brands.ts). The table has no
- * notes and the page lists no sources (owner, 2026-12-02): one line under it says when the details were gathered,
- * so any qualifier a reader needs fits in its cell, a section or an answer. On our own comparisons All My Days is
- * the first column, marked as ours. It follows the opening unless `after` names a section.
+ * One answer in a table (owner, 2026-12-03: ticks, not prose). A `mark` answers yes (green tick), partly (yellow
+ * dash: only part of it, or only on a paid plan) or no (grey cross); a cross is a plain no, never hedged as "not listed". Words beside a mark are few and only where they sell or decide
+ * (more for All My Days, sparse for other apps). Facts that aren't yes or no (devices, price) are a short `title` with
+ * an optional line below it (`sub`); where an app runs is a pill per platform (`pills`). Prices lead with the paid
+ * plan, a free plan in the line below (owner, 2026-12-03). Tests cap the lengths.
+ */
+export type TableCell = { title?: Rich, sub?: Rich, mark?: 'yes' | 'partly' | 'no', pills?: string[] }
+
+/**
+ * One comparison table, built to be scanned (owner, 2026-11-30; 2026-12-02; 2026-12-03): rows are the reader's
+ * questions and every cell a short answer (TableCell). A column that names an app carries that app's icon
+ * (lib/marketing/brands.ts). The table has no notes and the page lists no sources (owner, 2026-12-02): one line under
+ * it says when the details were gathered, so any qualifier a reader needs fits in its cell, a section or an answer.
+ * On our own comparisons All My Days is the first column, marked as ours, and the last row offers the trial beside a
+ * link to the other app's own site. It follows the opening unless `after` names a section.
  */
 export type ContentTable = {
   after?: string
@@ -27,10 +36,10 @@ export type ContentTable = {
   /** The column that is All My Days (our own comparisons). */
   ours?: number
   /**
-   * `only`: the column of the one app that has this row's feature (owner, 2026-12-03); the row is highlighted and
-   * names that app.
+   * `only`: the column of the one app that has this row's feature (owner, 2026-12-03); the row's name says so in a
+   * small green line, and the row itself isn't banded.
    */
-  rows: { label: string, cells: Rich[], only?: number }[]
+  rows: { label: string, cells: TableCell[], only?: number }[]
 }
 
 /**
@@ -43,7 +52,7 @@ export type ContentExample = { after: 'opening' | 'table' | string, title: strin
  * A comparison or guide page.
  * - `ours` compares All My Days with one app: the opening answers with what All My Days does, beside the trial,
  *   then the table puts All My Days first, in rows for what a reader choosing a journal looks for, the features
- *   only one app has highlighted, and "Where All My Days is stronger" shows the product. No encryption, export or
+ *   only one app has marked, and "Where All My Days is stronger" lists what it adds. No encryption, export or
  *   import rows (owner, 2026-12-02 and 2026-12-03); no end-to-end encryption is answered in the FAQ.
  * - `others` compares other apps: the answer and verdict first; All My Days appears only in the labelled panel.
  * - `guide` teaches a method and places the panel where the reader would otherwise start by hand.
@@ -73,8 +82,8 @@ export type ContentPage = {
   /** The opening answer, written to stand alone when quoted. */
   answer: Rich[]
   /**
-   * On `ours` pages, "Where All My Days is stronger": two short paragraphs beside the product, after the table.
-   * Each names something All My Days does that the other app doesn't.
+   * On `ours` pages, "Where All My Days is stronger": a few ticked lines beside the product, after the table (owner,
+   * 2026-12-03: no text blocks). Each names something All My Days does that the other app doesn't.
    */
   strengths?: Rich[]
   /** On `others` pages, the quick verdict that follows the opening. */
