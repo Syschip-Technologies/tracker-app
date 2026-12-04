@@ -16,7 +16,7 @@ Proposed long-term changes (not the current release)
 <!-- Sorted by `./agent todo` (also run by `./agent commit`). Tick boxes anywhere; add a box under any `### Track` heading; never sort by hand. Box: `ID text · needs IDs · when trigger` (a YYYY-MM-DD trigger moves it to Do now that day). ⏳ = outside party, 🤖 = agent, unmarked = you. -->
 <!-- tracks: Razorpay | Apple | Play account | BillDesk | Android build | Play billing | Play listing | Launch | Search pages -->
 
-## ▶ Do now (7)
+## ▶ Do now (6)
 
 ### Razorpay
 - [ ] R1c Watch renewals go through, INR and USD separately (domestic and international) · needs ~~R1w~~
@@ -29,9 +29,6 @@ Proposed long-term changes (not the current release)
 - [ ] R7 Ask Razorpay about currency conversion (DCC), with group A's results (where: R7) · needs ~~R5~~ · unblocks R8
 - [ ] Q1b Choose the beta cut-off date (I suggest 14 days after the invites) and write it under Notes · unblocks R10
 - [ ] Q1c About 7–14 days into the beta: send testers the two-question check-in, once (5 min to make; where: Q1, "Check-in")
-
-### Search pages
-- [ ] S5 Approve the Privacy Policy change that ships with the comparison pages (where: S5) · 5 min · unblocks T0054
 
 ## ⏳ Waiting on others (3)
 
@@ -63,12 +60,12 @@ Proposed long-term changes (not the current release)
 - [ ] R11 Ask Razorpay to re-raise the optional contact field · needs R8 · when about 3 months after live sales start
 
 ### Search pages
-- [ ] 🤖 T0054 Agent: search and comparison pages on production · needs ~~S1~~, S5, S6w · unblocks S3
+- [ ] 🤖 T0054 Agent: search and comparison pages on production · needs ~~S1~~, ~~S5~~, S6w · unblocks S3
 - [ ] ⏳ S6w Both apps live in the App Store and Google Play (the comparison pages say "iPhone, Android and the web") · needs Q3 · unblocks T0054
 - [ ] S3 Submit the sitemap in Search Console and Bing Webmaster Tools · needs ~~S2~~, T0054 · unblocks S3w
 - [ ] ⏳ S3w Search Console shows the sitemap as "Success" (a few days) · needs S3
 
-## ✓ Done (46)
+## ✓ Done (47)
 
 ### Razorpay
 - [x] R2 Email Razorpay the four open questions (reserves, all-in pricing, premium cards, Amex/Diners), quoting #21996710 · gates the production release
@@ -129,6 +126,7 @@ Proposed long-term changes (not the current release)
 - [x] Q1a Create the beta feedback Google Form and send me its pre-filled link (where: Q1) · 5 min
 
 ### Search pages
+- [x] S5 Approve the Privacy Policy change that ships with the comparison pages (where: S5) · 5 min
 - [x] S1 Read the claim check's "Needs you" list and the pages' voice; write the date under Notes (where: S1) · 10 min · needs ~~S1a~~
 - [x] S2 Verify allmydays.co in Google Search Console (DNS record in Cloudflare) · 5 min
 - [x] S4 Check Cloudflare isn't blocking AI crawlers on allmydays.co (read only; tell me what you find)
