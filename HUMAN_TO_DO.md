@@ -16,12 +16,10 @@ Proposed long-term changes (not the current release)
 <!-- Sorted by `./agent todo` (also run by `./agent commit`). Tick boxes anywhere; add a box under any `### Track` heading; never sort by hand. Box: `ID text · needs IDs · when trigger` (a YYYY-MM-DD trigger moves it to Do now that day). ⏳ = outside party, 🤖 = agent, unmarked = you. -->
 <!-- tracks: Razorpay | Apple | Play account | BillDesk | Android build | Play billing | Play listing | Launch | Search pages -->
 
-## ▶ Do now (8)
+## ▶ Do now (6)
 
 ### Razorpay
 - [ ] R1c Watch renewals go through, INR and USD separately (domestic and international) · needs ~~R1w~~
-- [ ] R1d UPI cycle test: pay the control link with your usual UPI (Google Pay, HDFC) by Sun 6 Dec · 3 min · when 2026-12-05 · unblocks R1f
-- [ ] R1e UPI cycle test: someone on a different UPI app and bank (not Google Pay, not HDFC) pays ₹10 on the `/pay-test` link by Sun 6 Dec, renewal box ticked · 5 min · when 2026-12-05
 - [ ] R6b Before I run the refunds: if Balances shows less than the refunds owed, add Reserve Balance (about ₹500) · 5 min · needs ~~R6~~
 
 ### Android build
@@ -32,7 +30,10 @@ Proposed long-term changes (not the current release)
 - [ ] Q1b Choose the beta cut-off date (I suggest 14 days after the invites) and write it under Notes · unblocks R10
 - [ ] Q1c About 7–14 days into the beta: send testers the two-question check-in, once (5 min to make; where: Q1, "Check-in")
 
-## ⏳ Waiting on others (3)
+## ⏳ Waiting on others (4)
+
+### Razorpay
+- [ ] 🤖 R1f Agent: read the UPI cycle test results and report the cause · needs ~~R1d~~ · when 2026-12-12
 
 ### Apple
 - [ ] ⏳ B2w Apple approves (days to weeks; answer their calls and emails promptly) · needs ~~B2~~ · unblocks B3
@@ -43,10 +44,7 @@ Proposed long-term changes (not the current release)
 ### Launch
 - [ ] 🤖 T0035 Agent: production bring-up (production serves the app, including `/delete-account`) · unblocks C2w, C4, T0046p, R9
 
-## 🔒 Blocked (15)
-
-### Razorpay
-- [ ] 🤖 R1f Agent: read the UPI cycle test results and report the cause · needs R1d · when 2026-12-12
+## 🔒 Blocked (14)
 
 ### Apple
 - [ ] B3 Agreements, bank and tax as the company; check the seller name; tell me "Apple converted" · 20 min · needs B2w
@@ -70,9 +68,11 @@ Proposed long-term changes (not the current release)
 - [ ] S3 Submit the sitemap in Search Console and Bing Webmaster Tools · needs ~~S2~~, T0054 · unblocks S3w
 - [ ] ⏳ S3w Search Console shows the sitemap as "Success" (a few days) · needs S3
 
-## ✓ Done (47)
+## ✓ Done (49)
 
 ### Razorpay
+- [x] R1d UPI cycle test: pay the control link with your usual UPI (Google Pay, HDFC) by Sun 6 Dec · 3 min · when 2026-12-05
+- [x] R1e UPI cycle test: someone on a different UPI app and bank (not Google Pay, not HDFC) pays ₹10 on the `/pay-test` link by Sun 6 Dec, renewal box ticked · 5 min · when 2026-12-05
 - [x] R2 Email Razorpay the four open questions (reserves, all-in pricing, premium cards, Amex/Diners), quoting #21996710 · gates the production release
 - [x] R1 Ask Razorpay to enable international recurring payments (USD, EUR, GBP, CAD, AUD)
 - [x] ⏳ R1w Razorpay confirms it's enabled · needs ~~R1~~
@@ -155,7 +155,7 @@ Both weekly UPI renewals failed with `duplicate_request` ("already processed for
 
 - **Test 1, weekly mandate (already paid, `sub_U7xS8qokhTlgsx`, 4 Dec):** renews Fri 11 Dec 00:00 IST. If the theory holds, it fails around 10 Dec.
 - **R1d, control (`sub_U8HIf4qZo6xBn7`, link https://rzp.io/rzp/4mIQy5P, payable until Sun 6 Dec 23:59 IST):** same plan, same ₹10 at signup and the same 11 Dec charge, but its delayed start makes it an "as presented" mandate with no weekly cycle. Pay with the same UPI ID as Test 1. If the theory holds, its 11 Dec charge succeeds while Test 1 fails. Your UPI app may show the mandate as "As presented"; that is expected. Two ₹10 debits in total: now and 11 Dec.
-- **R1e, different app and bank:** the second payer opens the `/pay-test` link (sent in chat on 5 Dec, expires 7 Dec 12:40 IST; ask the agent for a new one if needed), enters a +91 number, pays ₹10 with UPI, and ticks the renewal box. Their renewal comes about 7 days later. If it fails the same way, the cause is not Google Pay or HDFC.
+- **R1e, different app and bank:** the second payer opens the `/pay-test` link (sent in chat on 5 Dec, expires 7 Dec 12:40 IST; ask the agent for a new one if needed), enters a +91 number, pays ₹10 with UPI, and ticks the renewal box. Their renewal comes about 7 days later. If it fails the same way, the cause is not Google Pay or HDFC. Done 5 Dec with Amazon Pay on an SBM account (`sub_U8HMfDPVyyBTDY`, renews Sat 12 Dec 00:00 IST). The control was also paid 5 Dec (its ₹10 upfront; status `authenticated`).
 
 Results: Test 1 fails and R1d succeeds → the theory holds, and a delayed start is a candidate fix. Both succeed → the theory is wrong. Both fail → something else.
 
