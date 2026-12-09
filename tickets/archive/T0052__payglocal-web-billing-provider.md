@@ -5,7 +5,9 @@ Created: 2026-11-11 18:05
 
 ## Status
 
-_As of 2026-11-23._ **PAUSED (owner, 2026-11-23): Razorpay is the lead provider ([T0053](T0053__razorpay-web-billing.md)), because PayGlocal can't renew INR subscriptions and Razorpay handles USD and INR in one integration.** PR #97 (production webhook observer) was closed unmerged; its branch `hotfix/payglocal-webhook-observer` and the PayGlocal account are kept, so this can resume if Razorpay fails the pilot or its answers on reserves or DCC are unacceptable. Everything below is the state at the pause.
+_As of 2026-12-01._ **CLOSED (owner, 2026-12-01): Razorpay is the fixed web provider ([T0053](../T0053__razorpay-web-billing.md)).** Kept as the record of the PayGlocal UAT.
+
+_As of 2026-11-23._ **PAUSED (owner, 2026-11-23): Razorpay is the lead provider ([T0053](../T0053__razorpay-web-billing.md)), because PayGlocal can't renew INR subscriptions and Razorpay handles USD and INR in one integration.** PR #97 (production webhook observer) was closed unmerged; its branch `hotfix/payglocal-webhook-observer` and the PayGlocal account are kept, so this can resume if Razorpay fails the pilot or its answers on reserves or DCC are unacceptable. Everything below is the state at the pause.
 
 _As of 2026-11-16._ Not started. Astra reviewed the plan (session 01a1cae0, 2026-11-11), and the review is folded in below.
 

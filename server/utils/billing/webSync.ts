@@ -4,7 +4,6 @@ import {
   listWebPayments, listWebSubscriptionsForUser, markWebCustomerCleaned, releaseWebSync, setWebProviderRef, type WebSubscriptionRow
 } from '~~/server/db/repositories/webBilling';
 import { deriveWebLedger, mandateFromStored, type LedgerPayment, type LedgerSubscription, type ProviderSnapshot, type WebState } from './webLedger';
-import { cancelMandate, fetchSnapshot, raiseCharge, retryCharge } from './providers/cashfree';
 import * as razorpay from './providers/razorpay';
 import { WebProviderError } from './providers/providerError';
 import { postExternalPurchase, RevenueCatExternalError } from './revenueCatExternal';
@@ -33,14 +32,7 @@ export function billingModeFor(provider: string) {
 function gateway(provider: string): ProviderGateway {
   if (gatewayOverride) return gatewayOverride;
   if (provider === 'razorpay') return razorpayGateway();
-  const config = getBillingConfig().cashfree;
-  if (provider !== 'cashfree') throw new Error(`unknown_web_provider:${provider}`);
-  return {
-    fetchSnapshot: (id, pendingRefundIds) => fetchSnapshot(config, id, pendingRefundIds),
-    cancel: id => cancelMandate(config, id),
-    charge: (id, paymentId, amountMinor, scheduleDate) => raiseCharge(config, { subscriptionId: id, paymentId, amountMinor, scheduleDate }),
-    retryCharge: (id, paymentId, attempt, scheduleDate) => retryCharge(config, { subscriptionId: id, paymentId, attempt, scheduleDate })
-  };
+  throw new Error(`unknown_web_provider:${provider}`);
 }
 
 /** The Razorpay `sub_` for a row: the stored binding, else the one recovered by `notes.amd_id`

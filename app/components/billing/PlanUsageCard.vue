@@ -134,7 +134,7 @@ function openPaywall() { billingPaywall.showPlanDetails(); }
       </div>
     </div>
 
-    <!-- Web subscription (Razorpay; Cashfree when selected) -->
+    <!-- Web subscription (Razorpay) -->
     <div
       v-if="showWebSubscription"
       class="grid grid-cols-1 sm:grid-cols-[145px_minmax(0,1fr)] items-start gap-2 sm:gap-4 py-4.5 border-b border-default/40">

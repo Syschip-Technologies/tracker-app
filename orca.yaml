@@ -1,0 +1,6 @@
+scripts:
+  setup: |
+    set -euo pipefail
+    pnpm install --frozen-lockfile
+    PORT="$(~/projects/agent-kit/orca/worktree-port --range 3120-3189)"
+    echo "Orca worktree ready: PORT=$PORT (saved in .cache/orca-port)"

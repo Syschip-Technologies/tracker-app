@@ -13,7 +13,6 @@ import { deriveWebLedger, type LedgerPayment, type LedgerSubscription, type Prov
 import { claimWebSync, commitWebSync, createCheckoutRow, getWebSubscription, listWebCustomerCleanups, listWebPayments, OpenWebSubscriptionExists } from '../server/db/repositories/webBilling';
 import { closedMandatesSettled, processRcOutbox, setWebProviderGatewayForTesting, syncWebSubscription } from '../server/utils/billing/webSync';
 import { setRevenueCatExternalFetchForTesting } from '../server/utils/billing/revenueCatExternal';
-import { disputeOutcome, normalizePayments, verifyWebhook } from '../server/utils/billing/providers/cashfree';
 import crypto from 'node:crypto';
 import { cancelSubscription, fetchPaymentSubscription, normalizeInvoices, verifyRazorpayWebhook, verifyCheckoutSignature, setRazorpayFetchForTesting, planMatches, webhookRefs } from '../server/utils/billing/providers/razorpay';
 import { formatWebMoney, razorpayContact, WEB_CURRENCY_CODES, WEB_PRICES as DOMAIN_PRICES, WEB_REGULAR_PRICES, webCurrenciesFor, webTaxNote } from '../lib/domain/webBilling';
@@ -232,43 +231,15 @@ test('expired checkouts cancel their mandate before being abandoned; dead mandat
   assert.equal(dead.commands.length, 0);
 });
 
-test('cashfree payment normalisation and webhook signatures', () => {
-  const payments = normalizePayments([
-    { payment_type: 'AUTH', cf_payment_id: 11, payment_amount: 1999, payment_status: 'SUCCESS', payment_initiated_date: '2026-01-01T10:00:00+0530' },
-    { payment_type: 'CHARGE', cf_payment_id: '12', payment_amount: 1999, payment_status: 'INITIALIZED', payment_schedule_date: '2027-01-01T12:00:00+05:30' },
-    { payment_type: 'OTHER', cf_payment_id: '13' }
-  ], 'INR');
-  assert.equal(payments.length, 2);
-  assert.deepEqual([payments[0]!.amountMinor, payments[0]!.processedAt, payments[0]!.currency], [199900, '2026-01-01T04:30:00.000Z', 'INR']);
-  assert.equal(payments[1]!.status, 'pending');
-  const body = '{"type":"SUBSCRIPTION_STATUS_CHANGED"}';
-  const ts = String(Math.floor(Date.now() / 1000));
-  const signature = crypto.createHmac('sha256', 'secret').update(ts + body).digest('base64');
-  assert.equal(verifyWebhook(body, ts, signature, 'secret'), true);
-  assert.equal(verifyWebhook(body + ' ', ts, signature, 'secret'), false);
-  assert.equal(verifyWebhook(body, String(Number(ts) - 600), signature, 'secret'), false);
-});
-
-test('only a closed dispute the merchant lost or accepted revokes', () => {
-  const event = (type: string, status: string) => ({ type, data: { dispute: { dispute_id: 77, dispute_status: status, dispute_amount: 49.99 },
-    order_details: { cf_payment_id: 885457437 } } });
-  const lost = disputeOutcome(event('DISPUTE_CLOSED', 'CHARGEBACK_MERCHANT_LOST'));
-  assert.deepEqual([lost.revoke, lost.disputeId, lost.paymentReference, lost.amountMinor], [true, '77', '885457437', 4999]);
-  assert.equal(disputeOutcome(event('DISPUTE_CLOSED', 'CHARGEBACK_MERCHANT_ACCEPTED')).revoke, true);
-  assert.equal(disputeOutcome(event('DISPUTE_CLOSED', 'CHARGEBACK_MERCHANT_WON')).revoke, false);
-  assert.equal(disputeOutcome(event('DISPUTE_CREATED', 'CHARGEBACK_CREATED')).revoke, false, 'opening keeps access');
-  assert.equal(normalizePayments([{ payment_type: 'AUTH', payment_id: 'p1', cf_payment_id: 9, payment_amount: 1, payment_status: 'SUCCESS' }], 'USD')[0]!.providerReference, '9');
-});
-
 test('billing config reads Worker env vars and secrets, not only process.env', async () => {
   const { getBillingConfig } = await import('../server/utils/billingConfig');
   const scope = globalThis as { __env__?: Record<string, unknown> };
   const previous = scope.__env__;
-  scope.__env__ = { CASHFREE_CLIENT_ID: 'worker-id', CASHFREE_CLIENT_SECRET: 'worker-secret', REVENUECAT_EXTERNAL_SECRET_API_KEY: 'ext' };
+  scope.__env__ = { RAZORPAY_KEY_ID: 'rzp_live_worker', RAZORPAY_KEY_SECRET: 'worker-secret', RAZORPAY_PLAN_USD_MONTHLY: 'plan_m', REVENUECAT_EXTERNAL_SECRET_API_KEY: 'ext' };
   try {
     const config = getBillingConfig();
-    assert.deepEqual([config.cashfree.clientId, config.cashfree.clientSecret, config.cashfree.webhookSecret, config.revenueCat.external.secretKey],
-      ['worker-id', 'worker-secret', 'worker-secret', 'ext']);
+    assert.deepEqual([config.razorpay.keyId, config.razorpay.keySecret, config.razorpay.mode, config.razorpay.plans.USD.monthly, config.revenueCat.external.secretKey],
+      ['rzp_live_worker', 'worker-secret', 'live', 'plan_m', 'ext']);
   } finally {
     scope.__env__ = previous;
   }
@@ -903,7 +874,7 @@ test('payglocal observer: missing and malformed keys, cached imports and the ver
 });
 
 test('each visitor is offered their local currency first, then USD; deployed environments never fail open', () => {
-  assert.deepEqual(webCurrenciesFor('IN', false), ['INR', 'USD']);
+  assert.deepEqual(webCurrenciesFor('IN', false), ['INR'], 'India: INR only (an Indian card cannot pay a foreign-currency subscription)');
   assert.deepEqual(webCurrenciesFor('de', false), ['EUR', 'USD']);
   assert.deepEqual(webCurrenciesFor('RE', false), ['EUR', 'USD'], 'French overseas regions use the euro');
   assert.deepEqual(webCurrenciesFor('GB', false), ['GBP', 'USD']);
@@ -1019,16 +990,38 @@ test('a missing local plan falls back to USD and never switches off web checkout
   const { isWebBillingConfigured } = await import('../server/utils/billingConfig');
   const pair = (id: string) => ({ monthly: `${id}_m`, annual: `${id}_a` });
   const plans = { USD: pair('usd'), INR: pair('inr'), EUR: pair('eur'), GBP: { monthly: 'gbp_m', annual: '' }, CAD: pair('cad'), AUD: pair('aud') };
-  const config = { webProvider: 'razorpay', razorpay: { keyId: 'k', keySecret: 's', webhookSecret: 'w', plans }, cashfree: {},
+  const config = { razorpay: { keyId: 'k', keySecret: 's', webhookSecret: 'w', plans },
     revenueCat: { external: { secretKey: 'x' }, secretKey: 'y', projectId: 'p' } } as any;
   assert.equal(isWebBillingConfigured(config), true, 'GBP annual missing: checkout stays on');
   assert.deepEqual(billableCurrencies(config, webCurrenciesFor('GB', false)), ['USD'], 'UK visitors buy in USD meanwhile');
   assert.deepEqual(billableCurrencies(config, webCurrenciesFor('DE', false)), ['EUR', 'USD']);
   assert.deepEqual(billableCurrencies(config, webCurrenciesFor('BG', false)), ['EUR', 'USD'], 'Bulgaria uses the euro since 2026');
   assert.equal(isWebBillingConfigured({ ...config, razorpay: { ...config.razorpay, plans: { ...plans, USD: { monthly: 'usd_m', annual: '' } } } }), false, 'USD is required');
-  assert.deepEqual(billableCurrencies({ ...config, webProvider: 'cashfree' }, webCurrenciesFor('DE', false)), ['USD'], 'Cashfree bills USD and INR only');
   assert.equal(formatWebMoney(1050, 'INR'), '₹10.50', 'partial rupees (refunds) stay exact');
   assert.equal(formatWebMoney(29900, 'INR'), '₹299');
+});
+
+test('without INR plans, India gets no checkout (never USD) while other visitors still buy', async () => {
+  const { webOffers } = await import('../server/utils/billing/webCheckout');
+  const { getGatewayTestConfig, gatewayTestCurrencies } = await import('../server/utils/billing/gatewayTest');
+  const scope = globalThis as { __env__?: Record<string, unknown> };
+  const previous = scope.__env__;
+  scope.__env__ = {
+    NUXT_BILLING_ENABLED: 'true', NUXT_BILLING_WEB_ENABLED: 'true', REVENUECAT_SECRET_KEY: 'rc', REVENUECAT_PROJECT_ID: 'p',
+    REVENUECAT_EXTERNAL_SECRET_API_KEY: 'ext', RAZORPAY_KEY_ID: 'rzp_test_k', RAZORPAY_KEY_SECRET: 's', RAZORPAY_WEBHOOK_SECRET: 'w',
+    RAZORPAY_PLAN_USD_MONTHLY: 'usd_m', RAZORPAY_PLAN_USD_ANNUAL: 'usd_a'
+  };
+  try {
+    const india = webOffers(gatewayEvent('IN'));
+    assert.deepEqual([india.enabled, india.currencies, india.offers.length], [false, [], 0], 'India: unavailable, not an empty form');
+    const us = webOffers(gatewayEvent('US'));
+    assert.deepEqual([us.enabled, us.currencies], [true, ['USD']]);
+  } finally {
+    scope.__env__ = previous;
+  }
+  const pilot = getGatewayTestConfig(gatewayEnv({ GATEWAY_TEST_PLAN_INR: '' }), 'staging')!;
+  assert.deepEqual(gatewayTestCurrencies(gatewayEvent('IN'), pilot), [], 'the pay test shows "not open where you are" for India');
+  assert.deepEqual(gatewayTestCurrencies(gatewayEvent('US'), pilot), ['USD']);
 });
 
 // ---------------------------------------------------------------------------------------------
