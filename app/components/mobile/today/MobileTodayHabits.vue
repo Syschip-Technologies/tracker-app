@@ -378,7 +378,7 @@ const openHabit = (habitId: string) => {
         >
           Add habit
         </AppButton>
-        <CloseButton platform="mobile" kind="inline" class="shrink-0" aria-label="Dismiss habits prompt" @click="emit('dismissEmpty')" />
+        <CloseButton platform="mobile" kind="inline" class="shrink-0" label="Dismiss habits prompt" @click="emit('dismissEmpty')" />
       </div>
     </div>
   </MobileLedgerCard>

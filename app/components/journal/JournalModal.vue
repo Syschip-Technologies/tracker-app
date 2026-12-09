@@ -2470,7 +2470,7 @@ onBeforeUnmount(() => {
                       :aria-label="panelShellActive ? 'Collapse workspace panel' : 'Open workspace panel'"
                       @click="toggleWorkspacePanel"
                     />
-                    <CloseButton platform="web" aria-label="Close journal composer" @click="handleClose" />
+                    <CloseButton platform="web" label="Close journal composer" @click="handleClose" />
                   </div>
                 </div>
               </div>
@@ -3031,7 +3031,7 @@ onBeforeUnmount(() => {
                           kind="inline"
                           platform="web"
                           size="xs"
-                          aria-label="Remove failed upload"
+                          label="Remove failed upload"
                           @click="removeUploadItem(u.localId)"
                         />
                       </div>
@@ -3166,7 +3166,7 @@ onBeforeUnmount(() => {
       <div class="w-full space-y-1">
         <div class="flex items-center justify-between gap-3">
           <h2 class="text-base font-semibold text-highlighted">Upload media from phone</h2>
-          <CloseButton platform="web" class="-mr-1.5 shrink-0" aria-label="Close" @click="phoneDialogOpen = false" />
+          <CloseButton platform="web" class="-mr-1.5 shrink-0" label="Close" @click="phoneDialogOpen = false" />
         </div>
         <p class="text-sm text-muted">Scan the QR code or open the link on your phone. Keep the desktop modal open for live updates.</p>
       </div>
@@ -3243,7 +3243,7 @@ onBeforeUnmount(() => {
         <template #header>
           <div class="flex items-center justify-between gap-3">
             <h3 class="text-base font-semibold text-highlighted">Delete {{ pendingMetadataDelete?.kind === 'tag' ? 'tag' : 'status' }}?</h3>
-            <CloseButton platform="web" aria-label="Close delete confirmation" @click="pendingMetadataDelete = null" />
+            <CloseButton platform="web" label="Close delete confirmation" @click="pendingMetadataDelete = null" />
           </div>
         </template>
 

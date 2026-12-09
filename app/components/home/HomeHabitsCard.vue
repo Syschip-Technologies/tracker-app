@@ -406,7 +406,7 @@ const habitsCardStyle = computed<CSSProperties>(() => {
             >
               Add habit
             </AppButton>
-            <CloseButton kind="inline" platform="web" size="sm" aria-label="Dismiss habits prompt" @click="emit('dismissEmpty')" />
+            <CloseButton kind="inline" platform="web" size="sm" label="Dismiss habits prompt" @click="emit('dismissEmpty')" />
           </div>
         </div>
       </div>

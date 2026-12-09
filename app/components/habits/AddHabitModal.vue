@@ -1264,7 +1264,7 @@ onMounted(() => {
               </p>
             </div>
 
-            <CloseButton platform="web" type="button" class="shrink-0" aria-label="Close habit editor" :disabled="saving" @click="requestClose" />
+            <CloseButton platform="web" type="button" class="shrink-0" label="Close habit editor" :disabled="saving" @click="requestClose" />
           </header>
 
           <main class="flex min-h-0 flex-1 flex-col overflow-hidden">

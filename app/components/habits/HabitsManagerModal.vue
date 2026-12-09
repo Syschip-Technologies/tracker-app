@@ -338,7 +338,7 @@ function displayMeasurement(habit: any) {
 		          <header class="relative flex h-16 items-center justify-center border-b border-default/70 bg-default/95 px-4 sm:px-5">
 		            <h2 class="truncate text-center text-lg font-semibold text-highlighted sm:text-xl">Manage habits</h2>
 		            <div class="absolute right-4 top-1/2 -translate-y-1/2 sm:right-5">
-		              <CloseButton platform="web" aria-label="Close" class="shrink-0" @click="modalOpen = false" />
+		              <CloseButton platform="web" label="Close" class="shrink-0" @click="modalOpen = false" />
 		            </div>
 		          </header>
 		        </template>

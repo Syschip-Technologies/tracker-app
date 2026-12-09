@@ -625,7 +625,7 @@ async function saveHabit() {
             </button>
           </template>
         </nav>
-        <CloseButton platform="mobile" aria-label="Close habit setup" :disabled="saving" @click="requestClose" />
+        <CloseButton platform="mobile" label="Close habit setup" :disabled="saving" @click="requestClose" />
       </div>
     </template>
 

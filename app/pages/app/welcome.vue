@@ -259,7 +259,7 @@ useMobileOverlayBack(computed(() => useMobileShell.value && stage.value !== 'loa
   <div v-else-if="useMobileShell" class="mobile-welcome-page flex min-h-0 flex-col bg-[color:var(--mobile-ledger-page)]">
     <MobileFullscreenHeader title="Start your story" layout="centered-actions" edge>
       <template #actions>
-        <CloseButton platform="mobile" aria-label="Close story setup" :disabled="lifeSetup.committing.value" @click="session.requestClose" />
+        <CloseButton platform="mobile" label="Close story setup" :disabled="lifeSetup.committing.value" @click="session.requestClose" />
       </template>
     </MobileFullscreenHeader>
     <div class="min-h-0 flex-1 overflow-hidden">

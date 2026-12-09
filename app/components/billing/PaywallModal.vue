@@ -330,7 +330,7 @@ async function complete(action: () => Promise<unknown>) {
     v-if="useMobileShell" :open="open" title="All My Days Pro" layer="billing"
     content-class="p-4" @update:open="(value) => { if (!value) dismiss(); }" @after:leave="emit('after:leave')">
     <template #done>
-      <CloseButton platform="mobile" aria-label="Close" @click="dismiss" />
+      <CloseButton platform="mobile" label="Close" @click="dismiss" />
     </template>
     <Content /><template #footer><Actions /></template>
   </MobileFullscreenSurface>
@@ -341,7 +341,7 @@ async function complete(action: () => Promise<unknown>) {
       <div class="relative flex w-full items-center justify-center gap-2 px-10 text-highlighted">
         <UIcon name="i-lucide-crown" class="size-4 text-primary" aria-hidden="true" />
         <span class="font-display text-base font-semibold">All My Days Pro</span>
-        <CloseButton platform="web" class="absolute right-0" aria-label="Close Pro details" @click="dismiss" />
+        <CloseButton platform="web" class="absolute right-0" label="Close Pro details" @click="dismiss" />
       </div>
     </template>
     <template #body><Content /></template><template #footer><Actions /></template>

@@ -452,7 +452,7 @@ function handleRailDragOver(event: DragEvent) {
               v-if="progress.stage === 'failed'"
               kind="inline"
               size="xs"
-              aria-label="Dismiss upload notice"
+              label="Dismiss upload notice"
               @click="emit('dismiss-progress')"
             />
           </template>

@@ -1150,7 +1150,7 @@ const clearMobileStoryCategoryReferences = async (categoryIds: string[]) => {
         <template #header>
           <MobileFullscreenHeader title="Story view setup" layout="centered-actions">
             <template #actions>
-              <CloseButton platform="mobile" aria-label="Close Story view setup" :disabled="lifeSetup.committing.value" @click="lifeSetupFlowRef?.requestClose()" />
+              <CloseButton platform="mobile" label="Close Story view setup" :disabled="lifeSetup.committing.value" @click="lifeSetupFlowRef?.requestClose()" />
             </template>
           </MobileFullscreenHeader>
         </template>
