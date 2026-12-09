@@ -24,7 +24,9 @@ const COUNTRY_CURRENCY: Record<string, WebCurrencyCode> = {
 export const webCurrencyForCountry = (country: string | null): WebCurrencyCode =>
   (country && COUNTRY_CURRENCY[country.trim().toUpperCase()]) || 'USD';
 
-/** The currencies a visitor may buy in, local first: their local currency and USD. The country comes
+/** The currencies a visitor may buy in, local first: their local currency and USD, except in India:
+ * INR only, since Razorpay refuses an Indian card on a foreign-currency subscription
+ * (`recurring_payment_not_enabled`; Indian residents pay Indian businesses in rupees). The country comes
  * from the connection (Cloudflare), so a VPN can get around it; for INR that loss is accepted
  * (Razorpay cannot restrict INR subscriptions to Indian cards or UPI), and a foreign card on an INR
  * plan is still flagged for review. With no country at all, every currency is allowed only when
@@ -33,7 +35,7 @@ export function webCurrenciesFor(rawCountry: string | null | undefined, allowUnk
   const country = String(rawCountry ?? '').trim().toUpperCase();
   if (!country) return allowUnknown ? [...WEB_CURRENCY_CODES] : ['USD'];
   const local = webCurrencyForCountry(country);
-  return local === 'USD' ? ['USD'] : [local, 'USD'];
+  return local === 'USD' || local === 'INR' ? [local] : [local, 'USD'];
 }
 
 /** Web list prices in minor units, tax included where the buyer's country charges VAT/GST on them
@@ -107,7 +109,6 @@ export type WebCheckoutRequest = z.infer<typeof webCheckoutRequestSchema>;
 
 /** What the browser needs to open checkout. Razorpay: Standard Checkout on its `sub_` id. */
 export type WebCheckoutStart =
-  | { provider: 'cashfree'; subscriptionId: string; sessionId: string; mode: 'sandbox' | 'production' }
   | { provider: 'razorpay'; subscriptionId: string; keyId: string; providerSubscriptionId: string; mode: 'test' | 'live';
     prefill: { email: string; contact: string } };
 
@@ -118,9 +119,10 @@ export interface WebOffer {
 }
 
 export interface WebOffersResponse {
+  /** False when web checkout is off, or no currency is billable for this visitor. */
   enabled: boolean;
   /** Provider for new checkouts; decides how the phone is validated. */
-  provider: 'razorpay' | 'cashfree';
+  provider: 'razorpay';
   suggestedCurrency: WebCurrencyCode;
   suggestedCountry: string | null;
   /** Currencies this visitor may buy in (INR only from India). */

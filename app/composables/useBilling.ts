@@ -200,7 +200,7 @@ export function useBilling() {
     }
   }
 
-  /** After a hosted checkout redirect returns (Cashfree): poll verified status without allowing a second charge. */
+  /** After a hosted checkout redirect returns (`/app?checkout=return`): poll verified status without allowing a second charge. */
   async function confirmWebReturn() {
     if (!import.meta.client || channel !== 'web') return;
     const current = guard();
@@ -227,6 +227,9 @@ export function useBilling() {
         if (channel === 'web') {
           webOffers.value = await api.fetchApi<WebOffersResponse>('/api/billing/web/offers');
           current();
+          if (!webOffers.value.enabled || !webOffers.value.currencies.length) {
+            throw new Error('Subscriptions are not available where you are yet. Your history remains available.');
+          }
           // Prefill the number this account used last time (never over one typed this session).
           if (!webDetails.value.phone && webOffers.value.savedPhone) webDetails.value.phone = webOffers.value.savedPhone;
           const offered = webOffers.value.currencies ?? ['USD'];
@@ -357,32 +360,27 @@ export function useBilling() {
     current();
     markSubmitted();
     pendingPurchase.value = true;
-    if (checkout.provider === 'razorpay') {
-      const { openRazorpaySubscriptionCheckout } = await import('~~/app/utils/razorpayCheckout');
-      const outcome = await openRazorpaySubscriptionCheckout({
-        keyId: checkout.keyId, providerSubscriptionId: checkout.providerSubscriptionId, prefill: checkout.prefill,
-        description: `Pro, billed ${cadence === 'annual' ? 'yearly' : 'monthly'}`
-      });
-      current();
-      if (outcome.status === 'dismissed') {
-        // Nothing was paid; the open attempt is resumed on the next try or expires on its own.
-        pendingPurchase.value = false;
-        await loadWebSubscription().catch(() => undefined);
-        return null;
-      }
-      // UX only: the server verifies the signature and syncs now; webhooks and the scheduler
-      // confirm the payment even if this call fails.
-      await api.fetchApi('/api/billing/web/confirm', {
-        method: 'POST', body: { subscriptionId: checkout.subscriptionId, paymentId: outcome.paymentId, signature: outcome.signature }
-      }).catch(() => undefined);
-      current();
-      const result = await reconcilePurchase(current);
+    const { openRazorpaySubscriptionCheckout } = await import('~~/app/utils/razorpayCheckout');
+    const outcome = await openRazorpaySubscriptionCheckout({
+      keyId: checkout.keyId, providerSubscriptionId: checkout.providerSubscriptionId, prefill: checkout.prefill,
+      description: `Pro, billed ${cadence === 'annual' ? 'yearly' : 'monthly'}`
+    });
+    current();
+    if (outcome.status === 'dismissed') {
+      // Nothing was paid; the open attempt is resumed on the next try or expires on its own.
+      pendingPurchase.value = false;
       await loadWebSubscription().catch(() => undefined);
-      return result;
+      return null;
     }
-    const { openCashfreeSubscriptionCheckout } = await import('~~/app/utils/cashfreeCheckout');
-    await openCashfreeSubscriptionCheckout(checkout.sessionId, checkout.mode);
-    return null;
+    // UX only: the server verifies the signature and syncs now; webhooks and the scheduler
+    // confirm the payment even if this call fails.
+    await api.fetchApi('/api/billing/web/confirm', {
+      method: 'POST', body: { subscriptionId: checkout.subscriptionId, paymentId: outcome.paymentId, signature: outcome.signature }
+    }).catch(() => undefined);
+    current();
+    const result = await reconcilePurchase(current);
+    await loadWebSubscription().catch(() => undefined);
+    return result;
   }
 
   async function manageSubscription(source: PurchaseChannel) {

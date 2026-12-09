@@ -22,13 +22,13 @@ useSeoMeta({
 const legalLink = useLegalLink();
 const token = ref('');
 const offer = ref<GatewayTestOffer | null>(null);
-const offerState = ref<'loading' | 'ready' | 'full' | 'inactive' | 'expired' | 'error'>('loading');
+const offerState = ref<'loading' | 'ready' | 'full' | 'unavailable' | 'inactive' | 'expired' | 'error'>('loading');
 async function loadOffer() {
   offerState.value = 'loading';
   if (!token.value) { offerState.value = 'inactive'; return; }
   try {
     offer.value = await $fetch<GatewayTestOffer>('/api/gateway-test/offer', { method: 'POST', body: { token: token.value } });
-    offerState.value = offer.value.full ? 'full' : 'ready';
+    offerState.value = offer.value.full ? 'full' : offer.value.currencies.length ? 'ready' : 'unavailable';
   } catch (cause) {
     const status = (cause as { statusCode?: number })?.statusCode;
     offerState.value = status === 404 ? 'inactive' : status === 410 ? 'expired' : 'error';
@@ -68,18 +68,8 @@ const CURRENCY_COUNTRY: Partial<Record<WebCurrencyCode, string>> = { USD: 'US', 
 const phoneCountry = computed({
   get: () => currency.value === 'INR' ? 'IN'
     : chosenCountry.value ?? offer.value?.suggestedCountry ?? (currency.value && CURRENCY_COUNTRY[currency.value]) ?? 'US',
-  set: (value: string) => {
-    chosenCountry.value = value;
-    // INR needs an Indian mobile, so a foreign number moves the price to that country's currency, or USD.
-    if (currency.value !== 'INR' || value === 'IN') return;
-    const offered = offer.value?.currencies ?? [];
-    const home = (Object.keys(CURRENCY_COUNTRY) as WebCurrencyCode[]).find(code => CURRENCY_COUNTRY[code] === value);
-    const next = home && offered.includes(home) ? home : offered.includes('USD') ? 'USD' : null;
-    if (next) currency.value = next;
-  }
+  set: (value: string) => { chosenCountry.value = value; }
 });
-/** Fixed to India only when INR is the sole currency on offer. */
-const countryLocked = computed(() => currency.value === 'INR' && !(offer.value?.currencies ?? []).some(code => code !== 'INR'));
 const contact = computed(() => {
   const parsed = tools.value?.parse(phone.value, phoneCountry.value);
   return parsed && currency.value ? razorpayContact(currency.value, parsed.e164) : null;
@@ -183,6 +173,11 @@ async function pay() {
         <p class="mt-1 text-sm text-muted">Enough people have already paid. Thank you for helping!</p>
       </div>
 
+      <div v-else-if="offerState === 'unavailable'" class="rounded-card border border-default/60 bg-elevated/70 p-5 text-center">
+        <h1 class="font-display text-lg font-semibold text-highlighted">Not open where you are yet</h1>
+        <p class="mt-1 text-sm text-muted">This test can't take payments from your country right now. Let the person who sent the link know.</p>
+      </div>
+
       <div v-else-if="offerState === 'inactive' || offerState === 'expired'" class="rounded-card border border-default/60 bg-elevated/70 p-5 text-center">
         <h1 class="font-display text-lg font-semibold text-highlighted">{{ offerState === 'expired' ? 'This link has expired' : "This link isn't active" }}</h1>
         <p class="mt-1 text-sm text-muted">{{ offerState === 'expired' ? 'Ask the person who sent it for a new one.' : 'Check that you opened the full link you were sent.' }}</p>
@@ -233,7 +228,7 @@ async function pay() {
             v-model="phone"
             v-model:country="phoneCountry"
             :tools="tools"
-            :country-locked="countryLocked"
+            :country-locked="currency === 'INR'"
             :placeholder="tools?.example(phoneCountry) ?? ''"
             :input-ui="inputUi"
             :disabled="busy"

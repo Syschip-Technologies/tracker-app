@@ -1,4 +1,4 @@
-// T0049: "Save all with Pro" on web leaves for Cashfree's hosted checkout. The draft lives on the server,
+// T0049: "Save all with Pro" on web can leave the page for a hosted checkout. The draft lives on the server,
 // so the return only needs to know which account's Life Setup review to reopen, and on which page
 // (the /app/welcome first run or the Story modal), instead of Settings → Plan.
 const CHECKOUT_RETURN_KEY = 'all-my-days:life-setup-checkout-return:v1'

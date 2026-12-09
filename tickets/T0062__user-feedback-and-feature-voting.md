@@ -1,4 +1,4 @@
-# Ticket T0053 — User feedback and feature voting
+# Ticket T0062 — User feedback and feature voting
 
 Type: ui+api
 Created: 2026-11-13 13:05

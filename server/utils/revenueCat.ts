@@ -108,7 +108,7 @@ function configuredProduct(
   return null;
 }
 
-/** External Purchases (Cashfree via AMD) carry an undocumented store value; recognize them by
+/** External Purchases (Razorpay web subscriptions via AMD) carry an undocumented store value; recognize them by
  * the External Source product ids instead. */
 function sourceFor(store: unknown, productId: string, config: BillingConfig): StoreSource | null {
   const native = sourceForStore(store);

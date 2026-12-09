@@ -2,13 +2,11 @@ import type { BillingConfig, WebCurrency } from '~~/server/utils/billingConfig';
 import { WEB_PRICES } from './webCatalog';
 import * as razorpay from './providers/razorpay';
 
-/** Which of the visitor's currencies the selected provider can bill: Razorpay needs both plans for a
- * currency, Cashfree bills USD and INR only. USD is always billable (it is the fallback). */
+/** Which of the visitor's currencies Razorpay can bill: those with both plans configured. USD is
+ * always billable (it is the fallback). */
 export function billableCurrencies(config: BillingConfig, wanted: WebCurrency[]): WebCurrency[] {
   return wanted.filter(currency => currency === 'USD'
-    || (config.webProvider === 'razorpay'
-      ? Boolean(config.razorpay.plans[currency]?.monthly && config.razorpay.plans[currency]?.annual)
-      : currency === 'INR'));
+    || Boolean(config.razorpay.plans[currency]?.monthly && config.razorpay.plans[currency]?.annual));
 }
 
 const planFetches = new Map<string, Promise<razorpay.RazorpayPlan>>();

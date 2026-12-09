@@ -3,7 +3,6 @@ import { WEB_CURRENCY_CODES, type WebCurrencyCode } from '~~/lib/domain/webBilli
 
 export type PurchaseChannel = 'web' | 'apple' | 'google';
 export type WebCurrency = WebCurrencyCode;
-export type WebProvider = 'razorpay' | 'cashfree';
 
 export interface BillingConfig {
   enabled: boolean;
@@ -12,8 +11,6 @@ export interface BillingConfig {
   quotaEnforcementEnabled: boolean;
   environment: 'development' | 'staging' | 'production' | 'test';
   channels: Record<PurchaseChannel, boolean>;
-  /** Provider for new web checkouts. Existing subscriptions keep the provider they were created with. */
-  webProvider: WebProvider;
   revenueCat: {
     publicKeys: {
       apple: string;
@@ -28,15 +25,6 @@ export interface BillingConfig {
       secretKey: string;
       appId: string;
     };
-  };
-  cashfree: {
-    clientId: string;
-    clientSecret: string;
-    /** Signs subscription webhooks. Docs disagree; defaults to the client secret. */
-    webhookSecret: string;
-    mode: 'sandbox' | 'production';
-    /** Cashfree requires customer_phone; collect it for USD unless support allows a default. */
-    requirePhoneInternational: boolean;
   };
   razorpay: {
     keyId: string;
@@ -139,7 +127,6 @@ export function getBillingConfig(): BillingConfig {
         appId: envValue('REVENUECAT_EXTERNAL_APP_ID')
       }
     },
-    webProvider: envValue('NUXT_BILLING_WEB_PROVIDER') === 'cashfree' ? 'cashfree' : 'razorpay',
     razorpay: {
       keyId: envValue('RAZORPAY_KEY_ID'),
       keySecret: envValue('RAZORPAY_KEY_SECRET'),
@@ -149,13 +136,6 @@ export function getBillingConfig(): BillingConfig {
       plans: Object.fromEntries(WEB_CURRENCY_CODES.map(currency => [currency, {
         monthly: envValue(`RAZORPAY_PLAN_${currency}_MONTHLY`), annual: envValue(`RAZORPAY_PLAN_${currency}_ANNUAL`)
       }])) as Record<WebCurrency, { monthly: string; annual: string }>
-    },
-    cashfree: {
-      clientId: envValue('CASHFREE_CLIENT_ID'),
-      clientSecret: envValue('CASHFREE_CLIENT_SECRET'),
-      webhookSecret: envValue('CASHFREE_WEBHOOK_SECRET') || envValue('CASHFREE_CLIENT_SECRET'),
-      mode: env === 'production' ? 'production' : 'sandbox',
-      requirePhoneInternational: envBoolean('CASHFREE_INTERNATIONAL_PHONE_REQUIRED', true)
     },
     payglocal: {
       webhookObserve: envBoolean('NUXT_PAYGLOCAL_WEBHOOK_OBSERVE'),
@@ -181,20 +161,18 @@ export function getBillingConfig(): BillingConfig {
 
 export function isWebBillingConfigured(config: BillingConfig) {
   const { razorpay } = config;
-  const provider = config.webProvider === 'razorpay'
-    ? Boolean(razorpay.keyId && razorpay.keySecret && razorpay.webhookSecret
-      // USD is the fallback every visitor can buy in; other currencies are offered only where both
-      // of their plans are configured (webCheckout billableCurrencies). Release still requires all.
-      && razorpay.plans.USD.monthly && razorpay.plans.USD.annual)
-    : Boolean(config.cashfree.clientId && config.cashfree.clientSecret);
+  const provider = Boolean(razorpay.keyId && razorpay.keySecret && razorpay.webhookSecret
+    // USD is the fallback every visitor can buy in; other currencies are offered only where both
+    // of their plans are configured (webCheckout billableCurrencies). Release still requires all.
+    && razorpay.plans.USD.monthly && razorpay.plans.USD.annual);
   return Boolean(provider && config.revenueCat.external.secretKey && config.revenueCat.secretKey && config.revenueCat.projectId);
 }
 
 /** Background web-billing work (renewal syncs, cancellations, refunds, the RevenueCat queue) must
  * keep running for existing subscribers even when new checkouts are off, misconfigured (e.g. a
- * missing plan id) or switched to another provider: it needs only some provider's API keys. */
+ * missing plan id): it needs only the Razorpay API keys. */
 export function isWebSyncConfigured(config: BillingConfig) {
-  const providerKeys = Boolean((config.razorpay.keyId && config.razorpay.keySecret) || (config.cashfree.clientId && config.cashfree.clientSecret));
+  const providerKeys = Boolean(config.razorpay.keyId && config.razorpay.keySecret);
   return Boolean(providerKeys && config.revenueCat.external.secretKey && config.revenueCat.secretKey && config.revenueCat.projectId);
 }
 

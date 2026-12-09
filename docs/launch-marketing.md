@@ -63,7 +63,7 @@ Cash isn't MRR: $3K MRR means about 720 active annual subscribers.
 ### Step 1. Prove strangers can start and pay
 - **Why:** traffic into a broken first run or checkout is wasted money, and a missing purchase can't be told apart from a missing buyer.
 - **Do:**
-  1. Run the tester beta (T0045) with 10–20 people who have seen the price (the warm-network channel recruits them). Screen each one with a few questions; the answers also decide the importer pilot (T0052):
+  1. Run the tester beta (T0045) with 10–20 people who have seen the price (the warm-network channel recruits them). Screen each one with a few questions; the answers also decide the importer pilot (T0063):
      - Do you keep a journal now? In which app (or on paper), and for how long?
      - Roughly how many entries and photos are in it?
      - Have you switched journal apps before, or tried to? What made you leave, or stopped you?
@@ -92,7 +92,7 @@ Cash isn't MRR: $3K MRR means about 720 active annual subscribers.
      - **Before launch, once the beta's objections are known:** search basics (sitemap, canonical URLs, Search Console) plus `/compare` with two pages only, **Day One** and **Apple Journal**. They're written from real tester objections and double as sales material for creators and conversations.
      - **At the K29 review (about 4 weeks after launch):** continue only on evidence, i.e. Search Console impressions for comparison searches, page visits, the trials and purchases they produced, or creators using them. Next come Journey and LifeCharted, then one guide on remembering your life (journals, timelines and photo archives on the same memories).
      - **Deferred, maybe never:** generic "best journaling apps" roundups (crowded, and pitching existing roundups reaches readers sooner) and "best private diary apps" (privacy is Day One's strongest claim, not ours). No years in URLs; show a reviewed date.
-     - **Fair by rule:** current prices with dated sources, each rival's real strengths, and our own gaps, notably no end-to-end encryption, which Day One has by default. No "only we", no implied affiliation, and no import claim until the importer ships ([T0052](../tickets/T0052__day-one-importer-pilot.md)); the Day One page may invite people to an honestly labelled import pilot.
+     - **Fair by rule:** current prices with dated sources, each rival's real strengths, and our own gaps, notably no end-to-end encryption, which Day One has by default. No "only we", no implied affiliation, and no import claim until the importer ships ([T0063](../tickets/T0063__day-one-importer-pilot.md)); the Day One page may invite people to an honestly labelled import pilot.
      - Agents draft them; you check every claim against the competitors' live pages.
 - **Done when:** all five are approved.
 
@@ -110,7 +110,7 @@ The channel steps, the not-doing list and the tools to build later are in [launc
 
 ## The weekly routine (about 1 hour)
 
-1. **Monday, 30 minutes:** an agent fills the Funnel log from the PostHog dashboard and the billing dashboards (Cashfree, RevenueCat). Add your hours and spend.
+1. **Monday, 30 minutes:** an agent fills the Funnel log from the PostHog dashboard and the billing dashboards (Razorpay, RevenueCat). Add your hours and spend.
 2. **Read three numbers per funnel:** trials started, purchases, net cash per founder hour.
 3. **Decide:** feed the best funnel, fix the leakiest step (Step 1 problems first), and stop anything past its cap.
 
