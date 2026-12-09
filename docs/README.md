@@ -24,6 +24,7 @@ Read a doc only when its trigger applies. Code, tests and `Invariants:` comments
 | --- | --- |
 | [landing-strategy.md](landing-strategy.md) | Changing landing copy, section order, CTAs or visuals, or store-listing copy that should match it |
 | [lean-analytics.md](lean-analytics.md) | Adding or changing analytics events, or building reports |
+| [voice.md](voice.md) | Writing or editing comparison pages, guides or other long-form public copy |
 
 ## Operations (runbooks)
 

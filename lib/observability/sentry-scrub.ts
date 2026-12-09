@@ -1,3 +1,5 @@
+import { publicPageAt } from '../domain/publicFunnel'
+
 type SentryValue = Record<string, any>
 
 const SAFE_LEVELS = new Set(['fatal', 'error', 'warning', 'log', 'info', 'debug'])
@@ -83,6 +85,8 @@ export function sentryRouteTemplate(value?: string | null) {
     }).join('/').slice(0, 240)
   }
   if (SAFE_PAGE_ROUTES.has(pathname)) return pathname
+  // Public comparison and guide pages are fixed, non-personal paths (lib/domain/publicFunnel.ts).
+  if (publicPageAt(pathname)) return pathname.replace(/\/+$/, '') || '/'
   if (pathname.startsWith('/app/settings/')) return '/app/settings/[section]'
   return '/[route]'
 }

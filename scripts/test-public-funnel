@@ -6,14 +6,17 @@ test_bundle="$(mktemp --suffix=.cjs)"
 trap 'rm -f "$test_bundle"' EXIT
 
 cd "$project_root"
-node_modules/.bin/esbuild tests/public-funnel.test.ts \
-  --bundle \
-  --platform=node \
-  --format=cjs \
-  --external:@libsql/client \
-  --alias:#imports=./tests/support/nuxt-imports.ts \
-  --alias:#supabase/server=./tests/support/supabase-server.ts \
-  --alias:hub:blob=./tests/support/hub-blob.ts \
-  --outfile="$test_bundle" \
-  --log-level=error
-NODE_ENV=test NODE_PATH="$project_root/node_modules" node --test "$test_bundle"
+# The public funnel and the content pages it counts (lib/marketing/pages.ts).
+for test_file in tests/public-funnel.test.ts tests/marketing-pages.test.ts; do
+  node_modules/.bin/esbuild "$test_file" \
+    --bundle \
+    --platform=node \
+    --format=cjs \
+    --external:@libsql/client \
+    --alias:#imports=./tests/support/nuxt-imports.ts \
+    --alias:#supabase/server=./tests/support/supabase-server.ts \
+    --alias:hub:blob=./tests/support/hub-blob.ts \
+    --outfile="$test_bundle" \
+    --log-level=error
+  NODE_ENV=test NODE_PATH="$project_root/node_modules" node --test "$test_bundle"
+done

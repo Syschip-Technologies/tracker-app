@@ -3,7 +3,8 @@ import { PLAN_LIMITS, TRIAL_DURATION_DAYS } from '~~/lib/domain/billing'
 import { formatWebMoney, WEB_PRICES, WEB_REGULAR_PRICES, webTaxNote } from '~~/lib/domain/webBilling'
 
 definePageMeta({ layout: 'landing', ssr: true, colorMode: 'dark' })
-useSeoMeta({
+usePublicPageSeo({
+  path: '/pricing',
   title: 'Pricing · All My Days',
   description: 'One plan, Pro. Start with a free trial, no card needed.'
 })
@@ -103,7 +104,8 @@ const faqs = [
   { q: 'Can I cancel anytime?', a: 'Yes. Stop renewal in Settings → Plan. Pro stays active until the end of the period you paid for.' },
   { q: 'Which payment methods are supported?', a: 'On the web: cards, and UPI in India. Prices are shown in your local currency where we offer one (euros, pounds, Canadian and Australian dollars, rupees), otherwise in US dollars; prices in euros and pounds include VAT, and prices in rupees include GST. In the iOS and Android apps, subscriptions go through the App Store or Google Play.' },
   { q: 'Is Pro shared across devices?', a: 'Yes. One Pro subscription unlocks your account on the web, iPhone and Android, and your archive stays in sync across them.' },
-  { q: 'Are there any limits?', a: `Memories, journal entries and habits are unlimited. Photos and video share ${proMedia} of storage.` }
+  { q: 'Are there any limits?', a: `Memories, journal entries and habits are unlimited. Photos and video share ${proMedia} of storage.` },
+  { q: 'How is All My Days different from Day One or Apple Journal?', a: 'They\'re journals for writing about your days. All My Days keeps the story around them: the chapters of your life and the memories inside them on one timeline, with a light daily journal and habits beside it. [Side-by-side comparisons](/compare) cover what each is for, price, devices, privacy and export.' }
 ]
 </script>
 
@@ -195,7 +197,7 @@ const faqs = [
         <div class="faq-list">
           <details v-for="item in faqs" :key="item.q">
             <summary>{{ item.q }}</summary>
-            <p>{{ item.a }}</p>
+            <p><MarketingRich :text="item.a" /></p>
           </details>
         </div>
       </div>
