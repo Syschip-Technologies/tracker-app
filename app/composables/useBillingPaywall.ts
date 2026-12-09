@@ -73,6 +73,9 @@ export function useBillingPaywall() {
     set: (value: boolean) => { if (!value) dismiss(); }
   });
   const reason = computed(() => context.value?.resource ?? null);
+  // Pro details reached from the limit sheet can go back to it; offers that open it directly cannot. directDetails
+  // is set before stage becomes 'details' and cleared with it, so stage and context are the reactive inputs.
+  const canReturnToLimit = computed(() => stage.value === 'details' && Boolean(context.value) && !runtime.directDetails);
   const currentUserId = () => {
     const value = user.value as { id?: string; sub?: string } | null;
     return value?.id ?? value?.sub ?? null;
@@ -316,6 +319,6 @@ export function useBillingPaywall() {
     runtime.handoff = { from: 'details', to: 'unlocked', ownerId: owner, routePath, action: continuation };
   }
 
-  return { open, reason, stage, context, admit, showKnownLimit, showLimitDetails, showArchivedOffer, isPresenting, handleMutationError, showDetails, showPlanDetails, returnToLimit,
+  return { open, reason, stage, context, admit, showKnownLimit, showLimitDetails, showArchivedOffer, isPresenting, handleMutationError, showDetails, showPlanDetails, returnToLimit, canReturnToLimit,
     useFreeOption, afterLeave, completeUpgrade, dismiss, retry };
 }

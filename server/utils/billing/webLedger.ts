@@ -2,9 +2,10 @@ import type { BillingCadence } from '~~/lib/domain/billing';
 import { addCadence, addDays, minorToMajor, WEB_GRACE_DAYS, WEB_RENEWAL_LEAD_DAYS, WEB_RETRY_LIMIT, providerScheduleDate } from './webCatalog';
 
 /** Pure web-billing ledger transition, in one of two billing modes:
- * - `merchant` (Cashfree ON_DEMAND mandates): the authorisation charge pays the first period and
- *   this function decides when to raise each renewal (a day before the period ends) and each retry,
- *   because Cashfree only accepts charge dates 2–14 days ahead; covered periods chain by cadence.
+ * - `merchant` (built for Cashfree ON_DEMAND mandates; no live provider uses it since Cashfree was
+ *   removed on 2026-12-01, code kept on branch `archive/cashfree-web-billing`): the authorisation
+ *   charge pays the first period and this function decides when to raise each renewal (a day before
+ *   the period ends) and each retry, inside a 2–14-day charge-date window; periods chain by cadence.
  * - `provider` (Razorpay): the provider charges and retries on its own schedule, every paid invoice
  *   carries its own service interval, and access is the contiguous paid block covering now. No
  *   charge is ever raised here.

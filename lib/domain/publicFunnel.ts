@@ -6,21 +6,59 @@
 // never accepted from a URL either.
 import type { AnalyticsPropertyPolicy } from './analytics'
 
-/** Public pages counted on entry, by pathname. */
-export const PUBLIC_ENTRY_PAGES = { '/': 'landing', '/pricing': 'pricing' } as const
+/**
+ * Public pages counted on entry, by pathname. Comparison and guide pages are listed here too (their content is
+ * lib/marketing/pages.ts), so search visits and the trials they start are measured per page (T0054).
+ */
+export const PUBLIC_ENTRY_PAGES = {
+  '/': 'landing',
+  '/pricing': 'pricing',
+  '/compare': 'compare',
+  '/compare/day-one': 'compare-day-one',
+  '/compare/apple-journal': 'compare-apple-journal',
+  '/compare/journey': 'compare-journey',
+  '/compare/day-one-vs-apple-journal': 'compare-day-one-vs-apple-journal',
+  '/compare/day-one-vs-journey': 'compare-day-one-vs-journey',
+  '/compare/day-one-vs-diarium': 'compare-day-one-vs-diarium',
+  '/compare/day-one-alternatives': 'compare-day-one-alternatives',
+  '/compare/apple-journal-alternatives': 'compare-apple-journal-alternatives',
+  '/compare/day-one-pricing': 'compare-day-one-pricing',
+  '/guides/life-timeline': 'guide-life-timeline'
+} as const
 export type PublicPage = typeof PUBLIC_ENTRY_PAGES[keyof typeof PUBLIC_ENTRY_PAGES]
+
+/** The public page at a pathname, if it is one; a trailing slash names the same page (`/compare/` is `/compare`). */
+export function publicPageAt(pathname: string): PublicPage | null {
+  const path = pathname.length > 1 ? pathname.replace(/\/+$/, '') || '/' : pathname
+  return (PUBLIC_ENTRY_PAGES as Record<string, PublicPage>)[path] ?? null
+}
 
 /**
  * Page versions, oldest first; the last is current. Bump (append) when a page changes enough to compare, and
  * keep older values: confirmation links minted under them still arrive after a release.
  */
 export const PUBLIC_PAGE_VERSIONS: Record<PublicPage, readonly string[]> = {
-  landing: ['2026-11-11'],
-  pricing: ['2026-11-03']
+  'landing': ['2026-11-11'],
+  'pricing': ['2026-11-03'],
+  'compare': ['2026-11-29', '2026-12-03'],
+  'compare-day-one': ['2026-11-29', '2026-12-03'],
+  'compare-apple-journal': ['2026-11-29', '2026-12-03'],
+  'compare-journey': ['2026-11-29', '2026-12-03'],
+  'compare-day-one-vs-apple-journal': ['2026-11-29', '2026-12-03'],
+  'compare-day-one-vs-journey': ['2026-11-29', '2026-12-03'],
+  'compare-day-one-vs-diarium': ['2026-11-29', '2026-12-03'],
+  'compare-day-one-alternatives': ['2026-11-29', '2026-12-03'],
+  'compare-apple-journal-alternatives': ['2026-11-29', '2026-12-03'],
+  'compare-day-one-pricing': ['2026-11-29', '2026-12-03'],
+  'guide-life-timeline': ['2026-11-29', '2026-12-03']
 }
 
-/** Where a signup button sits. `nav` is the shared site header, so the page it was clicked on is kept separately. */
-export const PUBLIC_CTA_PLACEMENTS = ['nav', 'hero', 'closing', 'plan'] as const
+/**
+ * Where a signup button sits. `nav` is the shared site header, so the page it was clicked on is kept separately.
+ * On comparison and guide pages, `hero` is the opening's action, `table` follows the comparison table on our own
+ * comparisons, and `panel` is the separate All My Days panel on pages about other apps and guides.
+ */
+export const PUBLIC_CTA_PLACEMENTS = ['nav', 'hero', 'closing', 'plan', 'table', 'panel'] as const
 export type PublicCtaPlacement = typeof PUBLIC_CTA_PLACEMENTS[number]
 
 export const UNKNOWN = 'unknown'

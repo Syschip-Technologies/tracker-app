@@ -24,6 +24,7 @@ Read a doc only when its trigger applies. Code, tests and `Invariants:` comments
 | --- | --- |
 | [landing-strategy.md](landing-strategy.md) | Changing landing copy, section order, CTAs or visuals, or store-listing copy that should match it |
 | [lean-analytics.md](lean-analytics.md) | Adding or changing analytics events, or building reports |
+| [voice.md](voice.md) | Writing or editing comparison pages, guides or other long-form public copy |
 
 ## Operations (runbooks)
 
@@ -36,7 +37,7 @@ Read a doc only when its trigger applies. Code, tests and `Invariants:` comments
 | [notification-retention-runbook.md](notification-retention-runbook.md) | Deploying or operating reminders and retention |
 | [mobile-capacitor.md](mobile-capacitor.md) | Native environment, Firebase/push setup, iOS/Android builds |
 | [payglocal-uat.md](payglocal-uat.md) | Integrating or testing PayGlocal (keys, request envelope, endpoints, payloads, UAT test sequence) |
-| [web-billing-operations.md](web-billing-operations.md) | Enabling, operating or recovering Cashfree web subscriptions and the RevenueCat bridge |
+| [web-billing-operations.md](web-billing-operations.md) | Enabling, operating or recovering Razorpay web subscriptions and the RevenueCat bridge |
 | [email-operations.md](email-operations.md) | Enabling, rotating or debugging transactional email (auth hook, outbox) |
 | [observability.md](observability.md) | Configuring Sentry, source maps or alerts |
 | [story-life-setup.md](story-life-setup.md) | Enabling, configuring or evaluating Story Life Setup (Gemini) |
@@ -59,7 +60,7 @@ Read a doc only when its trigger applies. Code, tests and `Invariants:` comments
 | Doc | Read when |
 | --- | --- |
 | [v1](archive/account-export-v1.md), [v2](archive/account-export-v2.md), [v3](archive/account-export-v3.md), [v4](archive/account-export-v4.md) (`archive/account-export-*.md`) | Reading or importing exports made before v5 |
-| [payment-provider-research.md](payment-provider-research.md) | Revisiting the payment-provider choice (Merchant of Record vs. Cashfree plus RevenueCat); dated evaluation, current operation is in web-billing-operations.md |
+| [payment-provider-research.md](payment-provider-research.md) | Revisiting the payment-provider choice (Merchant of Record vs. an Indian gateway plus RevenueCat); dated evaluation that chose Cashfree, since replaced by Razorpay (T0053); current operation is in web-billing-operations.md |
 | [archive/production-security-review.md](archive/production-security-review.md) | Revisiting the September 2026 security review's scope or open findings (dated evidence, not current state) |
 
 ## Writing rules

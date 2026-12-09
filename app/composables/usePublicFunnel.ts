@@ -1,5 +1,5 @@
 import {
-  encodeSignupAttribution, NONE, PUBLIC_ENTRY_PAGES, UNKNOWN,
+  encodeSignupAttribution, NONE, publicPageAt, UNKNOWN,
   type PublicCtaPlacement, type PublicEntry, type PublicPage
 } from '~~/lib/domain/publicFunnel'
 
@@ -37,7 +37,7 @@ export function usePublicFunnel() {
 
 /** The public page a path is, if it is one. */
 export function publicPageForPath(path: string): PublicPage | null {
-  return (PUBLIC_ENTRY_PAGES as Record<string, PublicPage>)[path] ?? null
+  return publicPageAt(path)
 }
 
 /**

@@ -2178,6 +2178,10 @@ html:has(.marketing) {
   --lp-amber: #e6a23c;
   --lp-rose: #e05c7a;
   --lp-teal: #3dbfa8;
+  /* A yes in the comparison tables and lists (owner, 2026-12-03: ticks are green). */
+  --lp-green: #4ade80;
+  /* Partly, in the comparison tables (owner, 2026-12-03: a yellow dash). */
+  --lp-yellow: #facc15;
   --lp-max: 1120px;
   --lp-ease: cubic-bezier(0.16, 1, 0.3, 1);
   --lp-display: 'Outfit', var(--font-display, system-ui), sans-serif;
@@ -2410,9 +2414,14 @@ html:has(.marketing) {
 }
 
 .marketing .faq-list p {
-  max-width: 62ch;
   padding-bottom: 22px;
   color: var(--lp-t2);
+}
+.marketing .faq-list p a {
+  color: var(--lp-accent-text);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--lp-accent-text) 40%, transparent);
+  text-underline-offset: 3px;
 }
 
 /* Closing */

@@ -448,13 +448,11 @@ function handleRailDragOver(event: DragEvent) {
       <div v-if="progress" class="mx-auto mb-4 w-fit min-w-[min(18rem,100%)] max-w-full rounded-md border border-default bg-default/90 p-3">
         <MediaUploadProgress :progress="progress">
           <template #actions>
-            <UButton
+            <CloseButton
               v-if="progress.stage === 'failed'"
+              kind="inline"
               size="xs"
-              color="neutral"
-              variant="ghost"
-              icon="i-lucide-x"
-              aria-label="Dismiss upload notice"
+              label="Dismiss upload notice"
               @click="emit('dismiss-progress')"
             />
           </template>

@@ -14,7 +14,7 @@ export function visibleTrialPeriod<T>(hasUsedTrial: boolean, period: T | null | 
 }
 
 /** Native store purchases through RevenueCat (Apple/Google). Web checkout is server-driven
- * (Cashfree via `/api/billing/web/*`) and never uses this adapter. One adapter per Nuxt app,
+ * (Razorpay via `/api/billing/web/*`) and never uses this adapter. One adapter per Nuxt app,
  * lazy-loaded only after an authenticated user action. */
 export function createBillingSdk() {
   let channel: NativeChannel | null = null;

@@ -154,7 +154,8 @@ export const billingStatusResponseSchema = z.object({
     state: subscriptionLifecycleStateSchema,
     currentPeriodEndsAt: z.string().nullable(),
     cancelAtPeriodEnd: z.boolean(),
-    isActive: z.boolean()
+    isActive: z.boolean(),
+    paid: z.boolean().optional()
   })),
   purchaseChannels: z.object({
     web: z.object({ enabled: z.boolean(), reason: z.string().nullable() }),
@@ -175,6 +176,12 @@ export type BillingStatusResponse = z.infer<typeof billingStatusResponseSchema>;
  * paid-only: trial access must never read as a confirmed purchase (T0051). */
 export function isPurchasableAccess(accessStatus: BillingAccessStatus | null | undefined) {
   return accessStatus === 'trial' || accessStatus === 'archived';
+}
+
+/** A subscription the account paid for, for archive copy ("Pro ended" vs "Trial ended"). Mirrors the server's
+ * trial-consumption rule (trialConsumingEvidence): grants and unpaid store trials are not purchases, a refund is. */
+export function isPaidSubscription(item: BillingStatusResponse['subscriptions'][number]) {
+  return item.source !== 'promotional' && (item.state === 'refunded' || (item.state !== 'trial' && item.paid !== false));
 }
 
 export const QUOTA_WARNING_RATIO = 0.8;

@@ -23,7 +23,7 @@ Off-platform copies only matter if Cloudflare or Supabase itself is lost, which 
 | R2 `BLOB` | Photos, exports, upload scratch | Photos | None for deleted objects (accepted for beta); untouched objects survive any D1 restore | Provider durability only | Deletion job removes exact keys and prefixes |
 | Supabase Auth | User UUIDs, emails, password hashes, OAuth identities | Every sign-in, and every D1/R2 key depends on these UUIDs | `supabase-auth/` dump into a fresh project | Project loss, operator error | Backups expire after 30 d; deletion replay re-deletes identities |
 | RevenueCat | Store/web purchase truth | Entitlement history | Provider-held; scheduled reconciliation rebuilds D1 entitlements | D1 restore | RevenueCat customer deletion (deletion job) |
-| Cashfree | Web mandates and payments | Web billing records | Provider-held; `billing_web_*` rows resync | D1 restore | Retained financial records |
+| Razorpay | Web subscriptions and payments | Web billing records | Provider-held; `billing_web_*` rows resync | D1 restore | Retained financial records |
 | FCM tokens | Push delivery (rows in D1) | Push until next app open | Re-registered by the app | — | Disabled at deletion |
 | Sentry, PostHog | Diagnostics, product analytics | Telemetry only | Not backed up | — | Analytics erasure handoff |
 | Worker secrets and vars | Configuration | Service | Names in `scripts/lib/release.mjs` (`requiredWorkerSecrets`); values held by the owner's password manager | — | — |

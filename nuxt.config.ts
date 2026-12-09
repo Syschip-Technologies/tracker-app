@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url'
 import { STORY_EXTRACTION_DEFAULT_MODEL } from './lib/domain/storyIngestionConfig'
 import { appIcons } from './app/utils/appIcons'
 import { ACCOUNT_DATA_RUNTIME_DEFAULTS } from './lib/config/accountDataRuntime'
+import { SITE_NAME, SITE_ORIGIN } from './lib/marketing/site'
 
 const isLocalDev =
   process.env.npm_lifecycle_event === 'dev' ||
@@ -37,7 +38,6 @@ const originOf = (value: string | undefined) => {
 }
 const supabaseOrigin = originOf(process.env.SUPABASE_URL) ?? 'https://*.supabase.co'
 const posthogOrigin = originOf(posthogHost)
-const cashfreeOrigins = ['https://sdk.cashfree.com', 'https://sandbox.cashfree.com', 'https://api.cashfree.com']
 // Razorpay Standard Checkout (checkout.js loads from checkout.razorpay.com; it calls api/lumberjack
 // and renders its form and 3-D Secure steps in frames, which frame-src already allows over HTTPS).
 const razorpayOrigins = ['https://checkout.razorpay.com', 'https://api.razorpay.com', 'https://lumberjack.razorpay.com']
@@ -49,9 +49,8 @@ const cspConnectSources = [
   ...mobileApiSources,
   supabaseOrigin,
   ...(analyticsEnabled && posthogOrigin ? [posthogOrigin, posthogOrigin.replace('.i.posthog.com', '-assets.i.posthog.com')] : []),
-  // Web billing checkouts: Razorpay (current) and Cashfree (selectable).
+  // Web billing checkout (Razorpay).
   ...razorpayOrigins,
-  ...cashfreeOrigins,
   ...(isLocalDev ? ['ws:', 'wss:', 'http://localhost:*'] : [])
 ]
 const sentryDsn = process.env.NUXT_PUBLIC_SENTRY_DSN || process.env.SENTRY_DSN || ''
@@ -506,6 +505,11 @@ export default defineNuxtConfig({
         offeringIds: process.env.NUXT_PUBLIC_ANALYTICS_OFFERING_IDS || ''
       },
       appTarget,
+      // Beta feedback (HUMAN_TO_DO Q1): the owner's Google Form, as its pre-filled link (answers VERSION, PLATFORM, SCREEN).
+      // NUXT_PUBLIC_FEEDBACK_FORM_URL overrides it; set it to an empty value to hide the floating Feedback button
+      // (components/app/FeedbackButton.vue). Native builds keep the value they were built with.
+      feedbackFormUrl: process.env.NUXT_PUBLIC_FEEDBACK_FORM_URL
+        ?? 'https://docs.google.com/forms/d/e/1FAIpQLSdnmgH9VpIHH7Rivc2f0El9oFdD9WOmnHGNdCfAobPTW264Xg/viewform?usp=pp_url&entry.117017443=VERSION&entry.1700891700=PLATFORM&entry.271773688=SCREEN',
       mobileApiOrigin,
       webOrigin,
       phoneUploadBaseUrl,
@@ -563,7 +567,7 @@ export default defineNuxtConfig({
     },
     hidePoweredBy: true,
     headers: {
-      // Razorpay and Cashfree checkouts run in cross-origin frames and popups. nuxt-security's default COEP
+      // Razorpay's checkout runs in cross-origin frames and popups. nuxt-security's default COEP
       // (credentialless) makes browsers refuse any frame that does not itself send COEP and CORP, which
       // theirs don't ("api.razorpay.com refused to connect"); nothing here needs cross-origin isolation.
       // COOP still keeps other sites' windows away from ours, while our checkout popups keep their opener.
@@ -585,7 +589,7 @@ export default defineNuxtConfig({
         'frame-src': ["'self'", 'https:'],
         'base-uri': ["'none'"],
         'font-src': ["'self'", 'https:', 'data:'],
-        'form-action': ["'self'", ...razorpayOrigins, ...cashfreeOrigins],
+        'form-action': ["'self'", ...razorpayOrigins],
         'frame-ancestors': ["'self'"],
         'img-src': ["'self'", ...mobileApiSources, 'data:', 'blob:', 'https://cdn.razorpay.com'],
         'object-src': ["'none'"],
@@ -596,16 +600,31 @@ export default defineNuxtConfig({
       }
     }
   },
+  // Canonical identity for the robots and site-config modules: always the production origin (lib/marketing/site.ts).
+  site: { url: SITE_ORIGIN, name: SITE_NAME },
+  // Production: every crawler, search and AI alike, may read the public site; only the public pages are indexable
+  // (routeRules below). AI crawlers are allowed on purpose so AI answers can cite the comparison pages (owner,
+  // 2026-11-29): the public site holds only marketing and legal text. Google and Bing may also fetch the app and
+  // /u/ capability links, because they keep those out of search only by reading their noindex; every other crawler
+  // (many ignore noindex) stays out of them. The API is closed to all, the landing videos excepted. Previews block
+  // all crawling.
   robots: {
     credits: false,
     botDetection: false,
     blockNonSeoBots: true,
     disallowNonIndexableRoutes: false,
+    sitemap: isProductionApp ? ['/sitemap.xml'] : [],
     groups: isProductionApp
       ? [
           {
+            userAgent: ['Googlebot', 'Bingbot'],
+            allow: ['/', '/api/landing/'],
+            disallow: ['/api/']
+          },
+          {
             userAgent: ['*'],
-            allow: ['/']
+            allow: ['/', '/api/landing/'],
+            disallow: ['/api/', '/app/', '/u/']
           }
         ]
       : [
@@ -625,9 +644,13 @@ export default defineNuxtConfig({
       ssr: false,
       robots: { indexable: false }
     },
+    // Nothing is indexable by default; in production the public pages opt in (the sitemap lists the same set,
+    // lib/marketing/pages.ts INDEXABLE_PAGES). Sign-in, the app and capability links stay out of search.
     '/**': {
-      robots: { indexable: isProductionApp }
+      robots: { indexable: false }
     },
+    ...Object.fromEntries(['/', '/pricing', '/privacy', '/terms', '/compare', '/compare/**', '/guides/**']
+      .map(path => [path, { robots: { indexable: isProductionApp } }])),
     '/_nuxt/**': {
       robots: true
     },

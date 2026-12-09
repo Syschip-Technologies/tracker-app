@@ -93,7 +93,7 @@ onMounted(() => {
   if (!import.meta.client) return;
   window.addEventListener('open-options-modal', onOpenOptionsModal);
   if (route.query.checkout === 'return' && !useMobileShell.value) {
-    // Back from Cashfree's hosted checkout: reopen the Life Setup review that started it, on its page (T0049), or
+    // Back from a hosted checkout redirect: reopen the Life Setup review that started it, on its page (T0049), or
     // show Settings → Plan, while the server confirms payment.
     const lifeSetupReturn = peekLifeSetupCheckoutReturn();
     const user = useSupabaseUser().value as { id?: string; sub?: string } | null;

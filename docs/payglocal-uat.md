@@ -1,6 +1,6 @@
 # PayGlocal UAT integration reference
 
-Purpose: the request envelope, endpoints, payload formats, test cards and test sequence for PayGlocal in UAT, taken from PayGlocal's emails of 2026-11-04 and the public docs repo `PayGlocal-Technologies/payglocal-dev-docs`. Owners: `tickets/T0041__cashfree-web-billing-and-revenuecat-bridge.md` holds the decisions and results. The probe is the local, uncommitted `_ops/payglocal/uat.mjs` (`node uat.mjs` lists its commands). Read when integrating or testing PayGlocal.
+Purpose: the request envelope, endpoints, payload formats, test cards and test sequence for PayGlocal in UAT, taken from PayGlocal's emails of 2026-11-04 and the public docs repo `PayGlocal-Technologies/payglocal-dev-docs`. Owners: `tickets/archive/T0041__cashfree-web-billing-and-revenuecat-bridge.md` holds the decisions and results. The probe is the local, uncommitted `_ops/payglocal/uat.mjs` (`node uat.mjs` lists its commands). Read when integrating or testing PayGlocal.
 
 ## Credentials (UAT GCC, https://gcc.uat.payglocal.in)
 

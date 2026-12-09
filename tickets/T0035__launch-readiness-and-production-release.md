@@ -11,7 +11,7 @@ _As of 2026-10-21._
 - **Importer dry run:** 16-photo account into local D1 verified (rows, hashes, resume, rerun refusal); `--auth` and a remote target not yet exercised.
 - **Production Supabase (`xirvkotpervjhfjfeyze`, us-east-2, Postgres 17), 2026-10-17:** auth settings, Google and Apple, security notices, keep-alive and `auth_backup` role done. No CAPTCHA or leaked-password check (K26).
 - **Bring-up step 4 (2026-10-21):** production D1, R2 and KV (enam); non-billing switches on; D1 export/deletion gates stay 0 until after the release deploy; 13 secrets, Sentry, callbacks and build commands done.
-- **Remaining:** billing (T0034: RevenueCat/Cashfree production, their secrets and switches); release; then D1 gates, email hook on, rate limit, backups and the auth backup data check, the move (`--auth` first).
+- **Remaining:** billing (T0034: RevenueCat/Razorpay production, their secrets and switches); release; then D1 gates, email hook on, rate limit, backups and the auth backup data check, the move (`--auth` first).
 - **Move faststart (owner, 2026-10-28):** the move writes tail-index videos faststart, proven by ffmpeg (needs ffmpeg/ffprobe; `--keep-video-layout` skips). Apply 0060 to preview and production first.
 - **Decided (owner, 2026-10-22):** only the owner's preview account moves, and preview stays as its backup; the move drops retired custom reminders (`--drop-custom-reminders`). Billing tests use a separate account. The owner buys production Pro with a real payment after the move, as the live payment test (T0034).
 
@@ -42,7 +42,7 @@ migration, destructive operations, new paid services or real transactions.
 
 Owned elsewhere and consumed here as launch dependencies (blocking only within the chosen scope):
 - T0037: backup and restore rehearsal, RPO/RTO.
-- T0041: Cashfree web billing and the RevenueCat bridge. T0034: billing qualification, deletion with subscription cancellation.
+- T0053: Razorpay web billing and the RevenueCat bridge (replaced T0041, Cashfree, deleted 2026-12-01). T0034: billing qualification, deletion with subscription cancellation.
 - T0039 (done): native signing, Mac build host, internal TestFlight. T0046: store setup and signed-build qualification.
 - T0040: legal, privacy and support copy.
 

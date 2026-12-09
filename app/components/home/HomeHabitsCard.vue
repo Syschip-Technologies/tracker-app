@@ -406,14 +406,7 @@ const habitsCardStyle = computed<CSSProperties>(() => {
             >
               Add habit
             </AppButton>
-            <button
-              type="button"
-              class="inline-flex size-8 items-center justify-center rounded-full text-muted transition-colors hover:bg-muted/50 hover:text-default focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
-              aria-label="Dismiss habits prompt"
-              @click="emit('dismissEmpty')"
-            >
-              <UIcon name="i-lucide-x" class="size-3.5" />
-            </button>
+            <CloseButton kind="inline" platform="web" size="sm" label="Dismiss habits prompt" @click="emit('dismissEmpty')" />
           </div>
         </div>
       </div>
