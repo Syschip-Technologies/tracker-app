@@ -11,7 +11,7 @@ Purpose: enable and operate app email (auth email via the Supabase Send Email Ho
 
 ## Enable in an environment (preview first)
 
-**Prerequisite:** Cloudflare **Bot Fight Mode** must stay off for `allmydays.co`. It challenges server-to-server calls (Supabase's email hook, Cashfree webhooks) with a 403 before they reach the Worker, and the Free plan allows no per-path exception.
+**Prerequisite:** Cloudflare **Bot Fight Mode** must stay off for `allmydays.co`. It challenges server-to-server calls (Supabase's email hook, Razorpay webhooks) with a 403 before they reach the Worker, and the Free plan allows no per-path exception.
 
 1. **Cloudflare:** Workers Paid plan. Dashboard → Compute → Email Service → Email Sending → Onboard Domain → `notify.allmydays.co`.
    - Review the proposed DNS records first. They must not change the root `allmydays.co` MX, SPF or `_dmarc` records, which belong to Purelymail mailboxes.

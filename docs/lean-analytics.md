@@ -46,7 +46,7 @@ The state row preserves the earliest threshold, qualifying action, and qualifyin
 
 ## Consent-free public totals
 
-Owned by `lib/domain/publicFunnel.ts` (rules) and `public_funnel_counts` (daily totals; meaning in `docs/landing-strategy.md`, Measurement). They cover every visitor, unlike the consented PostHog funnel; never divide one by the other. Allowlists come from `NUXT_PUBLIC_ANALYTICS_SOURCES`, `_MEDIA`, `_CAMPAIGNS` and `_REFERRER_MAP`: a creator or ad code missing there lands in `other`/`unknown`, so add it before the link goes out. Weekly read (preview or production, read-only):
+Owned by `lib/domain/publicFunnel.ts` (rules) and `public_funnel_counts` (daily totals; meaning in `docs/landing-strategy.md`, Measurement). They cover every visitor, unlike the consented PostHog funnel; never divide one by the other. Allowlists come from `NUXT_PUBLIC_ANALYTICS_SOURCES`, `_MEDIA`, `_CAMPAIGNS` and `_REFERRER_MAP`: a creator or ad code missing there lands in `other`/`unknown`, so add it before the link goes out. Comparison and guide pages are entry pages too (`compare-*`, `guide-*`); on them `hero` is the opening's trial button, `table` the one after the comparison table on our own comparisons, and `panel` the separate All My Days panel on pages about other apps and guides. Weekly read (preview or production, read-only):
 
 ```sql
 SELECT kind, source, medium, campaign, entry_page, cta_page, cta_placement, SUM(count) AS total
@@ -93,7 +93,7 @@ Every insight must show numerator, denominator, opt-in coverage, acquisition-unk
 
 ### 6. MRR / paid churn
 
-- **Source:** RevenueCat's normalized authoritative subscription/revenue reports, cross-checked with Apple/Google/Cashfree under their documented currency/refund conventions—not a PostHog formula.
+- **Source:** RevenueCat's normalized authoritative subscription/revenue reports, cross-checked with Apple/Google/Razorpay under their documented currency/refund conventions—not a PostHog formula.
 - **Rules:** exclude trials; deduplicate cross-platform aliases; cancellation while paid access remains is not realized churn; never multiply `isPro` accounts by list price or add unlike currencies.
 - **Decision:** financial health for all subscribers. PostHog billing events are explicitly opt-in coverage only and cannot represent total users or revenue.
 

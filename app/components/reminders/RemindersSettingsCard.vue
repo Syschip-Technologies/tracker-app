@@ -609,7 +609,7 @@ async function setPhotoPreviewsEnabled(enabled: boolean) {
               {{ editingSchedule ? 'Edit reminder' : 'New reminder' }}
             </h2>
             <div class="absolute right-4 top-1/2 -translate-y-1/2 sm:right-5">
-              <UButton class="web-close-x" color="error" variant="ghost" square icon="i-lucide-x" aria-label="Close" @click="editorOpen = false" />
+              <CloseButton platform="web" label="Close" @click="editorOpen = false" />
             </div>
           </header>
 

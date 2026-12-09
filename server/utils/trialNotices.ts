@@ -3,6 +3,7 @@ import { executeD1Batch, getDb } from '~~/server/db/client';
 import { accountTrials } from '~~/server/db/schema';
 import { getBillingRuntimeState, hasProjectedPaidPro } from '~~/server/db/repositories/billing';
 import { enqueueBillingAnalytics } from '~~/server/db/repositories/billingAnalytics';
+import { getAccountTrial } from '~~/server/db/repositories/accountTrials';
 import { emailOutboxInsertStatement } from '~~/server/db/repositories/emailOutbox';
 import { lookupConfirmedAccountEmail } from '~~/server/utils/email/accountEmail';
 import { TRIAL_REMINDER_LEAD_MS } from '~~/lib/domain/billing';
@@ -18,6 +19,10 @@ import { TRIAL_REMINDER_LEAD_MS } from '~~/lib/domain/billing';
 export async function trialReminderStillDue(userId: string, data: Record<string, unknown>, now = new Date()) {
   const endsAt = typeof data.endsAt === 'string' ? data.endsAt : '';
   if (!endsAt || endsAt <= now.toISOString()) return false;
+  // A purchase ends the trial early (account_trials.ends_at moves): re-read the trial's current end.
+  const runtime = await getBillingRuntimeState();
+  const trial = runtime ? await getAccountTrial(userId, runtime.environment) : null;
+  if (trial && trial.endsAt <= now.toISOString()) return false;
   return !await hasProjectedPaidPro(userId, now.toISOString());
 }
 

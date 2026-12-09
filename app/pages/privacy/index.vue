@@ -1,6 +1,10 @@
 <script setup lang="ts">
 definePageMeta({ layout: 'landing', ssr: true, colorMode: 'dark' })
-useSeoMeta({ title: 'Privacy Policy · All My Days' })
+usePublicPageSeo({
+  path: '/privacy',
+  title: 'Privacy Policy · All My Days',
+  description: 'What All My Days collects, why, who processes it, how long it is kept, and how to export or delete your data.'
+})
 
 // Sections in reading order; ids are published anchors (the app and the stores link to them; /delete-account
 // redirects to #delete-account).
@@ -104,6 +108,13 @@ const providers = [
     link: 'https://purelymail.com/privacypolicy'
   },
   {
+    name: 'Google Forms',
+    purpose: 'The feedback form behind the app\'s Feedback button, if you choose to use it.',
+    data: 'What you write in the form, your name if you add it, and the app version, platform and screen it was opened from.',
+    location: 'Google\'s own locations.',
+    link: 'https://policies.google.com/privacy'
+  },
+  {
     name: 'Google and Apple sign-in',
     purpose: 'Signing in with your Google or Apple account, if you choose to.',
     data: 'Your name and email address (or Apple\'s private relay address), shared with us by Google or Apple.',
@@ -151,11 +162,11 @@ const providers = [
     <LegalSection v-bind="s.analytics">
       <p>Optional usage analytics is off until you choose Accept. If enabled, All My Days sends deliberate, content-free product events to PostHog to understand signup, activation, retention and paid conversion. These events can include a random account or browser identifier, platform, how you found us, your plan and subscription events, notification interactions, broad outcomes and bounded counts or durations. They are designed to exclude journal text, Story titles or dates, habit names, media, uploaded-file names, search terms, private URLs, email addresses, prompts, transcripts or precise location.</p>
       <p>You can change this at any time in Settings → Privacy. Choosing Deny, Not now or turning it off does not affect features or your subscription. Turning it off stops new collection on that device straight away and, once saved, for your account; it cannot recall events already sent. Session recording, autocapture, automatic page views and heatmaps are disabled.</p>
-      <p><strong>Visit and sign-up totals.</strong> Separately from optional analytics, and without cookies or anything stored on your device, our server counts visits to the home and pricing pages and completed web sign-ups in daily totals. Each total is broken down only by page version, which sign-up button was used, and where the visit came from: the campaign code in the link (such as a creator's or an ad's) or the website that linked to us. To count a sign-up only once, we keep a marker on your account that holds nothing else; it is deleted with your account. The totals contain no account identifiers, IP addresses or device details, and we don't use them to identify anyone.</p>
+      <p><strong>Visit and sign-up totals.</strong> Separately from optional analytics, and without cookies or anything stored on your device, our server counts arrivals from outside the site on the first page people land on (the home, pricing, comparison and guide pages) and completed web sign-ups, in daily totals. Each total is broken down only by that page and its version, for sign-ups the page and button used, and where the visit came from: the campaign code in the link (such as a creator's or an ad's) or the website that linked to us. To count a sign-up only once, we keep a marker on your account that holds nothing else; it is deleted with your account. The totals contain no account identifiers, IP addresses or device details, and we don't use them to identify anyone.</p>
     </LegalSection>
 
     <LegalSection v-bind="s.essentialServices">
-      <p>The service providers that run All My Days for us receive personal data, each for a set purpose: hosting, storage and app email (Cloudflare), sign-in (Supabase), encrypted backups (Backblaze), push notifications (Google Firebase and Apple), AI drafts (Google Gemini, only when you use Life Setup), error reports (Sentry), optional analytics (PostHog), support email (Purelymail) and payments (Apple, Google, Razorpay and RevenueCat). <a href="#service-providers">Service providers</a>, below, lists each one with what it receives and where. Apple, Google and Razorpay also act on their own account for payments, under their own privacy policies.</p>
+      <p>The service providers that run All My Days for us receive personal data, each for a set purpose: hosting, storage and app email (Cloudflare), sign-in (Supabase), encrypted backups (Backblaze), push notifications (Google Firebase and Apple), AI drafts (Google Gemini, only when you use Life Setup), error reports (Sentry), optional analytics (PostHog), support email (Purelymail), the optional feedback form (Google Forms) and payments (Apple, Google, Razorpay and RevenueCat). <a href="#service-providers">Service providers</a>, below, lists each one with what it receives and where. Apple, Google and Razorpay also act on their own account for payments, under their own privacy policies.</p>
       <p>Sentry receives narrowly sanitized error reports. Reports use stable error types, safe route templates and source locations, and may use a random account identifier; request bodies, headers, cookies, query values, journal or Story content, uploaded-file names, raw URLs, console output, replays, tracing and profiling are designed to be removed or disabled before anything is sent to Sentry.</p>
       <p>We may also disclose information when the law requires it, to protect people from harm, or as part of a sale or reorganisation of our business, in which case this policy continues to apply to your data.</p>
     </LegalSection>

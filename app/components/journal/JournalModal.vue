@@ -195,7 +195,7 @@ const authUserId = computed<string | null>(() => {
 
 const isReadonlyExample = computed(() => props.example === true);
 // T0051: the archive (trial ended, no purchase) keeps entries viewable; editing and uploads need Pro, media deletes stay.
-const accessArchived = useAccessState().archived;
+const { archived: accessArchived, archiveTitle } = useAccessState();
 const isReadOnly = computed(() => isReadonlyExample.value || accessArchived.value);
 const canUpload = computed(() => !isReadOnly.value && !!authUserId.value && expectedMediaCount.value < MAX_DAY_MEDIA_ITEMS);
 const uploadControlsDisabled = computed(() => isReadOnly.value || !authUserId.value);
@@ -2470,7 +2470,7 @@ onBeforeUnmount(() => {
                       :aria-label="panelShellActive ? 'Collapse workspace panel' : 'Open workspace panel'"
                       @click="toggleWorkspacePanel"
                     />
-                    <UButton color="error" variant="ghost" icon="i-lucide-x" class="web-close-x" aria-label="Close journal composer" @click="handleClose" />
+                    <CloseButton platform="web" label="Close journal composer" @click="handleClose" />
                   </div>
                 </div>
               </div>
@@ -2486,7 +2486,7 @@ onBeforeUnmount(() => {
               <ExampleReadonlyNotice
                 v-else-if="accessArchived"
                 :icon="null"
-                title="Your free trial has ended"
+:title="archiveTitle"
                 message="This entry is read-only."
                 action-label="Get Pro"
                 @action="billingPaywall.showArchivedOffer()"
@@ -3027,12 +3027,11 @@ onBeforeUnmount(() => {
                         >
                           Retry
                         </UButton>
-                        <UButton
+                        <CloseButton
+                          kind="inline"
+                          platform="web"
                           size="xs"
-                          color="neutral"
-                          variant="ghost"
-                          icon="i-lucide-x"
-                          aria-label="Remove failed upload"
+                          label="Remove failed upload"
                           @click="removeUploadItem(u.localId)"
                         />
                       </div>
@@ -3167,15 +3166,7 @@ onBeforeUnmount(() => {
       <div class="w-full space-y-1">
         <div class="flex items-center justify-between gap-3">
           <h2 class="text-base font-semibold text-highlighted">Upload media from phone</h2>
-          <UButton
-            class="web-close-x -mr-1.5 shrink-0"
-            color="error"
-            variant="ghost"
-            square
-            icon="i-lucide-x"
-            aria-label="Close"
-            @click="phoneDialogOpen = false"
-          />
+          <CloseButton platform="web" class="-mr-1.5 shrink-0" label="Close" @click="phoneDialogOpen = false" />
         </div>
         <p class="text-sm text-muted">Scan the QR code or open the link on your phone. Keep the desktop modal open for live updates.</p>
       </div>
@@ -3252,7 +3243,7 @@ onBeforeUnmount(() => {
         <template #header>
           <div class="flex items-center justify-between gap-3">
             <h3 class="text-base font-semibold text-highlighted">Delete {{ pendingMetadataDelete?.kind === 'tag' ? 'tag' : 'status' }}?</h3>
-            <UButton color="error" variant="ghost" icon="i-lucide-x" class="web-close-x" aria-label="Close delete confirmation" @click="pendingMetadataDelete = null" />
+            <CloseButton platform="web" label="Close delete confirmation" @click="pendingMetadataDelete = null" />
           </div>
         </template>
 

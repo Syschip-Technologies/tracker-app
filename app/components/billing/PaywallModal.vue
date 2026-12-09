@@ -2,18 +2,22 @@
 import { createReusableTemplate } from '@vueuse/core';
 import { appIcons } from '~/utils/appIcons';
 import { useBilling } from '~~/app/composables/useBilling';
-import { annualPlanFraming, formatBytes, isUnlimitedCount, PLAN_LIMITS, type BillingCadence } from '~~/lib/domain/billing';
+import { annualPlanFraming, formatBytes, PLAN_LIMITS, type BillingCadence } from '~~/lib/domain/billing';
 import type { LimitContext } from '~/composables/useBillingPaywall';
 import { loadPhoneTools, type PhoneTools } from '~/utils/phoneInput';
 import PhoneNumberField from '~/components/billing/PhoneNumberField.vue';
-import { INDIAN_STATES, razorpayContact, WEB_CURRENCY_LABELS, webTaxNote, type WebCurrencyCode } from '~~/lib/domain/webBilling';
+import { formatWebMoney, INDIAN_STATES, razorpayContact, WEB_CURRENCY_LABELS, WEB_REGULAR_PRICES, webTaxNote, type WebCurrencyCode } from '~~/lib/domain/webBilling';
 
-const props = defineProps<{ open: boolean; reason?: string | null; context?: LimitContext | null; trigger?: 'contextual' | 'acquisition' | 'settings' }>();
+const props = defineProps<{
+  open: boolean; reason?: string | null; context?: LimitContext | null; trigger?: 'contextual' | 'acquisition' | 'settings';
+  /** A limit sheet opened this one and Back returns to it (not for offers that open Pro directly). */
+  canGoBack?: boolean;
+}>();
 const emit = defineEmits<{ 'update:open': [value: boolean]; close: []; back: []; success: []; 'after:leave': [] }>();
 const { useMobileShell } = useMobileShellRuntime();
 const legalLink = useLegalLink();
 const { status, isPro, offers, isLoading, isCatalogLoading, isPurchasing, isRestoring, pendingPurchase,
-  canPurchase, channel, error, loadOffers, purchase, restorePurchases, fetchStatus, manageSubscription,
+  canPurchase, channel, error, loadOffers, purchase, restorePurchases, fetchStatus, recheckStatus, manageSubscription,
   webOffers, webCurrency, webDetails, applyWebCurrency, canReplaceWebMandate } = useBilling();
 // Trial and archived accounts can buy (T0051); a web subscriber in a failed-renewal grace period can switch payment method.
 const canBuy = computed(() => !isPro.value || canReplaceWebMandate.value);
@@ -80,54 +84,35 @@ const sources = computed(() => [...new Set(status.value?.subscriptions.map((subs
   .filter((source): source is 'web' | 'apple' | 'google' => source !== 'promotional'));
 const busy = computed(() => isPurchasing.value || isRestoring.value);
 const purchaseEnabled = computed(() => status.value?.purchaseChannels[channel].enabled ?? false);
+const showSubscribe = computed(() => canBuy.value && !pendingPurchase.value && purchaseEnabled.value);
 const [DefineContent, Content] = createReusableTemplate();
 const [DefineActions, Actions] = createReusableTemplate();
 const analytics = useAnalytics();
 const trigger = computed(() => props.trigger ?? (props.reason ? 'contextual' : 'acquisition'));
 let viewed = false;
-const usageLimits = computed(() => {
-  const usage = status.value?.usage;
-  // Limits are a trial concern: a paid plan's counts are unlimited (also when the store check is
-  // unavailable and isPro is false), and they are never shown as numbers.
-  if (!usage || isUnlimitedCount(usage.activeHabits.limit)) return [];
-
-  const formatStorageLimit = (bytes: number) => {
-    if (bytes >= 1_000_000_000) return `${Math.round(bytes / 1_000_000_000)} GB`;
-    return `${Math.ceil(bytes / 1_000_000)} MB`;
-  };
-  // The unit is shown once when usage and limit share it ("120 / 250 MB"), on both otherwise ("546 MB / 2 GB").
-  const formatStorageValue = (bytes: number) => {
-    const value = formatStorageLimit(bytes);
-    const limitUnit = formatStorageLimit(usage.storageBytes.limitBytes).split(' ')[1];
-    return value.endsWith(` ${limitUnit}`) ? value.slice(0, -limitUnit!.length - 1) : value;
-  };
-
-  const habitsAtLimit = usage.activeHabits.used >= usage.activeHabits.limit;
-  const guidedStoryDelta = props.context?.action === 'guided_story' ? props.context.requestedDelta : 0;
-  const storyIfAdded = usage.storyItems.used + guidedStoryDelta;
-  const storyAtLimit = storyIfAdded >= usage.storyItems.limit;
-  const storageAtLimit = usage.storageBytes.totalChargedBytes >= usage.storageBytes.limitBytes;
-
-  return [
-    {
-      label: 'Active habits',
-      icon: appIcons.habits,
-      used: `${usage.activeHabits.used} / ${usage.activeHabits.limit}`,
-      isAtOrNear: habitsAtLimit || usage.activeHabits.isApproachingQuota || props.reason === 'active_habits',
-    },
-    {
-      label: guidedStoryDelta ? 'Story items if added' : 'Story items',
-      icon: appIcons.story,
-      used: `${storyIfAdded} / ${usage.storyItems.limit}`,
-      isAtOrNear: storyAtLimit || usage.storyItems.isApproachingQuota || props.reason === 'story_items',
-    },
-    {
-      label: 'Media storage',
-      icon: appIcons.media,
-      used: `${formatStorageValue(usage.storageBytes.totalChargedBytes)} / ${formatStorageLimit(usage.storageBytes.limitBytes)}`,
-      isAtOrNear: storageAtLimit || usage.storageBytes.isApproachingQuota || props.reason === 'storage_bytes',
-    },
-  ];
+// What Pro gives, strongest first; claims match the public pricing page (pages/pricing.vue).
+const benefits = [
+  { icon: appIcons.story, title: 'Your whole story, unlimited', detail: 'Memories, journal entries and habits, with no caps' },
+  { icon: appIcons.media, title: `${formatBytes(PLAN_LIMITS.pro.maxStorageBytes)} for photos and video`, detail: 'Originals kept, on every memory and entry' },
+  { icon: 'i-lucide-monitor-smartphone', title: 'Web, iPhone and Android', detail: 'One subscription, in sync everywhere' },
+  { icon: 'i-lucide-shield-check', title: 'Private and yours', detail: 'No ads, never sold, not used to train AI' }
+];
+/** Web launch prices show the regular price struck through, as on the pricing page; store prices have none. */
+function regularPrice(offer: { cadence: BillingCadence; currency: string; amount: number }) {
+  if (channel !== 'web' || !(offer.currency in WEB_REGULAR_PRICES)) return null;
+  const regular = WEB_REGULAR_PRICES[offer.currency as WebCurrencyCode][offer.cadence];
+  return regular > Math.round(offer.amount * 100) ? formatWebMoney(regular, offer.currency) : null;
+}
+// Beside the purchase button, so price, period and what follows a store trial are visible with it on any screen.
+const purchaseTerms = computed(() => {
+  const offer = selected.value;
+  if (!offer) return null;
+  const period = offer.cadence === 'annual' ? 'year' : 'month';
+  const cancel = channel === 'web' ? 'Cancel anytime; 14-day money-back on your first purchase.'
+    : `Cancel anytime in ${channel === 'apple' ? 'the App Store' : 'Google Play'}.`;
+  // T0051: buying during the account's free trial charges today and ends that trial (owner, 2026-12-01).
+  const trialEnds = access.inTrial.value && !offer.trial ? 'Charged today; this ends your free trial. ' : '';
+  return `${trialEnds}${offer.trial ? `${offer.trial} free, then ` : ''}${offer.price} / ${period}, renews until cancelled. ${cancel}`;
 });
 function dismiss() {
   analytics.capture('paywall_dismissed', { trigger: trigger.value,
@@ -135,13 +120,10 @@ function dismiss() {
   emit('update:open', false);
   emit('close');
 }
-function handleFooterDismiss() {
-  if (trigger.value === 'contextual') {
-    emit('update:open', false);
-    emit('back');
-    return;
-  }
-  dismiss();
+// Back returns to the limit sheet that opened this one; every other entry closes with the X only.
+function back() {
+  emit('update:open', false);
+  emit('back');
 }
 watch(() => props.open, (open) => {
   if (!open) { viewed = false; return; }
@@ -164,79 +146,100 @@ watch(cadence, (value) => {
     offering_id: offer?.offeringId, eligible_trial: Boolean(offer?.trial), platform: channel });
 });
 
+// Restore and Refresh purchases answer once, so their failure is a short-lived notice in the sheet's own live
+// region (a modal hides app-level toasts from screen readers), never a lasting line by the purchase button. The
+// sheet closes only on this check's own verified Pro result; a check that ends after the account changed is ignored.
+const user = useSupabaseUser();
+const accountId = () => { const value = user.value as { id?: string; sub?: string } | null; return value?.id ?? value?.sub ?? null; };
+const checkNotice = ref<string | null>(null);
+let noticeTimer: ReturnType<typeof setTimeout> | undefined;
+onBeforeUnmount(() => clearTimeout(noticeTimer));
+watch(() => props.open, () => { clearTimeout(noticeTimer); checkNotice.value = null; });
+/** `unconfirmed`: the notice when the check answered but found no Pro (Refresh purchases); without it that stays
+ * silent (Restore: a store dialog the user cancelled). */
+async function checkPurchases(action: () => Promise<{ isPro: boolean } | null | undefined>, unconfirmed?: string) {
+  const owner = accountId();
+  let result: { isPro: boolean } | null | undefined = null;
+  try { result = await action(); } catch { /* the shared error carries the message */ }
+  if (accountId() !== owner) return;
+  if (result?.isPro) { succeed(); return; }
+  const notice = error.value ?? (result && unconfirmed ? unconfirmed : null);
+  if (!notice) return;
+  checkNotice.value = notice;
+  error.value = null;
+  clearTimeout(noticeTimer);
+  noticeTimer = setTimeout(() => { checkNotice.value = null; }, 8000);
+}
+function succeed() {
+  if (props.reason) analytics.capture('quota_upgrade_converted', { resource: props.reason, platform: channel });
+  emit('success');
+  emit('update:open', false);
+}
 async function complete(action: () => Promise<unknown>) {
   try {
     await action();
-    if (isPro.value) {
-      if (props.reason) analytics.capture('quota_upgrade_converted', { resource: props.reason, platform: channel });
-      emit('success');
-      emit('update:open', false);
-    }
+    if (isPro.value) succeed();
   } catch { /* The shared account-scoped model owns actionable feedback. */ }
 }
 </script>
 
 <template>
+  <!--
+    Invariants: one screen built to convert, in this order: brand headline (the ended-trial line only in the
+    archive; no trial countdown), four benefits with a one-line detail each, plans, web billing details, then
+    one line of fine print. The footer is one row (Back, only when opened from the limit sheet, beside the
+    purchase button), the cancel-anytime line, and recovery actions in rare states; X is the only dismiss. No boxed sections other than the plan choices
+    and no usage numbers (Plan & usage and the limit sheet own those). Prices are prefetched (app.vue), so a
+    skeleton shows only while no plans are known. The selected price, period and what follows a store trial sit
+    beside the purchase button; Restore, Terms and Privacy stay visible before purchase (store rules).
+  -->
   <DefineContent>
-    <div class="space-y-4">
-      <!-- T0051: where the account stands (trial days left, or the archive after the trial) -->
-      <div
-        v-if="!isPro && (access.archived.value || access.trialLabel.value)"
-        class="space-y-1 rounded-card border border-default/60 bg-elevated/70 p-3.5 text-center"
-      >
-        <p class="text-sm font-semibold text-highlighted">
-          {{ access.archived.value ? 'Your free trial has ended' : access.trialLabel.value }}
+    <div class="space-y-6">
+      <div class="flex flex-col items-center gap-2 text-center">
+        <Logo class="h-11" />
+        <h2 class="font-display text-xl font-semibold text-highlighted">Keep your whole story</h2>
+        <p class="max-w-sm text-sm text-muted">
+          {{ access.archived.value && !isPro
+            ? `${access.archiveTitle.value}. Everything you saved is safe; Pro lets you add to it again.`
+            : 'Your memories, days and habits, kept together in one private place.' }}
         </p>
-        <p class="text-xs text-muted">
-          {{ access.archived.value
-            ? 'Everything you saved is safe and stays viewable and exportable. Get Pro to add or change things.'
-            : 'Buying now starts Pro today. Nothing is charged automatically when the trial ends.' }}
-        </p>
-      </div>
-      <!-- Subsection: What Pro unlocks (leads; T0049) -->
-      <div class="space-y-2">
-        <div class="flex items-center justify-center gap-1.5 text-sm font-semibold text-highlighted">
-          <UIcon name="i-lucide-crown" class="size-4 text-primary" aria-hidden="true" />
-          <span>Pro keeps your whole story</span>
-        </div>
-        <div class="space-y-2 rounded-card border border-default/60 bg-elevated/70 p-3.5 text-sm text-default">
-          <div class="flex items-center gap-2">
-            <UIcon name="i-lucide-check-circle-2" class="size-4 shrink-0 text-primary" />
-            <span class="min-w-0 break-words">Every memory and phase of your story, with no limit</span>
-          </div>
-          <div class="flex items-center gap-2">
-            <UIcon name="i-lucide-check-circle-2" class="size-4 shrink-0 text-primary" />
-            <span class="min-w-0 break-words">Unlimited active habits</span>
-          </div>
-          <div class="flex items-center gap-2">
-            <UIcon name="i-lucide-check-circle-2" class="size-4 shrink-0 text-primary" />
-            <span class="min-w-0 break-words">{{ formatBytes(PLAN_LIMITS.pro.maxStorageBytes) }} cloud storage for photos, videos and previews</span>
-          </div>
-        </div>
       </div>
 
-      <!-- Subsection: Subscription Plans -->
-      <div v-if="isCatalogLoading || (!status && isLoading)" class="space-y-3" role="status" aria-label="Loading subscription prices">
-        <USkeleton class="app-skeleton app-skeleton-card h-20 w-full rounded-card" /><USkeleton class="app-skeleton app-skeleton-card h-20 w-full rounded-card" />
+      <ul class="mx-auto w-fit max-w-full space-y-3">
+        <li v-for="benefit in benefits" :key="benefit.title" class="flex items-center gap-3">
+          <span class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+            <UIcon :name="benefit.icon" class="size-4.5" aria-hidden="true" />
+          </span>
+          <span class="min-w-0">
+            <span class="block text-sm font-semibold text-highlighted">{{ benefit.title }}</span>
+            <span class="block text-xs text-muted">{{ benefit.detail }}</span>
+          </span>
+        </li>
+      </ul>
+
+      <div v-if="(isCatalogLoading && !offers.length) || (!status && isLoading)" class="space-y-2" role="status" aria-label="Loading subscription prices">
+        <USkeleton class="app-skeleton app-skeleton-card h-16 w-full rounded-card" /><USkeleton class="app-skeleton app-skeleton-card h-16 w-full rounded-card" />
       </div>
-      <p v-else-if="!status" class="text-sm text-muted">Your plan details could not be loaded. Check your connection and try again.</p>
-      <fieldset v-else-if="canBuy && offers.length && !pendingPurchase" class="space-y-2.5" :disabled="busy">
+      <p v-else-if="!status" class="text-center text-sm text-muted">Your plan details could not be loaded. Check your connection and try again.</p>
+      <fieldset v-else-if="canBuy && offers.length && !pendingPurchase" class="space-y-2" :disabled="busy">
         <legend class="sr-only">Choose a subscription</legend>
         <label
           v-for="offer in offers" :key="offer.cadence"
-          class="flex min-h-14 cursor-pointer items-start gap-3 rounded-card border border-default p-3.5 transition-colors"
-          :class="cadence === offer.cadence ? 'border-primary/50 bg-elevated shadow-xs' : 'bg-default/50 hover:bg-default'">
-          <input v-model="cadence" type="radio" name="billing-cadence" :value="offer.cadence" class="mt-1 size-4 shrink-0 cursor-pointer accent-[var(--ui-primary)]">
-          <span class="min-w-0 flex-1 space-y-0.5">
-            <span class="flex items-center justify-between">
-              <span class="font-semibold text-highlighted text-sm">{{ offer.cadence === 'annual' ? 'Annual plan' : 'Monthly plan' }}</span>
-              <UBadge v-if="offer.cadence === 'annual'" color="primary" variant="subtle" size="xs">Best value</UBadge>
+          class="flex min-h-14 cursor-pointer items-center gap-3 rounded-card border p-3.5 transition-colors"
+          :class="cadence === offer.cadence ? 'border-primary bg-elevated' : 'border-default bg-default/50 hover:bg-default'">
+          <input v-model="cadence" type="radio" name="billing-cadence" :value="offer.cadence" class="size-4 shrink-0 cursor-pointer accent-[var(--ui-primary)]">
+          <span class="min-w-0 flex-1">
+            <span class="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <span class="text-sm font-semibold text-highlighted">{{ offer.cadence === 'annual' ? 'Annual' : 'Monthly' }}</span>
+              <UBadge v-if="offer.cadence === 'annual' && annualFraming?.savingPercent" color="primary" variant="subtle" size="xs">Save {{ annualFraming.savingPercent }}% on monthly</UBadge>
             </span>
-            <span class="block text-base font-bold text-highlighted font-display break-words">{{ offer.price }} / {{ offer.cadence === 'annual' ? 'year' : 'month' }}</span>
-            <span v-if="offer.cadence === 'annual' && annualFraming" class="block text-xs text-muted">
-              {{ annualFraming.monthlyEquivalent }} / month<template v-if="annualFraming.savingPercent"> · save {{ annualFraming.savingPercent }}% vs monthly</template>
-            </span>
-            <span v-if="offer.trial" class="block text-xs text-muted">{{ offer.trial }} free, then {{ offer.price }} per {{ offer.cadence === 'annual' ? 'year' : 'month' }}.</span>
+            <span v-if="offer.cadence === 'annual' && annualFraming" class="block text-xs text-muted">{{ annualFraming.monthlyEquivalent }} / month</span>
+            <span v-if="offer.trial" class="block text-xs text-muted">{{ offer.trial }} free</span>
+          </span>
+          <span class="shrink-0 text-right">
+            <s v-if="regularPrice(offer)" class="block text-xs text-muted">{{ regularPrice(offer) }}</s>
+            <span class="block font-display text-base font-bold text-highlighted">{{ offer.price }}</span>
+            <span class="block text-xs text-muted">{{ offer.cadence === 'annual' ? 'per year' : 'per month' }}</span>
           </span>
         </label>
       </fieldset>
@@ -281,100 +284,48 @@ async function complete(action: () => Promise<unknown>) {
         </UFormField>
       </div>
 
-      <!-- Subsection: trial usage (supporting detail, below the plans; meaningless in the archive) -->
-      <div v-if="usageLimits.length && !access.archived.value" class="space-y-2">
-        <div class="flex items-center justify-center text-xs font-medium text-muted">
-          <span class="flex items-center gap-1.5">
-            <UIcon name="i-lucide-gauge" class="size-4 text-muted" />
-            <span>{{ access.inTrial.value ? 'Your trial usage' : 'Your usage' }}</span>
-          </span>
-        </div>
-        <div class="grid grid-cols-2 gap-2 rounded-card border border-default/60 bg-elevated/70 p-3.5">
-          <div
-            v-for="item in usageLimits"
-            :key="item.label"
-            class="rounded-md border px-2.5 py-2 text-sm flex"
-            :class="[
-              useMobileShell
-                ? 'flex-col items-center justify-center gap-1.5 p-3 text-center'
-                : 'sm:flex-row sm:items-center sm:justify-between sm:gap-x-1 sm:gap-y-1',
-              item.isAtOrNear ? 'border-warning/40 bg-warning/10' : 'border-default/60 bg-default/50'
-            ]"
-          >
-            <!-- Mobile: centered compact card -->
-            <template v-if="useMobileShell">
-              <div class="flex items-center justify-center gap-1.5 min-w-0 max-w-full">
-                <UIcon :name="item.icon" class="size-4 shrink-0" :class="item.isAtOrNear ? 'text-warning' : 'text-muted'" />
-                <span class="truncate text-xs font-medium" :class="item.isAtOrNear ? 'text-highlighted' : 'text-muted'">{{ item.label }}</span>
-              </div>
-              <div
-                class="font-display text-xs font-bold tabular-nums"
-                :class="item.isAtOrNear ? 'text-warning' : 'text-muted'"
-              >
-                {{ item.used }}
-              </div>
-            </template>
-            <!-- Web / Desktop: row layout -->
-            <template v-else>
-              <div class="flex min-w-0 flex-1 items-center gap-1.5 break-words">
-                <UIcon :name="item.icon" class="size-4 shrink-0" :class="item.isAtOrNear ? 'text-warning' : 'text-muted'" />
-                <span :class="item.isAtOrNear ? 'text-highlighted font-medium' : 'text-muted'">{{ item.label }}</span>
-              </div>
-              <span
-                class="max-w-full shrink-0 font-display text-xs font-semibold tabular-nums"
-                :class="item.isAtOrNear ? 'text-warning font-bold' : 'text-muted'"
-              >
-                {{ item.used }}
-              </span>
-            </template>
-          </div>
-        </div>
-      </div>
-
-      <!-- Subsection: Details & Disclosures -->
-      <div class="space-y-2">
-        <p v-if="selected && canBuy" class="text-caption text-muted">
-          {{ selected.trial ? 'Payment method required for trial. ' : '' }}Renews at {{ selected.price }} / {{ cadence === 'annual' ? 'year' : 'month' }} unless cancelled.{{ channel === 'web' && webCurrency && webTaxNote(webCurrency) ? ` ${webTaxNote(webCurrency)}` : '' }}
+      <div class="space-y-1.5 text-center text-caption text-muted">
+        <p v-if="selected && canBuy && (selected.trial || (channel === 'web' && webCurrency && webTaxNote(webCurrency)))">
+          {{ selected.trial ? 'Payment method required for the free trial. ' : '' }}{{ channel === 'web' && webCurrency ? webTaxNote(webCurrency) : '' }}
         </p>
-        <p v-if="error" role="status" class="text-xs text-error">{{ error }}</p>
-
-        <!-- Terms and Privacy moved to the right -->
-        <p v-if="selected && canBuy && channel === 'web'" class="text-caption text-muted">
-          Your first web purchase has a 14-day money-back guarantee.
-          <NuxtLink v-bind="legalLink('/terms#refunds', { newTab: true })" class="underline underline-offset-2 hover:text-default transition-colors">Refund terms</NuxtLink>
+        <p class="flex flex-wrap gap-x-3 gap-y-1" :class="useMobileShell ? 'justify-end' : 'justify-center'">
+          <button
+            v-if="purchaseEnabled || pendingPurchase || sources.length" type="button"
+            class="relative underline underline-offset-2 transition-colors after:absolute after:-inset-x-2 after:-inset-y-4 after:content-[''] hover:text-default disabled:cursor-default disabled:opacity-60"
+            :disabled="busy || isCatalogLoading" :aria-busy="isRestoring" @click="checkPurchases(restorePurchases)">
+            {{ isRestoring ? 'Checking purchases…' : channel === 'web' ? 'Refresh purchases' : 'Restore purchases' }}
+          </button>
+          <NuxtLink v-bind="legalLink('/terms', { newTab: true })" class="underline underline-offset-2 transition-colors hover:text-default">Terms</NuxtLink>
+          <NuxtLink v-bind="legalLink('/privacy', { newTab: true })" class="underline underline-offset-2 transition-colors hover:text-default">Privacy</NuxtLink>
         </p>
-        <div class="flex flex-wrap justify-end gap-3.5 border-t border-default/40 pt-2 text-xs text-muted">
-          <NuxtLink v-bind="legalLink('/terms', { newTab: true })" class="underline underline-offset-2 hover:text-default transition-colors">Terms of Service</NuxtLink>
-          <NuxtLink v-bind="legalLink('/privacy', { newTab: true })" class="underline underline-offset-2 hover:text-default transition-colors">Privacy Policy</NuxtLink>
-        </div>
       </div>
     </div>
   </DefineContent>
   <DefineActions>
-    <div class="w-full space-y-3">
-      <UButton
-        v-if="canBuy && !pendingPurchase && purchaseEnabled" block size="lg" variant="solid" :loading="isPurchasing"
-        :disabled="!canPurchase || !selected || !webFormValid" @click="subscribe">
-        {{ selected?.trial ? 'Start free trial' : 'Subscribe' }}
-      </UButton>
-      <div v-if="sources.length || pendingPurchase || status?.accessStatus === 'verification_unavailable' || !status || (purchaseEnabled && !offers.length && !isPro && !isCatalogLoading)" class="flex flex-wrap items-center gap-2">
+    <div class="w-full space-y-2">
+      <p v-if="error" role="status" class="text-center text-xs text-error">{{ error }}</p>
+      <p role="status" aria-live="polite" class="text-center text-xs text-error empty:hidden">{{ checkNotice ?? '' }}</p>
+      <div v-if="showSubscribe || canGoBack" class="flex items-center gap-2">
+        <UButton
+          v-if="canGoBack" color="neutral" variant="outline" size="lg" icon="i-lucide-arrow-left"
+          class="shrink-0" :class="useMobileShell ? 'min-h-11 rounded-full' : undefined" @click="back">Back</UButton>
+        <UButton
+          v-if="showSubscribe" block size="lg" variant="solid" :loading="isPurchasing"
+          class="min-w-0 flex-1" :class="useMobileShell ? 'min-h-11 rounded-full' : undefined"
+          :disabled="!canPurchase || !selected || !webFormValid" @click="subscribe">
+          {{ selected?.trial ? 'Start free trial' : 'Subscribe' }}
+        </UButton>
+      </div>
+      <p v-if="showSubscribe && purchaseTerms" class="text-center text-xs text-muted">{{ purchaseTerms }}</p>
+      <div v-if="sources.length || pendingPurchase || status?.accessStatus === 'verification_unavailable' || !status || (purchaseEnabled && !offers.length && !isPro && !isCatalogLoading)" class="flex flex-wrap items-center justify-center gap-2">
         <UButton v-for="source in sources.filter(item => !(channel === 'web' && item === 'web'))" :key="source" color="neutral" variant="outline" @click="manageSubscription(source)">
           {{ source === 'apple' ? 'Manage Apple' : source === 'google' ? 'Manage Google Play' : 'Purchased on the website' }}
         </UButton>
         <UButton
           v-if="pendingPurchase || status?.accessStatus === 'verification_unavailable'" variant="outline"
-          :loading="isLoading" @click="complete(() => fetchStatus(true))">Refresh purchases</UButton>
-        <UButton v-if="!status" variant="outline" :loading="isLoading" @click="() => { void fetchStatus(); }">Try again</UButton>
+          :loading="isLoading" @click="checkPurchases(() => recheckStatus(), 'Your purchase isn’t confirmed yet. Check again in a moment.')">Refresh purchases</UButton>
+        <UButton v-if="!status" variant="outline" :loading="isLoading" @click="() => { void recheckStatus(false).then(() => { if (purchaseEnabled && !offers.length) void loadOffers(); }).catch(() => undefined); }">Try again</UButton>
         <UButton v-if="purchaseEnabled && !offers.length && !isPro && !isCatalogLoading" color="neutral" variant="outline" @click="() => { void loadOffers(); }">Retry loading prices</UButton>
-      </div>
-      <div class="flex flex-wrap items-center justify-between gap-2">
-        <UButton color="neutral" variant="ghost" icon="i-lucide-arrow-left" @click="handleFooterDismiss">
-          {{ trigger === 'contextual' ? 'Back to options' : access.inTrial.value ? 'Continue with your trial' : trigger === 'acquisition' ? 'Not now' : 'Close' }}
-        </UButton>
-        <UButton
-          v-if="purchaseEnabled || pendingPurchase || sources.length"
-          color="neutral" variant="ghost" :loading="isRestoring" :disabled="busy"
-          @click="complete(restorePurchases)">{{ channel === 'web' ? 'Refresh purchases' : 'Restore purchases' }}</UButton>
       </div>
     </div>
   </DefineActions>
@@ -382,15 +333,7 @@ async function complete(action: () => Promise<unknown>) {
     v-if="useMobileShell" :open="open" title="All My Days Pro" layer="billing"
     content-class="p-4" @update:open="(value) => { if (!value) dismiss(); }" @after:leave="emit('after:leave')">
     <template #done>
-      <UButton
-        color="error"
-        variant="soft"
-        square
-        icon="i-lucide-x"
-        class="mobile-icon-button mobile-icon-button--close"
-        aria-label="Close"
-        @click="dismiss"
-      />
+      <CloseButton platform="mobile" label="Close" @click="dismiss" />
     </template>
     <Content /><template #footer><Actions /></template>
   </MobileFullscreenSurface>
@@ -401,7 +344,7 @@ async function complete(action: () => Promise<unknown>) {
       <div class="relative flex w-full items-center justify-center gap-2 px-10 text-highlighted">
         <UIcon name="i-lucide-crown" class="size-4 text-primary" aria-hidden="true" />
         <span class="font-display text-base font-semibold">All My Days Pro</span>
-        <UButton color="error" variant="ghost" square icon="i-lucide-x" class="web-close-x absolute right-0" aria-label="Close Pro details" @click="dismiss" />
+        <CloseButton platform="web" class="absolute right-0" label="Close Pro details" @click="dismiss" />
       </div>
     </template>
     <template #body><Content /></template><template #footer><Actions /></template>

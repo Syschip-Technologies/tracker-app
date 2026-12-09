@@ -45,6 +45,17 @@ test('mobile build identity is explicit and only approved public inputs reach Nu
   assert.throws(() => mobileBuildEnvironment({ ...auth, SUPABASE_KEY: serviceKey }, staging, 'rev'), /publishable\/anon/);
 });
 
+test('the beta feedback form link reaches mobile builds from the shell or Wrangler vars, and stays absent otherwise', () => {
+  const link = 'https://docs.google.com/forms/d/e/abc/viewform?entry.1=VERSION';
+  for (const file of ['wrangler.jsonc', 'wrangler.staging.jsonc']) {
+    const config = readConfig(file);
+    assert.equal(mobileBuildEnvironment({ ...auth, NUXT_PUBLIC_FEEDBACK_FORM_URL: link }, config, 'r').NUXT_PUBLIC_FEEDBACK_FORM_URL, link);
+    const fromVars = { ...config, vars: { ...config.vars, NUXT_PUBLIC_FEEDBACK_FORM_URL: link } };
+    assert.equal(mobileBuildEnvironment({ ...auth }, fromVars, 'r').NUXT_PUBLIC_FEEDBACK_FORM_URL, link);
+    assert.ok(!('NUXT_PUBLIC_FEEDBACK_FORM_URL' in mobileBuildEnvironment({ ...auth }, config, 'r')));
+  }
+});
+
 test('environment-specific mobile inputs and valid store versions override local defaults', () => {
   const directory = mkdtempSync(join(tmpdir(), 'amd-mobile-inputs-'));
   try {

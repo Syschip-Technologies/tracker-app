@@ -10,7 +10,7 @@ import { expectedSchema, expectedTriggersAndIndexes } from '../lib/database/sche
 import * as schema from '../server/db/schema';
 import { setDbClientForTesting, setD1BatchExecutorForTesting } from '../server/db/client';
 import { runNativeD1Batch, validateRemoteD1BatchResponse } from '../lib/database/d1Batch';
-import { syncBillingRuntimeProjection, claimEntitlementRefresh, saveBillingEntitlement,
+import { syncBillingRuntimeProjection, claimEntitlementRefresh, saveBillingEntitlement, trialConsumingEvidence,
   getBillingEntitlement, getOrCreateBillingCustomer, insertWebhookInboxEvent, recordAcquisitionOffer,
   claimAcquisitionOffer, claimClientBillingRefresh, claimWebhookInboxEvent, revokeSandboxApproval } from '../server/db/repositories/billing';
 import { approveSandboxAccount, hasApprovedSandboxIdentity, sandboxPurchasesAllowed } from '../server/db/repositories/billingSandboxApprovals';
@@ -57,6 +57,7 @@ import { saveAppData, upsertDayEntry } from '../server/db/repositories/appData';
 import { useHabitsApi } from '../app/composables/useHabitsApi';
 import { useBillingPaywall } from '../app/composables/useBillingPaywall';
 import { useBilling } from '../app/composables/useBilling';
+import { useAccessState } from '../app/composables/useAccessState';
 import { useAppMultipartUpload } from '../app/composables/useAppMultipartUpload';
 import { computed, ref } from 'vue';
 import { visibleTrialPeriod } from '../app/utils/billingSdk';
@@ -999,6 +1000,53 @@ test('billing status coalesces reads and a refresh supersedes stale data and err
     requests.at(-1)!.resolve({ isPro: false });
     await newAccount;
     assert.equal(billing.status.value?.isPro, false);
+  } finally {
+    for (const name of names) globals[name] = previous.get(name);
+  }
+});
+
+test('background status reads fail quietly; a check someone asked for reports, even when it joins one', async () => {
+  const globals = globalThis as any;
+  const names = ['useRequestFetch', 'useRuntimeConfig', 'useSupabaseClient', 'useSupabaseSession',
+    'useSupabaseUser', 'useAnalytics', 'useNuxtApp', 'useState', 'isCapacitorNativeRuntime'];
+  const previous = new Map(names.map(name => [name, globals[name]]));
+  const states = new Map<string, ReturnType<typeof ref>>();
+  const requests: Array<{ resolve: (value: any) => void; reject: (error: Error) => void }> = [];
+  globals.useRequestFetch = () => () => new Promise((resolve, reject) => requests.push({ resolve, reject }));
+  globals.useRuntimeConfig = () => ({ public: {} });
+  globals.useSupabaseClient = () => ({});
+  globals.useSupabaseSession = () => ref(null);
+  globals.useSupabaseUser = () => ref({ id: 'u' });
+  globals.useAnalytics = () => ({});
+  globals.useNuxtApp = () => ({ payload: { state: {} } });
+  globals.isCapacitorNativeRuntime = () => false;
+  globals.useState = (key: string, initialize: () => unknown) => {
+    if (!states.has(key)) states.set(key, ref(initialize()));
+    return states.get(key);
+  };
+  try {
+    const billing = useBilling();
+    const background = billing.fetchStatus(true);
+    await Promise.resolve();
+    requests.at(-1)!.reject(new Error('offline'));
+    await assert.rejects(background);
+    assert.equal(billing.error.value, null, 'a background refresh never turns red');
+    assert.equal(billing.statusReadFailed.value, true, 'Plan can still offer its quiet retry');
+
+    const sdkRefresh = billing.fetchStatus(true);
+    const asked = billing.recheckStatus(true);
+    await Promise.resolve();
+    assert.equal(requests.length, 2, 'the explicit check joined the background refresh');
+    requests.at(-1)!.reject(new Error('offline'));
+    await assert.rejects(sdkRefresh);
+    await assert.rejects(asked);
+    assert.match(String(billing.error.value), /could not be verified/, 'the check someone asked for is reported');
+
+    const recovered = billing.fetchStatus();
+    await Promise.resolve();
+    requests.at(-1)!.resolve({ isPro: false });
+    await recovered;
+    assert.deepEqual([billing.error.value, billing.statusReadFailed.value], [null, false]);
   } finally {
     for (const name of names) globals[name] = previous.get(name);
   }
@@ -2523,6 +2571,149 @@ test('a trial starts once, lasts seven days and survives RevenueCat refreshes', 
   } finally { db.close(); }
 });
 
+test('buying Pro ends a running trial, so an ended subscription leaves the archive; grants keep the trial', async () => {
+  const db = await setup();
+  try {
+    await syncBillingRuntimeProjection();
+    const paidSubscription = (endsAt: string, active: boolean) => ({
+      source: 'google' as const, providerEnvironment: 'production' as const, productId: 'pro_subscription', cadence: 'monthly' as const,
+      state: active ? 'active' as const : 'expired' as const, currentPeriodEndsAt: endsAt, cancelAtPeriodEnd: !active, isActive: active
+    });
+    const save = async (userId: string, value: NormalizedEntitlementSnapshot) => {
+      const lease = await claimEntitlementRefresh(userId);
+      assert.ok(lease);
+      assert.equal(await saveBillingEntitlement(userId, value, lease), true);
+    };
+    assert.equal((await getAccountBillingStatus('buyer')).accessStatus, 'trial');
+    const originalEnd = (await getAccountTrial('buyer', 'test'))!.endsAt;
+
+    const until = new Date(Date.now() + 86_400_000).toISOString();
+    await save('buyer', { ...snapshot(true), source: 'google', productId: 'pro_subscription', currentPeriodEndsAt: until,
+      subscriptions: [paidSubscription(until, true)] });
+    assert.deepEqual([(await getAccountBillingStatus('buyer')).plan, (await getAccountBillingStatus('buyer')).isPro], ['pro', true]);
+    const ended = (await getAccountTrial('buyer', 'test'))!;
+    assert.ok(ended.endsAt < originalEnd && ended.endsAt <= new Date().toISOString(), 'the purchase ends the trial now');
+    assert.ok(ended.endedRecordedAt, 'a purchase is not an unpaid trial end');
+
+    const past = new Date(Date.now() - 1_000).toISOString();
+    await save('buyer', { ...snapshot(false), subscriptions: [paidSubscription(past, false)] });
+    const lapsed = await getAccountBillingStatus('buyer');
+    assert.deepEqual([lapsed.accessStatus, lapsed.plan], ['archived', 'archive'], 'a cancelled subscription never brings the trial back');
+    assert.equal((await getAccountTrial('buyer', 'test'))!.endsAt, ended.endsAt, 'later refreshes never move it again');
+
+    assert.equal((await getAccountBillingStatus('granted')).accessStatus, 'trial');
+    const grantedEnd = (await getAccountTrial('granted', 'test'))!.endsAt;
+    await save('granted', { ...snapshot(true), source: 'promotional', productId: 'rc_promo_pro_monthly', currentPeriodEndsAt: until,
+      subscriptions: [{ ...paidSubscription(until, true), source: 'promotional', productId: 'rc_promo_pro_monthly', cadence: null }] });
+    assert.equal((await getAccountTrial('granted', 'test'))!.endsAt, grantedEnd, 'granted Pro is not a purchase');
+  } finally { db.close(); }
+});
+
+test('only a paid period ends the trial: store trials, grants and production sandbox never do', () => {
+  const at = (ms: number) => new Date(Date.now() + ms).toISOString();
+  const sub = (over: Record<string, unknown>) => ({ source: 'google' as const, providerEnvironment: 'production' as const,
+    productId: 'pro_subscription', cadence: 'monthly' as const, state: 'active' as const, currentPeriodEndsAt: at(86_400_000),
+    cancelAtPeriodEnd: false, isActive: true, paid: true, ...over }) as any;
+  assert.equal(trialConsumingEvidence([sub({ state: 'expired', isActive: false, paid: false, currentPeriodEndsAt: at(-1_000) })], 'staging'), null,
+    'a lapsed, unpaid store trial');
+  assert.equal(trialConsumingEvidence([sub({ state: 'trial', paid: false })], 'staging'), null, 'a running store trial');
+  assert.equal(trialConsumingEvidence([sub({ providerEnvironment: 'sandbox' }),
+    sub({ source: 'promotional', productId: 'rc_promo_pro_monthly', cadence: null, paid: undefined, currentPeriodEndsAt: at(9 * 86_400_000) })],
+  'production'), null, 'approved sandbox on production plus a longer grant');
+  const realEnd = at(86_400_000);
+  assert.deepEqual(trialConsumingEvidence([sub({ currentPeriodEndsAt: realEnd }),
+    sub({ providerEnvironment: 'sandbox', currentPeriodEndsAt: at(9 * 86_400_000) })], 'production'), { until: realEnd, current: true },
+  'a production purchase counts even when longer sandbox access is primary');
+  assert.equal(trialConsumingEvidence([sub({ providerEnvironment: 'sandbox' })], 'staging')?.current, true, 'sandbox counts on staging');
+  assert.equal(trialConsumingEvidence([sub({ state: 'expired', isActive: false, currentPeriodEndsAt: at(-1_000) })], 'staging')?.current, false,
+    'a lapsed paid period still proves payment');
+  assert.ok(trialConsumingEvidence([sub({ state: 'refunded', isActive: false, paid: undefined })], 'staging'), 'a refund implies a charge');
+  assert.equal(trialConsumingEvidence([sub({ state: 'expired', isActive: false, paid: undefined, currentPeriodEndsAt: at(-1_000) })], 'staging'), null,
+    'an older stored period of unknown kind is not assumed paid');
+});
+
+test('a purchase before the first trial read, a lapse found by the first read, and webhook attribution', async () => {
+  const db = await setup();
+  const previousEnv = { key: process.env.REVENUECAT_SECRET_KEY, project: process.env.REVENUECAT_PROJECT_ID };
+  try {
+    await syncBillingRuntimeProjection();
+    const until = new Date(Date.now() + 86_400_000).toISOString();
+    const paid = (endsAt: string, active: boolean): NormalizedEntitlementSnapshot => ({ ...snapshot(active), source: active ? 'google' : null,
+      productId: active ? 'pro_subscription' : null, currentPeriodEndsAt: active ? endsAt : null,
+      subscriptions: [{ source: 'google', providerEnvironment: 'production', productId: 'pro_subscription', cadence: 'monthly',
+        state: active ? 'active' : 'expired', currentPeriodEndsAt: endsAt, cancelAtPeriodEnd: !active, isActive: active, paid: true }] });
+    const save = async (userId: string, value: NormalizedEntitlementSnapshot) => {
+      const lease = await claimEntitlementRefresh(userId);
+      assert.ok(lease);
+      assert.equal(await saveBillingEntitlement(userId, value, lease), true);
+    };
+
+    // The purchase commits before any status read created the trial: the first read must not start a fresh one.
+    await save('early', paid(until, true));
+    assert.ok((await getAccountTrial('early', 'test'))!.endsAt <= new Date().toISOString());
+    assert.equal((await getAccountBillingStatus('early')).plan, 'pro');
+    await save('early', paid(new Date(Date.now() - 1_000).toISOString(), false));
+    assert.equal((await getAccountBillingStatus('early')).accessStatus, 'archived');
+
+    // A purchase that lapsed before any commit is found by the first verified read, which answers with the archive.
+    assert.equal((await getAccountBillingStatus('late')).accessStatus, 'trial');
+    // The trial began an hour ago; the purchase (10 minutes ago) and its lapse fall inside it.
+    await db.client.execute({ sql: "UPDATE account_trials SET starts_at=? WHERE user_id='late'", args: [new Date(Date.now() - 3_600_000).toISOString()] });
+    process.env.REVENUECAT_SECRET_KEY = 'sk_test';
+    process.env.REVENUECAT_PROJECT_ID = 'proj_test';
+    const lapsedAt = new Date(Date.now() - 1_000).toISOString();
+    const startedAt = new Date(Date.now() - 600_000).toISOString();
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = (async () => new Response(JSON.stringify({ subscriber: {
+      entitlements: { pro: { product_identifier: 'pro_subscription', expires_date: lapsedAt, purchase_date: startedAt } },
+      subscriptions: { pro_subscription: { store: 'play_store', product_plan_identifier: 'monthly', period_type: 'normal',
+        purchase_date: startedAt, expires_date: lapsedAt, is_sandbox: true, unsubscribe_detected_at: startedAt } }
+    } }), { status: 200, headers: { 'content-type': 'application/json' } })) as typeof fetch;
+    let lapsed;
+    try { lapsed = await getAccountBillingStatus('late', true); } finally { globalThis.fetch = realFetch; }
+    assert.deepEqual([lapsed.accessStatus, lapsed.capabilities.canWrite], ['archived', false]);
+  } finally {
+    setRevenueCatCustomerFetcherForTesting(null);
+    if (previousEnv.key === undefined) delete process.env.REVENUECAT_SECRET_KEY; else process.env.REVENUECAT_SECRET_KEY = previousEnv.key;
+    if (previousEnv.project === undefined) delete process.env.REVENUECAT_PROJECT_ID; else process.env.REVENUECAT_PROJECT_ID = previousEnv.project;
+    db.close();
+  }
+});
+
+test('a purchase is attributed to the trial even when client verification ends the trial before the webhook', async () => {
+  const db = await setup();
+  try {
+    await allowAnalytics(db, 'attr');
+    assert.equal((await getAccountBillingStatus('attr')).accessStatus, 'trial');
+    await db.client.execute({ sql: "UPDATE account_trials SET starts_at=? WHERE user_id='attr'", args: [new Date(Date.now() - 3_600_000).toISOString()] });
+    const purchasedAt = new Date(Date.now() - 60_000).toISOString();
+    const until = new Date(Date.now() + 86_400_000).toISOString();
+    const bought: NormalizedEntitlementSnapshot = { ...snapshot(true), source: 'google', productId: 'pro_subscription',
+      currentPeriodStartsAt: purchasedAt, currentPeriodEndsAt: until,
+      subscriptions: [{ source: 'google', providerEnvironment: 'sandbox', productId: 'pro_subscription', cadence: 'monthly',
+        state: 'active', currentPeriodEndsAt: until, cancelAtPeriodEnd: false, isActive: true, paid: true }] };
+    const lease = await claimEntitlementRefresh('attr');
+    assert.ok(lease);
+    assert.equal(await saveBillingEntitlement('attr', bought, lease), true, 'client verification commits first');
+    assert.ok((await getAccountTrial('attr', 'test'))!.endsAt <= new Date().toISOString());
+
+    const customer = await getOrCreateBillingCustomer('attr');
+    setRevenueCatCustomerFetcherForTesting(async () => bought);
+    const inbox = await insertWebhookInboxEvent({ provider: 'revenuecat', projectId: '', environment: 'test',
+      eventId: 'attr-initial', eventType: 'INITIAL_PURCHASE', eventTimestampAt: new Date().toISOString(),
+      appUserId: customer.appUserId, relatedAppUserIds: [], userId: null, productId: 'pro_subscription',
+      metadata: { providerEnvironment: 'SANDBOX', transactionId: 'attr-tx' } });
+    assert.equal((await processRevenueCatInboxEvent(inbox.id)).status, 'processed');
+    const rows = (await db.client.execute("SELECT properties_json FROM billing_analytics_outbox WHERE user_id='attr'")).rows;
+    const attributed = rows.map(row => JSON.parse(String(row.properties_json))).filter(props => 'in_trial' in props);
+    assert.ok(attributed.length > 0, 'the purchase event carries trial attribution');
+    assert.ok(attributed.every(props => props.in_trial === true), 'bought during the trial, not after the client ended it');
+  } finally {
+    setRevenueCatCustomerFetcherForTesting(null);
+    db.close();
+  }
+});
+
 test('the archive blocks every content write, keeps deletes and archiving, and never shows during an outage', async () => {
   const db = await setup();
   try {
@@ -2685,4 +2876,78 @@ test('Pro granted in RevenueCat counts as finite, non-renewing access on product
   assert.deepEqual([both.isPro, both.source, both.currentPeriodEndsAt], [true, 'multiple', grantUntil]);
   const revokedGrant = normalizeCustomerInfo(record({ rc_promo_pro_three_month: { ...grant, refunded_at: '2026-07-01T00:00:00.000Z' }, [apple]: paid }, apple), production, now);
   assert.deepEqual([revokedGrant.isPro, revokedGrant.source, revokedGrant.cadence, revokedGrant.currentPeriodEndsAt], [true, 'apple', 'monthly', paidUntil]);
+});
+
+test('archived copy distinguishes lapsed paid subscriptions from unpaid store trials and grants', () => {
+  const globals = globalThis as Record<string, unknown>;
+  const names = ['useBilling', 'useUserPreferences', 'useState'];
+  const previous = new Map(names.map(name => [name, globals[name]]));
+  const status = ref<any>(null);
+  const pendingPurchase = ref(false);
+  const isLoading = ref(false);
+  const clock = ref(Date.now());
+
+  globals.useBilling = () => ({ status, pendingPurchase, isLoading });
+  globals.useUserPreferences = () => ({
+    hydrated: ref(true),
+    trialNoticeDismissed: ref(false),
+    dismissTrialNotice: () => {}
+  });
+  globals.useState = (key: string, initialize: () => unknown) => {
+    if (key === 'access-clock') return clock;
+    return ref(initialize());
+  };
+
+  try {
+    const access = useAccessState();
+    const baseArchivedStatus = (subscriptions: any[]) => ({
+      quotaEnforcementEnabled: true,
+      accessStatus: 'archived',
+      isPro: false,
+      plan: 'archive',
+      trial: { startsAt: '2026-11-01T00:00:00.000Z', endsAt: '2026-11-08T00:00:00.000Z' },
+      cadence: null,
+      source: null,
+      subscriptionState: 'expired',
+      trialEndsAt: null,
+      currentPeriodEndsAt: null,
+      cancelAtPeriodEnd: false,
+      lastVerifiedAt: '2026-12-01T00:00:00.000Z',
+      pendingSync: false,
+      subscriptions,
+      hasUsedTrial: false,
+      purchaseChannels: { web: { enabled: true, reason: null }, apple: { enabled: true, reason: null }, google: { enabled: true, reason: null } },
+      usage: {
+        activeHabits: { used: 0, limit: 0, isApproachingQuota: false, isAtOrOverQuota: false },
+        storyItems: { used: 0, limit: 0, isApproachingQuota: false, isAtOrOverQuota: false },
+        storageBytes: { usedBytes: 0, reservedBytes: 0, totalChargedBytes: 0, limitBytes: 0, isApproachingQuota: false, isAtOrOverQuota: false }
+      },
+      capabilities: { canWrite: false, canCreateHabit: false, canCreateStoryItem: false }
+    });
+
+    // Lapsed unpaid store trial: must stay "Trial ended" / "Free trial", not "Pro ended".
+    status.value = baseArchivedStatus([
+      { source: 'google', providerEnvironment: 'production', productId: 'pro_subscription', cadence: 'monthly', state: 'expired', currentPeriodEndsAt: '2026-11-15T00:00:00.000Z', cancelAtPeriodEnd: true, isActive: false, paid: false }
+    ]);
+    assert.equal(access.planLabel.value, 'Trial ended');
+    assert.equal(access.archiveSubject.value, 'Free trial');
+    assert.equal(access.archiveTitle.value, 'Your free trial has ended');
+
+    // Lapsed promotional grant: must stay "Trial ended".
+    status.value = baseArchivedStatus([
+      { source: 'promotional', providerEnvironment: 'production', productId: 'rc_promo_pro_monthly', cadence: null, state: 'expired', currentPeriodEndsAt: '2026-11-15T00:00:00.000Z', cancelAtPeriodEnd: true, isActive: false }
+    ]);
+    assert.equal(access.planLabel.value, 'Trial ended');
+    assert.equal(access.archiveSubject.value, 'Free trial');
+
+    // Lapsed paid subscription: names Pro.
+    status.value = baseArchivedStatus([
+      { source: 'google', providerEnvironment: 'production', productId: 'pro_subscription', cadence: 'monthly', state: 'expired', currentPeriodEndsAt: '2026-11-15T00:00:00.000Z', cancelAtPeriodEnd: true, isActive: false, paid: true }
+    ]);
+    assert.equal(access.planLabel.value, 'Pro ended');
+    assert.equal(access.archiveSubject.value, 'Pro');
+    assert.equal(access.archiveTitle.value, 'Your Pro subscription has ended');
+  } finally {
+    for (const name of names) globals[name] = previous.get(name);
+  }
 });

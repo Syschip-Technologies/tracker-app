@@ -53,15 +53,12 @@ const choose = async (state: 'allowed' | 'denied' | 'deferred') => {
     ]"
     aria-label="Optional analytics preference"
   >
-    <UButton
-      color="error"
-      variant="ghost"
-      square
-      icon="i-lucide-x"
+    <CloseButton
+      kind="inline"
       :size="useMobileShell ? 'xs' : 'sm'"
       class="!absolute"
-      :class="useMobileShell ? 'mobile-icon-button mobile-icon-button--close right-1.5 top-1.5' : 'web-close-x right-2 top-2'"
-      aria-label="Close for now"
+      :class="useMobileShell ? 'right-1.5 top-1.5' : 'right-2 top-2'"
+      label="Close for now"
       :disabled="busy"
       @click="choose(consent.denialPending.value ? 'denied' : 'deferred')"
     />
