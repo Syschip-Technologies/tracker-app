@@ -108,6 +108,13 @@ const providers = [
     link: 'https://purelymail.com/privacypolicy'
   },
   {
+    name: 'Google Forms',
+    purpose: 'The feedback form behind the app\'s Feedback button, if you choose to use it.',
+    data: 'What you write in the form, your name if you add it, and the app version, platform and screen it was opened from.',
+    location: 'Google\'s own locations.',
+    link: 'https://policies.google.com/privacy'
+  },
+  {
     name: 'Google and Apple sign-in',
     purpose: 'Signing in with your Google or Apple account, if you choose to.',
     data: 'Your name and email address (or Apple\'s private relay address), shared with us by Google or Apple.',
@@ -159,7 +166,7 @@ const providers = [
     </LegalSection>
 
     <LegalSection v-bind="s.essentialServices">
-      <p>The service providers that run All My Days for us receive personal data, each for a set purpose: hosting, storage and app email (Cloudflare), sign-in (Supabase), encrypted backups (Backblaze), push notifications (Google Firebase and Apple), AI drafts (Google Gemini, only when you use Life Setup), error reports (Sentry), optional analytics (PostHog), support email (Purelymail) and payments (Apple, Google, Razorpay and RevenueCat). <a href="#service-providers">Service providers</a>, below, lists each one with what it receives and where. Apple, Google and Razorpay also act on their own account for payments, under their own privacy policies.</p>
+      <p>The service providers that run All My Days for us receive personal data, each for a set purpose: hosting, storage and app email (Cloudflare), sign-in (Supabase), encrypted backups (Backblaze), push notifications (Google Firebase and Apple), AI drafts (Google Gemini, only when you use Life Setup), error reports (Sentry), optional analytics (PostHog), support email (Purelymail), the optional feedback form (Google Forms) and payments (Apple, Google, Razorpay and RevenueCat). <a href="#service-providers">Service providers</a>, below, lists each one with what it receives and where. Apple, Google and Razorpay also act on their own account for payments, under their own privacy policies.</p>
       <p>Sentry receives narrowly sanitized error reports. Reports use stable error types, safe route templates and source locations, and may use a random account identifier; request bodies, headers, cookies, query values, journal or Story content, uploaded-file names, raw URLs, console output, replays, tracing and profiling are designed to be removed or disabled before anything is sent to Sentry.</p>
       <p>We may also disclose information when the law requires it, to protect people from harm, or as part of a sale or reorganisation of our business, in which case this policy continues to apply to your data.</p>
     </LegalSection>

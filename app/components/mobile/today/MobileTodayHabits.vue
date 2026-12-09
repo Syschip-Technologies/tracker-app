@@ -378,15 +378,7 @@ const openHabit = (habitId: string) => {
         >
           Add habit
         </AppButton>
-        <UButton
-          color="neutral"
-          variant="ghost"
-          square
-          icon="i-lucide-x"
-          class="mobile-icon-button mobile-icon-button--plain shrink-0"
-          aria-label="Dismiss habits prompt"
-          @click="emit('dismissEmpty')"
-        />
+        <CloseButton platform="mobile" kind="inline" class="shrink-0" aria-label="Dismiss habits prompt" @click="emit('dismissEmpty')" />
       </div>
     </div>
   </MobileLedgerCard>

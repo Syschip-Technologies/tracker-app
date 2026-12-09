@@ -535,7 +535,7 @@ onBeforeUnmount(() => {
       </template>
 
       <template v-else-if="section === 'billing'">
-        <PlanUsageCard />
+        <PlanUsageCard mobile />
       </template>
 
       <template v-else-if="section === 'privacy'">

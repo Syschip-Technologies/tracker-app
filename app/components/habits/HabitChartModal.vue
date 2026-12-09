@@ -2932,14 +2932,7 @@ function formatTimeSummaryScalarForChart(valueSeconds: number, cfg: NonNullable<
           <h2 class="text-center text-lg font-semibold text-highlighted sm:text-xl">
             {{ activeHabit?.title ?? 'Habit' }}
           </h2>
-          <UButton
-            icon="i-lucide-x"
-            color="error"
-            variant="ghost"
-            class="web-close-x absolute right-0 top-0"
-            aria-label="Close habit chart"
-            @click="close"
-          />
+          <CloseButton platform="web" class="absolute right-0 top-0" aria-label="Close habit chart" @click="close" />
         </div>
 
         <div class="grid grid-cols-[1fr_auto_1fr] items-center gap-3">

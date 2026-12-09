@@ -154,7 +154,8 @@ export const billingStatusResponseSchema = z.object({
     state: subscriptionLifecycleStateSchema,
     currentPeriodEndsAt: z.string().nullable(),
     cancelAtPeriodEnd: z.boolean(),
-    isActive: z.boolean()
+    isActive: z.boolean(),
+    paid: z.boolean().optional()
   })),
   purchaseChannels: z.object({
     web: z.object({ enabled: z.boolean(), reason: z.string().nullable() }),

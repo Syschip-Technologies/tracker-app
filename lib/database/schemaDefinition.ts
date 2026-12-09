@@ -652,8 +652,9 @@ export const expectedSchema = {
       counted_on TEXT NOT NULL
     )`
   },
-  // T0051: the account's one free trial per billing environment. Dates are written once and never
-  // moved; reminder/ended stamps make the scheduled notices idempotent. Deleted with the account.
+  // T0051: the account's one free trial per billing environment. Dates are written once; a verified paid
+  // purchase only ever ends a running trial early (ends_at moves to the purchase commit, never later).
+  // Reminder/ended stamps make the scheduled notices idempotent. Deleted with the account.
   account_trials: {
     columns: ['user_id', 'environment', 'starts_at', 'ends_at', 'source', 'reminder_sent_at', 'ended_recorded_at', 'created_at'],
     createSql: `CREATE TABLE account_trials (

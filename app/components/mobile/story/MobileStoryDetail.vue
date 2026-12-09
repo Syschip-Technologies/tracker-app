@@ -280,15 +280,7 @@ async function shareCard() {
         </div>
 
         <section class="relative rounded-card border-2 border-dashed border-[color:var(--mobile-ledger-border)] bg-[color:var(--mobile-ledger-card)] p-4 text-center">
-          <UButton
-            color="neutral"
-            variant="ghost"
-            square
-            icon="i-lucide-x"
-            class="mobile-icon-button mobile-icon-button--plain absolute right-2.5 top-2.5"
-            :aria-label="`Dismiss suggestions for this ${kind}`"
-            @click="emit('dismissDetailPrompt')"
-          />
+          <CloseButton platform="mobile" kind="inline" class="absolute right-2.5 top-2.5" :aria-label="`Dismiss suggestions for this ${kind}`" @click="emit('dismissDetailPrompt')" />
           <p class="px-7 text-xs font-medium text-[color:var(--mobile-ledger-muted)]">
             Add photos, videos, or notes to bring this {{ kind === 'phase' ? 'phase' : 'memory' }} to life.
           </p>

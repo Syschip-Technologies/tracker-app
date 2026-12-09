@@ -12,7 +12,7 @@ import { isPurchasableAccess, TRIAL_DURATION_DAYS } from '~~/lib/domain/billing'
  * they explain why adding and editing are blocked.
  */
 export function useAccessState() {
-  const { status } = useBilling();
+  const { status, pendingPurchase, isLoading } = useBilling();
   const preferences = useUserPreferences();
   const inTrial = computed(() => status.value?.accessStatus === 'trial');
   const archived = computed(() => Boolean(status.value?.quotaEnforcementEnabled) && status.value?.accessStatus === 'archived');
@@ -29,19 +29,27 @@ export function useAccessState() {
   });
   const trialLabel = computed(() => trialDaysLeft.value === null ? null
     : trialDaysLeft.value === 1 ? 'Last day of your free trial' : `${trialDaysLeft.value} days left in your free trial`);
+  // A purchase uses up the trial, so an account whose paid subscription ended is in the archive too; its copy names
+  // Pro rather than the trial. Grants are not purchases.
+  const paidBefore = computed(() => Boolean(status.value?.subscriptions.some(item => item.source !== 'promotional')));
+  /** The archive's short name ("Pro" or "Free trial", followed by "ended") and its read-only notice title. */
+  const archiveSubject = computed(() => paidBefore.value ? 'Pro' : 'Free trial');
+  const archiveTitle = computed(() => paidBefore.value ? 'Your Pro subscription has ended' : 'Your free trial has ended');
   const planLabel = computed(() => {
     const value = status.value;
-    if (!value) return 'Loading';
+    // Never loaded (offline on open): say so instead of "Loading" forever; Plan offers its retry.
+    if (!value) return isLoading.value ? 'Loading' : 'Unavailable';
     if (value.accessStatus === 'verification_unavailable') return 'Unverified';
-    if (value.accessStatus === 'purchase_pending') return 'Syncing';
+    // A store payment still pending on this device shows as syncing before the server hears of it.
+    if (value.accessStatus === 'purchase_pending' || (pendingPurchase.value && !value.isPro)) return 'Syncing';
     if (value.isPro) return 'Pro';
-    return inTrial.value ? 'Free trial' : 'Trial ended';
+    return inTrial.value ? 'Free trial' : paidBefore.value ? 'Pro ended' : 'Trial ended';
   });
   const trialNoticeVisible = computed(() => Boolean(status.value?.quotaEnforcementEnabled) && trialLabel.value !== null);
   const mobileTrialNoticeVisible = computed(() => trialNoticeVisible.value
     && preferences.hydrated.value && !preferences.trialNoticeDismissed.value);
   return {
-    inTrial, archived, canWrite, canBuy, trialEndsAt, trialDaysLeft, trialLabel, planLabel,
+    inTrial, archived, canWrite, canBuy, trialEndsAt, trialDaysLeft, trialLabel, planLabel, archiveSubject, archiveTitle,
     trialNoticeVisible, mobileTrialNoticeVisible, dismissTrialNotice: preferences.dismissTrialNotice
   };
 }

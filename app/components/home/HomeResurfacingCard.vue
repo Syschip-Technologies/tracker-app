@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { appIcons } from '~/utils/appIcons';
 import { useToast } from '@nuxt/ui/composables/useToast';
 import { getResurfacingExclusionIdentity, type ResurfacingCardPayload, type ResurfacingMedia } from '~~/lib/domain/home';
 import { truncateTextAtWordBoundary } from '~~/lib/utils/textExcerpt';
@@ -366,7 +367,7 @@ async function downloadCardImage() {
                 :content="{ align: 'start', side: 'bottom', sideOffset: 6 }"
               >
                 <UButton
-                  icon="i-lucide-x"
+                  :icon="appIcons.more"
                   color="neutral"
                   variant="ghost"
                   size="xs"
