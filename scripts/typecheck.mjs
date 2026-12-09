@@ -5,7 +5,7 @@
 //   checked configs are derived from it with `extends` pointed at the fresh types.
 // - Coverage: two programs. Nuxt's app config leaves server entry files (request middleware, Nitro plugins,
 //   server/error.ts) unchecked unless something imports them; its server config covers them.
-// - Speed: incremental build info under .cache/typecheck keeps warm runs fast.
+// - Speed: incremental build info under .cache/typecheck keeps warm runs fast; the two programs run in parallel.
 import { spawn, spawnSync } from 'node:child_process'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
@@ -13,7 +13,13 @@ import ts from 'typescript'
 
 const root = resolve(import.meta.dirname, '..')
 const workspace = resolve(root, process.env.NUXT_WORKSPACE_DIR || '.cache/nuxt-workspace')
-const env = { ...process.env, NUXT_WORKSPACE_DIR: workspace }
+// Cold runs (no build info) can exceed V8's default heap; a caller's explicit heap size wins.
+const nodeOptions = process.env.NODE_OPTIONS || ''
+const env = {
+  ...process.env,
+  NUXT_WORKSPACE_DIR: workspace,
+  NODE_OPTIONS: nodeOptions.includes('--max-old-space-size') ? nodeOptions : `${nodeOptions} --max-old-space-size=4096`.trim()
+}
 const outDir = join(root, '.cache/typecheck')
 mkdirSync(join(workspace, 'node_modules'), { recursive: true })
 mkdirSync(outDir, { recursive: true })
@@ -39,8 +45,5 @@ const check = (name, base) => {
   })
 }
 
-const codes = []
-for (const [name, base] of [['app', 'tsconfig.json'], ['server', 'tsconfig.server.json']]) {
-  codes.push(await check(name, base))
-}
+const codes = await Promise.all([check('app', 'tsconfig.json'), check('server', 'tsconfig.server.json')])
 process.exit(codes.some(Boolean) ? 1 : 0)
