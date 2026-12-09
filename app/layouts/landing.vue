@@ -11,8 +11,12 @@ const isScrolled = ref(false)
 const route = useRoute()
 const { signupLink } = usePublicFunnel()
 const footerTone = computed(() => route.meta.footerTone === 'a' ? 'tone-a' : 'tone-b')
+// Comparison and guide pages set definePageMeta({ nav: 'compare' }): the header keeps only the brand and the Compare
+// menu, with no home-page links, sign-in or trial button (owner, 2026-12-03); their own pages carry the trial.
+const compareNav = computed(() => route.meta.nav === 'compare')
 
-// In page order, named for what each section shows (owner, 2026-11-11).
+// In page order, named for what each section shows (owner, 2026-11-11), then Compare beside Pricing (owner,
+// 2026-11-29; LandingCompareMenu).
 const navLinks = [
   { label: 'Intro', to: '/#intro' },
   { label: 'One home', to: '/#home' },
@@ -40,10 +44,13 @@ onBeforeUnmount(() => window.removeEventListener('scroll', handleScroll))
         <Logo class="brand-mark" />
         <BrandWordmark class="brand-word" />
       </NuxtLink>
-      <div class="nav-links">
-        <NuxtLink v-for="link in navLinks" :key="link.to" :to="link.to">{{ link.label }}</NuxtLink>
+      <div class="nav-links" :class="{ 'compare-only': compareNav }">
+        <template v-if="!compareNav">
+          <NuxtLink v-for="link in navLinks" :key="link.to" :to="link.to" :class="{ 'nav-section': link.to.startsWith('/#') }">{{ link.label }}</NuxtLink>
+        </template>
+        <LandingCompareMenu :align="compareNav ? 'end' : 'center'" />
       </div>
-      <div class="nav-actions">
+      <div v-if="!compareNav" class="nav-actions">
         <NuxtLink to="/login" class="nav-signin">Sign in</NuxtLink>
         <NuxtLink :to="signupLink(publicPageForPath(route.path), 'nav')" class="btn-solid btn-small">Start free trial</NuxtLink>
       </div>
@@ -59,6 +66,7 @@ onBeforeUnmount(() => window.removeEventListener('scroll', handleScroll))
         </NuxtLink>
         <nav class="footer-nav" aria-label="Footer">
           <NuxtLink to="/pricing">Pricing</NuxtLink>
+          <NuxtLink to="/compare">Compare</NuxtLink>
           <NuxtLink v-for="doc in LEGAL_DOCUMENTS" :key="doc.id" :to="doc.to">{{ doc.label }}</NuxtLink>
           <a :href="`mailto:${LEGAL_COMPANY.email}`">Contact</a>
         </nav>
@@ -169,8 +177,16 @@ onBeforeUnmount(() => window.removeEventListener('scroll', handleScroll))
   font-size: 13px;
 }
 
+/* Tablets: the home page's section links give way so Pricing and Compare fit beside the brand and both actions
+   (the full set needs about 900px). */
+@media (max-width: 960px) {
+  .nav-section {
+    display: none;
+  }
+}
+
 @media (max-width: 720px) {
-  .nav-links {
+  .nav-links:not(.compare-only) {
     display: none;
   }
 

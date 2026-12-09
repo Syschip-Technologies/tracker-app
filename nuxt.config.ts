@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url'
 import { STORY_EXTRACTION_DEFAULT_MODEL } from './lib/domain/storyIngestionConfig'
 import { appIcons } from './app/utils/appIcons'
 import { ACCOUNT_DATA_RUNTIME_DEFAULTS } from './lib/config/accountDataRuntime'
+import { SITE_NAME, SITE_ORIGIN } from './lib/marketing/site'
 
 const isLocalDev =
   process.env.npm_lifecycle_event === 'dev' ||
@@ -594,16 +595,31 @@ export default defineNuxtConfig({
       }
     }
   },
+  // Canonical identity for the robots and site-config modules: always the production origin (lib/marketing/site.ts).
+  site: { url: SITE_ORIGIN, name: SITE_NAME },
+  // Production: every crawler, search and AI alike, may read the public site; only the public pages are indexable
+  // (routeRules below). AI crawlers are allowed on purpose so AI answers can cite the comparison pages (owner,
+  // 2026-11-29): the public site holds only marketing and legal text. Google and Bing may also fetch the app and
+  // /u/ capability links, because they keep those out of search only by reading their noindex; every other crawler
+  // (many ignore noindex) stays out of them. The API is closed to all, the landing videos excepted. Previews block
+  // all crawling.
   robots: {
     credits: false,
     botDetection: false,
     blockNonSeoBots: true,
     disallowNonIndexableRoutes: false,
+    sitemap: isProductionApp ? ['/sitemap.xml'] : [],
     groups: isProductionApp
       ? [
           {
+            userAgent: ['Googlebot', 'Bingbot'],
+            allow: ['/', '/api/landing/'],
+            disallow: ['/api/']
+          },
+          {
             userAgent: ['*'],
-            allow: ['/']
+            allow: ['/', '/api/landing/'],
+            disallow: ['/api/', '/app/', '/u/']
           }
         ]
       : [
@@ -623,9 +639,13 @@ export default defineNuxtConfig({
       ssr: false,
       robots: { indexable: false }
     },
+    // Nothing is indexable by default; in production the public pages opt in (the sitemap lists the same set,
+    // lib/marketing/pages.ts INDEXABLE_PAGES). Sign-in, the app and capability links stay out of search.
     '/**': {
-      robots: { indexable: isProductionApp }
+      robots: { indexable: false }
     },
+    ...Object.fromEntries(['/', '/pricing', '/privacy', '/terms', '/compare', '/compare/**', '/guides/**']
+      .map(path => [path, { robots: { indexable: isProductionApp } }])),
     '/_nuxt/**': {
       robots: true
     },

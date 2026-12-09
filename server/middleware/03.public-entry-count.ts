@@ -1,7 +1,7 @@
 import { analyticsPolicyFromRuntime } from '~~/lib/domain/analyticsTransport'
 import {
-  classifyPublicSource, currentPageVersion, isLikelyAutomatedRequest, PUBLIC_ENTRY_PAGES,
-  type PublicEntry, type PublicPage
+  classifyPublicSource, currentPageVersion, isLikelyAutomatedRequest, publicPageAt,
+  type PublicEntry
 } from '~~/lib/domain/publicFunnel'
 import { recordPublicEntry } from '~~/server/db/repositories/publicFunnel'
 
@@ -11,7 +11,7 @@ import { recordPublicEntry } from '~~/server/db/repositories/publicFunnel'
 export default defineEventHandler((event) => {
   if (event.method !== 'GET') return
   const url = getRequestURL(event)
-  const page = (PUBLIC_ENTRY_PAGES as Record<string, PublicPage>)[url.pathname]
+  const page = publicPageAt(url.pathname)
   if (!page) return
 
   const dest = getHeader(event, 'sec-fetch-dest')
