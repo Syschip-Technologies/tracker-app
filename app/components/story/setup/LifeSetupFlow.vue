@@ -1270,7 +1270,7 @@ watch(sourceKind, async (kind) => {
       :dismissible="!saveLaterPending"
       :ui="lifeSetupDecisionDialogUi"
     >
-      <template #close><CloseButton :platform="props.mobile ? 'mobile' : 'web'" label="Close" :disabled="saveLaterPending" /></template>
+      <template #close="{ ui }"><CloseButton :platform="props.mobile ? 'mobile' : 'web'" label="Close" :disabled="saveLaterPending" :class="ui.close()" /></template>
       <template #description><span aria-live="polite">{{ exitDescription }}</span></template>
       <template #footer>
         <div class="w-full gap-2" :class="props.mobile ? 'grid grid-cols-2' : 'flex flex-wrap justify-end'">

@@ -155,14 +155,17 @@ const checkNotice = ref<string | null>(null);
 let noticeTimer: ReturnType<typeof setTimeout> | undefined;
 onBeforeUnmount(() => clearTimeout(noticeTimer));
 watch(() => props.open, () => { clearTimeout(noticeTimer); checkNotice.value = null; });
-async function checkPurchases(action: () => Promise<{ isPro: boolean } | null | undefined>) {
+/** `unconfirmed`: the notice when the check answered but found no Pro (Refresh purchases); without it that stays
+ * silent (Restore: a store dialog the user cancelled). */
+async function checkPurchases(action: () => Promise<{ isPro: boolean } | null | undefined>, unconfirmed?: string) {
   const owner = accountId();
   let result: { isPro: boolean } | null | undefined = null;
   try { result = await action(); } catch { /* the shared error carries the message */ }
   if (accountId() !== owner) return;
   if (result?.isPro) { succeed(); return; }
-  if (!error.value) return; // a store dialog the user cancelled
-  checkNotice.value = error.value;
+  const notice = error.value ?? (result && unconfirmed ? unconfirmed : null);
+  if (!notice) return;
+  checkNotice.value = notice;
   error.value = null;
   clearTimeout(noticeTimer);
   noticeTimer = setTimeout(() => { checkNotice.value = null; }, 8000);
@@ -320,8 +323,8 @@ async function complete(action: () => Promise<unknown>) {
         </UButton>
         <UButton
           v-if="pendingPurchase || status?.accessStatus === 'verification_unavailable'" variant="outline"
-          :loading="isLoading" @click="checkPurchases(() => recheckStatus())">Refresh purchases</UButton>
-        <UButton v-if="!status" variant="outline" :loading="isLoading" @click="() => { void recheckStatus(false).catch(() => undefined); }">Try again</UButton>
+          :loading="isLoading" @click="checkPurchases(() => recheckStatus(), 'Your purchase isn’t confirmed yet. Check again in a moment.')">Refresh purchases</UButton>
+        <UButton v-if="!status" variant="outline" :loading="isLoading" @click="() => { void recheckStatus(false).then(() => { if (purchaseEnabled && !offers.length) void loadOffers(); }).catch(() => undefined); }">Try again</UButton>
         <UButton v-if="purchaseEnabled && !offers.length && !isPro && !isCatalogLoading" color="neutral" variant="outline" @click="() => { void loadOffers(); }">Retry loading prices</UButton>
       </div>
     </div>

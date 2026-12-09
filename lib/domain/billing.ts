@@ -178,6 +178,12 @@ export function isPurchasableAccess(accessStatus: BillingAccessStatus | null | u
   return accessStatus === 'trial' || accessStatus === 'archived';
 }
 
+/** A subscription the account paid for, for archive copy ("Pro ended" vs "Trial ended"). Mirrors the server's
+ * trial-consumption rule (trialConsumingEvidence): grants and unpaid store trials are not purchases, a refund is. */
+export function isPaidSubscription(item: BillingStatusResponse['subscriptions'][number]) {
+  return item.source !== 'promotional' && (item.state === 'refunded' || (item.state !== 'trial' && item.paid !== false));
+}
+
 export const QUOTA_WARNING_RATIO = 0.8;
 
 export function evaluateQuotaState(used: number, limit: number, requestedDelta = 0) {
