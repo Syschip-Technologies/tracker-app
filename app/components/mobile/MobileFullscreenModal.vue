@@ -69,7 +69,7 @@ useFullscreenViewportLock(open)
             <template #actions>
               <slot name="done">
                 <slot v-if="!$slots.leading" name="close">
-                  <CloseButton platform="mobile" aria-label="Close" @click="open = false" />
+                  <CloseButton platform="mobile" label="Close" @click="open = false" />
                 </slot>
               </slot>
             </template>

@@ -41,7 +41,7 @@ useMobileOverlayBack(open, () => { if (!props.loading) open.value = false })
     }"
   >
     <template #close>
-      <CloseButton platform="mobile" aria-label="Close" :disabled="loading" />
+      <CloseButton platform="mobile" label="Close" :disabled="loading" />
     </template>
     <template #footer>
       <div class="grid w-full grid-cols-2 gap-2">

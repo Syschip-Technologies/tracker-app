@@ -38,7 +38,7 @@ const billingPaywall = useBillingPaywall();
 const access = useAccessState();
 const planDetail = computed(() => {
   const billing = status.value;
-  if (!billing) return;
+  if (!billing) return '';
 
   if (isPro.value) {
     const paid = paidAccess.value;
@@ -78,6 +78,7 @@ const planDetail = computed(() => {
     return ended ? `Ended ${new Date(ended).toLocaleDateString()}. ${tail}` : 'View and export your data. Get Pro to add or edit.';
   }
   if (billing.accessStatus === 'verification_unavailable') return 'Couldn’t verify purchases. Check again in a moment.';
+  return '';
 });
 const manageLabels = { apple: 'Manage Apple', google: 'Manage Google Play', web: 'Purchased on the website' };
 

@@ -5,12 +5,14 @@
   Web: error colour, never filled, including on hover (web-close-x), for both kinds.
   Mobile shell: dialog = error soft pill (.mobile-icon-button--close, on the right of the header; `header` tints it for
   ledger headers); inline = plain theme text with no fill (.mobile-icon-button--plain).
-  `platform` overrides the shell for components that receive it as a prop. Dark media viewers may keep a light X
+  `label` (required) is the accessible name. `platform` overrides the shell for components that receive it as a prop. Dark media viewers may keep a light X
   (AppPhotoSlideshowModal). Position, size and state come from the caller (class, size, disabled, loading).
 -->
 <script setup lang="ts">
 const props = withDefaults(defineProps<{
-  ariaLabel: string
+  /** Required accessible name (becomes the button's aria-label). Not named ariaLabel: vue-tsc never matches an
+   * `aria-label` attribute to a prop, so a required ariaLabel would fail typecheck at every caller. */
+  label: string
   kind?: 'dialog' | 'inline'
   platform?: 'web' | 'mobile'
   header?: boolean
@@ -23,7 +25,7 @@ const mobile = computed(() => props.platform ? props.platform === 'mobile' : use
   <UButton
     square
     icon="i-lucide-x"
-    :aria-label="ariaLabel"
+    :aria-label="label"
     :color="mobile && kind === 'inline' ? 'neutral' : 'error'"
     :variant="mobile && kind === 'dialog' ? 'soft' : 'ghost'"
     :class="mobile

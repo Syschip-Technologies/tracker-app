@@ -36,7 +36,7 @@ onMounted(() => emit('shown'))
       kind="inline"
       :platform="props.mobile ? 'mobile' : 'web'"
       class="!absolute right-2 top-2"
-      aria-label="Dismiss tip"
+      label="Dismiss tip"
       @click="emit('dismiss')"
     />
     <div class="min-w-0 space-y-2 text-center">

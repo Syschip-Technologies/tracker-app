@@ -88,7 +88,7 @@ const focusSurface = (event: Event) => {
               <template #actions>
                 <slot name="done">
                   <slot v-if="!$slots.leading" name="close">
-                    <CloseButton platform="mobile" aria-label="Close" @click="close" />
+                    <CloseButton platform="mobile" label="Close" @click="close" />
                   </slot>
                 </slot>
               </template>

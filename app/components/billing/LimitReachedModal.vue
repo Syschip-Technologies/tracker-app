@@ -310,7 +310,7 @@ function afterLeave() {
       <span class="min-w-0 break-words">{{ title }}</span>
     </template>
     <template #actions>
-      <CloseButton platform="mobile" class="shrink-0" aria-label="Close plan limit" @click="emit('close')" />
+      <CloseButton platform="mobile" class="shrink-0" label="Close plan limit" @click="emit('close')" />
     </template>
     <template #body><Body /></template>
     <template v-if="!context?.isPro" #footer><Actions /></template>
@@ -332,7 +332,7 @@ function afterLeave() {
       />
       <span class="leading-none">{{ title }}</span>
     </template>
-    <template #close><CloseButton platform="web" aria-label="Close plan limit" /></template>
+    <template #close><CloseButton platform="web" label="Close plan limit" /></template>
     <template #body><Body /></template>
     <template #footer><Actions /></template>
   </UModal>

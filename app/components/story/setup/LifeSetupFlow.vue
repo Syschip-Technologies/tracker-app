@@ -691,7 +691,7 @@ watch(sourceKind, async (kind) => {
         </div>
         <h2 class="truncate text-center text-lg font-semibold text-highlighted sm:text-xl">{{ props.title ?? 'Story view setup' }}</h2>
         <div class="absolute right-5 top-1/2 -translate-y-1/2">
-          <CloseButton platform="web" class="shrink-0" aria-label="Close story view setup" :disabled="props.committing" @click="closeRequested" />
+          <CloseButton platform="web" class="shrink-0" label="Close story view setup" :disabled="props.committing" @click="closeRequested" />
         </div>
       </header>
 
@@ -1270,7 +1270,7 @@ watch(sourceKind, async (kind) => {
       :dismissible="!saveLaterPending"
       :ui="lifeSetupDecisionDialogUi"
     >
-      <template #close><CloseButton :platform="props.mobile ? 'mobile' : 'web'" aria-label="Close" :disabled="saveLaterPending" /></template>
+      <template #close><CloseButton :platform="props.mobile ? 'mobile' : 'web'" label="Close" :disabled="saveLaterPending" /></template>
       <template #description><span aria-live="polite">{{ exitDescription }}</span></template>
       <template #footer>
         <div class="w-full gap-2" :class="props.mobile ? 'grid grid-cols-2' : 'flex flex-wrap justify-end'">

@@ -1107,7 +1107,7 @@ onBeforeUnmount(() => {
                 kind="inline"
                 platform="web"
                 class="min-h-11 min-w-11 shrink-0 justify-center"
-                aria-label="Dismiss upload message"
+                label="Dismiss upload message"
                 @click="dismissUploadMessage"
               />
             </div>

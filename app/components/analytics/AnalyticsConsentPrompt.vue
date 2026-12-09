@@ -58,7 +58,7 @@ const choose = async (state: 'allowed' | 'denied' | 'deferred') => {
       :size="useMobileShell ? 'xs' : 'sm'"
       class="!absolute"
       :class="useMobileShell ? 'right-1.5 top-1.5' : 'right-2 top-2'"
-      aria-label="Close for now"
+      label="Close for now"
       :disabled="busy"
       @click="choose(consent.denialPending.value ? 'denied' : 'deferred')"
     />

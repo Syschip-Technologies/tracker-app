@@ -15,7 +15,6 @@ import type { ContentPage } from '../types'
 
 const OUR_DAILY = yes('Mood, photos and video')
 const OUR_STORY = yes('Chapters on one timeline')
-const OUR_HABITS = yes('Reminders and milestones')
 const OUR_LOOK_BACK = yes('Memories resurface for you')
 const OUR_HELP = yes('Drafts what you say')
 const OUR_MEDIA = yes('Photos and video')
@@ -100,7 +99,7 @@ export const dayOne: ContentPage = {
     { q: 'Is All My Days on iPhone and Android?', a: APPS_ANSWER },
     { q: 'How private is All My Days?', a: `${PRIVACY_ANSWER} Day One encrypts new journals end to end by default.` },
     { q: 'What happens after the free trial?', a: AFTER_TRIAL_ANSWER },
-    { q: 'Day One has a free plan. Why pay for All My Days?', a: `Day One\'s free Basic plan allows one photo per entry and one app plus the web, and Silver is $49.99 a year. All My Days Pro is ${OURS.annual} a year, with your life story and habit tracking included, and you can try all of it free for ${OURS.trialDays} days. Details in [Is Day One free?](/compare/day-one-pricing)` }
+    { q: 'Day One has a free plan. Why pay for All My Days?', a: `Day One's free Basic plan allows one photo per entry and one app plus the web, and Silver is $49.99 a year. All My Days Pro is ${OURS.annual} a year, with your life story and habit tracking included, and you can try all of it free for ${OURS.trialDays} days. Details in [Is Day One free?](/compare/day-one-pricing)` }
   ],
   sources: [SOURCES.dayOnePlans, SOURCES.dayOnePricingGuide, SOURCES.dayOneWeb, SOURCES.dayOneCollections, SOURCES.dayOneE2ee, SOURCES.dayOneImport, SOURCES.dayOneImportAppleJournal, SOURCES.dayOneExport, SOURCES.dayOneHome, SOURCES.ourPricing, SOURCES.ourPrivacy],
   reviewed: CHECKED,
