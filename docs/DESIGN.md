@@ -40,7 +40,7 @@ Type scale (owner, 2026-10-16): type, spacing and icons are designed once, in CS
 | Meta / caption / counter | `text-xs text-muted` / `text-caption` / `text-micro` | 12.5px row description / `text-caption` / `text-micro` |
 | Form | label `text-sm font-medium text-highlighted`, helper `text-xs text-muted`, error `text-xs text-error`; `USelect` | `MobileSettingsField`; inputs ≥16px |
 | Actions | `AppButton` tones (primary, secondary, danger); `UButton` only for ghost/icon controls | footer primary: block solid `min-h-11 rounded-full` in `.mobile-surface-footer` |
-| Close X (X glyph only closes/dismisses; deletes use trash) | modal `close` slot or `web-close-x`: error, never filled, including on hover | modal/sheet/surface close: `.mobile-icon-button--close`, right side of the header; in-card dismiss: `--plain` (no fill) |
+| Close X (X glyph only closes/dismisses; deletes use trash) | `ui/CloseButton.vue`: error, never filled, including on hover, for dialog closes and in-card dismisses | `ui/CloseButton.vue`: dialog close = error soft pill on the right of the header (`header` on ledger headers); in-card dismiss (`kind="inline"`) = plain, no fill |
 | Destructive | confirm `max-w-sm`: secondary + danger with trash icon | `MobileConfirmDialog`; row delete `.mobile-icon-button--danger` + trash |
 | Card | `rounded-card` (≈2.4px web, 13px in the mobile shell), `border-default/60`; skeletons use the real shape | `rounded-card` + `--mobile-ledger-shadow`, gutter `--mobile-page-x` |
 | States | dashed empty box, `UAlert` for page errors | `MobileEmptyState`, `MobileErrorState`, `USkeleton` |
@@ -61,12 +61,12 @@ Use the strongest existing owner: (1) accepted component; (2) `app.config.ts`; (
 ## Pattern index
 
 Web (`app/components/...`):
-- Shell: `app/AppHeader.vue`, `app/SidebarShell.vue` · Buttons: Nuxt UI + `ui/AppButton.vue` (semantic tones only)
+- Shell: `app/AppHeader.vue`, `app/SidebarShell.vue` · Buttons: Nuxt UI + `ui/AppButton.vue` (semantic tones only) · Close/dismiss X: `ui/CloseButton.vue` (both platforms)
 - Home: `home/HomeJournalCard.vue`, `HomeHabitsCard.vue`, `HomeResurfacingCard.vue`
 - Journal: `journal/JournalCard.vue`, `JournalModal.vue`, `MonthFlowRows.vue`, `WeekFlowRow.vue`, `MonthAccordionHeader.vue`
 - Habits: `habits/HabitSummaryCard.vue`, `HabitDayModal.vue`, `AddHabitModal.vue`, `HabitsManagerModal.vue`, `HabitChartModal.vue`
 - Story: `story/StoryCanvas.vue`, `StoryRightPanel.vue`, `EventModal.vue`, `PhaseModal.vue`; setup `story/setup/StoryInitialSetup.vue`, `LifeSetupFlow.vue` (first-run page `pages/app/welcome.vue`)
-- Settings/forms: `app/OptionsModal.vue` (label/control grids stack when narrow; sentence-like groups wrap)
+- Settings/forms: `app/OptionsModal.vue` (label/control grids stack when narrow; sentence-like groups wrap); sections composed once for web and mobile use `app/SettingsRow.vue` (Plan and usage, Your data and account)
 
 Mobile (`app/components/mobile/...`; preview any route with `?mobileShell=1`):
 - Frame/tabs: `MobileAppShell.vue`, `MobileBottomTabs.vue` · Root tab headers: `.mobile-root-tab-header` (60px) · Secondary headers: `MobileFullscreenHeader.vue`, `.mobile-secondary-header*`
@@ -82,7 +82,7 @@ Mobile (`app/components/mobile/...`; preview any route with `?mobileShell=1`):
 
 Public site (dark only, `.marketing` tokens in `main.css`): shell `layouts/landing.vue` (Compare menu `landing/LandingCompareMenu.vue`); legal `legal/LegalDocument.vue`, `LegalSection.vue`; comparisons and guides `marketing/MarketingArticle.vue` (app colours and icons `lib/marketing/brands.ts`, every app icon on one tile `MarketingAppIcon.vue`, table `MarketingTable.vue`, worked example `MarketingExample.vue`, All My Days panel `MarketingPanel.vue`); landing composition stays scoped in `pages/index.vue`, pricing in `pages/pricing.vue`.
 
-Shared: auth `auth/AuthShell.vue`; dates `ui/DatePopoverPicker.vue`, `DateCalendarPanel.vue`; media `media/MediaUploadProgress.vue`, `mobile/MobileMediaGridHeader.vue`; examples `example/ExampleGuide.vue`, `mobile/MobileExampleGuide.vue`; account data `account/AccountDataModal.vue`; plan limits `useBillingPaywall.ts`; consent `analytics/AnalyticsConsentPrompt.vue`; exports `useStoryCardExport.ts` (credit `ui/AppExportBrand.vue`); brand: masters and every generated asset `design/brand/` (`pnpm brand:assets`; never hand-edit outputs), mark `app/Logo.vue` (full colour, never on brand blue: use a white tile), lockup `app/BrandLockup.vue` (light surfaces), recolourable wordmark `app/BrandWordmark.vue`, Today glyph `AppHomeMark.vue`, email header in `server/utils/email/templates.ts`; habit motion `app/types/habitMotion.ts`; habit statuses `lib/domain/homeHabits.ts`.
+Shared: auth `auth/AuthShell.vue`; dates `ui/DatePopoverPicker.vue`, `DateCalendarPanel.vue`; media `media/MediaUploadProgress.vue`, `mobile/MobileMediaGridHeader.vue`; examples `example/ExampleGuide.vue`, `mobile/MobileExampleGuide.vue`; account data `account/AccountDataModal.vue`; plan limits `useBillingPaywall.ts`; consent `analytics/AnalyticsConsentPrompt.vue`; beta feedback `app/FeedbackButton.vue`; exports `useStoryCardExport.ts` (credit `ui/AppExportBrand.vue`); brand: masters and every generated asset `design/brand/` (`pnpm brand:assets`; never hand-edit outputs), mark `app/Logo.vue` (full colour, never on brand blue: use a white tile), lockup `app/BrandLockup.vue` (light surfaces), recolourable wordmark `app/BrandWordmark.vue`, Today glyph `AppHomeMark.vue`, email header in `server/utils/email/templates.ts`; habit motion `app/types/habitMotion.ts`; habit statuses `lib/domain/homeHabits.ts`.
 
 ## Changing the standard
 

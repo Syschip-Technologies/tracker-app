@@ -35,9 +35,17 @@ type NativeConfigPlugin = {
   getCapabilities: () => Promise<NativeConfigCapabilities>
   getTextScale: () => Promise<{ dynamicType: number }>
   setPageScrollIndicator: (options: { visible: boolean }) => Promise<void>
+  /** Android: opens a play.google.com link in the Play Store app (falls back to any handler without Play). */
+  openPlayStore: (options: { url: string }) => Promise<void>
 }
 
 const nativeConfigPlugin = registerPlugin<NativeConfigPlugin>('AllMyDaysNativeConfig')
+
+/** Opens a Play Store link in the Play Store app. Builds without the native method (before build 4) reject, so the
+ * caller falls back to plain navigation. */
+export function openPlayStoreLink(url: string) {
+  return nativeConfigPlugin.openPlayStore({ url })
+}
 
 const defaultNetworkState = (): NativeNetworkState => ({
   connected: true,

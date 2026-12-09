@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { appIcons } from '~/utils/appIcons';
 import { useToast } from '@nuxt/ui/composables/useToast'
 import { Share } from '@capacitor/share'
 import { getResurfacingExclusionIdentity, type ResurfacingCardPayload, type ResurfacingMedia } from '~~/lib/domain/home'
@@ -400,7 +401,7 @@ onBeforeUnmount(() => {
               aria-label="Resurfacing options"
               title="Resurfacing options"
             >
-              <UIcon :name="props.suppressing ? 'i-lucide-loader-circle' : 'i-lucide-x'" class="size-4.5" :class="props.suppressing ? 'animate-spin' : ''" />
+              <UIcon :name="props.suppressing ? 'i-lucide-loader-circle' : appIcons.more" class="size-4.5" :class="props.suppressing ? 'animate-spin' : ''" />
             </button>
           </UDropdownMenu>
         </div>

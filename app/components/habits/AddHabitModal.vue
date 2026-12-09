@@ -1264,17 +1264,7 @@ onMounted(() => {
               </p>
             </div>
 
-            <UButton
-              type="button"
-              color="error"
-              variant="ghost"
-              square
-              icon="i-lucide-x"
-              class="web-close-x shrink-0"
-              aria-label="Close habit editor"
-              :disabled="saving"
-              @click="requestClose"
-            />
+            <CloseButton platform="web" type="button" class="shrink-0" aria-label="Close habit editor" :disabled="saving" @click="requestClose" />
           </header>
 
           <main class="flex min-h-0 flex-1 flex-col overflow-hidden">

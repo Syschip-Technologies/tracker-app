@@ -18,7 +18,8 @@ export async function getAccountTrial(userId: string, environment: string) {
 /**
  * The account's one free trial (T0051), started on its first authenticated status read or guarded
  * write. The dates are written once (insert-or-ignore, then re-read), so concurrent first requests,
- * retries, restores and platform switches all see the same trial; nothing ever moves them.
+ * retries, restores and platform switches all see the same trial. The only later change: a verified paid
+ * purchase ends a running trial early (saveBillingEntitlement moves ends_at to the commit time).
  * An account that is being deleted gets no trial (the active-account insert guard aborts).
  */
 export async function ensureAccountTrial(userId: string, environment: string, now = new Date()) {

@@ -592,15 +592,7 @@ const openAccountData = (view: AccountDataView) => {
           <header class="relative flex h-16 items-center justify-center border-b border-default/70 bg-default/95 px-4 sm:px-5">
             <h2 class="truncate text-center font-display text-lg font-semibold text-highlighted sm:text-xl">Settings</h2>
             <div v-if="!props.pageMode" class="absolute right-4 top-1/2 -translate-y-1/2 sm:right-5">
-              <UButton
-                class="web-close-x shrink-0"
-                color="error"
-                variant="ghost"
-                square
-                icon="i-lucide-x"
-                aria-label="Close Settings"
-                @click="() => handleClose()"
-              />
+              <CloseButton platform="web" class="shrink-0" aria-label="Close Settings" @click="() => handleClose()" />
             </div>
           </header>
         </template>

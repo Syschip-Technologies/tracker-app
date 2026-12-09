@@ -326,7 +326,7 @@ function save() {
 <template>
   <MobileFullscreenSurface v-model:open="open" :title="headerTitle" header-tone="surface" layer="raised" :footer-visible="true" :native-back="requestClose">
     <template #close>
-      <UButton class="mobile-icon-button mobile-icon-button--close" color="error" variant="soft" square icon="i-lucide-x" aria-label="Close editor" @click="requestClose" />
+      <CloseButton platform="mobile" aria-label="Close editor" @click="requestClose" />
     </template>
 
     <form ref="formRoot" class="mobile-story-editor-body" @submit.prevent="save">

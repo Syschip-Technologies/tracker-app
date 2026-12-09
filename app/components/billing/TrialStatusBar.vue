@@ -27,7 +27,7 @@ function openOffer() {
     <div class="flex min-w-0 flex-wrap items-center justify-end gap-x-2 gap-y-1 py-1.5 pl-3.5" :class="dismissible ? 'pr-1' : 'pr-3.5'">
       <p class="flex min-w-0 flex-1 basis-32 items-center gap-2 text-sm leading-snug text-[color:var(--mobile-ledger-text)]">
         <span class="min-w-0">
-          <span class="font-semibold text-[color:var(--mobile-ledger-heading)]">{{ access.archived.value ? 'Free trial' : 'Free trial,' }}</span>
+          <span class="font-semibold text-[color:var(--mobile-ledger-heading)]">{{ access.archived.value ? access.archiveSubject.value : 'Free trial,' }}</span>
           {{ access.archived.value ? 'ended' : access.trialDaysLeft.value === 1 ? 'Last day' : `${access.trialDaysLeft.value} days left` }}
         </span>
       </p>
@@ -37,15 +37,7 @@ function openOffer() {
           Get Pro
         </UButton>
         <span v-if="dismissible" class="flex size-11 shrink-0 items-center justify-center">
-          <UButton
-            color="neutral"
-            variant="ghost"
-            square
-            icon="i-lucide-x"
-            class="mobile-icon-button mobile-icon-button--plain"
-            aria-label="Close free trial reminder"
-            @click="access.dismissTrialNotice"
-          />
+          <CloseButton platform="mobile" kind="inline" aria-label="Close free trial reminder" @click="access.dismissTrialNotice" />
         </span>
       </div>
     </div>

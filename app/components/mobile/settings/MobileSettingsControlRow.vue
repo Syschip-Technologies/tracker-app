@@ -6,6 +6,7 @@
 <script setup lang="ts">
 defineProps<{
   title: string
+  icon?: string
   detail?: string
   description?: string
 }>()
@@ -14,19 +15,24 @@ defineProps<{
 <template>
   <div class="mobile-settings-control-row-container border-b border-[var(--mobile-ledger-divider)] last:border-b-0">
     <div class="mobile-settings-control-row grid min-h-[62px] grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2.5 gap-y-2 px-3.5 py-3">
-      <div class="mobile-settings-control-row__label min-w-0 flex-1">
-        <MobileSettingsLabelWithInfo>
-          <p class="mobile-settings-label-with-info__text text-sm font-semibold leading-tight text-[var(--mobile-ledger-heading)]">
-            <span>{{ title }}</span>
-          </p>
-          <MobileSettingsInfoButton
-            v-if="description"
-            plain
-            :text="description"
-            :label="`About ${title}`"
-          />
-        </MobileSettingsLabelWithInfo>
-        <p v-if="detail" class="mt-1 text-xs leading-snug text-[var(--mobile-ledger-muted)]">{{ detail }}</p>
+      <div class="mobile-settings-control-row__label flex min-w-0 items-center gap-3">
+        <span v-if="icon" class="mobile-row-icon mobile-row-icon--plain">
+          <UIcon :name="icon" class="size-5" aria-hidden="true" />
+        </span>
+        <div class="min-w-0 flex-1">
+          <MobileSettingsLabelWithInfo>
+            <p class="mobile-settings-label-with-info__text text-sm font-semibold leading-tight text-[var(--mobile-ledger-heading)]">
+              <span>{{ title }}</span>
+            </p>
+            <MobileSettingsInfoButton
+              v-if="description"
+              plain
+              :text="description"
+              :label="`About ${title}`"
+            />
+          </MobileSettingsLabelWithInfo>
+          <p v-if="detail" class="mt-1 text-xs leading-snug text-[var(--mobile-ledger-muted)]">{{ detail }}</p>
+        </div>
       </div>
       <div class="mobile-settings-control-row__control flex min-w-0 items-center justify-end">
         <slot />

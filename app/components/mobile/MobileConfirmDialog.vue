@@ -40,6 +40,9 @@ useMobileOverlayBack(open, () => { if (!props.loading) open.value = false })
       footer: 'p-4 pt-3'
     }"
   >
+    <template #close>
+      <CloseButton platform="mobile" aria-label="Close" :disabled="loading" />
+    </template>
     <template #footer>
       <div class="grid w-full grid-cols-2 gap-2">
         <UButton color="neutral" variant="outline" size="md" block class="min-h-11 justify-center rounded-full" :disabled="loading" @click="open = false">

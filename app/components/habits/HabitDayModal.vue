@@ -1157,14 +1157,7 @@ watch(total, (value, previous) => {
             </div>
           </div>
           <div class="flex items-start gap-2 shrink-0">
-            <UButton
-              icon="i-lucide-x"
-              color="error"
-              variant="ghost"
-              class="web-close-x"
-              aria-label="Close habit day"
-              @click="emit('update:open', false)"
-            />
+            <CloseButton platform="web" aria-label="Close habit day" @click="emit('update:open', false)" />
           </div>
         </div>
 	

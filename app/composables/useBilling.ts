@@ -12,6 +12,11 @@ type BillingRuntime = {
   sdk: ReturnType<typeof createBillingSdk>;
   watching: boolean;
   statusRequest?: BillingStatusRequest;
+  /** The catalog load in flight (resolves to its failure message, or null); a paywall opening during a
+   * background prefetch joins it instead of being dropped. */
+  offersLoad?: Promise<string | null>;
+  /** The account whose prices were already prefetched: one background attempt per account. */
+  offersPrefetchedFor?: string;
 };
 
 interface WebCheckoutDetails { billingState: string | null; phone: string; phoneCountry: string | null; contact: string | null }
@@ -32,6 +37,8 @@ export function useBilling() {
   const isRestoring = useState('billing_restoring', () => false);
   const isCatalogLoading = useState('billing_catalog_loading', () => false);
   const pendingPurchase = useState('billing_pending_purchase', () => false);
+  /** The latest status read failed (the last known plan is still shown); cleared by the next success. */
+  const statusReadFailed = useState('billing_status_read_failed', () => false);
   const error = useState<string | null>('billing_error', () => null);
   const offers = useState<BillingOffer[]>('billing_offers', () => []);
   const webOffers = useState<WebOffersResponse | null>('billing_web_offers', () => null);
@@ -60,6 +67,8 @@ export function useBilling() {
 
   function resetBillingState() {
     runtime.statusRequest = undefined;
+    runtime.offersLoad = undefined;
+    runtime.offersPrefetchedFor = undefined;
     status.value = null;
     offers.value = [];
     webOffers.value = null;
@@ -72,6 +81,7 @@ export function useBilling() {
     isRestoring.value = false;
     isCatalogLoading.value = false;
     pendingPurchase.value = false;
+    statusReadFailed.value = false;
     error.value = null;
     useState<null>('billing_limit_stage', () => null).value = null;
     useState<null>('billing_limit_context', () => null).value = null;
@@ -97,6 +107,16 @@ export function useBilling() {
   }
   const guard = () => { syncOwner(); return runtime.session.capture(); };
 
+  /** A status check someone asked for (Check purchases again, Try again): its failure is reported, including when it
+   * joined a background read already in flight. Background reads stay quiet (fetchStatus). */
+  function recheckStatus(forceRefresh = true) {
+    const current = guard();
+    return fetchStatus(forceRefresh).catch((cause) => {
+      try { current(); error.value = 'Purchases could not be verified. Check your connection and retry.'; } catch { /* account changed */ }
+      throw cause;
+    });
+  }
+
   async function fetchStatus(forceRefresh = false, timeoutMs = 10_000) {
     const current = guard();
     const pending = runtime.statusRequest;
@@ -117,6 +137,7 @@ export function useBilling() {
         }
         status.value = result;
         error.value = null;
+        statusReadFailed.value = false;
         if (result.isPro) pendingPurchase.value = false;
         return result;
       } catch (cause) {
@@ -125,7 +146,9 @@ export function useBilling() {
           if (runtime.statusRequest) return runtime.statusRequest.promise;
           throw cause;
         }
-        error.value = 'Purchases could not be verified. Check your connection and retry.';
+        // Reads report nothing themselves: when the connection drops the last known plan stays and nothing turns
+        // red. `statusReadFailed` lets Plan offer a quiet retry; recheckStatus reports for a check someone asked for.
+        statusReadFailed.value = true;
         throw cause;
       } finally {
         request.pending = false;
@@ -213,42 +236,77 @@ export function useBilling() {
     }
   }
 
-  async function loadOffers() {
-    if (!import.meta.client || busy.value) return;
+  /** `quiet` (background prefetch): a failure leaves `error` alone; a paywall that opens meanwhile joins the
+   * same load and reports it. */
+  async function loadOffers({ quiet = false }: { quiet?: boolean } = {}) {
+    if (!import.meta.client) return;
     const current = guard();
-    isCatalogLoading.value = true;
-    error.value = null;
-    try {
-      return await runtime.session.serial(async () => {
-        current();
-        const latest = await fetchStatus();
-        current();
-        if (!latest.purchaseChannels[channel].enabled) throw new Error('Subscriptions are not available on this platform yet. Your history remains available.');
-        if (channel === 'web') {
-          webOffers.value = await api.fetchApi<WebOffersResponse>('/api/billing/web/offers');
-          current();
-          if (!webOffers.value.enabled || !webOffers.value.currencies.length) {
-            throw new Error('Subscriptions are not available where you are yet. Your history remains available.');
-          }
-          // Prefill the number this account used last time (never over one typed this session).
-          if (!webDetails.value.phone && webOffers.value.savedPhone) webDetails.value.phone = webOffers.value.savedPhone;
-          const offered = webOffers.value.currencies ?? ['USD'];
-          applyWebCurrency(webCurrency.value && offered.includes(webCurrency.value) ? webCurrency.value : webOffers.value.suggestedCurrency);
-          return offers.value;
-        }
-        const customer = await configureSdk(current);
-        const loaded = await runtime.sdk.loadOffers(customer.products[channel], { hasUsedTrial: customer.hasUsedTrial });
-        current();
-        offers.value = loaded;
-        return loaded;
-      });
-    } catch (cause) {
+    const inFlight = runtime.offersLoad;
+    if (inFlight) {
+      if (quiet) return;
+      const failure = await inFlight;
       current();
-      error.value = cause instanceof Error ? cause.message : 'Subscription prices could not load. Try again.';
-      offers.value = [];
-    } finally {
-      try { current(); isCatalogLoading.value = false; } catch { /* old account */ }
+      if (failure && !offers.value.length) error.value = failure;
+      return;
     }
+    if (busy.value) return;
+    isCatalogLoading.value = true;
+    if (!quiet) error.value = null;
+    const load = (async (): Promise<string | null> => {
+      try {
+        await runtime.session.serial(async () => {
+          current();
+          const latest = await fetchStatus();
+          current();
+          if (!latest.purchaseChannels[channel].enabled) throw new Error('Subscriptions are not available on this platform yet. Your history remains available.');
+          if (channel === 'web') {
+            webOffers.value = await api.fetchApi<WebOffersResponse>('/api/billing/web/offers');
+            current();
+            if (!webOffers.value.enabled || !webOffers.value.currencies.length) {
+              throw new Error('Subscriptions are not available where you are yet. Your history remains available.');
+            }
+            // Prefill the number this account used last time (never over one typed this session).
+            if (!webDetails.value.phone && webOffers.value.savedPhone) webDetails.value.phone = webOffers.value.savedPhone;
+            const offered = webOffers.value.currencies ?? ['USD'];
+            applyWebCurrency(webCurrency.value && offered.includes(webCurrency.value) ? webCurrency.value : webOffers.value.suggestedCurrency);
+            return;
+          }
+          const customer = await configureSdk(current);
+          const loaded = await runtime.sdk.loadOffers(customer.products[channel], { hasUsedTrial: customer.hasUsedTrial });
+          current();
+          offers.value = loaded;
+        });
+        return null;
+      } catch (cause) {
+        current();
+        offers.value = [];
+        return cause instanceof Error ? cause.message : 'Subscription prices could not load. Try again.';
+      } finally {
+        try { current(); isCatalogLoading.value = false; } catch { /* old account */ }
+      }
+    })();
+    runtime.offersLoad = load;
+    try {
+      const failure = await load;
+      current();
+      if (failure && !quiet) error.value = failure;
+    } finally {
+      if (runtime.offersLoad === load) runtime.offersLoad = undefined;
+    }
+  }
+
+  /** Loads prices before Pro details opens (store SDK setup and product queries take seconds on a phone),
+   * once per account while it can buy; the paywall refreshes them again on open without a skeleton. */
+  function prefetchOffers() {
+    const latest = status.value;
+    if (!import.meta.client || offers.value.length || busy.value || !latest) return;
+    if (!isPurchasableAccess(latest.accessStatus) || !latest.purchaseChannels[channel].enabled) return;
+    // Once per account: loading refreshes the status this is triggered from, so a fast failure would
+    // otherwise retry every few seconds. Opening Pro details (or its Retry) still loads in the foreground.
+    const owner = currentUserId();
+    if (!owner || runtime.offersPrefetchedFor === owner) return;
+    runtime.offersPrefetchedFor = owner;
+    void loadOffers({ quiet: true }).catch(() => undefined);
   }
 
   async function reconcilePurchase(current: () => void) {
@@ -394,7 +452,13 @@ export function useBilling() {
     }
     try {
       if (source === 'web') return;
-      const url = source === 'apple' ? 'https://apps.apple.com/account/subscriptions' : 'https://play.google.com/store/account/subscriptions';
+      // Google's per-subscription link (product id and package) opens that subscription in the Play Store app.
+      const productId = status.value.subscriptions.find((subscription) => subscription.source === source)?.productId?.split(':')[0];
+      const packageName = source === 'google' ? (await (await import('@capacitor/app')).App.getInfo()).id : null;
+      const url = source === 'apple' ? 'https://apps.apple.com/account/subscriptions'
+        : productId && packageName
+          ? `https://play.google.com/store/account/subscriptions?sku=${encodeURIComponent(productId)}&package=${encodeURIComponent(packageName)}`
+          : 'https://play.google.com/store/account/subscriptions';
       current();
       // A cancel or plan change made in the store must show on return, not after the app's 5-minute access recheck.
       const refreshOnReturn = () => {
@@ -403,7 +467,14 @@ export function useBilling() {
         try { current(); void fetchStatus(true).catch(() => undefined); } catch { /* account changed */ }
       };
       document.addEventListener('visibilitychange', refreshOnReturn);
-      await (await import('@capacitor/browser')).Browser.open({ url });
+      // Android: the native plugin targets the Play Store app (an implicit link can open a browser); builds without
+      // it, and iOS, navigate instead: Capacitor hands outside URLs to the system (iOS opens the App Store app).
+      if (source === 'google') {
+        const { openPlayStoreLink } = await import('~/composables/useNativeCapabilities');
+        const opened = await openPlayStoreLink(url).then(() => true, () => false);
+        if (opened) return;
+      }
+      window.location.assign(url);
     } catch (cause) {
       current();
       error.value = cause instanceof Error ? cause.message : 'Open the subscription settings for the purchasing source.';
@@ -412,7 +483,7 @@ export function useBilling() {
 
   return { status, isLoading, isPurchasing, isRestoring, isCatalogLoading, pendingPurchase, error, offers, canPurchase, channel,
     isPro, usage: computed(() => status.value?.usage ?? null), capabilities: computed(() => status.value?.capabilities ?? null),
-    fetchStatus, loadOffers, purchase: (cadence: BillingCadence = 'annual') => transact(cadence),
+    fetchStatus, recheckStatus, statusReadFailed, loadOffers: () => loadOffers(), prefetchOffers, purchase: (cadence: BillingCadence = 'annual') => transact(cadence),
     restorePurchases: () => transact(), manageSubscription, resetBillingState,
     webOffers, webCurrency, webDetails, webSubscription, webReturnPending, webHistory, loadWebHistory, applyWebCurrency, canReplaceWebMandate, loadWebSubscription, cancelWebSubscription, confirmWebReturn };
 }
