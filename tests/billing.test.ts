@@ -57,6 +57,7 @@ import { saveAppData, upsertDayEntry } from '../server/db/repositories/appData';
 import { useHabitsApi } from '../app/composables/useHabitsApi';
 import { useBillingPaywall } from '../app/composables/useBillingPaywall';
 import { useBilling } from '../app/composables/useBilling';
+import { useAccessState } from '../app/composables/useAccessState';
 import { useAppMultipartUpload } from '../app/composables/useAppMultipartUpload';
 import { computed, ref } from 'vue';
 import { visibleTrialPeriod } from '../app/utils/billingSdk';
@@ -2875,4 +2876,78 @@ test('Pro granted in RevenueCat counts as finite, non-renewing access on product
   assert.deepEqual([both.isPro, both.source, both.currentPeriodEndsAt], [true, 'multiple', grantUntil]);
   const revokedGrant = normalizeCustomerInfo(record({ rc_promo_pro_three_month: { ...grant, refunded_at: '2026-07-01T00:00:00.000Z' }, [apple]: paid }, apple), production, now);
   assert.deepEqual([revokedGrant.isPro, revokedGrant.source, revokedGrant.cadence, revokedGrant.currentPeriodEndsAt], [true, 'apple', 'monthly', paidUntil]);
+});
+
+test('archived copy distinguishes lapsed paid subscriptions from unpaid store trials and grants', () => {
+  const globals = globalThis as Record<string, unknown>;
+  const names = ['useBilling', 'useUserPreferences', 'useState'];
+  const previous = new Map(names.map(name => [name, globals[name]]));
+  const status = ref<any>(null);
+  const pendingPurchase = ref(false);
+  const isLoading = ref(false);
+  const clock = ref(Date.now());
+
+  globals.useBilling = () => ({ status, pendingPurchase, isLoading });
+  globals.useUserPreferences = () => ({
+    hydrated: ref(true),
+    trialNoticeDismissed: ref(false),
+    dismissTrialNotice: () => {}
+  });
+  globals.useState = (key: string, initialize: () => unknown) => {
+    if (key === 'access-clock') return clock;
+    return ref(initialize());
+  };
+
+  try {
+    const access = useAccessState();
+    const baseArchivedStatus = (subscriptions: any[]) => ({
+      quotaEnforcementEnabled: true,
+      accessStatus: 'archived',
+      isPro: false,
+      plan: 'archive',
+      trial: { startsAt: '2026-11-01T00:00:00.000Z', endsAt: '2026-11-08T00:00:00.000Z' },
+      cadence: null,
+      source: null,
+      subscriptionState: 'expired',
+      trialEndsAt: null,
+      currentPeriodEndsAt: null,
+      cancelAtPeriodEnd: false,
+      lastVerifiedAt: '2026-12-01T00:00:00.000Z',
+      pendingSync: false,
+      subscriptions,
+      hasUsedTrial: false,
+      purchaseChannels: { web: { enabled: true, reason: null }, apple: { enabled: true, reason: null }, google: { enabled: true, reason: null } },
+      usage: {
+        activeHabits: { used: 0, limit: 0, isApproachingQuota: false, isAtOrOverQuota: false },
+        storyItems: { used: 0, limit: 0, isApproachingQuota: false, isAtOrOverQuota: false },
+        storageBytes: { usedBytes: 0, reservedBytes: 0, totalChargedBytes: 0, limitBytes: 0, isApproachingQuota: false, isAtOrOverQuota: false }
+      },
+      capabilities: { canWrite: false, canCreateHabit: false, canCreateStoryItem: false }
+    });
+
+    // Lapsed unpaid store trial: must stay "Trial ended" / "Free trial", not "Pro ended".
+    status.value = baseArchivedStatus([
+      { source: 'google', providerEnvironment: 'production', productId: 'pro_subscription', cadence: 'monthly', state: 'expired', currentPeriodEndsAt: '2026-11-15T00:00:00.000Z', cancelAtPeriodEnd: true, isActive: false, paid: false }
+    ]);
+    assert.equal(access.planLabel.value, 'Trial ended');
+    assert.equal(access.archiveSubject.value, 'Free trial');
+    assert.equal(access.archiveTitle.value, 'Your free trial has ended');
+
+    // Lapsed promotional grant: must stay "Trial ended".
+    status.value = baseArchivedStatus([
+      { source: 'promotional', providerEnvironment: 'production', productId: 'rc_promo_pro_monthly', cadence: null, state: 'expired', currentPeriodEndsAt: '2026-11-15T00:00:00.000Z', cancelAtPeriodEnd: true, isActive: false }
+    ]);
+    assert.equal(access.planLabel.value, 'Trial ended');
+    assert.equal(access.archiveSubject.value, 'Free trial');
+
+    // Lapsed paid subscription: names Pro.
+    status.value = baseArchivedStatus([
+      { source: 'google', providerEnvironment: 'production', productId: 'pro_subscription', cadence: 'monthly', state: 'expired', currentPeriodEndsAt: '2026-11-15T00:00:00.000Z', cancelAtPeriodEnd: true, isActive: false, paid: true }
+    ]);
+    assert.equal(access.planLabel.value, 'Pro ended');
+    assert.equal(access.archiveSubject.value, 'Pro');
+    assert.equal(access.archiveTitle.value, 'Your Pro subscription has ended');
+  } finally {
+    for (const name of names) globals[name] = previous.get(name);
+  }
 });

@@ -332,7 +332,7 @@ function afterLeave() {
       />
       <span class="leading-none">{{ title }}</span>
     </template>
-    <template #close><CloseButton platform="web" label="Close plan limit" /></template>
+    <template #close="{ ui }"><CloseButton platform="web" label="Close plan limit" :class="ui.close()" /></template>
     <template #body><Body /></template>
     <template #footer><Actions /></template>
   </UModal>

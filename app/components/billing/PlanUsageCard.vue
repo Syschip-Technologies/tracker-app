@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, onMounted, onBeforeUnmount, computed } from 'vue';
 import { createReusableTemplate } from '@vueuse/core';
-import { isUnlimitedCount } from '~~/lib/domain/billing';
+import { isPaidSubscription, isUnlimitedCount } from '~~/lib/domain/billing';
 import { formatWebMoney } from '~~/lib/domain/webBilling';
 import { useBilling } from '~~/app/composables/useBilling';
 
@@ -71,7 +71,7 @@ const planDetail = computed(() => {
   if (access.archived.value) {
     // A purchase uses up the trial: a former subscriber's archive says when Pro ended. A refund ends access at once,
     // so it shows no date (the stored period end is the scheduled one); a date is only shown once it has passed.
-    const last = latest((billing.subscriptions ?? []).filter(item => item.source !== 'promotional'));
+    const last = latest((billing.subscriptions ?? []).filter(isPaidSubscription));
     const tail = 'View and export your data; get Pro to add or edit.';
     if (last?.state === 'refunded') return `Refunded. ${tail}`;
     const ended = last?.currentPeriodEndsAt && Date.parse(last.currentPeriodEndsAt) <= Date.now() ? last.currentPeriodEndsAt : null;

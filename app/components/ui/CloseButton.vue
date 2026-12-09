@@ -6,7 +6,8 @@
   Mobile shell: dialog = error soft pill (.mobile-icon-button--close, on the right of the header; `header` tints it for
   ledger headers); inline = plain theme text with no fill (.mobile-icon-button--plain).
   `label` (required) is the accessible name. `platform` overrides the shell for components that receive it as a prop. Dark media viewers may keep a light X
-  (AppPhotoSlideshowModal). Position, size and state come from the caller (class, size, disabled, loading).
+  (AppPhotoSlideshowModal). Position, size and state come from the caller (class, size, disabled, loading); in a UModal
+  `#close` slot pass the slot's `ui.close()` as class, since Nuxt UI positions only its own default X.
 -->
 <script setup lang="ts">
 const props = withDefaults(defineProps<{
