@@ -2,7 +2,7 @@
 import { TRIAL_DURATION_DAYS } from '~~/lib/domain/billing'
 import { BRANDS } from '~~/lib/marketing/brands'
 import { contentPageById } from '~~/lib/marketing/pages'
-import { STORY_SCREENSHOT } from '~~/lib/marketing/site'
+import { LANDING_MEDIA_AVAILABLE, STORY_SCREENSHOT } from '~~/lib/marketing/site'
 import type { ContentPage } from '~~/lib/marketing/types'
 
 // Invariants: the one place All My Days speaks on a page about other apps (owner, 2026-11-29), labelled "From All My
@@ -50,7 +50,7 @@ const compare = (props.page.panel?.compare ?? []).flatMap(id => contentPageById(
         </div>
       </nav>
     </div>
-    <figure class="panel-figure">
+    <figure v-if="LANDING_MEDIA_AVAILABLE" class="panel-figure">
       <img
         :src="STORY_SCREENSHOT.src"
         :alt="STORY_SCREENSHOT.alt"

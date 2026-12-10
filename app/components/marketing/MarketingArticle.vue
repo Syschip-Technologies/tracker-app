@@ -3,7 +3,7 @@ import { TRIAL_DURATION_DAYS } from '~~/lib/domain/billing'
 import { formatCheckedDate, OURS } from '~~/lib/marketing/apps'
 import { BRANDS, brandNamed } from '~~/lib/marketing/brands'
 import { contentPageById } from '~~/lib/marketing/pages'
-import { SITE_NAME, SITE_ORIGIN, STORY_SCREENSHOT, siteUrl } from '~~/lib/marketing/site'
+import { LANDING_MEDIA_AVAILABLE, SITE_NAME, SITE_ORIGIN, STORY_SCREENSHOT, siteUrl } from '~~/lib/marketing/site'
 import type { ContentPage } from '~~/lib/marketing/types'
 import { LEGAL_COMPANY } from '~/utils/legal'
 
@@ -87,7 +87,7 @@ usePublicPageSeo({
       'mainEntityOfPage': url,
       'datePublished': page.reviewed,
       'dateModified': page.reviewed,
-      'image': siteUrl(STORY_SCREENSHOT.src),
+      ...(LANDING_MEDIA_AVAILABLE ? { image: siteUrl(STORY_SCREENSHOT.src) } : {}),
       'author': organization,
       'publisher': organization
     },
@@ -160,7 +160,7 @@ usePublicPageSeo({
               </li>
             </ul>
           </div>
-          <figure class="strengths-figure">
+          <figure v-if="LANDING_MEDIA_AVAILABLE" class="strengths-figure">
             <img :src="STORY_SCREENSHOT.src" :alt="STORY_SCREENSHOT.alt" :width="STORY_SCREENSHOT.width" :height="STORY_SCREENSHOT.height" loading="lazy" decoding="async">
           </figure>
         </section>
@@ -209,7 +209,7 @@ usePublicPageSeo({
             </div>
             <MarketingTable v-if="page.table?.after === section.id" :id="tableId" :table="page.table" :basis="basis" />
             <MarketingExample v-if="page.example?.after === section.id" id="example" :example="page.example" />
-            <figure v-if="page.figure?.after === section.id" class="article-figure">
+            <figure v-if="LANDING_MEDIA_AVAILABLE && page.figure?.after === section.id" class="article-figure">
               <LandingLaptop>
                 <img :src="STORY_SCREENSHOT.src" :alt="STORY_SCREENSHOT.alt" :width="STORY_SCREENSHOT.width" :height="STORY_SCREENSHOT.height" loading="lazy" decoding="async">
               </LandingLaptop>

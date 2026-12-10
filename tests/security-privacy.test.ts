@@ -1093,15 +1093,13 @@ test('landing videos are served as byte ranges through the Worker ASSETS binding
   const { createEvent } = await import('h3')
   const file = Uint8Array.from({ length: 1000 }, (_, index) => index % 251)
   const fetched: string[] = []
-  let lastResponse: any
-  const assets = { fetch: async (url: string) => { fetched.push(url); return new Response(file, { headers: { etag: '"v1"' } }) } }
+  const assets = { fetch: async (url: string) => { fetched.push(url); return new Response(file, { headers: { etag: '"v1"', 'content-type': 'video/mp4' } }) } }
   const call = async (name: string, headers: Record<string, string> = {}, env: object | null = { ASSETS: assets }) => {
     const request = Object.assign(new EventEmitter() as any, { method: 'GET', url: `/api/landing/video/${name}`, headers: { host: 'preview.example.test', ...headers } })
     const response = Object.assign(new EventEmitter() as any, {
       headers: {} as Record<string, string>, setHeader(key: string, value: string) { this.headers[key.toLowerCase()] = value },
       getHeader() {}, removeHeader() {}, end() {}
     })
-    lastResponse = response
     const event = createEvent(request, response)
     event.context.params = { name }
     // Where Nitro's cloudflare-module handler puts the Worker env for a request.
@@ -1126,8 +1124,7 @@ test('landing videos are served as byte ranges through the Worker ASSETS binding
     await assert.rejects(call(inherited), (error: any) => error.statusCode === 404, inherited)
   }
   assert.equal(fetched.length, fetchedBefore, 'inherited names never reach the ASSETS binding')
-  // Without the binding the static file is still reachable, unseekable.
-  await call('keep.mp4', {}, null)
-  assert.equal(lastResponse.statusCode, 302)
-  assert.equal(lastResponse.headers.location, '/landing/keep.mp4')
+  await assert.rejects(call('keep.mp4', {}, null), (error: any) => error.statusCode === 404)
+  await assert.rejects(call('keep.mp4', {}, { ASSETS: { fetch: async () => new Response(null, { status: 404 }) } }), (error: any) => error.statusCode === 404)
+  await assert.rejects(call('keep.mp4', {}, { ASSETS: { fetch: async () => new Response('<html>', { headers: { 'content-type': 'text/html' } }) } }), (error: any) => error.statusCode === 404)
 })

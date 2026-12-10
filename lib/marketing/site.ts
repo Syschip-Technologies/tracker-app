@@ -27,6 +27,9 @@ export const SITE_SUMMARY = `All My Days is a private journal and life-timeline 
  * The demo account's My Story on the web (design/video/capture/landing-media.sh). The landing hero and the
  * comparison pages show this same capture, so the product is shown one way everywhere.
  */
+// Enable only in a build that includes the approved landing media set.
+export const LANDING_MEDIA_AVAILABLE = false
+
 export const STORY_SCREENSHOT = {
   src: '/landing/hero-story.webp',
   alt: 'My Story in All My Days on the web: Clara\'s memories with their photos along a timeline, beside her current chapter, Joseph and Clara',

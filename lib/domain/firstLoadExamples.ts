@@ -84,9 +84,9 @@ export const FIRST_LOAD_EXAMPLE_MEDIA = {
   journal1: {
     id: 'example-journal-1',
     mediaKind: 'image',
-    contentType: 'image/jpeg',
-    originalUrl: '/examples/journal-1.jpg',
-    thumbUrl: '/examples/journal-1.jpg',
+    contentType: 'image/png',
+    originalUrl: '/example-fixtures/journal-1.png',
+    thumbUrl: '/example-fixtures/journal-1.png',
     aspect: 'landscape',
     width: 1184,
     height: 800,
@@ -95,9 +95,9 @@ export const FIRST_LOAD_EXAMPLE_MEDIA = {
   journal2: {
     id: 'example-journal-2',
     mediaKind: 'image',
-    contentType: 'image/jpeg',
-    originalUrl: '/examples/journal-2.jpg',
-    thumbUrl: '/examples/journal-2.jpg',
+    contentType: 'image/png',
+    originalUrl: '/example-fixtures/journal-2.png',
+    thumbUrl: '/example-fixtures/journal-2.png',
     aspect: 'landscape',
     width: 1184,
     height: 800,
@@ -106,33 +106,33 @@ export const FIRST_LOAD_EXAMPLE_MEDIA = {
   phase1: {
     id: 'example-phase-1',
     mediaKind: 'image',
-    contentType: 'image/jpeg',
-    originalUrl: '/examples/phase-1.jpg',
-    thumbUrl: '/examples/phase-1.jpg',
+    contentType: 'image/png',
+    originalUrl: '/example-fixtures/phase-1.png',
+    thumbUrl: '/example-fixtures/phase-1.png',
     aspect: 'landscape'
   },
   phase2: {
     id: 'example-phase-2',
     mediaKind: 'image',
-    contentType: 'image/jpeg',
-    originalUrl: '/examples/phase-2.jpg',
-    thumbUrl: '/examples/phase-2.jpg',
+    contentType: 'image/png',
+    originalUrl: '/example-fixtures/phase-2.png',
+    thumbUrl: '/example-fixtures/phase-2.png',
     aspect: 'landscape'
   },
   phase3: {
     id: 'example-phase-3',
     mediaKind: 'image',
-    contentType: 'image/jpeg',
-    originalUrl: '/examples/phase-3.jpg',
-    thumbUrl: '/examples/phase-3.jpg',
+    contentType: 'image/png',
+    originalUrl: '/example-fixtures/phase-3.png',
+    thumbUrl: '/example-fixtures/phase-3.png',
     aspect: 'landscape'
   },
   event1: {
     id: 'example-event-1',
     mediaKind: 'image',
-    contentType: 'image/jpeg',
-    originalUrl: '/examples/event-1.jpg',
-    thumbUrl: '/examples/event-1.jpg',
+    contentType: 'image/png',
+    originalUrl: '/example-fixtures/event-1.png',
+    thumbUrl: '/example-fixtures/event-1.png',
     aspect: 'portrait',
     width: 784,
     height: 1200,
@@ -141,9 +141,9 @@ export const FIRST_LOAD_EXAMPLE_MEDIA = {
   event2: {
     id: 'example-event-2',
     mediaKind: 'image',
-    contentType: 'image/jpeg',
-    originalUrl: '/examples/event-2.jpg',
-    thumbUrl: '/examples/event-2.jpg',
+    contentType: 'image/png',
+    originalUrl: '/example-fixtures/event-2.png',
+    thumbUrl: '/example-fixtures/event-2.png',
     aspect: 'portrait',
     width: 578,
     height: 792,
@@ -152,9 +152,9 @@ export const FIRST_LOAD_EXAMPLE_MEDIA = {
   resurfacing1: {
     id: 'example-resurfacing-1',
     mediaKind: 'image',
-    contentType: 'image/jpeg',
-    originalUrl: '/examples/resurfacing-1.jpg',
-    thumbUrl: '/examples/resurfacing-1.jpg',
+    contentType: 'image/png',
+    originalUrl: '/example-fixtures/resurfacing-1.png',
+    thumbUrl: '/example-fixtures/resurfacing-1.png',
     aspect: 'landscape'
   }
 } as const;

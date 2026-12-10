@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { LANDING_MEDIA_AVAILABLE } from '~~/lib/marketing/site'
 import { LEGAL_COMPANY } from '~/utils/legal'
 import { LEGAL_DOCUMENTS } from '~/utils/legalDocuments'
 
@@ -18,7 +19,7 @@ const compareNav = computed(() => route.meta.nav === 'compare')
 // In page order, named for what each section shows (owner, 2026-11-11), then Compare beside Pricing (owner,
 // 2026-11-29; LandingCompareMenu).
 const navLinks = [
-  { label: 'Intro', to: '/#intro' },
+  ...(LANDING_MEDIA_AVAILABLE ? [{ label: 'Intro', to: '/#intro' }] : []),
   { label: 'One home', to: '/#home' },
   { label: 'How it works', to: '/#start' },
   { label: 'Privacy', to: '/#privacy' },

@@ -1,4 +1,5 @@
 import { createError, defineEventHandler, getHeader, getRequestURL, getRouterParam, sendRedirect, type H3Event } from 'h3'
+import { LANDING_MEDIA_AVAILABLE } from '~~/lib/marketing/site'
 import { parseSingleByteRange } from '~~/lib/http/singleByteRange'
 
 // Workers Static Assets answer a Range request with the whole file (200, no Accept-Ranges), so a browser cannot seek
@@ -25,7 +26,7 @@ async function readVideo(event: H3Event, path: string) {
     ?? (globalThis as { __env__?: Env }).__env__)?.ASSETS
   if (!assets) return null
   const response = await assets.fetch(new URL(path, getRequestURL(event)).toString())
-  if (!response.ok) return null
+  if (!response.ok || !response.headers.get('content-type')?.startsWith('video/mp4')) return null
   return { bytes: new Uint8Array(await response.arrayBuffer()), etag: response.headers.get('etag') }
 }
 
@@ -36,7 +37,10 @@ export default defineEventHandler(async (event) => {
   if (!path) throw createError({ statusCode: 404, statusMessage: 'Not found' })
   const video = await readVideo(event, path)
   // Without the binding the static file still plays (unseekable) rather than leaving the landing without its film.
-  if (!video) return sendRedirect(event, path, 302)
+  if (!video) {
+    if (!LANDING_MEDIA_AVAILABLE) throw createError({ statusCode: 404, statusMessage: 'Not found' })
+    return sendRedirect(event, path, 302)
+  }
 
   const total = video.bytes.byteLength
   const headers = new Headers({ 'Content-Type': 'video/mp4', 'Accept-Ranges': 'bytes', 'Cache-Control': 'public, max-age=3600' })

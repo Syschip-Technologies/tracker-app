@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { TRIAL_DURATION_DAYS } from '~~/lib/domain/billing'
-import { APPS_LIVE, SITE_NAME, SITE_ORIGIN, SITE_SUMMARY, STORE_LINKS, STORY_SCREENSHOT, siteUrl } from '~~/lib/marketing/site'
+import { APPS_LIVE, LANDING_MEDIA_AVAILABLE, SITE_NAME, SITE_ORIGIN, SITE_SUMMARY, STORE_LINKS, STORY_SCREENSHOT, siteUrl } from '~~/lib/marketing/site'
 
 // Dark only (owner, 2026-10-29): forcing the mode keeps html class, scrollbars and Nuxt UI parts dark too.
 // Its last section is tone-b, so the footer takes tone-a (layouts/landing.vue).
@@ -307,7 +307,7 @@ onBeforeUnmount(() => {
           <div class="hero-actions reveal d2">
             <div class="hero-cta-row">
               <NuxtLink :to="signupLink('landing', 'hero')" class="btn-solid">Start your free trial</NuxtLink>
-              <button type="button" class="btn-outline" @click="watchFilm">
+              <button v-if="LANDING_MEDIA_AVAILABLE" type="button" class="btn-outline" @click="watchFilm">
                 <UIcon name="i-solar-play-bold" aria-hidden="true" />
                 <span>Watch intro</span>
               </button>
@@ -327,7 +327,7 @@ onBeforeUnmount(() => {
             </p>
           </div>
         </div>
-        <figure class="hero-visual reveal d2">
+        <figure v-if="LANDING_MEDIA_AVAILABLE" class="hero-visual reveal d2">
           <LandingLaptop class="hero-laptop">
             <!-- Hidden at phone widths, where a blank source keeps the desktop capture from loading. -->
             <picture>
@@ -341,7 +341,7 @@ onBeforeUnmount(() => {
         </figure>
       </section>
 
-      <section id="intro" class="chapter-section tone-b">
+      <section v-if="LANDING_MEDIA_AVAILABLE" id="intro" class="chapter-section tone-b">
         <!-- The film alone: no title or subtext (owner, 2026-11-11). -->
         <div class="wrap">
           <LandingFilm ref="film" class="reveal" />
@@ -361,7 +361,7 @@ onBeforeUnmount(() => {
               <p class="gather-label">
                 <UIcon name="i-solar-widget-4-line-duotone" class="gather-icon" aria-hidden="true" />Scattered across apps
               </p>
-              <div class="scatter" aria-hidden="true">
+              <div v-if="LANDING_MEDIA_AVAILABLE" class="scatter" aria-hidden="true">
                 <!-- Photos: the most of everything, the least sorted; behind the rest, a little out of focus. -->
                 <div class="frag frag-roll">
                   <div class="roll-grid">
@@ -421,7 +421,7 @@ onBeforeUnmount(() => {
                       :style="{ gridRow: `${index + 1} / span ${index === phase.memories.length - 1 ? 1 : 2}` }"
                     >
                       <!-- The app's photo band: the photo whole, over a blurred, dimmed copy of itself. -->
-                      <div v-if="memory.photo" class="memory-photo">
+                      <div v-if="LANDING_MEDIA_AVAILABLE && memory.photo" class="memory-photo">
                         <img :src="memory.photo" alt="" class="memory-photo-fill" width="240" height="96" loading="lazy">
                         <img :src="memory.photo" alt="" width="240" height="96" loading="lazy">
                       </div>
@@ -451,7 +451,7 @@ onBeforeUnmount(() => {
           <h2 class="title reveal"><Logo class="title-logo" />All My Days. <span class="accent">One app, for everything that matters.</span></h2>
           <ol class="ev-track reveal">
             <li v-for="(item, index) in everything" :key="item.kind" class="ev-item" :class="[item.toneClass, `ev-is-${item.kind}`]" :style="{ '--col': index + 1, '--label-row': 2 * index + 1, '--card-row': 2 * index + 2 }">
-              <div class="ev-card" aria-hidden="true">
+              <div v-if="LANDING_MEDIA_AVAILABLE || (item.kind !== 'photos' && item.kind !== 'video')" class="ev-card" aria-hidden="true">
                 <template v-if="item.kind === 'journal'">
                   <p class="ev-meta"><UIcon name="i-noto-smiling-face-with-smiling-eyes" class="ev-emoji" />Tue 14 Oct</p>
                   <p class="ev-text">Long walk by the harbour, then soup at Mum's.</p>
@@ -496,7 +496,7 @@ onBeforeUnmount(() => {
               <h2 class="title title-left">{{ moment.title }} <span class="accent">{{ moment.accent }}</span></h2>
               <p class="lede lede-left">{{ moment.desc }}</p>
             </div>
-            <div class="scene-media reveal d1">
+            <div v-if="LANDING_MEDIA_AVAILABLE" class="scene-media reveal d1">
               <LandingPhoneClip
                 v-if="moment.media.kind === 'clip'"
                 :src="moment.media.src"

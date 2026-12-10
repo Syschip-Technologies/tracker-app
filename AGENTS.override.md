@@ -33,7 +33,7 @@ Agent tooling is the shared kit in `~/projects/agent-kit` (human guide there: `H
 | Need | Command |
 | --- | --- |
 | Commit finished work (every completed turn) | `./agent commit "<summary>"` |
-| Second opinion (see Consult an advisor) | `./agent consult ask [--advisor astra] <brief\|->`, `./agent consult reply <id> <msg\|->` |
+| Second opinion (see Consult an advisor) | `./agent consult ask [--advisor auto\|verifier\|sol\|astra\|hydro] <brief\|->`, `./agent consult reply <id> <msg\|->`, `./agent consult route` |
 | Browser checks (only when requested) | `./agent pw-open <root\|wN> [path]`, then `./agent pw <target> snapshot` |
 | Dev server (only when requested) | `./agent dev <root\|wN>` |
 | Slots and landing | `./agent status`, `./agent sync <wN>`, `./agent pr <wN>` |
@@ -48,10 +48,10 @@ Agent tooling is the shared kit in `~/projects/agent-kit` (human guide there: `H
 
 ## Consult an advisor
 
-On "Consult", get a second opinion before deciding; you own the decision. Two advisors, both at high effort: **Sol** (`gpt-6.2-sol`) and **Astra** (`gpt-6.2-astra`). "Consult Astra" means Astra (`--advisor astra`); "Consult Sol", a plain "consult" or an unprompted consultation means Sol, the default. Advisors investigate, run tests and search the web, but never change the project.
+On "Consult", get a second opinion before deciding; you own the decision. Default (`--advisor auto`, used for plain "consult" or unprompted consults) routes to the configured verifier model (`agy-verifier` / `gemini-4-hydrogen-high`) and falls back by live subscription quota to **Sol** (`gpt-6.2-sol` via Codex) or primary `agy` (`hydro`). "Consult Sol" uses `--advisor sol` (`gpt-6.2-sol`) and "Consult Astra" uses `--advisor astra` (`gpt-6.2-astra`), both at high effort. Advisors investigate, run tests and search the web, but never change the project.
 
 * Brief it after your own investigation: goal, context, where to look, your position, 2–5 questions; include inconvenient evidence.
-* Ask with `./agent consult ask`; at most 3 follow-ups with `consult reply`, which keeps the session's advisor (see Commands). Calls have no time limit, so run them in the background. Transcripts go to `_ops/<advisor>/`.
+* Ask with `./agent consult ask` (check current routing with `./agent consult route`); at most 3 follow-ups with `consult reply`, which keeps the session's advisor (see Commands). Calls have no time limit, so run them in the background. Transcripts go to `_ops/<advisor>/`.
 * Verify its claims, then report its view, your disagreements and your decision.
 
 Also consult unprompted when an independent view would likely change the outcome:
