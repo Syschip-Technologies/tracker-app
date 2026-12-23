@@ -6,6 +6,7 @@ trap 'rm -f "$test_bundle"' EXIT
 cd "$project_root"
 node_modules/.bin/esbuild tests/cloudflare-resources.test.ts \
   --bundle --platform=node --format=cjs --external:@libsql/client \
+  --alias:~~=. \
   --alias:#imports=./tests/support/nuxt-imports.ts \
   --alias:hub:blob=./tests/support/hub-blob.ts \
   --outfile="$test_bundle" --log-level=error

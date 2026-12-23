@@ -10,6 +10,11 @@ export function git(args, cwd = process.cwd()) {
   return execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 }
 
+export function requireClean(revision) {
+  if (git(['status', '--porcelain', '--untracked-files=normal'])) throw new Error('Use a clean, committed release checkout. Preserve unrelated work in its current checkout.');
+  if (revision && git(['rev-parse', 'HEAD']) !== revision) throw new Error('The checkout changed during the source offer build. Build again from the intended commit.');
+}
+
 export function sourceFingerprint(ref = 'HEAD', cwd = process.cwd()) {
   // Exclude only the attestation itself, avoiding a self-referential commit hash.
   const tree = git(['ls-tree', '-rz', '--full-tree', ref], cwd).split('\0')
@@ -182,7 +187,7 @@ export function buildEnvironment(source, config, revision, environment) {
   const env = Object.fromEntries(Object.entries(source).filter(([key]) =>
     ['PATH', 'HOME', 'USER', 'LOGNAME', 'LANG', 'TZ', 'TMPDIR', 'TMP', 'TEMP', 'CI', 'XDG_CACHE_HOME',
       'SENTRY_AUTH_TOKEN', 'SENTRY_ORG', 'SENTRY_PROJECT', 'SENTRY_DIST',
-      'NUXT_ENABLE_SENTRY_CLIENT_SOURCEMAPS', 'NUXT_WORKSPACE_DIR', 'JITI_FS_CACHE', 'JITI_CACHE'].includes(key)
+      'NUXT_ENABLE_SENTRY_CLIENT_SOURCEMAPS', 'NUXT_WORKSPACE_DIR', 'JITI_FS_CACHE', 'JITI_CACHE', 'WORKERS_CI', 'WORKERS_CI_COMMIT_SHA'].includes(key)
       || key.startsWith('LC_') || supplied.includes(key)));
   // Source-controlled environment identity wins over the caller's dev shell.
   return { ...env, ...config.vars, NODE_ENV: 'production', NUXT_PUBLIC_APP_TARGET: 'web',

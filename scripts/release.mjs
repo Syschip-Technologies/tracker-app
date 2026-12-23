@@ -4,11 +4,14 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
-import { buildEnvironment, checkConfigs, checkLiveIdentity, checkMigrationHistory, evidenceFile, git, readConfig, reviewNames, servedPublicConfig, servedRevision, sourceFingerprint, supabaseProjectRef, validateEvidence } from './lib/release.mjs';
+import { configuredSourceArchiveUrl } from '../lib/domain/sourceArchive.ts';
+import { buildEnvironment, checkConfigs, checkLiveIdentity, checkMigrationHistory, evidenceFile, git, readConfig, requireClean, reviewNames, servedPublicConfig, servedRevision, sourceFingerprint, supabaseProjectRef, validateEvidence } from './lib/release.mjs';
+import { checkPublicSourceArchive, smokePublicSourceOffer } from './lib/source-offer.mjs';
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 process.chdir(root);
 const [command, ...args] = process.argv.slice(2);
+const workersBuild = process.env.WORKERS_CI === '1' || Boolean(process.env.WORKERS_CI_COMMIT_SHA);
 function run(executable, argv, env = process.env) {
   const result = spawnSync(executable, argv, { stdio: 'inherit', env });
   if (result.error || result.status !== 0) throw new Error(`${executable} failed (${result.error?.code || result.status || result.signal}); release stopped.`);
@@ -17,9 +20,6 @@ function configs() {
   const prod = readConfig('wrangler.jsonc'), preview = readConfig('wrangler.staging.jsonc');
   checkConfigs(prod, preview);
   return { production: prod, preview };
-}
-function requireClean() {
-  if (git(['status', '--porcelain', '--untracked-files=normal'])) throw new Error('Use a clean, committed release checkout. Preserve unrelated work in its current checkout.');
 }
 function baseSha(ref = process.env.RELEASE_BASE_SHA || 'origin/main') {
   const sha = git(['rev-parse', '--verify', `${ref}^{commit}`]);
@@ -80,7 +80,7 @@ async function liveConfig(environment) {
   if (problems.length) throw new Error(`${environment} live configuration:\n- ${problems.join('\n- ')}`);
   console.log(`${environment} live configuration passed. Dashboard-only settings still follow docs/releasing.md One-Time Setup.`);
 }
-function build(environment) {
+async function build(environment, checkArchive) {
   if (!['production', 'preview'].includes(environment)) throw new Error('Choose production or preview.');
   const config = configs()[environment];
   const temporary = mkdtempSync(join(tmpdir(), 'amd-release-build-'));
@@ -88,8 +88,19 @@ function build(environment) {
   writeFileSync(emptyEnv, '');
   try {
     const revision = git(['rev-parse', 'HEAD']);
-    run(process.execPath, ['--max-old-space-size=3072', 'node_modules/nuxt/bin/nuxt.mjs', 'build', '--dotenv', emptyEnv],
-      buildEnvironment(process.env, config, revision, environment));
+    const env = buildEnvironment(process.env, config, revision, environment);
+    const repository = env.NUXT_PUBLIC_SOURCE_OFFER_REPOSITORY || '';
+    const offer = configuredSourceArchiveUrl(repository, revision, environment === 'production');
+    if (offer) requireClean(revision);
+    if (checkArchive) {
+      if (workersBuild && env.WORKERS_CI_COMMIT_SHA !== revision) {
+        throw new Error('The checkout differs from the Workers build commit.');
+      }
+      await checkPublicSourceArchive({ repository, revision });
+      requireClean(revision);
+    }
+    run(process.execPath, ['--max-old-space-size=3072', 'node_modules/nuxt/bin/nuxt.mjs', 'build', '--dotenv', emptyEnv], env);
+    if (offer) requireClean(revision);
   } finally { rmSync(temporary, { recursive: true, force: true }); }
 }
 
@@ -126,9 +137,20 @@ try {
     checkMigrationHistory(baseSha());
     run('pnpm', ['-s', 'gate', '--release']);
     // Security/privacy already includes account-data, billing, Life Setup and notifications.
-    for (const script of ['test:security-privacy', 'test:media-upload', 'test:cloudflare-resources']) run('pnpm', ['-s', script]);
+    for (const script of ['test:security-privacy', 'test:media-upload', 'test:cloudflare-resources', 'test:source-offer']) run('pnpm', ['-s', script]);
     run('pnpm', ['audit', '--prod', '--audit-level', 'high']);
     console.log('Automated release checks passed. Complete release:verify and the CI secret scan before merging.');
+  } else if (command === 'source-check' || command === 'smoke-source') {
+    if (args.length) throw new Error('Run from the exact production release checkout without arguments.');
+    const revision = git(['rev-parse', 'HEAD']);
+    requireClean(revision);
+    const config = configs().production;
+    const env = buildEnvironment(process.env, config, revision, 'production');
+    const source = { repository: env.NUXT_PUBLIC_SOURCE_OFFER_REPOSITORY || '', revision };
+    if (command === 'source-check') await checkPublicSourceArchive(source);
+    else await smokePublicSourceOffer({ ...source, origin: config.vars.NUXT_PUBLIC_WEB_ORIGIN });
+    requireClean(revision);
+    console.log('Signed-out source offer matches the production release commit.');
   } else if (command === 'build' || command === 'deploy') {
     if (args.length !== 1) throw new Error('Choose production or preview.');
     const environment = args[0];
@@ -138,10 +160,10 @@ try {
       if (branch !== 'main' && !(branch === 'HEAD' && process.env.WORKERS_CI_BRANCH === 'main')) throw new Error('Production deploys must run from main.');
       verify(true);
     }
-    build(environment);
+    await build(environment, environment === 'production' && (command === 'deploy' || workersBuild));
     if (command === 'deploy') run('pnpm', ['exec', 'wrangler', 'deploy', '--config', environment === 'production' ? 'wrangler.jsonc' : 'wrangler.staging.jsonc']);
   } else {
-    console.log('Usage: node scripts/release.mjs prepare [android|ios|android,ios] | attest-preview | config [--live <production|preview>] | check | verify | build <production|preview> | deploy <production|preview>');
+    console.log('Usage: node scripts/release.mjs prepare [android|ios|android,ios] | attest-preview | config [--live <production|preview>] | check | verify | source-check | smoke-source | build <production|preview> | deploy <production|preview>');
     if (command && !['-h', '--help'].includes(command)) process.exitCode = 2;
   }
 } catch (error) { console.error(`Release blocked: ${error.message}`); process.exitCode = 1; }

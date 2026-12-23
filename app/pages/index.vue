@@ -128,6 +128,9 @@ const habitWeek = [true, true, true, true, true, true, true] // the last week of
 // exactly one card. Photos are licensed demo images (design/landing/photos/manifest.json); the rest is fictional.
 const rollPhotos = ['coast-move', 'sunday-market', 'lisbon', 'sourdough', 'autumn-walk', 'kyoto']
   .map(slot => `/landing/fragments/roll-${slot}.webp`)
+// Optional public assets are runtime URLs so the text-first build can omit the files.
+const coastPhoto = '/landing/fragments/coast-move.webp'
+const beachPhoto = '/landing/fragments/pepper-beach.webp'
 // Chronological, in the DOM too; CSS alternates memories either side of the spine, as in the app's desktop My Story:
 // the spine in the phase's colour, each memory in its own colour with its dot on the spine (owner, 2026-11-11).
 type StoryMemory = { title: string, date: string, toneClass: string, photo?: string, note?: string, achievement?: boolean }
@@ -137,7 +140,7 @@ const storyPhases: { title: string, dates: string, toneClass: string, memories: 
     dates: 'Mar 2020 – Apr 2022',
     toneClass: 'tone-teal',
     memories: [
-      { title: 'Moving to the coast', date: 'Aug 2020', toneClass: 'tone-teal', photo: '/landing/fragments/coast-move.webp' },
+      { title: 'Moving to the coast', date: 'Aug 2020', toneClass: 'tone-teal', photo: coastPhoto },
       { title: 'A week in Lisbon', date: 'Apr 2021', toneClass: 'tone-amber', photo: '/landing/fragments/lisbon.webp' }
     ]
   },
@@ -146,7 +149,7 @@ const storyPhases: { title: string, dates: string, toneClass: string, memories: 
     dates: 'May 2022 – now',
     toneClass: 'tone-rose',
     memories: [
-      { title: 'Pepper\'s first beach', date: 'Jun 2024', toneClass: 'tone-blue', photo: '/landing/fragments/pepper-beach.webp' },
+      { title: 'Pepper\'s first beach', date: 'Jun 2024', toneClass: 'tone-blue', photo: beachPhoto },
       { title: 'First marathon', date: 'Oct 2025', toneClass: 'tone-amber', note: 'Sam at the finish line, 4:12:36.', achievement: true }
     ]
   }
@@ -370,7 +373,7 @@ onBeforeUnmount(() => {
                   <p class="roll-meta">Recents · 12,408</p>
                 </div>
                 <div class="frag frag-chat">
-                  <img src="/landing/fragments/coast-move.webp" alt="" width="200" height="120" loading="lazy">
+                  <img :src="coastPhoto" alt="" width="200" height="120" loading="lazy">
                   <p class="chat-bubble">we got the cottage by the harbour!!</p>
                   <p class="chat-time">Sat 8 Aug 2020 · Delivered</p>
                 </div>
@@ -385,7 +388,7 @@ onBeforeUnmount(() => {
                     <p class="notif-head"><b>Photos</b><span>now</span></p>
                     <p>Pepper's first beach · June 2024</p>
                   </div>
-                  <img src="/landing/fragments/pepper-beach.webp" alt="" width="40" height="40" loading="lazy">
+                  <img :src="beachPhoto" alt="" width="40" height="40" loading="lazy">
                 </div>
                 <div class="frag frag-run">
                   <p class="run-kind">Outdoor run</p>
@@ -476,7 +479,7 @@ onBeforeUnmount(() => {
                 </template>
                 <template v-else>
                   <span class="ev-media">
-                    <img src="/landing/fragments/pepper-beach.webp" alt="" width="180" height="120" loading="lazy">
+                    <img :src="beachPhoto" alt="" width="180" height="120" loading="lazy">
                     <i class="ev-play"><UIcon name="i-solar-play-bold" /></i>
                     <b class="ev-badge">0:14</b>
                   </span>

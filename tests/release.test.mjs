@@ -119,9 +119,8 @@ test('dev gate skips the build; release gate cannot accept bypasses', () => {
     const dev = spawnSync('bash', [gate, '--dev'], { env, encoding: 'utf8' });
     assert.equal(dev.status, 0, dev.stderr);
     const commands = readFileSync(calls, 'utf8');
-    assert.match(commands, /lint/);
-    assert.match(commands, /typecheck/);
-    assert.doesNotMatch(commands, /build/);
+    const tasks = commands.trimEnd().split('\n').map(call => call.split(' ')[1]);
+    assert.deepEqual(tasks.sort(), ['lint', 'typecheck']);
     for (const flags of [['--release', '--skip-lint'], ['--release', '--skip-typecheck'], ['--release', '--dev'], ['--dev', '--mobile-android']]) {
       assert.equal(spawnSync('bash', [gate, ...flags], { env, encoding: 'utf8' }).status, 2);
     }

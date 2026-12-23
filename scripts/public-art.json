@@ -1,0 +1,246 @@
+{
+  "android/app/src/main/res/drawable/ic_launcher_background.xml": [
+    "android",
+    "background",
+    0,
+    0
+  ],
+  "android/app/src/main/res/drawable/ic_launcher_foreground.xml": [
+    "android",
+    "vector",
+    108,
+    108.0
+  ],
+  "android/app/src/main/res/drawable/ic_launcher_monochrome.xml": [
+    "android",
+    "vector",
+    108,
+    108.0
+  ],
+  "android/app/src/main/res/drawable/ic_stat_notify.xml": [
+    "android",
+    "vector",
+    24,
+    24.0
+  ],
+  "android/app/src/main/res/drawable/splash_icon.xml": [
+    "android",
+    "vector",
+    288,
+    288.0
+  ],
+  "android/app/src/main/res/mipmap-hdpi/ic_launcher.png": [
+    "png",
+    72,
+    72,
+    false
+  ],
+  "android/app/src/main/res/mipmap-hdpi/ic_launcher_round.png": [
+    "png",
+    72,
+    72,
+    false
+  ],
+  "android/app/src/main/res/mipmap-mdpi/ic_launcher.png": [
+    "png",
+    48,
+    48,
+    false
+  ],
+  "android/app/src/main/res/mipmap-mdpi/ic_launcher_round.png": [
+    "png",
+    48,
+    48,
+    false
+  ],
+  "android/app/src/main/res/mipmap-xhdpi/ic_launcher.png": [
+    "png",
+    96,
+    96,
+    false
+  ],
+  "android/app/src/main/res/mipmap-xhdpi/ic_launcher_round.png": [
+    "png",
+    96,
+    96,
+    false
+  ],
+  "android/app/src/main/res/mipmap-xxhdpi/ic_launcher.png": [
+    "png",
+    144,
+    144,
+    false
+  ],
+  "android/app/src/main/res/mipmap-xxhdpi/ic_launcher_round.png": [
+    "png",
+    144,
+    144,
+    false
+  ],
+  "android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png": [
+    "png",
+    192,
+    192,
+    false
+  ],
+  "android/app/src/main/res/mipmap-xxxhdpi/ic_launcher_round.png": [
+    "png",
+    192,
+    192,
+    false
+  ],
+  "design/mockups/logo.png": [
+    "png",
+    1024,
+    1024,
+    false
+  ],
+  "design/video/public/brand/mark.svg": [
+    "svg",
+    144,
+    202
+  ],
+  "design/video/public/brand/wordmark.svg": [
+    "svg",
+    5563,
+    970
+  ],
+  "ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-1024-dark.png": [
+    "png",
+    1024,
+    1024,
+    true
+  ],
+  "ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-1024-tinted.png": [
+    "png",
+    1024,
+    1024,
+    true
+  ],
+  "ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png": [
+    "png",
+    1024,
+    1024,
+    true
+  ],
+  "ios/App/App/Assets.xcassets/Splash.imageset/splash@1x.png": [
+    "png",
+    256,
+    330,
+    false
+  ],
+  "ios/App/App/Assets.xcassets/Splash.imageset/splash@2x.png": [
+    "png",
+    512,
+    660,
+    false
+  ],
+  "ios/App/App/Assets.xcassets/Splash.imageset/splash@3x.png": [
+    "png",
+    768,
+    990,
+    false
+  ],
+  "ios/App/App/Assets.xcassets/SplashGround.imageset/splashground@3x.png": [
+    "png",
+    1170,
+    2532,
+    true
+  ],
+  "ios/App/App/Assets.xcassets/SplashOrb.imageset/splashorb@2x.png": [
+    "png",
+    580,
+    580,
+    false
+  ],
+  "ios/App/App/Assets.xcassets/SplashOrb.imageset/splashorb@3x.png": [
+    "png",
+    870,
+    870,
+    false
+  ],
+  "public/apple-touch-icon.png": [
+    "png",
+    180,
+    180,
+    true
+  ],
+  "public/brand/lockup-horizontal.svg": [
+    "svg",
+    819,
+    202
+  ],
+  "public/brand/mark-small-96.png": [
+    "png",
+    96,
+    96,
+    false
+  ],
+  "public/brand/mark-small.svg": [
+    "svg",
+    144,
+    202
+  ],
+  "public/brand/mark.svg": [
+    "svg",
+    144,
+    202
+  ],
+  "public/brand/og-v1.png": [
+    "png",
+    1200,
+    630,
+    true
+  ],
+  "public/brand/tagline.svg": [
+    "svg",
+    106,
+    45
+  ],
+  "public/brand/wordmark.svg": [
+    "svg",
+    5563,
+    970
+  ],
+  "public/email/mark-v1-2x.png": [
+    "png",
+    57,
+    80,
+    false
+  ],
+  "public/favicon-32x32.png": [
+    "png",
+    32,
+    32,
+    false
+  ],
+  "public/favicon.ico": [
+    "ico",
+    [
+      [
+        16,
+        16
+      ],
+      [
+        32,
+        32
+      ],
+      [
+        48,
+        48
+      ]
+    ]
+  ],
+  "public/icon-192.png": [
+    "png",
+    192,
+    192,
+    false
+  ],
+  "public/icon-512.png": [
+    "png",
+    512,
+    512,
+    false
+  ]
+}

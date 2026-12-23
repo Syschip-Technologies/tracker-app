@@ -1,0 +1,18 @@
+# Publish source that matches the running version
+
+Release draft for maintainers. Confirm each step before exposing an AGPL version to network users or distributing its binaries.
+
+1. **Prepare the source.** Include the precise application code, modifications, lockfiles, migrations, build and install scripts, interface definitions and license files needed for the released version. Use [Local setup](../SETUP.md) to test the instructions from a clean checkout.
+2. **Check redistribution rights.** Include complete third-party notices and the unmodified AGPL-3.0 text. Clear the items in [Third-party notices](../THIRD_PARTY_NOTICES.md) before release. Keep credentials and user data outside the archive. Provide safe configuration examples and document any external service needed to build or run the application.
+3. **Build the exact source.** From a clean release checkout, set `RELEASE_BUILD_ENVIRONMENT=production` and `NUXT_PUBLIC_SOURCE_OFFER_REPOSITORY` to the approved GitHub `owner/repository`. Run `pnpm build:production`. The wrapper derives the full commit ID and checks that the checkout stays clean and at that commit. Local compilation and PR qualification can run before the archive is public.
+4. **Verify public access before deploying.** Make the cleared release commit available in the approved source repository. From that exact checkout, run `pnpm release:source-check` with the same build inputs. The command fetches the commit archive without signing in and compares its Git commit ID, file paths, contents and executable modes against the release commit. It checks the Git snapshot, so verify any corresponding-source materials you provide outside Git too. Manual deployment and the configured Workers Builds production command run the same archive check before compiling.
+5. **Check the running offer.** From the deployed revision, run `pnpm release:smoke-source`. It verifies the signed-out source link on landing, sign-in and privacy, checks the public API's `Link` header, matches the served license and notices to the release bytes, and verifies the archive. The API relation is `https://www.gnu.org/licenses/agpl-3.0.html#section13`. Confirm app privacy settings open the license reader and the matching source offer on each distributed platform.
+6. **Retain prior source.** Keep the archive available for each version people still use, including rollbacks. Check the link again after a rollout or rollback. A private archive or permission request cannot serve as the public offer.
+
+The UI and API use the same GitHub archive address embedded at build time. Use the supported entrypoints in [All My Days Releases](releasing.md). Direct Wrangler commands and generic local builds are outside the release gate.
+
+## Qualify mobile distribution separately
+
+Use `pnpm mobile:build:production android` or `pnpm mobile:build:production ios` to build the release shell from a clean commit with the approved source repository. For native sync use the respective `mobile:sync:production` command. Each production wrapper verifies the signed-out archive before generating and packaging the shell. Use a local or preview shell before the archive is public. Keep the matching archive available even when the web deployment advances. Inspect the signed package and verify whether its distribution needs accompanying installation information.
+
+Review the terms of each selected store, signing and install path, and native SDK. Verify that the distribution terms allow the rights required by the AGPL before shipping. Apple or Google platform requirements and signing procedures need version-specific review where applicable.

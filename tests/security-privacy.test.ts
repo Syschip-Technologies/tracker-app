@@ -49,7 +49,8 @@ import { updatePhase, updateEvent, listMediaForEventDraft, attachEventDraftMedia
 import { createStoryIngestionDraft, getStoryIngestionDraft, patchStoryIngestionDraft } from '../server/db/repositories/storyIngestion'
 import { getMediaRow, detachMediaFromDay, reorderMediaForDay } from '../server/db/repositories/media'
 import { createMediaUploadReservation, completeMediaUploadReservation } from '../server/db/repositories/usage'
-import landingVideo from '../server/api/landing/video/[name].get'
+import landingVideo, { createLandingVideoHandler } from '../server/api/landing/video/[name].get'
+import { LANDING_MEDIA_AVAILABLE } from '../lib/marketing/site'
 
 const projectRoot = process.cwd()
 
@@ -178,7 +179,21 @@ test('route inventory is exhaustive and removed/dev-only surfaces stay closed', 
     assert.equal(families.filter(([, matcher]) => matcher.test(route)).length, 1, `unclassified or ambiguous route: ${route}`)
   }
   const serverRoutes = resolve(projectRoot, 'server/routes')
-  assert.deepEqual(existsSync(serverRoutes) ? filesBelow(serverRoutes) : [], [])
+  // The two SEO documents render only the public marketing registry. All other non-API routes require review.
+  assert.deepEqual(filesBelow(serverRoutes).map(path => path.slice(serverRoutes.length + 1)).sort(), [
+    'llms.txt.ts', 'sitemap.xml.ts'
+  ])
+  const gatewayRoot = resolve(projectRoot, 'server/gateway-test')
+  const gatewayHandlers = filesBelow(gatewayRoot).map(path => path.slice(gatewayRoot.length + 1)).sort()
+  assert.deepEqual(gatewayHandlers, ['confirm.ts', 'offer.ts', 'start.ts'])
+  for (const handler of gatewayHandlers) {
+    const source = readFileSync(resolve(gatewayRoot, handler), 'utf8')
+    assert.match(source, /assertTrustedPublicMutationOrigin\(event\)/)
+    assert.match(source, /enforceBurstRateLimit\(event, 'public'\)/)
+    assert.match(source, /readBoundedJsonBody\(event,/)
+    assert.match(source, /requireGatewayTest\(/)
+    assert.match(source, /setResponseHeader\(event, 'Cache-Control', 'no-store'\)/)
+  }
   for (const removed of [
     'cached.get.ts', 'messages/index.get.ts', 'messages/index.post.ts',
     'redirects/index.get.ts', 'redirects/index.put.ts',
@@ -1094,17 +1109,19 @@ test('landing videos are served as byte ranges through the Worker ASSETS binding
   const file = Uint8Array.from({ length: 1000 }, (_, index) => index % 251)
   const fetched: string[] = []
   const assets = { fetch: async (url: string) => { fetched.push(url); return new Response(file, { headers: { etag: '"v1"', 'content-type': 'video/mp4' } }) } }
-  const call = async (name: string, headers: Record<string, string> = {}, env: object | null = { ASSETS: assets }) => {
+  let lastResponse: { statusCode?: number; headers: Record<string, string> } | undefined
+  const call = async (name: string, headers: Record<string, string> = {}, env: object | null = { ASSETS: assets }, handler = landingVideo) => {
     const request = Object.assign(new EventEmitter() as any, { method: 'GET', url: `/api/landing/video/${name}`, headers: { host: 'preview.example.test', ...headers } })
     const response = Object.assign(new EventEmitter() as any, {
       headers: {} as Record<string, string>, setHeader(key: string, value: string) { this.headers[key.toLowerCase()] = value },
       getHeader() {}, removeHeader() {}, end() {}
     })
+    lastResponse = response
     const event = createEvent(request, response)
     event.context.params = { name }
     // Where Nitro's cloudflare-module handler puts the Worker env for a request.
     if (env) event.context._platform = { cloudflare: { env } }
-    return landingVideo(event)
+    return handler(event)
   }
 
   const partial = await call('a-year-ago-today.mp4', { range: 'bytes=100-199' }) as Response
@@ -1124,7 +1141,25 @@ test('landing videos are served as byte ranges through the Worker ASSETS binding
     await assert.rejects(call(inherited), (error: any) => error.statusCode === 404, inherited)
   }
   assert.equal(fetched.length, fetchedBefore, 'inherited names never reach the ASSETS binding')
-  await assert.rejects(call('keep.mp4', {}, null), (error: any) => error.statusCode === 404)
-  await assert.rejects(call('keep.mp4', {}, { ASSETS: { fetch: async () => new Response(null, { status: 404 }) } }), (error: any) => error.statusCode === 404)
-  await assert.rejects(call('keep.mp4', {}, { ASSETS: { fetch: async () => new Response('<html>', { headers: { 'content-type': 'text/html' } }) } }), (error: any) => error.statusCode === 404)
+  const missing = { ASSETS: { fetch: async () => new Response(null, { status: 404 }) } }
+  const html = { ASSETS: { fetch: async () => new Response('<html>', { headers: { 'content-type': 'text/html' } }) } }
+  const notFound = (error: any) => error.statusCode === 404
+  for (const available of [false, true]) {
+    const handler = createLandingVideoHandler(available)
+    await assert.rejects(call('keep.mp4', {}, missing, handler), notFound)
+    await assert.rejects(call('keep.mp4', {}, html, handler), notFound)
+    if (available) {
+      await call('keep.mp4', {}, null, handler)
+      assert.equal(lastResponse?.statusCode, 302)
+      assert.equal(lastResponse?.headers.location, '/landing/keep.mp4')
+    } else {
+      await assert.rejects(call('keep.mp4', {}, null, handler), notFound)
+    }
+  }
+  if (LANDING_MEDIA_AVAILABLE) {
+    await call('keep.mp4', {}, null)
+    assert.equal(lastResponse?.headers.location, '/landing/keep.mp4')
+  } else {
+    await assert.rejects(call('keep.mp4', {}, null), notFound)
+  }
 })

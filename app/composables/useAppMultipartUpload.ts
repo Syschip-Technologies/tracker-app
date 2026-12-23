@@ -105,7 +105,9 @@ export function partRetryDelayMs(error: unknown, attempt: number) {
 
 /** Builds Nuxthub-compatible uploaders using setup-time runtime configuration. */
 export function useAppMultipartUpload(dependencies: MultipartUploadDependencies = {}) {
-  const blobProvider = dependencies.blobProvider ?? useRuntimeConfig().public.hub?.blobProvider
+  const hub = dependencies.blobProvider == null ? useRuntimeConfig().public.hub : undefined
+  const blobProvider = dependencies.blobProvider
+    ?? (hub && typeof hub === 'object' && 'blobProvider' in hub ? hub.blobProvider : undefined)
   const billingPaywall = dependencies.billingPaywall ?? useBillingPaywall()
   const network = dependencies.network ?? browserNetwork
   const api = dependencies.requestFactory ? undefined : useAppApi()

@@ -927,6 +927,6 @@ watch(activeTab, () => {
         </div>
       </Transition>
     </AuthCard>
-
+    <SourceCodeLink class="mt-3 block text-center text-xs font-semibold text-[color:var(--auth-primary)] underline" />
   </AuthShell>
 </template>

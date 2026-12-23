@@ -1284,6 +1284,10 @@ const openAccountData = (view: AccountDataView) => {
                 <span class="text-sm font-medium text-highlighted">Policies</span>
                 <div class="flex flex-wrap gap-x-4 gap-y-1.5 text-sm">
                   <NuxtLink v-for="doc in LEGAL_DOCUMENTS" :key="doc.id" v-bind="legalLink(doc.to, { newTab: true })" class="text-muted underline underline-offset-2 hover:text-default">{{ doc.label }}</NuxtLink>
+                  <SourceCodeLink class="text-muted underline underline-offset-2 hover:text-default" />
+                  <SoftwareLicenses>
+                    <button type="button" class="text-muted underline underline-offset-2 hover:text-default">Software licenses</button>
+                  </SoftwareLicenses>
                 </div>
               </div>
             </div>

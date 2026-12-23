@@ -20,6 +20,7 @@ useSeoMeta({
 });
 
 const legalLink = useLegalLink();
+const { fetchApi } = useAppApi();
 const token = ref('');
 const offer = ref<GatewayTestOffer | null>(null);
 const offerState = ref<'loading' | 'ready' | 'full' | 'unavailable' | 'inactive' | 'expired' | 'error'>('loading');
@@ -27,7 +28,7 @@ async function loadOffer() {
   offerState.value = 'loading';
   if (!token.value) { offerState.value = 'inactive'; return; }
   try {
-    offer.value = await $fetch<GatewayTestOffer>('/api/gateway-test/offer', { method: 'POST', body: { token: token.value } });
+    offer.value = await fetchApi<GatewayTestOffer>('/api/gateway-test/offer', { method: 'POST', body: { token: token.value } });
     offerState.value = offer.value.full ? 'full' : offer.value.currencies.length ? 'ready' : 'unavailable';
   } catch (cause) {
     const status = (cause as { statusCode?: number })?.statusCode;
@@ -118,7 +119,7 @@ async function pay() {
   message.value = null;
   session ||= browserSession();
   try {
-    const started = await $fetch<GatewayTestStarted>('/api/gateway-test/start', {
+    const started = await fetchApi<GatewayTestStarted>('/api/gateway-test/start', {
       method: 'POST',
       body: {
         token: token.value, session, currency: currency.value, name: name.value.trim(), email: email.value.trim(), phone: contact.value,
@@ -137,7 +138,7 @@ async function pay() {
       message.value = 'Payment not completed. You can try again. If UPI says a mandate already exists, wait a few minutes or pay by card.';
       return;
     }
-    const confirmed = await $fetch<GatewayTestConfirmed>('/api/gateway-test/confirm', {
+    const confirmed = await fetchApi<GatewayTestConfirmed>('/api/gateway-test/confirm', {
       method: 'POST',
       body: { token: token.value, subscriptionId: started.subscriptionId, paymentId: outcome.paymentId, signature: outcome.signature }
     }).catch(() => null);

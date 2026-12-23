@@ -17,7 +17,8 @@ async function readVideo(event: H3Event, path: string) {
   if (import.meta.dev) {
     const { readFile } = await import('node:fs/promises')
     const bytes = await readFile(`${process.cwd()}/public${path}`).catch(() => null)
-    return bytes ? { bytes: new Uint8Array(bytes), etag: null } : null
+    if (!bytes) throw createError({ statusCode: 404, statusMessage: 'Not found' })
+    return { bytes: new Uint8Array(bytes), etag: null }
   }
   // Nitro hands the Worker env to requests as event.context._platform.cloudflare.env (as burstRateLimit reads it).
   type Env = { ASSETS?: AssetsBinding }
@@ -26,19 +27,20 @@ async function readVideo(event: H3Event, path: string) {
     ?? (globalThis as { __env__?: Env }).__env__)?.ASSETS
   if (!assets) return null
   const response = await assets.fetch(new URL(path, getRequestURL(event)).toString())
-  if (!response.ok || !response.headers.get('content-type')?.startsWith('video/mp4')) return null
+  const contentType = response.headers.get('content-type')?.split(';', 1)[0]?.trim().toLowerCase()
+  if (!response.ok || contentType !== 'video/mp4') throw createError({ statusCode: 404, statusMessage: 'Not found' })
   return { bytes: new Uint8Array(await response.arrayBuffer()), etag: response.headers.get('etag') }
 }
 
-export default defineEventHandler(async (event) => {
+async function serveLandingVideo(event: H3Event, landingMediaAvailable: boolean) {
   const name = getRouterParam(event, 'name') ?? ''
   // Own keys only: an inherited name such as `constructor` must be a 404, never an asset lookup.
   const path = Object.hasOwn(VIDEOS, name) ? VIDEOS[name] : undefined
   if (!path) throw createError({ statusCode: 404, statusMessage: 'Not found' })
   const video = await readVideo(event, path)
-  // Without the binding the static file still plays (unseekable) rather than leaving the landing without its film.
+  // Without the binding a media-enabled build can still serve its static MP4.
   if (!video) {
-    if (!LANDING_MEDIA_AVAILABLE) throw createError({ statusCode: 404, statusMessage: 'Not found' })
+    if (!landingMediaAvailable) throw createError({ statusCode: 404, statusMessage: 'Not found' })
     return sendRedirect(event, path, 302)
   }
 
@@ -60,4 +62,10 @@ export default defineEventHandler(async (event) => {
   if (parsed.partial) headers.set('Content-Range', `bytes ${parsed.start}-${parsed.end}/${total}`)
   const body = event.method === 'HEAD' ? null : video.bytes.slice(parsed.start, parsed.end + 1)
   return new Response(body, { status: parsed.partial ? 206 : 200, headers })
-})
+}
+
+export function createLandingVideoHandler(landingMediaAvailable: boolean) {
+  return defineEventHandler(event => serveLandingVideo(event, landingMediaAvailable))
+}
+
+export default createLandingVideoHandler(LANDING_MEDIA_AVAILABLE)

@@ -69,6 +69,10 @@ onBeforeUnmount(() => window.removeEventListener('scroll', handleScroll))
           <NuxtLink to="/pricing">Pricing</NuxtLink>
           <NuxtLink to="/compare">Compare</NuxtLink>
           <NuxtLink v-for="doc in LEGAL_DOCUMENTS" :key="doc.id" :to="doc.to">{{ doc.label }}</NuxtLink>
+          <SourceCodeLink />
+          <SoftwareLicenses>
+            <button type="button">Software licenses</button>
+          </SoftwareLicenses>
           <a :href="`mailto:${LEGAL_COMPANY.email}`">Contact</a>
         </nav>
         <p class="footer-copy">© {{ currentYear }} All My Days · Private by default.</p>
@@ -127,7 +131,8 @@ onBeforeUnmount(() => window.removeEventListener('scroll', handleScroll))
 
 .nav-links a:hover,
 .nav-signin:hover,
-.footer-nav a:hover {
+.footer-nav a:hover,
+.footer-nav button:hover {
   color: var(--lp-t1);
 }
 

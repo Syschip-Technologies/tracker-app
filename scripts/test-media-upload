@@ -11,6 +11,8 @@ node_modules/.bin/esbuild tests/media-upload.test.ts \
   --platform=node \
   --format=cjs \
   --define:import.meta.client=true \
+  --alias:~~=. \
+  --alias:~=./app \
   --outfile="$test_bundle" \
   --log-level=error
 NODE_PATH="$project_root/node_modules" node --test "$test_bundle"

@@ -1,10 +1,13 @@
 // https://nuxt.com/docs/api/configuration/nuxt-config
 
-import { readFileSync } from 'node:fs'
+import { copyFileSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import type { ModuleOptions as HubOptions } from '@nuxthub/core'
 import { STORY_EXTRACTION_DEFAULT_MODEL } from './lib/domain/storyIngestionConfig'
 import { appIcons } from './app/utils/appIcons'
 import { ACCOUNT_DATA_RUNTIME_DEFAULTS } from './lib/config/accountDataRuntime'
+import { configuredSourceArchiveUrl, sourceArchiveLinkHeader } from './lib/domain/sourceArchive'
 import { SITE_NAME, SITE_ORIGIN } from './lib/marketing/site'
 
 const isLocalDev =
@@ -14,6 +17,7 @@ const isLocalDev =
 
 const disableHmr = process.env.NUXT_DEV_DISABLE_HMR === '1'
 const NUXT_WORKSPACE_DIR = process.env.NUXT_WORKSPACE_DIR || null
+const typecheckBuildDir = process.env.NUXT_TYPECHECK_BUILD_DIR
 const appTarget = process.env.NUXT_PUBLIC_APP_TARGET || 'web'
 const isCapacitorTarget = appTarget === 'capacitor'
 const mobileApiOrigin = (process.env.NUXT_PUBLIC_MOBILE_API_ORIGIN || '').replace(/\/+$/, '')
@@ -26,8 +30,25 @@ const vidstackProdPlayerUi = fileURLToPath(new URL('./node_modules/vidstack/prod
 const vidstackProdPlyrLayout = fileURLToPath(new URL('./node_modules/vidstack/prod/define/plyr-layout.js', import.meta.url))
 const appEnv = process.env.NUXT_PUBLIC_APP_ENV || (isLocalDev ? 'development' : 'preview')
 const isProductionApp = appEnv === 'production'
+if (isProductionApp && isCapacitorTarget && (!process.env.AMD_MOBILE_ARCHIVE_REVISION
+  || process.env.AMD_MOBILE_ARCHIVE_REVISION !== process.env.NUXT_PUBLIC_RELEASE)) {
+  throw new Error('Use the production mobile wrapper to verify the matching source archive before generating the shell.')
+}
+const sourceOfferUrl = configuredSourceArchiveUrl(
+  process.env.NUXT_PUBLIC_SOURCE_OFFER_REPOSITORY || '',
+  process.env.NUXT_PUBLIC_RELEASE || '',
+  isProductionApp
+)
+if (isProductionApp && (process.env.WORKERS_CI === '1' || process.env.WORKERS_CI_COMMIT_SHA)
+  && process.env.NUXT_PUBLIC_RELEASE !== process.env.WORKERS_CI_COMMIT_SHA) {
+  throw new Error('The source offer revision differs from the Workers build commit.')
+}
 const billingEnvironment = process.env.NUXT_BILLING_ENVIRONMENT
   || (appEnv === 'production' ? 'production' : appEnv === 'preview' ? 'staging' : 'development')
+const includeGatewayTest = !isCapacitorTarget && (
+  (appEnv === 'preview' && billingEnvironment === 'staging')
+  || (appEnv === 'development' && ['development', 'test'].includes(billingEnvironment))
+)
 const analyticsEnabled = process.env.NUXT_PUBLIC_ANALYTICS_ENABLED === 'true'
 const posthogPublicKey = process.env.NUXT_PUBLIC_POSTHOG_KEY || ''
 const posthogHost = process.env.NUXT_PUBLIC_POSTHOG_HOST || 'https://us.i.posthog.com'
@@ -209,8 +230,13 @@ function shouldIgnoreSupabaseUnusedImportWarning(warning: any) {
 }
 export default defineNuxtConfig({
   ...(NUXT_WORKSPACE_DIR
-    ? { workspaceDir: NUXT_WORKSPACE_DIR, buildDir: `${NUXT_WORKSPACE_DIR}/.nuxt` }
+    ? { workspaceDir: NUXT_WORKSPACE_DIR }
     : {}),
+  // Vite and Vue compile against the root tsconfig, which extends .nuxt.
+  ...(typecheckBuildDir ? { buildDir: typecheckBuildDir } : {}),
+  appConfig: {
+    sourceOfferUrl: sourceOfferUrl || ''
+  },
   ssr: !isCapacitorTarget,
   compatibilityDate: '2025-04-25',
   // Nuxt 4 directory structure and features
@@ -399,23 +425,25 @@ export default defineNuxtConfig({
       }
     ],
   },
-  hub: {
-    // In local `pnpm dev`, we must never use local sqlite/KV/cache.
-    // DB + KV/CACHE are wired separately (see `runtimeConfig.hubRemoteDev` and `nitro.storage`).
-    db: isLocalDev ? false : 'sqlite',
-    kv: isLocalDev ? false : true,
-    blob: isLocalDev
-      ? {
-          driver: 's3',
-          accessKeyId: R2_ACCESS_KEY_ID!,
-          secretAccessKey: R2_SECRET_ACCESS_KEY!,
-          bucket: previewR2BucketName!,
-          region: 'auto',
-          endpoint: `https://${CLOUDFLARE_ACCOUNT_ID}.r2.cloudflarestorage.com`,
-        }
-      : true,
-    cache: isLocalDev ? false : true,
-  },
+  ...(!isCapacitorTarget ? {
+    hub: {
+      // In local `pnpm dev`, we must never use local sqlite/KV/cache.
+      // DB + KV/CACHE are wired separately (see `runtimeConfig.hubRemoteDev` and `nitro.storage`).
+      db: isLocalDev ? false : 'sqlite',
+      kv: isLocalDev ? false : true,
+      blob: isLocalDev
+        ? {
+            driver: 's3',
+            accessKeyId: R2_ACCESS_KEY_ID!,
+            secretAccessKey: R2_SECRET_ACCESS_KEY!,
+            bucket: previewR2BucketName!,
+            region: 'auto',
+            endpoint: `https://${CLOUDFLARE_ACCOUNT_ID}.r2.cloudflarestorage.com`,
+          }
+        : true,
+      cache: isLocalDev ? false : true,
+    } satisfies HubOptions,
+  } : {}),
   runtimeConfig: {
     storyLifeSetup: {
       enabled: process.env.NUXT_STORY_LIFE_SETUP_ENABLED === 'true',
@@ -526,11 +554,14 @@ export default defineNuxtConfig({
     }
   },
   hooks: {
-    // Developer diagnostics never ship: drop /dev/* pages from non-dev builds.
+    'nitro:build:public-assets'(nitro) {
+      copyFileSync(new URL('./LICENSE', import.meta.url), join(nitro.options.output.publicDir, 'LICENSE'))
+    },
     'pages:extend'(pages) {
-      if (isLocalDev) return
       for (let index = pages.length - 1; index >= 0; index -= 1) {
-        if (pages[index]!.path === '/dev' || pages[index]!.path.startsWith('/dev/')) pages.splice(index, 1)
+        const path = pages[index]!.path
+        const devPage = path === '/dev' || path.startsWith('/dev/')
+        if ((!isLocalDev && devPage) || (!includeGatewayTest && path === '/pay-test')) pages.splice(index, 1)
       }
     },
     'prerender:routes'({ routes }) {
@@ -635,6 +666,13 @@ export default defineNuxtConfig({
         ]
   },
   routeRules: {
+    ...(sourceOfferUrl ? {
+      '/api/**': {
+        headers: {
+          link: sourceArchiveLinkHeader(sourceOfferUrl)
+        }
+      }
+    } : {}),
     // Sign-up lives on the login page's second tab; /signup is the shareable address for it.
     '/signup': { redirect: '/login?tab=signup' },
     // Public account-deletion address (Google Play's deletion URL): the steps live in the Privacy Policy.
@@ -766,6 +804,11 @@ export default defineNuxtConfig({
 
   nitro: {
     errorHandler: apiErrorHandler,
+    handlers: includeGatewayTest ? ['offer', 'start', 'confirm'].map(action => ({
+      route: `/api/gateway-test/${action}`,
+      method: 'post' as const,
+      handler: fileURLToPath(new URL(`./server/gateway-test/${action}.ts`, import.meta.url))
+    })) : [],
     // Precompressed copies serve the web; in a native bundle they only add size, and Android's
     // asset merger rejects `x.js.gz` beside `x.js` as a duplicate resource.
     compressPublicAssets: !isCapacitorTarget,

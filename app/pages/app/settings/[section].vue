@@ -544,6 +544,12 @@ onBeforeUnmount(() => {
         </MobileRowGroup>
         <MobileRowGroup label="Policies">
           <MobileListRow v-for="doc in LEGAL_DOCUMENTS" :key="doc.id" :title="doc.label" :to="legalLink(doc.to).to" trailing-icon="i-lucide-arrow-up-right" />
+          <SourceCodeLink v-slot="{ href, open }">
+            <MobileListRow title="Source code for this version" :to="href" external target="_blank" rel="noopener noreferrer" trailing-icon="i-lucide-arrow-up-right" @click="open" />
+          </SourceCodeLink>
+          <SoftwareLicenses>
+            <MobileListRow title="Software licenses" />
+          </SoftwareLicenses>
         </MobileRowGroup>
       </template>
 
