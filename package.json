@@ -1,6 +1,7 @@
 {
   "name": "all-my-days",
   "private": true,
+  "license": "AGPL-3.0-only",
   "type": "module",
   "scripts": {
     "dev": "node ./node_modules/nuxt/bin/nuxt.mjs dev",
@@ -8,7 +9,7 @@
     "build": "node --max-old-space-size=3072 ./node_modules/nuxt/bin/nuxt.mjs build",
     "mobile:generate": "NUXT_PUBLIC_APP_TARGET=capacitor node --max-old-space-size=3072 ./node_modules/nuxt/bin/nuxt.mjs generate",
     "mobile:sync": "pnpm mobile:generate && node scripts/validate-mobile-firebase-config.mjs && pnpm exec cap sync && node scripts/normalize-capacitor-android.mjs",
-
+    "brand:assets": "python3 scripts/generate-public-art.py",
     "mobile:build:preview": "node scripts/mobile.mjs build preview",
     "mobile:build:production": "node scripts/mobile.mjs build production",
     "mobile:sync:preview": "node scripts/mobile.mjs sync preview",
@@ -26,6 +27,8 @@
     "release:check": "node scripts/release.mjs check",
     "release:attest-preview": "node scripts/release.mjs attest-preview",
     "release:verify": "node scripts/release.mjs verify",
+    "release:source-check": "node scripts/release.mjs source-check",
+    "release:smoke-source": "node scripts/release.mjs smoke-source",
     "db:migrate": "node scripts/db-migrate.mjs",
     "postinstall": "node ./node_modules/nuxt/bin/nuxt.mjs prepare",
     "lint": "bash scripts/lint",
@@ -40,6 +43,7 @@
     "test:day-writes": "bash scripts/test-day-writes",
     "test:notification-retention": "bash scripts/test-notification-retention",
     "test:security-privacy": "bash scripts/test-security-privacy",
+    "test:source-offer": "node --test tests/source-offer.test.mjs",
     "test:cloudflare-resources": "bash scripts/test-cloudflare-resources",
     "test:habit-status": "bash scripts/test-habit-status",
     "gate": "bash scripts/gate",
@@ -114,6 +118,7 @@
     "nuxt": "4.6.2",
     "rolldown": "~1.2.13",
     "tailwindcss": "^4.0.0",
+    "tar": "7.5.22",
     "typescript": "^5.6.3",
     "typescript-language-server": "^6.0.0",
     "vite-tsconfig-paths": "^5.1.4",

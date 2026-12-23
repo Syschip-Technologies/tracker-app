@@ -1,18 +1,31 @@
 #!/usr/bin/env node
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
-import { git, readConfig } from './lib/release.mjs';
+import { configuredSourceArchiveUrl } from '../lib/domain/sourceArchive.ts';
+import { git, readConfig, requireClean } from './lib/release.mjs';
+import { checkPublicSourceArchive } from './lib/source-offer.mjs';
 import { mobileInputs, mobileBuildEnvironment, mobileVersion, validateMobileAssets, validateNativeBundle } from './lib/mobile.mjs';
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 process.chdir(root);
 const [command, environment, platform, ...extra] = process.argv.slice(2);
-function run(executable, args, env) {
-  const result = spawnSync(executable, args, { env, stdio: 'inherit' });
+function run(executable, args, env, cwd = root) {
+  const result = spawnSync(executable, args, { cwd, env, stdio: 'inherit' });
   if (result.error || result.status !== 0) throw new Error(`${executable} failed (${result.error?.code || result.status || result.signal}).`);
+}
+
+function stageSource(directory) {
+  mkdirSync(directory);
+  const files = new Set(git(['ls-files', '-z', '--cached', '--others', '--exclude-standard']).split('\0'));
+  for (const path of files) {
+    if (!path || path.split('/').some(part => part.startsWith('.env')) || !existsSync(path)) continue;
+    const target = join(directory, path);
+    mkdirSync(dirname(target), { recursive: true });
+    cpSync(path, target, { verbatimSymlinks: true });
+  }
+  symlinkSync(join(root, 'node_modules'), join(directory, 'node_modules'), 'dir');
 }
 
 // iOS dev build: the packaged shell from `sync preview ios`, re-pointed at a slot dev server reached over
@@ -41,26 +54,59 @@ try {
   }
   const input = mobileInputs(root, environment);
   const config = readConfig(environment === 'production' ? 'wrangler.jsonc' : 'wrangler.staging.jsonc');
-  const env = mobileBuildEnvironment(input, config, git(['rev-parse', 'HEAD']));
+  const revision = git(['rev-parse', 'HEAD']);
+  const env = mobileBuildEnvironment(input, config, revision);
+  const repository = env.NUXT_PUBLIC_SOURCE_OFFER_REPOSITORY || '';
+  const offer = configuredSourceArchiveUrl(repository, revision, environment === 'production');
+  if (offer) requireClean(revision);
+  if (environment === 'production') {
+    await checkPublicSourceArchive({ repository, revision });
+    requireClean(revision);
+    env.AMD_MOBILE_ARCHIVE_REVISION = revision;
+  }
   const version = mobileVersion(JSON.parse(readFileSync('release/mobile.json', 'utf8')), input);
   if (command === 'sync') run(process.execPath, ['scripts/validate-mobile-firebase-config.mjs', platform], env);
-  const temporary = mkdtempSync(join(tmpdir(), 'amd-mobile-build-'));
+  const cache = join(root, '.cache');
+  mkdirSync(cache, { recursive: true });
+  const temporary = mkdtempSync(join(cache, 'amd-mobile-'));
+  let keepTemporary = false;
   try {
     const emptyEnv = join(temporary, 'empty.env');
     writeFileSync(emptyEnv, '');
-    // Isolate Nuxt's generated state from a running slot development server.
-    env.NUXT_WORKSPACE_DIR = join(temporary, 'workspace');
-    run(process.execPath, ['--max-old-space-size=3072', 'node_modules/nuxt/bin/nuxt.mjs', 'generate', '--dotenv', emptyEnv], env);
+    // Keep the standard .nuxt layout relative to the source without replacing a dev server's state.
+    const source = join(temporary, 'source');
+    stageSource(source);
+    env.NUXT_WORKSPACE_DIR = source;
+    const output = join(source, '.output');
+    const publicDir = join(output, 'public');
+    run(process.execPath, ['--max-old-space-size=3072', 'node_modules/nuxt/bin/nuxt.mjs', 'generate', '--dotenv', emptyEnv], env, source);
+    if (offer) requireClean(revision);
     // iOS refuses to start unless capacitor.config.ts's server.appStartPath exists as a file; it then serves the
     // SPA shell for any extensionless path, so a copy of index.html is enough.
-    mkdirSync('.output/public/native-launch', { recursive: true });
-    copyFileSync('.output/public/index.html', '.output/public/native-launch/index.html');
-    validateMobileAssets(join(root, '.output/public'));
-    validateNativeBundle(root, join(root, '.output/public'), env.NUXT_PUBLIC_MOBILE_API_ORIGIN);
-    writeFileSync('.output/public/mobile-build.json', `${JSON.stringify({
+    mkdirSync(join(publicDir, 'native-launch'), { recursive: true });
+    copyFileSync(join(publicDir, 'index.html'), join(publicDir, 'native-launch/index.html'));
+    if (!readFileSync(join(publicDir, 'LICENSE')).equals(readFileSync(join(source, 'LICENSE')))
+      || !existsSync(join(publicDir, 'third-party-notices.txt')) || !existsSync(join(publicDir, 'third-party-licenses'))) {
+      throw new Error('Mobile build is missing its license or third-party notices.');
+    }
+    validateMobileAssets(publicDir);
+    validateNativeBundle(source, publicDir, env.NUXT_PUBLIC_MOBILE_API_ORIGIN);
+    writeFileSync(join(publicDir, 'mobile-build.json'), `${JSON.stringify({
       version: version.version, buildNumber: version.buildNumber,
       environment, apiOrigin: env.NUXT_PUBLIC_MOBILE_API_ORIGIN, revision: env.NUXT_PUBLIC_RELEASE
     })}\n`);
+    const previousOutput = join(temporary, 'previous-output');
+    if (existsSync('.output')) renameSync('.output', previousOutput);
+    try {
+      renameSync(output, '.output');
+    } catch (error) {
+      if (existsSync(previousOutput)) {
+        keepTemporary = true;
+        renameSync(previousOutput, '.output');
+        keepTemporary = false;
+      }
+      throw error;
+    }
     if (platform === 'android') {
       writeFileSync('android/mobile-build.properties', `versionName=${version.version}\nversionCode=${version.buildNumber}\n`);
     } else {
@@ -74,7 +120,9 @@ try {
       if (platform === 'android') run(process.execPath, ['scripts/normalize-capacitor-android.mjs'], env);
     }
     console.log(`[mobile] ${environment} ${platform}: ${version.version} (${version.buildNumber}), ${env.NUXT_PUBLIC_MOBILE_API_ORIGIN}; bundled assets verified.`);
-  } finally { rmSync(temporary, { recursive: true, force: true }); }
+  } finally {
+    if (!keepTemporary) rmSync(temporary, { recursive: true, force: true });
+  }
 } catch (error) {
   console.error(`[mobile] ${error.message}`);
   process.exitCode = 1;

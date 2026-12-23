@@ -1,6 +1,4 @@
-<!-- Outlined wordmark (design/brand/final/wordmark.svg) drawn in currentColor through a CSS mask, for
-     surfaces where the ink must change colour (white on the native auth splash). The box is the ink
-     extent; cap height is 72% of it. Decorative: the caller keeps "All My Days" as accessible text. -->
+<!-- A text-only SVG mask uses currentColor. The caller provides the accessible name. -->
 <template>
   <span aria-hidden="true" class="brand-wordmark" />
 </template>

@@ -41,7 +41,8 @@ test('idle admission and unchanged runtime policy perform no writes', async () =
     assert.ok(Object.values(work).every(value => !value), JSON.stringify(work));
     await syncBillingRuntimeProjection();
     assert.equal((await db.client.execute('SELECT total_changes() AS n')).rows[0]!.n, before);
-    await db.client.execute("UPDATE billing_plan_limits SET max_active_habits=999 WHERE plan='free'");
+    const drift = await db.client.execute("UPDATE billing_plan_limits SET max_active_habits=999 WHERE plan='trial'");
+    assert.equal(drift.rowsAffected, 1, 'the fixture must change one current plan');
     assert.equal((await getScheduledWork(getBillingConfig())).policy, 1);
     await syncBillingRuntimeProjection();
     assert.equal((await getScheduledWork(getBillingConfig())).policy, 0);

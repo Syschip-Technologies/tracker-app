@@ -28,7 +28,7 @@ function imageMedia(
   return {
     mediaId: id,
     mediaKind: 'image',
-    ContentType: 'image/png',
+    contentType: 'image/png',
     originalUrl: url,
     thumbUrl: url,
     aspect: ratio < 0.88 ? 'portrait' : ratio > 1.12 ? 'landscape' : 'square',
@@ -65,13 +65,13 @@ function buildCard(
   };
 }
 
-const journalOne = imageMedia('journal-one', '/example-fixtures/journal-1.png', 1200, 1600);
-const journalTwo = imageMedia('journal-two', '/example-fixtures/journal-2.png', 1600, 1200);
-const eventOne = imageMedia('event-one', '/example-fixtures/event-1.png', 1600, 1067);
-const eventTwo = imageMedia('event-two', '/example-fixtures/event-2.png', 1067, 1600);
-const phaseOne = imageMedia('phase-one', '/example-fixtures/phase-1.png', 1600, 1200);
-const phaseTwo = imageMedia('phase-two', '/example-fixtures/phase-2.png', 1200, 1600);
-const phaseThree = imageMedia('phase-three', '/example-fixtures/phase-3.png', 1600, 1200);
+const journalOne = imageMedia('journal-one', '/example-fixtures/journal-1.png', 240, 160);
+const journalTwo = imageMedia('journal-two', '/example-fixtures/journal-2.png', 240, 160);
+const eventOne = imageMedia('event-one', '/example-fixtures/event-1.png', 160, 240);
+const eventTwo = imageMedia('event-two', '/example-fixtures/event-2.png', 160, 240);
+const phaseOne = imageMedia('phase-one', '/example-fixtures/phase-1.png', 240, 160);
+const phaseTwo = imageMedia('phase-two', '/example-fixtures/phase-2.png', 240, 160);
+const phaseThree = imageMedia('phase-three', '/example-fixtures/phase-3.png', 240, 160);
 
 const fixtures: GalleryFixture[] = [
   {

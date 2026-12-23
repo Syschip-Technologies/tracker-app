@@ -22,11 +22,13 @@ ticket requirements are not evidence that the tooling or live settings satisfy t
 | Pending qualification record | `pnpm release:prepare` (optionally `android`, `ios`, or `android,ios`) |
 | Evidence matches candidate/base | `pnpm release:verify` |
 | Correctly configured builds | `pnpm build:production` / `pnpm build:preview` |
+| Signed-out archive before deployment | `pnpm release:source-check` |
+| Signed-out running offer after deployment | `pnpm release:smoke-source` |
 | Manual deployment owner | `pnpm deploy:prod` / `pnpm deploy:staging` |
 | GitHub PR gate | `Release readiness` and `Release secrets` |
 
 The release check runs strict lint/typecheck, a production-configured build,
-`test:security-privacy`, `test:media-upload`, `test:cloudflare-resources`, and the
+`test:security-privacy`, `test:media-upload`, `test:cloudflare-resources`, `test:source-offer`, and the
 production dependency audit. Security/privacy already runs account-data, billing,
 Life Setup and notification tests; do not run those a second time. GitHub runs
 Gitleaks on the release commits. Changed behavior still needs the focused tests
@@ -57,6 +59,11 @@ identified in review, including tests not included in these critical suites.
    revision). Public inputs not in Wrangler vars (`isBuildSuppliedInput` in
    `scripts/lib/release.mjs`) are accepted only when `RELEASE_BUILD_ENVIRONMENT`
    equals the build target; set it per Workers Builds environment.
+   Set the approved `NUXT_PUBLIC_SOURCE_OFFER_REPOSITORY` in the production
+   Workers build variables and the GitHub Actions repository variables. The
+   readiness workflow compiles privately. The production Workers build checks
+   the public archive against its checkout and its injected `WORKERS_CI_COMMIT_SHA`
+   before compiling. Keep that check in the build command before Wrangler runs.
 5. Bring up production once (T0035 A2/A4); see Production Bring-up below.
 6. Before first public launch, finish the full security/privacy audit, a full-history
    secret scan, preview journeys/capacity check, provider controls, and recovery
@@ -103,8 +110,11 @@ identified in review, including tests not included in these critical suites.
 9. Confirm migrations, backup and deployment sequence, then merge with
    `gh pr merge <number> --merge --match-head-commit <verified-PR-head>`.
    Do not use `--admin`. Keep native/backend backward compatibility during rollout.
-10. Let the configured Cloudflare owner deploy, or use `pnpm deploy:prod` from clean
-   main with full Git history. Confirm the deployed SHA/Worker ID, run the production
+10. Verify the cleared public archive for the exact merged commit per
+   [Source and release instructions](source-release.md). The configured
+   Cloudflare build fails until that archive is available. For manual deployment,
+   use `pnpm deploy:prod` from clean main with full Git history. Confirm the
+   deployed SHA/Worker ID, run `pnpm release:smoke-source` and the production
    smoke, observe 10-15 minutes including several cron executions, and record results.
    Smoke: `curl -s -o /dev/null -w '%{http_code}' https://<host>/api/dev/whoami` gives 403
    (WAF) or 404 on every production hostname; no other deployment binds production D1, R2 or KV (T0055).

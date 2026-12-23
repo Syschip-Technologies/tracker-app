@@ -6,10 +6,13 @@ import { createRequire } from 'node:module';
 import { spawnSync } from 'node:child_process';
 import test from 'node:test';
 import ts from 'typescript';
+import { computed, effectScope, nextTick, ref, watch } from 'vue';
+import { parse as parseSfc } from 'vue/compiler-sfc';
 import { createClient } from '@supabase/supabase-js';
 import { createChunks, parseCookieHeader, serializeCookieHeader, stringToBase64URL } from '@supabase/ssr';
 import { mobileBuildEnvironment, mobileInputs, mobileVersion, validateMobileAssets } from '../scripts/lib/mobile.mjs';
 import { readConfig } from '../scripts/lib/release.mjs';
+import * as softwareLicenses from '../lib/domain/softwareLicenses.ts';
 
 const anon = `eyJhbGciOiJIUzI1NiJ9.${Buffer.from(JSON.stringify({ role: 'anon' })).toString('base64url')}.signature`;
 const auth = { SUPABASE_URL: 'https://project.supabase.co', SUPABASE_KEY: anon };
@@ -19,6 +22,100 @@ new Function('require', 'exports', ts.transpileModule(readFileSync('app/utils/na
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 }
 }).outputText)(require, exports);
 const { createNativeAuthStorage } = exports;
+
+function runSetup(path, bindings, exposed) {
+  const { scriptSetup } = parseSfc(readFileSync(path, 'utf8')).descriptor;
+  const { outputText } = ts.transpileModule(scriptSetup.content.replaceAll('import.meta.dev', 'false'), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 }
+  });
+  return new Function('exports', ...Object.keys(bindings), `${outputText}\nreturn { ${exposed} };`)({}, ...Object.values(bindings));
+}
+
+test('the legal reader opens AGPL even when the third-party index is unavailable', async t => {
+  const scope = effectScope();
+  t.after(() => scope.stop());
+  const { applicationLicensePath, thirdPartyNoticePath } = softwareLicenses;
+  const requests = [];
+  const individual = '/third-party-licenses/Fixture.txt';
+  let index = new Response('Unavailable', { status: 404 });
+  let pending;
+  const { open, selected, documents, content, error } = scope.run(() => runSetup(
+    'app/components/legal/SoftwareLicenses.vue',
+    {
+      require: () => softwareLicenses, computed, ref, watch, useId: () => 'fixture',
+      useAsyncData: (_key, load) => {
+        const data = ref(), error = ref(), status = ref('idle');
+        return { data, error, status, refresh: () => pending = load().then(value => {
+          error.value = undefined;
+          data.value = value;
+        }, reason => { error.value = reason; }) };
+      },
+      $fetch: { raw: async path => {
+        requests.push(path);
+        const response = path === thirdPartyNoticePath ? index
+          : new Response(path === applicationLicensePath ? 'AGPL text' : 'Individual license text');
+        if (!response.ok) throw new Error('Unavailable');
+        return { _data: await response.text(), headers: response.headers };
+      } }
+    }, 'open, selected, documents, content, error'
+  ));
+  const select = async path => { selected.value = path; await nextTick(); await pending; };
+  open.value = true;
+  await nextTick();
+  await pending;
+  assert.match(error.value.message, /Unavailable/);
+  await select(applicationLicensePath);
+  assert.equal(error.value, undefined);
+  assert.equal(content.value, 'AGPL text');
+  assert.deepEqual(requests, [thirdPartyNoticePath, applicationLicensePath]);
+  index = new Response(`License text: ${individual}`);
+  await select(thirdPartyNoticePath);
+  assert.ok(documents.value.some(({ value }) => value === individual));
+  await select(individual);
+  assert.equal(content.value, 'Individual license text');
+});
+
+test('mobile settings supplies a regular external link and retains the native copy fallback', async () => {
+  const settings = readFileSync('app/pages/app/settings/[section].vue', 'utf8');
+  assert.match(settings, /<SourceCodeLink v-slot="\{ href, open \}">\s*<MobileListRow[^>]*:to="href" external target="_blank" rel="noopener noreferrer"[^>]*@click="open"/);
+  const path = 'app/components/SourceCodeLink.vue';
+  const { template } = parseSfc(readFileSync(path, 'utf8')).descriptor;
+  assert.match(template.content, /<slot :href="href" :open="open">/);
+  assert.match(template.content, /<UTextarea :model-value="href" readonly[^>]*@focus="selectAddress"/);
+  const url = 'https://example.invalid/source.tar.gz';
+  let native = false;
+  let prevented = 0;
+  let selected = false;
+  let fail = false;
+  const opens = [];
+  class FixtureTextarea { select() { selected = true; } }
+  const { open, fallbackOpen, selectAddress } = runSetup(path, {
+    require: name => name === '@capacitor/browser'
+      ? { Browser: { open: async options => {
+        opens.push(options.url);
+        if (fail) throw new Error('Unavailable');
+      } } }
+      : { isCapacitorNativeRuntime: () => native },
+    defineOptions: () => {}, ref, useSourceArchiveUrl: () => url,
+    HTMLTextAreaElement: FixtureTextarea,
+  }, 'open, fallbackOpen, selectAddress');
+  const event = { preventDefault: () => { prevented++; } };
+  await open(event);
+  assert.equal(prevented, 0);
+  assert.deepEqual(opens, []);
+  native = true;
+  await open(event);
+  assert.equal(fallbackOpen.value, false);
+  fail = true;
+  await open(event);
+  assert.equal(prevented, 2);
+  assert.deepEqual(opens, [url, url]);
+  assert.equal(fallbackOpen.value, true);
+  selectAddress({ target: { select() { throw new Error('Unexpected target'); } } });
+  assert.equal(selected, false);
+  selectAddress({ target: new FixtureTextarea() });
+  assert.equal(selected, true);
+});
 
 test('mobile build identity is explicit and only approved public inputs reach Nuxt', () => {
   for (const [file, expected] of [['wrangler.jsonc', 'production'], ['wrangler.staging.jsonc', 'preview']]) {

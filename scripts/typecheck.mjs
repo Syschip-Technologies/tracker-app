@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Typecheck used by `pnpm typecheck` and scripts/gate.
-// - Fresh types: Nuxt types are regenerated into an isolated build dir (NUXT_WORKSPACE_DIR, see nuxt.config.ts),
+// - Fresh types: Nuxt types are regenerated into an isolated build dir (see nuxt.config.ts),
 //   so a running dev server's .nuxt is never touched. tsconfig.json reads ./.nuxt, which may be stale, so the
 //   checked configs are derived from it with `extends` pointed at the fresh types.
 // - Coverage: two programs. Nuxt's app config leaves server entry files (request middleware, Nitro plugins,
@@ -13,11 +13,13 @@ import ts from 'typescript'
 
 const root = resolve(import.meta.dirname, '..')
 const workspace = resolve(root, process.env.NUXT_WORKSPACE_DIR || '.cache/nuxt-workspace')
+const buildDir = join(workspace, '.nuxt')
 // Cold runs (no build info) can exceed V8's default heap; a caller's explicit heap size wins.
 const nodeOptions = process.env.NODE_OPTIONS || ''
 const env = {
   ...process.env,
   NUXT_WORKSPACE_DIR: workspace,
+  NUXT_TYPECHECK_BUILD_DIR: buildDir,
   NODE_OPTIONS: nodeOptions.includes('--max-old-space-size') ? nodeOptions : `${nodeOptions} --max-old-space-size=4096`.trim()
 }
 const outDir = join(root, '.cache/typecheck')
@@ -35,7 +37,7 @@ const globalTypesPath = vueCompilerOptions.globalTypesPath && resolve(root, vueC
 const check = (name, base) => {
   const file = join(outDir, `tsconfig.${name}.json`)
   writeFileSync(file, `${JSON.stringify({
-    extends: join(workspace, '.nuxt', base),
+    extends: join(buildDir, base),
     compilerOptions: { ...compilerOptions, incremental: true, tsBuildInfoFile: join(outDir, `${name}.tsbuildinfo`) },
     vueCompilerOptions: { ...vueCompilerOptions, ...(globalTypesPath ? { globalTypesPath } : {}) }
   }, null, 2)}\n`)

@@ -13,6 +13,7 @@ for test_file in tests/public-funnel.test.ts tests/marketing-pages.test.ts; do
     --platform=node \
     --format=cjs \
     --external:@libsql/client \
+    --alias:~~=. \
     --alias:#imports=./tests/support/nuxt-imports.ts \
     --alias:#supabase/server=./tests/support/supabase-server.ts \
     --alias:hub:blob=./tests/support/hub-blob.ts \
